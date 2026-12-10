@@ -118,7 +118,7 @@ decision or result is recorded in the repository.
 | **F1** | composite `(id, organization_id)` keys on every tenant-owned reference (`MILESTONE-11-BLOCKERS.md:66`) | **M13** | foreign keys bypass row-level security |
 | **F2** | GIN indexes not used under row-level security (`:67`) | M13 chooses and measures the pattern before any RLS-filtered full-text or JSONB index ships; re-measured in M18 and M26 | 86 ms against 0.4 ms recorded 2026-12-10 |
 | **F3** | event de-duplication key with `organization_id` in an unpartitioned receipt table; stream bound to the emitter (`:68`) | **M13** (schema), enforced in M16 (ingestion) | cross-tenant event loss |
-| **F4** | 26-character ids with first character 8 to z do not map to a uuid (`:69`) | **M13 cutover**: check that no live id has such a first character | the importer refuses them (`E_ID_OVERFLOW`) |
+| **F4** | 26-character ids with first character 8 to z do not map to a uuid (`:69`) | **M13 cutover**: check that no live id has such a first character; **changed by the M11 final validation:** such ids are kept (UUID v8 plus `legacy_id`), M13 implements and tests that mapping | the importer refuses them (`E_ID_OVERFLOW`), superseded: kept losslessly (`MIGRATION-PLAN.md` section 3) |
 | **F5** | `workspaces` statement, pooled-connection setting, `clock_skew_ms` overflow, organization context for callers without membership (`:70`) | **M13** | each one breaks the schema or isolation |
 | Q7 | SC-4 (workspace against space), SC-6 (one library, two modes; machine key apart) (`:51`) | **M13** (data model and key mapping) | names and key tables are fixed by the M13 schema |
 | Q7 | SC-5 (Mode B relays bytes; SSH end to end from the Hub) | **M16** | the relay form |
@@ -217,7 +217,16 @@ cleanup; and what must be closed before it starts (section 4).
   release (`design/database/ROLLBACK-PLAN.md:189-194`); `hub.key`, `hub_id`, device ids, keys and
   fingerprints unchanged (`MIGRATION-PLAN.md:236-239`). The live Hub is migrated only with the
   owner's go-ahead, on a copy first.
-- **Design acceptance criteria.** `POSTGRESQL-SCHEMA.md:687-713` (1-4, 6-12; item 5 is M14);
+  **Rollback security gate (explicit acceptance gate, added by the M11 final validation,
+  2026-12-11):** before the first PostgreSQL release and before the live Hub is migrated, the
+  gates RG-1 to RG-8 of `design/database/ROLLBACK-SECURITY.md` section 8 pass on the M13 code: a
+  credential (device, phone, browser session, password, rotated key) revoked or changed after
+  `T0` stays invalid after a rollback to the schema-3 file, proven against the previous Hub image;
+  a naive restore and a failed replay are refused; a post-`T0` restriction of the owner blocks the
+  rollback; no other person gains access; every security change writes a journal row in its own
+  transaction. Any FAIL blocks the release (`MIGRATION-PLAN.md` section 9 item 6).
+- **Design acceptance criteria.** `ROLLBACK-SECURITY.md` section 8 (RG-1 to RG-8, gate);
+  `POSTGRESQL-SCHEMA.md:687-713` (1-4, 6-12; item 5 is M14);
   `MIGRATION-PLAN.md:232-244`; `ROLLBACK-PLAN.md:187-194`; `ER-DIAGRAM.md:481-487`;
   `CONTROL-PLANE.md:343-349` (items 5, 6, 8); `DATA-PLANE.md:255-256, 259` (items 4, 5, 7);
   `DEPLOYMENT-ARCHITECTURE.md:279-289`; vector schema fields `VECTOR-SEARCH.md:277-278` (item 1).

@@ -94,7 +94,8 @@ CREATE TABLE knowledge.knowledge_embeddings (
   model_version text NOT NULL, dimension int NOT NULL,   -- as recorded at embedding time
   embedding vector NOT NULL,                             -- no typmod: several models can coexist
   created_at timestamptz NOT NULL,
-  UNIQUE (chunk_id, model_id),
+  UNIQUE (organization_id, chunk_id, model_id),         -- final validation (F1): was (chunk_id, model_id), which
+                                                         -- answered 23505 "exists" for another tenant's chunk
   CHECK (vector_dims(embedding) = dimension),
   -- F1, as run in sql/02-schema.sql: an embedding's tenant must be its chunk's
   FOREIGN KEY (chunk_id, organization_id) REFERENCES knowledge.knowledge_chunks (id, organization_id) ON DELETE CASCADE);
@@ -203,6 +204,19 @@ ORDER BY f.score DESC LIMIT $4;
   search function with an explicit tenant predicate; marking specific operators `LEAKPROOF` after
   review. Measure at volume, decide in M13/M18 ([POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md)
   section 6.4).
+- **Final validation (2026-12-10, executed, [../../docs/milestones/M11/evidence/final-postgres/RESULTS.md](../../docs/milestones/M11/evidence/final-postgres/RESULTS.md) section 8).** Full-text: the
+  reviewed `SECURITY DEFINER` function with a composite `(organization_id, search_tsv)` GIN index
+  answered a rare word in a 1,000,000-row organization in 0.49 ms, against 471 ms on the plain RLS
+  path ([POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 6.4, proposal for M13/M18). Vector:
+  120,000 random 384-dimension vectors in 40 organizations, as `optermix_app` under RLS, 0 rows of
+  other organizations in every variant. Without iterative scans an organization with 0.6 % of the
+  vectors got 0.3 rows of 10; with `strict_order` 10 rows (51 ms mean), `relaxed_order` 10 rows
+  (25 ms). An organization with 0.04 % of the vectors got only **4.9 of 10 rows** at the default
+  `hnsw.max_scan_tuples` 20,000; 10 rows with 100,000 (152 ms) or with per-organization LIST
+  partitions (31 ms). Recall@10 was low in every variant (0.06-0.75) because random uniform vectors
+  are the worst case for any approximate index; it is not a measure of real embeddings, so the
+  recall target and the partition point stay open (section 9) and are measured with the chosen
+  model in M26.
 
 ## 6. Re-embedding when the model changes
 
@@ -268,7 +282,8 @@ ORDER BY f.score DESC LIMIT $4;
 
 The embedding model and its dimension (local first, for example through an optional Ollama
 service; nothing is chosen here); chunk sizes; the recall target and the measured point at which
-per-organization partitions are introduced; HNSW parameters; the RRF constant; whether
+per-organization partitions are introduced (final validation: needed for very small tenants at
+the default `hnsw.max_scan_tuples`, section 5); HNSW parameters; the RRF constant; whether
 `halfvec` storage is used; how the full-text branch uses its GIN index under RLS (F2, section 5;
 M13/M18).
 

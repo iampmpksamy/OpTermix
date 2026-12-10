@@ -62,8 +62,9 @@ Changes from the master prompt example: ids that may be unknown are nullable (th
 `execution_machine_id` required, but sign-in happens on no machine); `sent_at_utc`, `clock`,
 `attribution`, `source`, `span_id` added; `sequence` became `source.seq` within a stream and
 epoch; `redaction_applied` became an object. Ids are canonical UUID text in the envelope; the
-`dv_`/`mc_` wire spellings convert losslessly (POSTGRESQL-SCHEMA.md section 2; only ids whose
-first body character is `0`-`7` fit a UUID, F4).
+`dv_`/`mc_` wire spellings convert losslessly (POSTGRESQL-SCHEMA.md section 2; ids whose first
+body character is `8`-`z` map to a UUID v8 and keep their wire id in `legacy_id`, F4 as changed by
+the final validation).
 
 ## 4. JSON Schema (draft 2020-12)
 
@@ -158,6 +159,22 @@ events on a stream name organization A had used were dropped as duplicates of ro
 (5 of 5). The organization in the key and the stream binding of section 7 are the fix; that fix
 was not run in stage F. Table: [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 6.4.
 
+**Final validation (2026-12-10, executed; [../../docs/milestones/M11/evidence/final-postgres/RESULTS.md](../../docs/milestones/M11/evidence/final-postgres/RESULTS.md)
+section 4).** Both keys carry the organization: the receipt's primary key is
+`(organization_id, event_id)` (the emitter chooses event ids, so a bare `event_id` key would let
+one tenant's ids suppress another's) and the triple key is
+`(organization_id, stream, epoch, seq)`. Results: the same 100 event ids with the same stream
+name, epoch and seqs land in organization A and in organization B (100 + 100); an exact retry in
+either organization is suppressed (0 inserted, 100 duplicates); re-sent seqs with new event ids
+are suppressed by the triple (50 inserted, 50 duplicates). Concurrency: 8 sessions at once, 4 per
+organization, each sending the same 2,000 events: each organization stored 2,000, the sessions of
+one organization together reported 2,000 inserted and 6,000 duplicates. A second round with
+overlapping windows in ascending, descending and random order **deadlocked** in its first run
+(40P01: one session held a receipt and waited for the stream row, another held the stream row and
+waited for that receipt); the ingestion now binds and locks every stream of a batch first, in
+sorted order, then writes receipts in (stream, epoch, seq) order, and the rerun stored 3,000 per
+organization with no failed session. The Hub still retries a batch on 40P01.
+
 ## 6. Time and clocks
 
 - Both times are kept and never overwritten. Displays use `occurred_at_utc` in the viewer's zone
@@ -182,7 +199,12 @@ was not run in stage F. Table: [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) sect
   it starts with the machine id of the link or the id of the Hub module) and refuses any other
   with a typed error; the exact naming rule is fixed in M16. Together with `organization_id` in
   the receipt key (section 5), this stops one emitter from making another's events look like
-  duplicates.
+  duplicates. **Final validation:** the prototype binds a stream to the machine that first used it
+  (`activity.source_streams.machine_id`, composite key to the organization's machines): another
+  machine of the same organization on that stream is refused (`E_STREAM_NOT_BOUND`), a machine of
+  another organization fails the foreign key, a caller without membership cannot ingest at all.
+  The naming rule above (derived from the emitter) stays the M16 design; the binding is the
+  database's second line.
 - **Gaps.** Held briefly for late arrivals, then recorded as `capture.gap.detected` naming the
   missing range. Nothing is fabricated to fill a gap.
 - **Order.** Within a stream: `source.seq`. Across streams: `occurred_at_utc` adjusted by the

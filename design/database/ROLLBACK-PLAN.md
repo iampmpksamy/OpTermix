@@ -51,6 +51,13 @@ new Hub's smoke tests run on an isolated loopback port (as the drill does,
 
 ## 4. Rollback after `T0` (PostgreSQL has taken writes)
 
+**Final validation (2026-12-10):** the security part of this section is replaced by
+[ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md): a security journal written by triggers in the same
+transaction as each change, a fail-closed replay, and an independent oracle that refuses any
+file in which a credential PostgreSQL refuses would be accepted. Where the two files differ,
+ROLLBACK-SECURITY.md applies. Its prototype regression test passed on fixtures (final validation
+RESULTS.md section 7); the M13 gate is its section 8.
+
 **Plainly: restoring the old SQLite file alone loses every change made after `T0`**: new
 pairings, revocations, password changes, renames, preferences, activity, and everything that has
 no table in schema 3. Worse, it would make a device revoked after `T0` valid again. The procedure:
@@ -78,7 +85,7 @@ and rows with `created_at` or `revoked_at` after `T0` in tables the sync log doe
 | Owner password changed | **must**: `owner.hash` (the Argon2id string as stored) | blocking rule R3 |
 | Browser session revoked | **must** when the session exists in the copy (`revoked = 1`) | |
 | Sessions created after `T0` | no: everyone signs in again | stated to the owner before the rollback |
-| New desktop or phone paired | yes: `devices` / `mobile_devices` row with its public key, id and fingerprint; the `pairing_requests` row | the device keeps its key; nothing is regenerated |
+| New desktop or phone paired | yes **for devices of the migrated owner only**: `devices` / `mobile_devices` row with its public key, id and fingerprint; the `pairing_requests` row | the device keeps its key; nothing is regenerated. **Corrected by the final validation (2026-12-10):** a device of any other person is **not** imported, because schema 3 gives every device the owner's authority ([ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) rule RS7) |
 | Device renamed, key rotated | yes: `name`, `pubkey`, `prev_pubkey`, `prev_valid_until`, `rev` | |
 | Machine added, renamed, edited, forgotten | yes for schema-3 roles and routes (`db.rs:87-88`); the `rev` of PostgreSQL is kept | a machine with route `agent` has no schema-3 form: not replayed, listed |
 | Hub name, connector and phone switches | yes: `hub` row | |
@@ -190,6 +197,8 @@ Evidence: `drill.json` labelled "newly executed" (`:235-242`), under a new evide
    release; any FAIL blocks the release.
 2. A rollback after `T0` never starts the old Hub while a device revoked after `T0` is still valid
    in the reconciled file (negative test: the replay of that revocation is made to fail).
+   Extended by the final validation into the gate RG-1 to RG-8 of
+   [ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 8 (also MIGRATION-PLAN.md section 9 item 6).
 3. A PITR restore to a chosen second reproduces the expected rows (step 8) on two consecutive runs.
 4. A backup set copied to another host cannot be read without the owner's private key.
 

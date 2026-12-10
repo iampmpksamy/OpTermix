@@ -20,13 +20,26 @@ section "Design defects found by the stage F PostgreSQL prototype"). Where a fra
 replaced by the prototype's SQL, the source file under `evidence/stageF-postgres/sql/` is named.
 Changes the prototype did **not** run are said so. Section 16 (orchestrator corrections, 2026-12-11) was not run in any prototype.
 
+**Final validation (2026-12-10 UTC; [../../docs/milestones/M11/evidence/final-postgres/RESULTS.md](../../docs/milestones/M11/evidence/final-postgres/RESULTS.md),
+"final validation results" below).** The revised schema was built in a throwaway container and the
+F1 to F5 corrections were run as regression tests on generated fixtures. The tests changed the
+design in these places, each marked "final validation" below: unique keys of tenant tables include
+`organization_id` (section 5); the emergency-access audit reference is composite (section 5); the
+receipt key is `(organization_id, event_id)` (section 6.4); ids above 128 bits are kept as UUID v8
+plus `legacy_id` (section 2); the tenant context is checked by the database, not trusted, and
+emergency access is read-only and scoped (section 7.3); policies call the context functions once
+per statement (sections 6.4 and 7.3); a security journal supports a safe rollback
+([ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md)). The runnable files
+`docs/milestones/M11/evidence/final-postgres/sql/02-schema.sql` and `03-rls-grants.sql` are the
+reference where this sketch is shorter. Section 16 is not covered by them.
+
 ## 1. What this file decides
 
 | # | Decision | Reason |
 |---|---|---|
 | S1 | Seven schemas: `identity`, `infrastructure`, `synchronization`, `activity`, `orchestration`, `knowledge`, `platform` | master prompt section 14 list |
 | S2 | Primary keys are `uuid`. New rows get **UUID version 7**; the two id kinds an unauthenticated caller can address (pairing windows, pairing requests) get **version 4** | section 2 |
-| S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged. Only ids whose first body character is `0`-`7` fit; others are refused (F4, section 2 item 1) | section 2; no replacement identity (master prompt section 15) |
+| S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged. Ids whose first body character is `8`-`z` get a deterministic UUID v8 and keep their wire id in `legacy_id` (F4, section 2 item 1; final validation) | section 2; no replacement identity (master prompt section 15) |
 | S4 | All times are `timestamptz`, stored and handled in UTC | section 3; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85 (B4, two time units today) |
 | S5 | The organization is the tenant column on every tenant table; row-level security (RLS) is enabled **and forced** on all of them. A client is either a client group (`infrastructure.clients`) or an independent client organization (`identity.organizations.kind = 'client'`), which has its own rows in every table (OD-4) | OD-4 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) (supersedes SC-8); section 7 |
 | S6 | Event tables are range-partitioned by month on the Hub's receive time | section 5 |
@@ -44,13 +57,24 @@ may already be UUID v4 or v7 (`ids.rs:97-118`); core ids are 32 hex characters (
 1. Every key is `uuid`. A Hub-issued object's wire id is `prefix + Crockford(uuid bytes)`, the
    encoding of `encode_id` (`ids.rs:75-86`): lossless both ways, so every `dv_…` maps to one
    `uuid` and back; signed strings, pinned ids and URLs keep working.
-   **Exception (F4, stage F results check 13, finding F-6).** 26 Crockford characters carry 130
-   bits. `encode_id` always writes a first body character `0` to `7` (`ids.rs:75`), but `is_id`
-   accepts any 26 Crockford characters (`ids.rs:70`). An id whose first body character is `8` to
-   `z` passes validation today and **cannot map to a `uuid`**. The importer refuses such an id
-   with `E_ID_OVERFLOW` (shown in the prototype, [MIGRATION-PLAN.md](MIGRATION-PLAN.md) section 3).
-   M13 must first check that no live id has such a first character (on a copy, with the owner's
-   go-ahead), and decides whether `is_id` should refuse them too.
+   **Exception (F4).** 26 Crockford characters carry 130 bits. `encode_id` always writes a first
+   body character `0` to `7` (`ids.rs:75`), but `is_id` accepts any 26 Crockford characters
+   (`ids.rs:70`), so an id starting `8` to `z` is valid today and has no 16-byte form. Stage F
+   refused it (`E_ID_OVERFLOW`, check 13, finding F-6). **Final validation: such ids are kept.**
+   `optermix.wire_to_uuid(wire, prefix)` returns the 16 bytes for `0`-`7` and otherwise a
+   deterministic **UUID version 8** = the first 16 bytes of SHA-256(`optermix-legacy-id-v1|` +
+   wire id) with the version and variant bits set. Every table whose ids come from the Hub
+   (`devices`, `machines`, `pairing_windows`, `pairing_requests`, `machine_sightings`; and
+   `hub_instance.hub_legacy_id`) has `legacy_id text` with a unique index and
+   `CHECK (legacy_id IS NULL OR optermix.wire_to_uuid(legacy_id, prefix) = id)`; the importer fills
+   it for every migrated row (traceability). The Hub resolves a wire id by computing the uuid (no
+   lookup table) and checking `legacy_id`, and writes the stored `legacy_id` back on the wire
+   (`optermix.uuid_to_wire`). Signed strings keep the wire id, so a paired device signs exactly as
+   before. Tested: 17 such ids in a migrated fixture (references, keys, fingerprints, pairing rows:
+   0 differences over 624,318 fields) and 10,000 random ones (all distinct, all v8, all round-trip,
+   none equal to a migrated 16-byte id); final validation results section 5. Whether `is_id`
+   should stop accepting new ids above 128 bits stays an M13 decision; it no longer blocks the
+   migration.
 2. Migrated ids are 128 random bits, not RFC 9562 v4 or v7. PostgreSQL's `uuid` stores any value
    (PostgreSQL 18 docs, "UUID Functions", fetched 2026-12-10: version extraction gives null for
    other variants). **No code may read meaning from a uuid's version bits.**
@@ -105,8 +129,32 @@ VECTOR-SEARCH.md).
   out for `machine_grants` (the case the prototype broke) and for the embedding-to-chunk key
   (the case it proved, [VECTOR-SEARCH.md](VECTOR-SEARCH.md) section 3). A nullable reference
   that should be cleared on delete uses `ON DELETE SET NULL (x_id)` (column list, PostgreSQL 15
-  and later; not run in stage F) so that `organization_id` stays set. References from person-level tables to tenant rows (for example
+  and later; run in the final validation, tests F1.46 and F1.47: the reference is cleared and
+  `organization_id` stays) so that `organization_id` stays set. References from person-level tables to tenant rows (for example
   `pairing_requests.machine_id`) cannot use this form; M13 lists and reviews them.
+- **Final validation: composite keys run (F1).** 43 tests on the revised schema: every
+  cross-tenant reference to a machine, machine group, service identity, credential, task, project,
+  workspace, client group, terminal session, recording and knowledge chunk was refused with 23503
+  for the application role **and** for the superuser, every same-tenant control was accepted, and
+  the error for an existing id of another tenant equals the error for a random id (the application
+  role's error detail does not even show the key values). Catalog check A.6: all 44 foreign keys
+  between tenant tables include `organization_id`.
+- **Unique keys include the organization (final validation, F1).** A `UNIQUE` or primary key on
+  a tenant table that does not contain `organization_id` answers 23505 ("exists") before the
+  composite foreign key can answer 23503, so it tells organization A that a key of B exists. The
+  first run showed it: an embedding of A for B's chunk got 23505 from `UNIQUE (chunk_id, model_id)`.
+  Therefore every unique key of a tenant table contains `organization_id`
+  (`(organization_id, chunk_id, model_id)`, `(organization_id, task_id, attempt_no)`,
+  `(organization_id, seen_by, alias)`, `(organization_id, idempotency_key)` on the outbox, and the
+  primary keys of `membership_clients`, `machine_group_members`, `task_dependencies` and
+  `space_layout_cache`), except a lone random `id` and these reviewed global keys: `core_id`
+  (`machines_core`, `machine_cores`), `token_hash`, `op_id`, the audit primary key, `legacy_id` and
+  the journal `seq`. Catalog check A.7 enforces it (63 keys checked, PASS). Global natural keys that
+  stay are answered neutrally by the API (section 15). The sketch below still shows some old
+  forms; `final-postgres/sql/02-schema.sql` has the corrected ones.
+- **Emergency access refers to its audit event with the organization (final validation):**
+  `FOREIGN KEY (audit_event_id, audit_received_at, organization_id)` to
+  `security_audit_events (id, received_at, organization_id)`; check A.6 found the plain form.
 - Synced entities: `rev bigint NOT NULL DEFAULT 1` (optimistic concurrency, as today),
   `created_at`, `updated_at`, and `deleted_at` (soft delete for the sync horizon).
 - JSON: `jsonb` only where the shape varies by kind (event payloads, capabilities, layout
@@ -333,7 +381,7 @@ CREATE TABLE activity.activity_events (event_id uuid NOT NULL, received_at times
   payload jsonb NOT NULL, search_text text,          -- built from the redacted payload only
   search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_text, ''))) STORED,
   batch_id uuid NOT NULL, ingest_seq bigint,       -- per organization, set by the publisher as sync_events.seq
-  PRIMARY KEY (event_id, received_at)) PARTITION BY RANGE (received_at);
+  PRIMARY KEY (organization_id, event_id, received_at)) PARTITION BY RANGE (received_at);   -- final validation (F3)
 CREATE INDEX ae_org_time ON activity.activity_events (organization_id, occurred_at DESC);
 CREATE INDEX ae_machine ON activity.activity_events (organization_id, execution_machine_id, occurred_at DESC);
 CREATE INDEX ae_type ON activity.activity_events (organization_id, event_type, occurred_at DESC);
@@ -342,18 +390,21 @@ CREATE INDEX ae_source ON activity.activity_events (organization_id, source_stre
 CREATE INDEX ae_ingest ON activity.activity_events (organization_id, ingest_seq) WHERE ingest_seq IS NOT NULL;
 CREATE INDEX ae_fts ON activity.activity_events USING gin (search_tsv);
 CREATE INDEX ae_git_repo ON activity.activity_events ((payload->>'repository')) WHERE event_type LIKE 'git.%';
--- F3: receipt table as run in sql/02-schema.sql (unpartitioned, carries the source triple), plus organization_id
--- in the unique key. The prototype's key (source_stream, source_epoch, source_seq) was exact under concurrency, but
--- org B's events on a stream name org A already used were dropped as duplicates (stage F check 7, finding F-4).
--- The organization_id in the key is the fix; it was not run in stage F.
-CREATE TABLE activity.event_receipts (event_id uuid PRIMARY KEY, organization_id uuid NOT NULL, received_at timestamptz NOT NULL, batch_id uuid NOT NULL,
+-- F3: receipt table (unpartitioned, carries the source triple), organization_id in BOTH keys. Final validation
+-- (decides the earlier open question): the primary key is (organization_id, event_id), because event ids are chosen
+-- by the emitter. The same 100 event ids, stream name, epoch and seqs sent by org A and org B were stored in both;
+-- a retry in either org was suppressed; 8 parallel sessions (4 per org) stored each event exactly once per org.
+CREATE TABLE activity.event_receipts (organization_id uuid NOT NULL, event_id uuid NOT NULL, received_at timestamptz NOT NULL, batch_id uuid NOT NULL,
   source_stream text NOT NULL, source_epoch text NOT NULL, source_seq bigint NOT NULL,
+  PRIMARY KEY (organization_id, event_id),
   UNIQUE (organization_id, source_stream, source_epoch, source_seq));
-  -- event_id is chosen by the emitter too: whether the key becomes (organization_id, event_id) is decided in M13
-CREATE TABLE activity.source_streams (source_stream text, source_epoch text, organization_id uuid NOT NULL, machine_id uuid,
-  high_water_seq bigint NOT NULL, last_seen_at timestamptz NOT NULL,
-  PRIMARY KEY (organization_id, source_stream, source_epoch));  -- gap detection; F3: organization_id in the key
-  -- source_stream is bound to the authenticated emitter by the Hub, never chosen freely by it (EVENT-SCHEMA.md section 7)
+CREATE TABLE activity.source_streams (organization_id uuid NOT NULL, source_stream text NOT NULL, source_epoch text NOT NULL,
+  machine_id uuid NOT NULL, high_water_seq bigint NOT NULL, last_seen_at timestamptz NOT NULL,
+  PRIMARY KEY (organization_id, source_stream, source_epoch),          -- gap detection; F3: organization_id in the key
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id));
+  -- final validation: the stream is bound to the machine that first used it (the emitter the Hub authenticated);
+  -- another machine on the same stream is refused (E_STREAM_NOT_BOUND); a machine of another org fails the key.
+  -- Ingestion takes rows in (stream, epoch, seq) order so overlapping concurrent batches wait instead of deadlocking.
 CREATE TABLE activity.event_batches (id uuid PRIMARY KEY, organization_id uuid NOT NULL, source_stream text NOT NULL,
   received_at timestamptz NOT NULL, event_count int NOT NULL, merkle_root bytea NOT NULL,
   prev_batch_hash bytea, batch_hash bytea NOT NULL);                   -- tamper evidence per organization chain
@@ -403,6 +454,22 @@ CREATE TABLE activity.session_recordings (id uuid PRIMARY KEY, organization_id u
   `SECURITY DEFINER` search function with an explicit tenant predicate and pinned `search_path`;
   (c) mark specific operators `LEAKPROOF` after review. To be measured at volume and decided in
   M13 (schema) and M18 (activity search).
+  **Final validation: measured at 2,000,000 events (40 organizations, the largest with 1,001,379),
+  results section 8 of [../../docs/milestones/M11/evidence/final-postgres/RESULTS.md](../../docs/milestones/M11/evidence/final-postgres/RESULTS.md).** As `optermix_app` under forced RLS a rare word in the large
+  organization took 471 ms (96,468 buffers, 1,001,359 rows filtered) and a rare JSONB value 512 ms,
+  against 0.04-0.05 ms for the superuser baseline; 11 ms in an organization of 11,344 rows. Recent
+  rows of a common word stay fast (0.14-0.18 ms). Pattern (b), a reviewed `SECURITY DEFINER`
+  function owned by `optermix_search` (NOLOGIN, NOBYPASSRLS; its own policy `USING (true)`; the
+  tenant and client predicates written in from `read_org()` / `visible_clients()`), used the GIN
+  index: 52.8 ms, and **0.45-0.49 ms with a composite `btree_gin` index
+  `(organization_id, search_tsv)`**; an administrator without membership and a caller without
+  context got 0 rows from it. Pattern (c) also worked (0.23-0.43 ms) but is a superuser catalog
+  change for every role and is lost on a new cluster. A per-tenant partial index is not used under
+  RLS (run-time organization). **Proposal for M13 (decision stays M13/M18):** pattern (b) with
+  composite `btree_gin` indexes for every RLS-filtered full-text or JSONB search, each function
+  reviewed and covered by the negative tests of section 14 item 14; the plain RLS path only for
+  queries that walk a tenant-leading B-tree (recent rows, counts by type). Remaining limit: the
+  cost of the plain RLS path grows with the organization's size, not with the matches.
 
 ### 6.5 `orchestration` (O1 to O6, E7)
 
@@ -529,6 +596,8 @@ migration bookkeeping table can be placed in `platform` is **NOT CONFIRMED** (se
 | `optermix_owner` | no | owns every schema and table | nothing at run time; nobody logs in as it |
 | `optermix_migrator` | yes, only in the migration job | `NOSUPERUSER NOBYPASSRLS`; may `SET ROLE optermix_owner` | DDL; the SQLite import through policies written `TO optermix_migrator` |
 | `optermix_app` | yes, the Hub | `NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`; owns nothing; member of no other role | DML granted per table; no DDL; no `TRUNCATE`; on audit tables `INSERT` and `SELECT` only |
+| `optermix_ctx` (final validation) | no | `NOSUPERUSER NOBYPASSRLS`; owns no table | owns the `SECURITY DEFINER` context functions of section 7.3; reads only the current user's own membership, membership-client, user and emergency-access rows through policies `TO optermix_ctx`; inserts emergency-access rows and their audit events through `grant_emergency_access` |
+| `optermix_search` (final validation, F2 option) | no | `NOSUPERUSER NOBYPASSRLS`; owns no table | owns reviewed `SECURITY DEFINER` search functions whose queries carry the tenant predicate from `read_org()` (section 6.4, open item F2) |
 | `optermix_worker` | yes, worker run modes | as `optermix_app` | claim rows in `platform.jobs`, `synchronization.event_outbox`, unpublished `sync_events` (policies `TO optermix_worker` on those tables only); sets the tenant context per job before touching tenant tables |
 | `optermix_retention` | yes, the retention job | as above | `EXECUTE` on `platform.purge_partition(...)` and `platform.purge_rows(...)` (`SECURITY DEFINER`, pinned `search_path`), which check the policy and floor and write a security audit event |
 | `optermix_reporting` | yes, read-only | `default_transaction_read_only = on` | `SELECT` on reporting views; RLS applies |
@@ -588,6 +657,50 @@ an active membership in that organization or a live, audited `identity.emergency
 (read-only, named scope, before `expires_at`). The check happens in the Hub before `set_config`.
 Option for M13, not tested: `current_org()` also returns NULL unless such a membership or
 emergency access row exists for `current_user_id()`.
+
+**Final validation: the database checks the context (F5, OD-9), tested.** The option above is
+adopted and was run (final validation results section 6). The raw settings
+`optermix.setting_org()` / `setting_user()` are no longer used by any tenant policy. Instead:
+
+```sql
+-- owned by optermix_ctx (NOLOGIN, NOBYPASSRLS); SECURITY DEFINER; reads only the caller's own rows
+optermix.member_org()            -- setting_org() if setting_user() has an ACTIVE membership there (status active,
+                                 -- revoked_at NULL) and the user is active; else NULL
+optermix.read_org(data_class)    -- member_org(), or the org of a live emergency_access row of an active Instance
+                                 -- Administrator whose scope names data_class (the schema name); else NULL
+optermix.write_org()             -- member_org() only: emergency access is read-only
+optermix.visible_clients()       -- client groups from identity.membership_clients (NULL = all); the request
+                                 -- setting optermix.client_ids is no longer trusted
+-- per tenant table, separate policies, each calling the function ONCE per statement (InitPlan):
+CREATE POLICY t_select ON x FOR SELECT TO optermix_app USING (organization_id = (SELECT optermix.read_org('<schema>')) AND <client predicate>);
+CREATE POLICY t_insert ON x FOR INSERT TO optermix_app WITH CHECK (organization_id = (SELECT optermix.write_org()) AND <client predicate>);
+CREATE POLICY t_update ON x FOR UPDATE TO optermix_app USING (... write_org ...) WITH CHECK (... write_org ...);
+CREATE POLICY t_delete ON x FOR DELETE TO optermix_app USING (... write_org ...);
+-- <client predicate>: client_id IS NULL OR (SELECT optermix.visible_clients()) IS NULL
+--                     OR client_id = ANY (CAST((SELECT optermix.visible_clients()) AS uuid[]))
+```
+
+`identity.emergency_access` gains `scope text[]` (data classes = schema names), a `CHECK` of at
+most 8 hours and a reason of at least 10 characters, and a composite foreign key to its audit
+event; it is created only through `optermix.grant_emergency_access(org, reason, minutes, scope)`,
+which refuses a caller who is not an active Instance Administrator (42501) and writes the
+`emergency_access.granted` audit event into the organization's chain in the same transaction.
+The application role cannot insert into `emergency_access` directly. Measured: an Instance
+Administrator, a member of another organization, a removed member and a suspended user, each
+with a context set for organization A, read 0 rows of every tenant table, 0 keyword, trigram and
+JSONB matches and 0 vector or hybrid results; with a live grant the administrator reads exactly
+the granted classes of A, nothing of B, cannot write; an expired or ended grant, a grant row for a
+non-administrator and another administrator's grant open nothing (tests F5.00 to F5.47). The
+worker role keeps a policy on the raw `setting_org()` (`TO optermix_worker`), because it has no
+person; M14 reviews it.
+
+**The API check stays (DESIGN ONLY, NOT RUN):** the Hub authorizes before it sets any context:
+it sets `optermix.org_id` only if the authenticated person has an active membership in that
+organization or a live emergency grant, and maps a refused request to the same neutral 404 as a
+missing object. The database check above is the second line, so a Hub bug or injected SQL that
+sets another organization still reads nothing. The API negative tests (the same callers as F5.01
+to F5.14 against every API route that reads tenant data, keyword search and vector retrieval)
+belong to M13/M14 and were not run here: the Hub does not use PostgreSQL yet.
 
 ## 8. Partitioning, retention, archival
 
@@ -680,9 +793,12 @@ Answered by the owner (OD-1, OD-3, OD-4, OD-7, OD-9): roles, recording defaults,
 retention defaults. Still open: SC-4 to SC-6 (not named by any OD); the audit floor below the
 3-year default; checkpoint signing key; an Admin revoking a device also used in another
 organization; the vault store (vault design); partition sizes; day boundaries of the hot and warm
-stages. From stage F: the GIN-under-RLS pattern (F2, section 6.4; M13/M18); whether `event_id`
-joins `organization_id` in the receipt key (section 6.4); the review of references from
-person-level tables to tenant rows (section 5); whether `is_id` refuses ids above 128 bits (F4).
+stages. From stage F: the GIN-under-RLS pattern (F2, section 6.4; M13/M18; narrowed by the final
+validation measurements); ~~whether `event_id` joins `organization_id` in the receipt key~~ decided
+by the final validation: it does (section 6.4); the review of references from person-level tables
+to tenant rows (section 5); whether `is_id` refuses NEW ids above 128 bits (F4; existing ones are
+kept, section 2). From the final validation: the worker role's trust in the raw setting (section
+7.3); the journal hash chain ([ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 3).
 
 ## 14. Acceptance criteria (M13 unless noted)
 
@@ -711,6 +827,17 @@ person-level tables to tenant rows (section 5); whether `is_id` refuses ids abov
     a stream name not bound to B's authenticated emitter is refused (F3).
 12. An event whose clock is six years off stores its exact `clock_skew_ms` (F5); after a context
     transaction ends, the same pooled connection returns zero tenant rows and no error (F5).
+13. Catalog checks A.6 and A.7 of the final validation pass on the migrations: every foreign key
+    between tenant tables and every unique key of a tenant table includes `organization_id`
+    (except the reviewed global keys of section 5); run in CI and at Hub start-up.
+14. With a context set for organization A, a caller without an active membership there (Instance
+    Administrator, member of another organization, removed or suspended member) reads zero rows
+    through direct SQL, keyword search and vector retrieval; with an `emergency_access` grant the
+    administrator reads only the granted classes, writes nothing, and the grant has its audit
+    event (final validation tests F5.00-F5.47, repeated in M13; plus the API tests of section 7.3).
+15. A legacy id above 128 bits migrates to a UUID v8 with its `legacy_id`, resolves by wire id
+    and round-trips (F4).
+16. The rollback security gate of [ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 8 passes.
 
 ## 15. Security considerations
 

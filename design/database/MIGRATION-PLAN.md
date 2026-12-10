@@ -44,15 +44,23 @@ release once; `db.rs:283-350` migrates with its verified backup). The importer r
 
 **General transforms.** `id(x)`: a Hub id `<prefix><26 Crockford>` becomes the `uuid` of its 16
 bytes (POSTGRESQL-SCHEMA.md section 2); an id that fails `is_id` stops the import (`E_BAD_ID`).
-**An id that passes `is_id` but whose first body character is `8` to `z` also stops it, with
-`E_ID_OVERFLOW`** (F4, corrected 2026-12-11): 26 Crockford characters carry 130 bits, `encode_id`
-only writes `0` to `7` first (`protocol/rea-protocol/src/ids.rs:75`), but `is_id` accepts any
-first character (`ids.rs:70`), and such an id has no `uuid`. The stage F prototype refused it in
-the prechecks and, with prechecks skipped, inside the transaction (target left empty), recorded
-2026-12-10 ([../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
-check 13, finding F-6). **M13 must check the live ids first**: stage 1 on a copy of the owner's
-database (with the owner's go-ahead) counts ids by first body character; any count above 0 for
-`8`-`z` blocks the migration until a mapping is decided. `s(x)`: Unix
+**An id that passes `is_id` but whose first body character is `8` to `z` is kept, not refused**
+(F4, final validation 2026-12-10, superseding the `E_ID_OVERFLOW` refusal of 2026-12-11): 26
+Crockford characters carry 130 bits, `encode_id` only writes `0` to `7` first
+(`protocol/rea-protocol/src/ids.rs:75`), but `is_id` accepts any first character (`ids.rs:70`), so
+such an id is valid today and has no 16-byte form. `id(x)` gives it a deterministic **UUID
+version 8** (`optermix.wire_to_uuid`, POSTGRESQL-SCHEMA.md section 2) and the row keeps the wire id
+in `legacy_id` (unique index, `CHECK` that it maps to the row's id). References need no lookup
+(the same wire id gives the same uuid); the inverse uses the referenced row's `legacy_id`; a
+reference to a row that does not exist (an old audit row's machine id) keeps its text in the
+audit `detail` (`legacy_machine_id`). Every migrated row of the six id-carrying tables stores its
+`legacy_id` (traceability). Executed on a fixture with 17 such ids across devices, phones,
+machines, pairing windows, pairing requests and sightings, plus one orphan audit reference:
+stage 7 compared 624,318 fields with 0 differences, all 17 resolve by wire id and round-trip
+(final validation RESULTS.md section 5). Stage 1 still counts ids by first body character, now for
+the report only. The stage F refusal (recorded 2026-12-10,
+[../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
+check 13, finding F-6) is withdrawn. `s(x)`: Unix
 seconds to `timestamptz`; `ms(x)`: Unix milliseconds to `timestamptz` (B4,
 [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85); `0`/`NULL` "never" values become NULL.
 `b(x)`: integer 0/1 to boolean. `j(x)`: JSON text parsed to `jsonb` (or `text[]` for word lists);
@@ -206,7 +214,8 @@ never `/DATA/AppData`, never a copy of the live database.
 2. **Negative fixtures:** a device in both device tables; a 31-byte desktop key; an id that is not
    Crockford; invalid JSON in `capabilities`; schema 2; a non-empty target. Each must stop the
    import with a named error. Added by the run (F4): an id whose first body character is above
-   `7` (`E_ID_OVERFLOW`).
+   `7` (`E_ID_OVERFLOW`). **Superseded by the final validation (F4):** that fixture now imports,
+   with a UUID v8 and its `legacy_id`; it is a positive fixture, no longer a negative one.
 
 The prototype ran on 2026-12-10 (all 15 checks PASS on fixtures; results, deviations from this
 section and the design defects F1 to F5 it found:
@@ -240,8 +249,19 @@ tenant keys (F1; every migrated row is in `ORG`, so they hold by construction) a
 3. An old SQLite image started on the fenced file refuses it and changes no byte (as
    `db.rs:633-648` tests today for a newer schema).
 4. The importer refuses a non-empty target, a schema other than 3, the live file path, and an id
-   whose first body character is `8`-`z` (`E_ID_OVERFLOW`, F4).
+   whose first body character is `8`-`z` (`E_ID_OVERFLOW`, F4). **Changed by the final validation
+   (F4):** such an id is imported losslessly (UUID v8 plus `legacy_id`) and must round-trip,
+   resolve by wire id and keep its references; only ids that fail `is_id` are refused
+   (`E_BAD_ID`).
 5. A failed transformation leaves the target empty and the source byte-identical.
+6. **Rollback security gate (mandatory before the first PostgreSQL release and before the live
+   migration).** The gates RG-1 to RG-8 of [ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 8
+   pass on the M13 code: a device, phone, browser session or password revoked or changed after
+   `T0` stays invalid after a rollback to the schema-3 file, checked against the previous Hub
+   image; a naive restore and a failed replay are refused; a post-`T0` restriction of the owner
+   blocks the rollback; no other person gains access. A prototype of RG-2 to RG-5 passed on
+   fixtures on 2026-12-10 (final validation RESULTS.md section 7); that is design evidence, not
+   this gate.
 
 ## 10. Security considerations
 

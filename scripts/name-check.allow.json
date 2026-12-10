@@ -204,6 +204,10 @@
     {
       "glob": "scripts/upstream-sync.ps1",
       "why": "searches files for the upstream-sync markers (HERDR REA, kept) and counts them; not shipped"
+    },
+    {
+      "glob": "docs/milestones/M11/evidence/final-regression/**",
+      "why": "records of the M11 final regression run (2026-12-10): test output and commands that name the kept legacy home, binaries and container; never rewritten"
     }
   ],
   "history": [

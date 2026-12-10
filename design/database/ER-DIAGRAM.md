@@ -24,6 +24,12 @@ disagree, the schema file wins and the diagram is a defect.
   [../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
   check 4). Where an attribute block is drawn, `organization_id` of such a table is marked `FK`
   with the comment "composite"; the target's `id` carries the comment "unique with organization_id".
+- **Final validation (2026-12-10, executed; [../../docs/milestones/M11/evidence/final-postgres/RESULTS.md](../../docs/milestones/M11/evidence/final-postgres/RESULTS.md)).**
+  The composite keys were run (43 tests, all PASS). Two more rules came out of it: every unique key
+  of a tenant table contains `organization_id` (otherwise 23505 tells one tenant that another's key
+  exists; [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 5), and the receipt and event keys
+  lead with `organization_id` (F3, drawn in section 5 below). Ids above 128 bits keep their wire id
+  in a `legacy_id` column on the six id-carrying tables (F4; not drawn).
 
 ## 1. Cross-schema overview
 
@@ -282,17 +288,17 @@ erDiagram
     bigint high_water_seq
   }
   event_receipts {
+    uuid organization_id PK "with event_id; also unique with the source triple"
     uuid event_id PK
     uuid batch_id FK
-    uuid organization_id UK "unique with the source triple"
     text source_stream UK
     text source_epoch UK
     bigint source_seq UK
   }
   activity_events {
+    uuid organization_id PK "first key column, final validation F3"
     uuid event_id PK
     timestamptz received_at PK
-    uuid organization_id FK
     uuid batch_id FK
     uuid execution_machine_id
     uuid actor_user_id
