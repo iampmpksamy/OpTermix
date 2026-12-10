@@ -1,0 +1,53 @@
+%% OpTermix 0.12.0 AS-IS component diagram (Milestone 11, stage C). Explained in AS-IS.md.
+%% Solid edges: run-time connections, labelled with the protocol. Dotted edges: how upstream code arrives.
+flowchart LR
+  subgraph DEV["Devices"]
+    BR["Browser: Angular web app, xterm.js"]
+    AND["Android app: Kotlin, libopt-vt.so, P-256 key in Keystore"]
+    subgraph DESK["Desktop: Windows or Linux"]
+      APP["optermix desktop app (crate herdr-app): GPUI, libghostty-vt, QuickJS"]
+      CONN["optermix-connector: Ed25519 key in OS keystore, policy.json"]
+      DCORE["herdr-core, session herdr-rea"]
+      DSH["shells and agents (PTY)"]
+    end
+  end
+  EDGE["HTTPS edge: Cloudflare Tunnel, reverse proxy or optional Caddy"]
+  subgraph HUB["Hub: Docker container optermix-hub"]
+    GW["optermix-hub (axum): /api/v1, /api/v2, sync bus, terminal relay, web bundle"]
+    DB[("gateway.db: SQLite schema 3, 15 tables")]
+    KEY[("hub.key: Ed25519 seed")]
+    MEM["memory only: event ring, inbox, lease mirror, terminal facts"]
+    HCORE["herdr-core, session herdr-rea-web"]
+    HSH["shells and agents (PTY), home and workspace volumes"]
+  end
+  subgraph MACH["Machines reached over SSH"]
+    HSSH["Hub-SSH machine: herdr-core"]
+    DSSH["desktop's own SSH machine: herdr-core"]
+  end
+  subgraph UP["Upstream"]
+    REL["releases.herdr.dev: herdr-core 0.1.22 archives"]
+    HAPP["herdrdev/herdr-app 0.1.20 source"]
+    GHO["Ghostty submodule 291fd050"]
+  end
+
+  BR -->|"HTTPS REST with cookie and CSRF, WSS rea-sync.v1 and rea-terminal.v2"| EDGE
+  AND -->|"HTTPS signed rea-mobile.v1, WSS rea-sync.v1 and rea-terminal.v2"| EDGE
+  CONN -->|"WSS rea-connector.v1, dials out only"| EDGE
+  EDGE -->|"plain HTTP to the published port"| GW
+  GW --- DB
+  GW --- KEY
+  GW --- MEM
+  GW -->|"hc connect: framed JSON-RPC on stdio"| HCORE
+  HCORE -->|"PTY"| HSH
+  HCORE -->|"OpenSSH, on: alias"| HSSH
+  APP -->|"hc connect"| DCORE
+  APP -->|"connector CLI with json output"| CONN
+  CONN -->|"hc connect, allow-listed calls only"| DCORE
+  DCORE -->|"PTY"| DSH
+  DCORE -->|"OpenSSH"| DSSH
+
+  REL -.->|"download, SHA-256 checked at image build"| HCORE
+  REL -.->|"bundled in MSI, deb and tar.gz, or installed latest by the app"| DCORE
+  HAPP -.->|"imported files, three-way patch"| APP
+  GHO -.->|"zig build libghostty-vt"| APP
+  GHO -.->|"zig build libopt-vt.so"| AND
