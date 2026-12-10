@@ -427,7 +427,7 @@ it skips what already exists. Requires `gh` (with the `project` scope) and `jq`.
 set -euo pipefail
 R=iampmpksamy/OpTermix; OWNER=iampmpksamy; P=8
 MF=docs/milestones/M11/github-issue-manifest.json
-W=$(mktemp -d)
+W=$(mktemp -d); echo "work dir (keep it for undo): $W"
 
 # 0. Fresh state and duplicate check (read only). Expected before step 4: M11 M12 M13 M14.
 #    Expected after step 4: nothing. Stop if anything else is printed.
@@ -438,6 +438,7 @@ comm -12 "$W/ex-ids" "$W/new-ids"
 jq -r '.[].title | ascii_downcase' "$W/existing.json" | sort -u > "$W/ex-t"
 jq -r '.issues[].title | ascii_downcase' "$MF" | sort -u > "$W/new-t"
 comm -12 "$W/ex-t" "$W/new-t"          # exact title duplicates: expected none
+gh project item-list "$P" --owner "$OWNER" --format json -L 1000 > "$W/items-before.json"  # the existing cards, for step 6
 
 # 1. Labels (m11..m30, priority:P2)
 gh label list -R "$R" -L 500 --json name -q '.[].name' > "$W/labels"
@@ -456,7 +457,8 @@ jq -c '.milestones[]' "$MF" | while read -r m; do
 done
 
 # 3. Project 8 field "Workflow" (Status is left unchanged)
-gh project field-list "$P" --owner "$OWNER" --format json -q '.fields[].name' | grep -qxF Workflow \
+gh project field-list "$P" --owner "$OWNER" --format json -q '.fields[].name' > "$W/field-names"
+grep -qxF Workflow "$W/field-names" \
   || gh project field-create "$P" --owner "$OWNER" --name Workflow --data-type SINGLE_SELECT \
        --single-select-options "Backlog,Ready,In progress,Review,Testing,Blocked,Verified,Done"
 
@@ -467,9 +469,9 @@ jq -c '.existing_issue_updates[]' "$MF" | while read -r u; do
   m=$(jq -r '.milestone // empty' <<<"$u"); [ -n "$m" ] && args+=(--milestone "$m")
   for l in $(jq -r '.add_labels[]' <<<"$u"); do args+=(--add-label "$l"); done
   for l in $(jq -r '.remove_labels[]' <<<"$u"); do args+=(--remove-label "$l"); done
-  [ ${#args[@]} -gt 0 ] && gh issue edit "$n" -R "$R" "${args[@]}"
+  if [ ${#args[@]} -gt 0 ]; then gh issue edit "$n" -R "$R" "${args[@]}"; fi
   jq -r '.comment_body // empty' <<<"$u" > "$W/c.md"
-  [ -s "$W/c.md" ] && gh issue comment "$n" -R "$R" --body-file "$W/c.md"
+  if [ -s "$W/c.md" ]; then gh issue comment "$n" -R "$R" --body-file "$W/c.md"; fi
 done
 
 # 5. New issues: create, add to Project 8 (never as drafts), set the fields
@@ -494,11 +496,11 @@ jq -c '.issues[]' "$MF" | while read -r i; do
   gh project item-edit --id "$item" --project-id "$PID" --field-id "$(fid Estimate)" --number "$(jq -r .estimate <<<"$i")" > /dev/null
   setsel "$item" Status "$(jq -r .status <<<"$i")"
   setsel "$item" Workflow "$(jq -r .workflow <<<"$i")"
+  printf '%s\t%s\t%s\n' "$id" "$url" "$item" >> "$W/created.tsv"   # for undo
 done
 
-# 6. Workflow value for the 59 existing cards, mirrored from Status
-gh project item-list "$P" --owner "$OWNER" --format json -L 1000 > "$W/items.json"
-jq -r '.items[] | select(.status != null) | [.id, .status] | @tsv' "$W/items.json" | while IFS=$'\t' read -r item st; do
+# 6. Workflow value for the 59 existing cards (saved in step 0), mirrored from Status
+jq -r '.items[] | select(.status != null) | [.id, .status] | @tsv' "$W/items-before.json" | while IFS=$'\t' read -r item st; do
   case "$st" in "In review") wf=Review ;; *) wf="$st" ;; esac
   setsel "$item" Workflow "$wf"
 done
@@ -549,7 +551,26 @@ because issues may be created between now and then.
 - Whether replacing the options of Project 8's Status field through the API keeps existing card
   values; the plan avoids it by adding a separate field.
 - Whether `gh project item-add ... --format json -q .id` returns the item id in the installed `gh`
-  version (the commands were not run).
+  version (the commands were not run). The flags exist in `gh project item-add --help` of gh 2.45.0
+  (checked 2026-12-10 UTC, [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md)); the output shape is still not run.
 - What the wiki pages contain.
 - Whether issues were created on GitHub after the read of 2026-12-11; step 0 re-checks.
 - No issue, milestone, label, field or card was created, edited or closed by this stage.
+
+## 10. Revision after the dry run (2026-12-11 local, 2026-12-10 UTC)
+
+Made with [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) and `scripts/m11-github-dry-run.py`. Nothing on
+GitHub was changed.
+
+| Change | Why |
+|---|---|
+| Fourteen issue bodies in the manifest (M21, M21-S1, M21-S4, M22, M22-S2, M22-S3, M22-S5, M22-S6, E2E-09, M23, M23-S3, M23-S4, E2E-10, M26) carry the M11 final corrections: scope, threats T17 to T23, acceptance OR-12 to OR-26, the M22 sandbox gate | [../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md) section 8 change 9 added them after the manifest was written; counts, titles, labels, milestones, priorities, sizes, estimates and dependencies are unchanged (still 174 issues, estimate 590) |
+| Section 6, step 4: the two `[ ... ] && cmd` lines became `if ...; then ...; fi` | under `set -euo pipefail` the loop ended with a false test for #58 (no comment), the pipeline returned 1 and the script stopped before step 5 (reproduced with a local bash fixture, GITHUB-DRY-RUN.md section 7) |
+| Section 6, step 3: the field list is saved to a file before `grep -q` | with `pipefail`, `grep -q` closing the pipe early could make an existing field look missing |
+| Section 6, steps 0 and 6: the existing cards are saved in step 0 and step 6 uses that list | step 6 read the card list after step 5, so it also rewrote the 174 new cards; it now touches only the 59 existing cards, as its heading says |
+| Section 6: the work folder is printed and step 5 logs ID, issue URL and card id to `$W/created.tsv` | an undo needs the numbers of the created issues and cards |
+| Section 1 says 21 labels; GitHub shows 20 now | no label list was saved at the plan, so whether one was removed or the count was a miscount is NOT CONFIRMED; the plan creates 21 new labels either way, none of which exists |
+
+Open for the owner (not applied, would change the count of 174): four corrections have a
+milestone-issue acceptance line but no slice card: OR-13 and OR-17 (M22), OR-18 (M23), OR-26 (M26).
+GITHUB-DRY-RUN.md section 5 lists the two options.
