@@ -284,8 +284,9 @@ lives in a `herdr-core` process (section 6.4) and the clients only draw its byte
 
 ### 6.4 How `herdr-core` is obtained and started
 
-`herdr-core` (alias `hc`) is an external, closed-to-this-repository binary from
-`releases.herdr.dev`. Every client starts it the same way: it spawns `hc connect` and speaks
+`herdr-core` (alias `hc`) is an external binary from `releases.herdr.dev`. Its source is not in
+this repository but is public upstream (`herdrdev/herdr-core`, Apache-2.0; see
+[../upstream/HERDR-CORE-COMPARISON.md](../upstream/HERDR-CORE-COMPARISON.md)). Every client starts it the same way: it spawns `hc connect` and speaks
 framed JSON-RPC to it (section 4.2).
 
 | Distribution | How the core arrives | Version | Checksum | How it is found and started | Evidence |

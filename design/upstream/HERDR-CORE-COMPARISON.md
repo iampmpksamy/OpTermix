@@ -1,0 +1,183 @@
+# herdr-core: pinned 0.1.22 against upstream (Milestone 11)
+
+Written 2026-12-10. Read-only. **Nothing was built, installed, run or tested for this document.**
+No herdr-core binary was downloaded. Every upstream fact comes from the GitHub API or from text
+files on `releases.herdr.dev`, saved in the M11 scratchpad folder `m11/upstream-raw/` (called
+`raw/` below; it is a scratch folder and may be cleared). Repository paths are relative to the
+repository root at commit `01311af7` (v0.12.0, branch `milestone/m11-architecture`).
+
+Decision labels: ADOPT (take as is with the core update), ADAPT (take, but OpTermix code must
+change), DEFER (not now), ALREADY PRESENT, NOT APPLICABLE.
+
+## 1. What OpTermix pins today
+
+Stage A found these (not redone here): `design/audit/DEPENDENCY-INVENTORY.md:300-304`,
+`design/audit/CODEBASE-AUDIT.md` section 6.4 (lines 285-314).
+
+| Acquisition path | Version | Checked by OpTermix | Evidence |
+|---|---|---|---|
+| Hub image (`core` stage) | 0.1.22 | archive and binary SHA-256 | `deployment/self-host/Dockerfile:24-29` |
+| CI Linux jobs | 0.1.22 | archive and binary SHA-256 | `.github/workflows/ci.yml:319-325` (and the other steps listed in `DEPENDENCY-INVENTORY.md:300`) |
+| CI Windows jobs | 0.1.22 | zip SHA-256; `herdr-core.exe` SHA-256 in `connector-windows` | `.github/workflows/ci.yml:407,527-536` |
+| Windows release (MSI, ZIP) | 0.1.22 | zip SHA-256 only | `.github/workflows/release-windows.yml:44-50`, `packaging/windows/build-msi.ps1:19-20,40-41` |
+| Linux deb and tar.gz | 0.1.22 | binary SHA-256 and `--version` | `scripts/package-linux.py:143-160` |
+| Desktop: core found on disk | any version from **0.1.11** | none | `src/hc.rs:291-294`, `distribution/core-version` |
+| Desktop: "install it for me" | **latest** | none by OpTermix | `src/core_bin.rs:239-258`, `src/setup.rs:23-28` |
+| Desktop on Windows with WSL: install in the distro | **latest** | none by OpTermix | `src/wsl.rs:526-545` (found in this pass; not in the stage A table) |
+| Desktop "Update herdr-core" | latest of generation 1 | none by OpTermix | `src/core_bin.rs:272-300` |
+| Hub and connector minimum | 0.1.22 | refuse older | `protocol/rea-protocol/src/wire_connector.rs:576`, `gateway/src/core.rs:36-42`, `connector/src/core_link.rs:452-473` |
+
+The published 0.1.22 manifest gives the same archive hashes OpTermix pins: Linux x86-64
+`3054ec39…` and Windows `37cae9d6…` (`raw/releases/releases.herdr.dev_core_0.1.22_manifest.json`
+against `deployment/self-host/Dockerfile:27` and `.github/workflows/release-windows.yml:49`).
+
+## 2. Latest upstream stable herdr-core
+
+| Field | Value | Source |
+|---|---|---|
+| Version | **0.1.23** | `https://releases.herdr.dev/core/latest.json` (fetched twice on 2026-12-10, identical: `raw/releases/releases.herdr.dev_core_latest.json`, `raw/recheck/core-latest.json`) |
+| Release date | 2026-12-01 | changelog heading `raw/core/CHANGELOG-v0.1.23.md:3`; release commit date 2026-12-01T15:41:42Z |
+| Tag | `v0.1.23` | `gh api repos/herdrdev/herdr-core/tags` (`raw/recheck/tags-herdr-core.json`) |
+| Commit | `d21484342a1431b018f41e753b328ad049983649` ("chore: release 0.1.23", not signed) | `raw/commit-herdr-core-v0.1.23.json` |
+| API generation | 1 (same as 0.1.22; the desktop speaks generation 1, `src/hc.rs:257`) | both manifests (`raw/releases/…0.1.22_manifest.json`, `…0.1.23_manifest.json`) |
+| Repository | `herdrdev/herdr-core`, public, Apache-2.0 | `raw/repo-herdr-core.json` |
+| GitHub releases | none: `gh release list -R herdrdev/herdr-core` prints nothing; releases live only on `releases.herdr.dev` | `raw/recheck/gh-release-list-herdr-core.txt`, `raw/releases-herdr-core.json` (`[]`) |
+| After 0.1.23 | `master` is 29 commits ahead (head `659a7547…`, 2026-12-09), **unreleased** | `raw/core/compare-v0.1.23-master.json`, `raw/commit-herdr-core-master.json` |
+
+The 0.1.22 tag is `6e2984629fcd600b0165f69b2e5b0bda5985ec1c` (2026-11-22). The "herdr-core
+(source reference)" OpTermix records, `300a455b…` (`packaging/windows/build-msi.ps1:115`), is the
+first commit after that tag ("docs: correct the 0.1.22 notes", `raw/commit-herdr-core-300a455b8cfa.json`).
+
+Correction to stage A: `CODEBASE-AUDIT.md:287` calls herdr-core "closed-to-this-repository". Its
+source is public under Apache-2.0 (`raw/repo-herdr-core.json`, `raw/core/LICENSE-v0.1.23`); it is
+external to this repository, not closed.
+
+## 3. What changed from 0.1.22 to 0.1.23
+
+Sources: the 0.1.23 changelog (`raw/core/CHANGELOG-v0.1.23.md:3-19`) and the GitHub compare
+`v0.1.22...v0.1.23`: 20 commits, 71 files (`raw/core/compare-v0.1.22-v0.1.23.json`). Commit ids are
+the first 10 characters. Nothing below was tried against OpTermix.
+
+### 3.1 Program resume and recovery
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| Kept terminals bring their program back: a program that reports a resume command with OSC 7577 restarts in its folder after a reboot, crash or core stop, instead of a bare shell (#429, #433; `1f903917`, `2e8043a2`; new `crates/herdr-core/src/resume.rs`, `resume/launch.rs`, `resume/protocol.rs`) | ADAPT | Every terminal the Hub and the connector start is kept (`gateway/src/api.rs:483`, `gateway/src/agents.rs:397`, `gateway/src/workspace_ops.rs:496`; the connector refuses a run without `keep:true`, `connector/src/core_link.rs:104-105`), so after a reboot a program may restart by itself. The desktop's lost-program report and the Hub's notion of "lost" must expect a resumed program. The `keep` description changed to "Recover a lost terminal in place using its OSC 7577 resume command, if available, or a shell" (`raw/core/compare-v0.1.22-v0.1.23.json`, `schema/hc.openrpc.json` and `api/types.rs` patches) | Hub `gateway/src/corewatch.rs` and the lost/finished event handling in `protocol/rea-protocol/src/wire_connector.rs` (projection near line 1002); desktop lost-program report (M05, `docs/MASTER-ROADMAP.md:52`); docs |
+| Resume is switched off when the core runs elevated or its state folder is not private (`raw/core/resume-v0.1.23.rs:19-31`) | ADOPT | The Hub image runs as user `rea` (`deployment/self-host/Dockerfile:36,58`), so resume would be on in the Hub | none; record in docs |
+
+### 3.2 Environment isolation
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| A core that starts by itself (for example from `hc connect`) no longer inherits the caller's environment. On Unix it starts from a clean set (home, user, shell, locale, the `HC_*` inputs, SSH and session variables), sets `PATH` to the system path, then reads the login shell's environment. On Windows it takes the user and system environment from the registry plus the `HC_*` inputs (#86; commit `c0a21b93`, `raw/core/commit-c0a21b9387-env.json`; `raw/core/unix_login-v0.1.23.rs:42-90`) | **ADAPT (blocking)** | OpTermix relies on the inherited `PATH`. The desktop puts the bundled core folder first on `PATH` "so `hc` in its terminals and agents is the same core" (`src/rea.rs:173-190`). The Hub image sets `PATH=/opt/optermix/core:…` (`deployment/self-host/Dockerfile:50-51`). With 0.1.23 a fresh core resets `PATH`, so terminals would no longer find the bundled `hc` first. `HC_SESSION` is in the kept list, so the session choice survives. Fix options: start the core explicitly with `hc server start` (explicit start keeps the caller's environment), or ship a profile line; to be decided and tested | `src/rea.rs:177-190`, `src/core_bin.rs`, `protocol/rea-protocol/src/hc.rs:243-290`, `deployment/self-host/Dockerfile:50-56` |
+| `hc server restart --fresh` and `hc server start` keep taking the caller's environment (`raw/core/commit-c0a21b9387-env.json`, `cli/server.rs` patch) | ADOPT | gives OpTermix the explicit path above | as above |
+
+### 3.3 Unexpected termination
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| When terminals end unexpectedly, `core.log` names the holder that went away and how many terminals it took (`9b1208b5`; new `runtime/holder_log.rs`) | ADOPT | better evidence for OpTermix's lost-program reports; no interface change | none; support docs could point at `core.log` |
+| `hc wait` and the sweep: retry an empty first process scan (`329cb66e`) | ADOPT | internal fix | none |
+
+### 3.4 Terminal screen recovery
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| A core crash right after a restart no longer loses the terminal's earlier screen (#329, `3407043e`). The core-to-holder hello gains `tail_offsets` and the held terminal gains `raw_offset`, `saved_offset`, all with serde defaults so older holders still work (`holder_proto.rs` patch) | ADOPT | internal to the core and its holders; OpTermix never speaks the holder protocol | none; the upgrade test must swap the core while terminals run (section 5) |
+| `restore_screen` doc text: the saved screen shows above "its replacement" (a resumed program or a shell) (`config.rs` patch) | ALREADY PRESENT | the option itself is 0.1.21 (`raw/core/CHANGELOG-v0.1.23.md:39`); OpTermix sets no core `config.toml` (no match for `restore_screen` in `src`, `gateway/src`, `connector/src`) | none |
+
+### 3.5 High-volume output
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| A viewer of a terminal that prints a lot of coloured text no longer loses output (#403, `a62bb799`) | ADOPT | the Hub attaches as a viewer for every browser and phone (`gateway/src/attach_v2.rs:1-20`); loss there would show in web and Android | none |
+| Fair output scheduling across terminals (#577, `8519dde1`) | DEFER | only on `master`, not in a release (`raw/core/compare-v0.1.23-master.json`) | none |
+
+### 3.6 Reconnection
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| When a machine's line drops, the reconnect notice no longer pushes the screen into scrollback (#356, `779b8639`) | ADOPT | the Hub reaches SSH machines through the core (`gateway/src/machines.rs`) | none |
+
+### 3.7 Remote machine state
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| Subscriptions report the same status time as `hc get` for terminals on other machines (#350, `5fa2b61f`); the `status` event data now carries `status_ms` (`schema/README.md` patch: "keeping the last known timestamp for older peers that omit it") | ADAPT (small) | The connector stamps status events from `terminal.get` because 0.1.22 sends no `status_ms` (`protocol/rea-protocol/src/wire_connector.rs:963-966`), and skips the stamp for terminals on another machine (`wire_connector.rs:1021-1027`). The projection already keeps a `status_ms` the core sends (`wire_connector.rs:977-983`), so nothing breaks; the comment and the extra `terminal.get` can be revisited | `protocol/rea-protocol/src/wire_connector.rs:963-1027` |
+
+### 3.8 Agent delegation
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| `hc send` no longer waits 60 s when a program's reply to the terminal was taken for typing (#374, `52edd217`) | ADOPT | agents in OpTermix terminals use `hc send`; the Hub itself does not call `terminal.send` (`gateway/src/core.rs:16-33`) | none |
+| Agent skill text: one `hc wait` per tool call, never in a loop (`742ac3e6`; `crates/herdr-core/src/SKILL.md`) | ADOPT | documentation that agents read through `hc --skill` | none |
+
+### 3.9 Session lifecycle
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| Closing a terminal no longer leaves a full-screen program frozen in the background: hang-up and wake of the stopped foreground group (#387, `59dfb26a`) | ADOPT | affects the Hub's and desktop's close actions | none |
+| A terminal shown in several windows answers an image query once (`bcd1a976`) | ADOPT | the desktop and the Hub can show one terminal in several viewers | none |
+| Terminals report the bundled Ghostty version in `TERM_PROGRAM_VERSION` (`04b6df69`) | ADOPT | cosmetic | none |
+| `hc ls --format table` (#363, `7cb4de47`) | NOT APPLICABLE | command-line output only; OpTermix calls JSON-RPC | none |
+
+### 3.10 Protocol compatibility
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| OpenRPC schema: only the `keep` descriptions and the version string change (`schema/hc.openrpc.json` patch, 5 lines); no method added or removed | ALREADY PRESENT | the 16 methods the Hub needs (`gateway/src/core.rs:16-33`) and the 9 the desktop needs (`src/hc.rs:259`) are unchanged; generation stays 1 | none |
+| `status` event: new optional `status_ms` | ADAPT (small) | see 3.7; additive | `protocol/rea-protocol/src/wire_connector.rs` |
+| Stream framing: new internal `relayed` flag and `repaints` marker (`wire.rs` patch); no new frame type | ADOPT | internal; the new size-control frame (type 7) is on `master` only | none |
+
+### 3.11 Configuration compatibility
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| No new `config.toml` key; only doc text (`config.rs` patch). New variables: `OSC7577_TOKEN` in each terminal, `HC_LOGIN_CAPTURE` while starting (`raw/core/resume-v0.1.23.rs:15`, `platform/mod.rs` patch) | ADOPT | OpTermix writes no core config; `OSC7577_TOKEN` must not be logged or forwarded | `scripts/name-check.mjs` allow-list only if a test names it |
+| Kept-input list (`CORE_INPUTS`) includes `HERDR_RELEASES_URL` and `HC_INSTALL_DIR` | ADOPT | the desktop reads `HERDR_RELEASES_URL` too (`src/core_bin.rs:242`) | none |
+
+### 3.12 Security fixes
+
+No GitHub security advisory is published for herdr-core (`gh api …/security-advisories` = `[]`,
+`raw/core/advisories-core.json`). The changelog marks nothing as a security fix. Two changes are
+security-relevant; detail in `UPSTREAM-SECURITY-REVIEW.md` section 4.
+
+| Change | Decision | Reason | OpTermix code it touches |
+|---|---|---|---|
+| Environment isolation (3.2): variables of the program that started the core no longer reach every terminal | ADAPT | removes a leak path, but needs the `PATH` fix above | as in 3.2 |
+| OSC 7577 resume reports are authenticated with a per-terminal token and SHA-256 MAC, accepted within 60 s (`raw/core/resume-protocol-v0.1.23.rs` tests; `sha2` added to `crates/herdr-core/Cargo.toml`) | ADAPT | new code path that starts a program without a user action after a reboot; for remotely started terminals the Hub's policy must decide whether that is allowed | Hub policy (`connector/src/policy.rs`), docs |
+
+## 4. Unreleased upstream work (after 0.1.23)
+
+`master` adds, among 29 commits (`raw/core/compare-v0.1.23-master.json`): streamed terminal size and
+control changes (`469c7c30`, the `size_control` feature the upstream desktop 0.1.21 already asks
+for), a "herdr home" and then a network of admin devices with hosted relays and invites
+(`0b968a2f`, `a3e16bbc`, `4d737f52`, …), sandbox TCP/proxy/CA support (`e2feb90e`), `hc ls --on`
+(`f35a668b`), fair holder output (#577). Decision for all: **DEFER** until a release ships them.
+The network and relay work overlaps OpTermix's Hub and connector design and should be read again
+when it is released.
+
+## 5. Tests that would turn this into evidence
+
+Nothing above was tested. Before any change to the pin, in an isolated sandbox (test shells with an
+empty `HISTFILE`), each of these needs a recorded result:
+
+1. Hub `cargo test` and `gateway/tests/e2e.mjs` with core 0.1.23 (`.github/workflows/ci.yml:326-333`).
+2. Connector harness `scripts/ci/connector-harness.mjs` on Linux and Windows with 0.1.23.
+3. Desktop Linux and Windows suites, and a check that `hc` inside a new terminal resolves to the
+   bundled core (3.2) for desktop Linux, desktop Windows and the Hub image.
+4. Core swap with live terminals: 0.1.22 running, update to 0.1.23, terminals and screens kept;
+   then back to 0.1.22 (`hc update --version` cannot downgrade, `raw/core/docs-security-v0.1.23.md:90`,
+   so the way back is replacing the binary).
+5. A kept terminal with an OSC 7577 program across a container restart (Hub) and a reboot (desktop).
+6. Status events for a terminal on an SSH machine carry `status_ms` through connector and Hub.
+
+## NOT CONFIRMED or not reached
+
+- Behaviour of 0.1.23 with OpTermix: nothing was run. Every decision is from source and notes.
+- Whether anything run inside Hub terminals needs `/opt/optermix/core` on `PATH` (3.2).
+- Whether a login-shell capture works in the Hub container on first start (user `rea`, `/bin/bash`).
+- Release notes page: `https://herdr.dev/changelog` and `https://herdr.dev/core/changelog` return
+  the home page (`raw/site/_index.txt`); no notes file under `releases.herdr.dev/core/0.1.23/`
+  (404, `raw/releases/_index.txt`). The changelog in the repository was used instead.
+- Exact effect of the `keep` change on the desktop's lost-program report: not traced in code.

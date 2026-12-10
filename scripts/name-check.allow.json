@@ -18,6 +18,26 @@
       "why": "the owner's project logs (master log, phase tracker, weekly report, version control) record history under the names of their time"
     },
     {
+      "glob": "design/audit/**",
+      "why": "Milestone 11 audit documents: they quote the old names where the code, docs and history use them, with path:line evidence"
+    },
+    {
+      "glob": "design/references/**",
+      "why": "Milestone 11 register and traceability of the reference documents: they quote names as the documents show them"
+    },
+    {
+      "glob": "design/upstream/**",
+      "why": "Milestone 11 upstream audit: upstream names (Herdr, herdr-core, herdr-app) and the downstream markers it counts"
+    },
+    {
+      "glob": "design/branding/**",
+      "why": "Milestone 11 brand namespace inventory and migration plan: their subject is the old names"
+    },
+    {
+      "glob": "design/ARCHITECTURE-DECISIONS.md",
+      "why": "Milestone 11 register of superseded rules: SD-5 names the legacy identifiers it supersedes"
+    },
+    {
       "glob": "docs/M09-NAME-CHECK.md",
       "why": "the name check compares the old and new names"
     },

@@ -392,7 +392,7 @@ detached signature or provenance attestation need not wait for store signing).
   whether it is set up is NOT CONFIRMED.
 - **Whether the security tests pass on v0.12.0.** The last recorded full runs are 2026-11-28
   (M08 suites) and 2026-12-09 (`m10-mobile.mjs`). Twelve of thirteen Hub suites are not in CI (I2).
-- **herdr-core internals** (closed upstream binary): whether scrollback reaches disk, whether its
+- **herdr-core internals** (upstream binary; source public in `herdrdev/herdr-core`, not audited here): whether scrollback reaches disk, whether its
   installer and `hc update` verify signatures, and its own supply chain. NOT CONFIRMED.
 - **Upstream release signing.** Whether `releases.herdr.dev` artifacts are signed: NOT CONFIRMED.
 - **Current advisory counts.** No `cargo audit` or `npm audit` was run; the last recorded figures
