@@ -40,3 +40,4 @@ Times are UTC. One line per action that changed something or produced evidence.
 | 2026-12-10T18:59Z | Stage E: 14 ecosystem flow, state and design-system boards written (V2-Eco-*, V2-State-*) | |
 | 2026-12-10T19:10Z | Stage E: 13 web infrastructure boards written (V2-Web-*) | open question: how a Mode A host key is shown (128-bit grouped hex vs OpenSSH SHA256 base64) |
 | 2026-12-10T19:16Z | Stage E: 14 desktop boards written (V2-Win-*, V2-Linux-*, V2-Mac-*). Noted: the v1 Main board offers "Always for cargo test", which OD-11 rules out; v2 drops it. Started stage F core verification (no execution) | |
+| 2026-12-10T19:17Z | Stage E: 18 administration boards written (V2-Admin-*). Started stage F PostgreSQL prototype | |
