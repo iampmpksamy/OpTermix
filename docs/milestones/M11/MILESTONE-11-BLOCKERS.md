@@ -1,0 +1,28 @@
+# Milestone 11: blockers, risks and open questions
+
+A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
+until it is produced. Risks and questions are listed so that nothing is decided silently.
+
+## Blocked
+
+None yet (2026-12-10, stage A).
+
+## Risks to the milestone's own acceptance list
+
+| # | Item | Why it is at risk | What will be done |
+|---|---|---|---|
+| R1 | "Editable FigCraft artifact produced and validated" | The repository has `design/build-figcraft.py` and two `.figcraft` files from 0.8.0. Whether the current FigCraft tooling can reopen a generated file on this host has not been checked in this milestone | Stage E checks the tool's real format and reopens the result; if that cannot be done here, the export is marked BLOCKED and editable sources are delivered instead, as the master prompt allows |
+| R2 | "Complete UI/UX v2" for eight platforms and about 36 screens | About 290 frames if every screen is drawn for every platform. macOS, iOS and Wear OS have no app yet | Stage E draws the design system and every new screen for the platforms that exist, adapts each to phone and tablet, and draws macOS, iOS and Wear OS where their layout differs; what is not drawn is listed, not implied |
+| R3 | "Herdr Core 0.1.22 versus 0.1.23 comparison", with tests | Depends on what upstream publishes and on whether a candidate binary's integrity can be verified before it is run | Stage B reads; stage F runs a candidate only in a sandbox and only if its checksum can be verified. Otherwise the test rows are BLOCKED |
+| R4 | PostgreSQL and migration prototypes | This host is the owner's homelab and also runs production containers | Throwaway container, no published port, removed afterwards; fixtures are generated, never a copy of the live database |
+| R5 | GitHub milestones, issues and Project 8 | Changing them is outward-facing | Stage G writes the plan and an importable manifest first; GitHub is changed only with the owner's go-ahead |
+
+## Questions for the owner (answers change the design, not stage A)
+
+| # | Question | Default taken until answered |
+|---|---|---|
+| Q1 | Recording: is anything recorded by default, or only where a recording policy has been turned on for an organization, a machine or a session? | Off by default; a policy turns it on; a visible indicator while recording |
+| Q2 | Importing an existing SSH private key into the vault: wanted from the first vault release, or only generated keys first? | Generated keys first; import as a separate, explicitly approved action |
+| Q3 | Where does PostgreSQL run for a home installation: inside the same Compose project as the Hub, or an existing server? | Same Compose project, not published outside it |
+| Q4 | The master prompt lists "clients" under organizations. Is a client a separate tenant, or a label inside one organization? | A group inside an organization, with its own grants |
+| Q5 | May the master prompt itself be committed to this public repository? | No: it stays outside; the repository holds the product vision derived from it |
