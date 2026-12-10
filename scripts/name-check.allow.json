@@ -38,6 +38,42 @@
       "why": "Milestone 11 register of superseded rules: SD-5 names the legacy identifiers it supersedes"
     },
     {
+      "glob": "design/system-map/**",
+      "why": "Milestone 11 AS-IS and TO-BE maps: they name today's identifiers (core sessions, container, variables) that stay for compatibility"
+    },
+    {
+      "glob": "design/architecture/**",
+      "why": "Milestone 11 target designs: they name today's identifiers they keep or replace"
+    },
+    {
+      "glob": "design/database/**",
+      "why": "Milestone 11 database design: the migration maps today's tables and identifiers"
+    },
+    {
+      "glob": "design/security/**",
+      "why": "Milestone 11 threat model: it names today's components and identifiers"
+    },
+    {
+      "glob": "design/api-contracts/**",
+      "why": "Milestone 11 API contracts: today's protocol and route names are kept on the wire"
+    },
+    {
+      "glob": "design/deployment/**",
+      "why": "Milestone 11 deployment design: today's container, volume and project names are kept"
+    },
+    {
+      "glob": "design/activity/**",
+      "why": "Milestone 11 activity designs: they name today's files and identifiers they change"
+    },
+    {
+      "glob": "design/knowledge/**",
+      "why": "Milestone 11 knowledge designs: they name today's identifiers"
+    },
+    {
+      "glob": "design/orchestration/**",
+      "why": "Milestone 11 orchestration audit and design: they quote today's names and upstream commands"
+    },
+    {
       "glob": "docs/M09-NAME-CHECK.md",
       "why": "the name check compares the old and new names"
     },

@@ -1,0 +1,600 @@
+# OpTermix central database: PostgreSQL schema
+
+**Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, written 2026-12-10 against release
+v0.12.0 (commit `01311af7`). Nothing in this file exists. The Hub's only database today is the
+SQLite file `gateway.db`, schema 3, 15 tables (`gateway/src/db.rs:25`, `:30-169`). Requirements:
+master prompt sections 14, 15, 16 (paraphrased, not copied: Q5). Module ids (C1, D3, K1, ...) are
+those of [../system-map/TO-BE.md](../system-map/TO-BE.md). Sibling files:
+[ER-DIAGRAM.md](ER-DIAGRAM.md), [EVENT-SCHEMA.md](EVENT-SCHEMA.md),
+[VECTOR-SEARCH.md](VECTOR-SEARCH.md), [MIGRATION-PLAN.md](MIGRATION-PLAN.md),
+[ROLLBACK-PLAN.md](ROLLBACK-PLAN.md); the control plane's entities are in
+[../architecture/CONTROL-PLANE.md](../architecture/CONTROL-PLANE.md) section 4.
+
+The SQL below is a **sketch** of names, types, keys and indexes, not a migration file (order, grants: M13).
+
+## 1. What this file decides
+
+| # | Decision | Reason |
+|---|---|---|
+| S1 | Seven schemas: `identity`, `infrastructure`, `synchronization`, `activity`, `orchestration`, `knowledge`, `platform` | master prompt section 14 list |
+| S2 | Primary keys are `uuid`. New rows get **UUID version 7**; the two id kinds an unauthenticated caller can address (pairing windows, pairing requests) get **version 4** | section 2 |
+| S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged | section 2; no replacement identity (master prompt section 15) |
+| S4 | All times are `timestamptz`, stored and handled in UTC | section 3; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85 (B4, two time units today) |
+| S5 | The organization is the tenant column on every tenant table; row-level security (RLS) is enabled **and forced** on all of them | SC-8 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md):54; section 7 |
+| S6 | Event tables are range-partitioned by month on the Hub's receive time | section 5 |
+| S7 | Fourteen tables of the starting list are merged or dropped (section 4) | the requirement to avoid duplicated tables |
+| S8 | Access layer: **SQLx** with its PostgreSQL driver, behind a storage module | section 11 |
+| S9 | PostgreSQL major version: candidate **18**, pgvector **1.0.0**; final pick in M13 | section 12 |
+
+## 2. Identifiers
+
+**Today.** Hub ids are a kind prefix plus 26 Crockford base-32 characters carrying 128 random
+bits, nine kinds (`protocol/rea-protocol/src/ids.rs:13-14`, `:20-55`, `:74-94`). Device ids sit
+inside signed strings ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):86, B5). Op ids
+may already be UUID v4 or v7 (`ids.rs:97-118`); core ids are 32 hex characters (`ids.rs:121-123`).
+
+1. Every key is `uuid`. A Hub-issued object's wire id is `prefix + Crockford(uuid bytes)`, the
+   encoding of `encode_id` (`ids.rs:75-86`): lossless both ways, so every `dv_…` maps to one
+   `uuid` and back; signed strings, pinned ids and URLs keep working.
+2. Migrated ids are 128 random bits, not RFC 9562 v4 or v7. PostgreSQL's `uuid` stores any value
+   (PostgreSQL 18 docs, "UUID Functions", fetched 2026-12-10: version extraction gives null for
+   other variants). **No code may read meaning from a uuid's version bits.**
+3. New ids are UUID v7, made in Rust before the insert: time-ordered keys keep B-tree inserts
+   local (event tables). PostgreSQL 18 also has `uuidv7()` (same page) for SQL-side defaults.
+4. `pairing_windows` and `pairing_requests` get UUID v4: they are addressed before the caller is
+   authenticated (`gateway/src/mobile.rs:494-501`); a v7 id would reveal its creation time.
+5. External ids stay text: `core_id`, session token hashes (SHA-256 hex, `gateway/src/auth.rs:43-45`),
+   op ids (both spellings accepted today).
+6. Event ids are UUID v7 generated **by the emitter** at capture time, so a retried upload is the
+   same event (idempotent receipt, [EVENT-SCHEMA.md](EVENT-SCHEMA.md) section 5).
+
+## 3. Time
+
+- `timestamptz` everywhere; the application role runs with `TimeZone = 'UTC'`; display zones are a
+  client preference. Wire protocols keep Unix milliseconds; the access layer converts.
+- Today `sessions` and `audit` hold Unix seconds, other tables milliseconds (`gateway/src/db.rs:37-38`).
+- Events carry `occurred_at` (emitter clock), `received_at` (Hub clock) and the measured skew
+  (EVENT-SCHEMA.md section 6).
+
+## 4. Starting list: what was merged or dropped
+
+| Starting-list table(s) | Result | Why |
+|---|---|---|
+| `roles`, `permissions` | `identity.roles` + `identity.role_permissions` (seeded, read-only) | roles are the fixed set of SC-1; a free permission table invites roles nobody designed |
+| `remote_agents` | `infrastructure.machine_links` | connector and headless agent are one library with two run modes (SC-6); a Hub core and Hub-SSH are links too |
+| `entity_versions` | dropped: a `rev bigint` column on each synced table, as today (`gateway/src/db.rs:47,63,99`) | a separate version table duplicates the row it versions |
+| `event_outbox` + `sync_events` | both kept, split by purpose: `sync_events` is the in-transaction change log for clients; `event_outbox` only for deliveries outside the Hub (webhooks, push, exports) | one table with two consumers mixes retention and retry rules |
+| `command_executions` | kept as a **projection** of `activity_events` (start + completion paired) | the most-queried view; the envelope stays in one place |
+| `file_operations`, `git_events`, `docker_events`, `system_changes` | merged into `activity.activity_events` as event types, with expression indexes | four copies of the envelope otherwise |
+| `ai_prompts`, `ai_responses`, `ai_tool_calls` | merged into `orchestration.ai_messages` (`kind`) | same columns, same access rules, one ordering per agent session |
+| `daily_journals`, `troubleshooting_records` | merged into `knowledge.knowledge_entries` (`kind`) | they differ by a date or a machine column only |
+| `devices` (starting list) and today's `mobile_devices` | one `identity.devices` with a key algorithm column | resolves [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):94 (C1) |
+
+Added, because today's data or a TO-BE module needs them: pairing, nonce, preference, service-identity,
+membership-client, machine core, sighting, layout cache, group member, enrollment, receipt, batch,
+source-stream, entry-source, chunk, embedding, embedding-model, hub-instance and job tables (shown below or in
+VECTOR-SEARCH.md).
+
+## 5. Conventions
+
+- Tenant tables: `organization_id uuid NOT NULL REFERENCES identity.organizations(id)`, first
+  column of every composite index, RLS policy of section 7.
+- Synced entities: `rev bigint NOT NULL DEFAULT 1` (optimistic concurrency, as today),
+  `created_at`, `updated_at`, and `deleted_at` (soft delete for the sync horizon).
+- JSON: `jsonb` only where the shape varies by kind (event payloads, capabilities, layout
+  snapshots, declared provider capabilities). Lists of fixed words are `text[]`; flags are
+  `boolean` (today: JSON text and integers, [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):87).
+- Enumerations: `text` with a `CHECK (… IN (…))`, not `CREATE TYPE … AS ENUM`, so a new value is
+  an ordinary migration.
+- Partitioned tables (section 8): monthly range on `received_at` (events) or `created_at`;
+  the primary key includes the partition column, as PostgreSQL requires.
+- IP addresses: `inet` when parseable, else NULL (today `text`, may be empty).
+
+## 6. The schemas
+
+### 6.1 `identity` (C1, C2, C3, C4)
+
+```sql
+CREATE TABLE identity.organizations (id uuid PRIMARY KEY, name text NOT NULL, slug text NOT NULL UNIQUE,
+  settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE TABLE identity.users (id uuid PRIMARY KEY, username text NOT NULL, display_name text, email text,
+  password_hash text,                       -- Argon2id PHC string, copied byte for byte (auth.rs:53-58)
+  password_changed_at timestamptz, is_instance_admin boolean NOT NULL DEFAULT false,      -- SC-2
+  status text NOT NULL CHECK (status IN ('active','suspended','removed')),
+  created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1);
+CREATE UNIQUE INDEX users_username ON identity.users (lower(username));
+CREATE TABLE identity.service_identities (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  name text NOT NULL, token_hash text NOT NULL UNIQUE, scopes text[] NOT NULL, created_by uuid REFERENCES identity.users,
+  created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz);
+CREATE TABLE identity.roles (code text PRIMARY KEY CHECK (code IN ('owner','admin','operator','viewer','auditor')), rank int NOT NULL);
+CREATE TABLE identity.role_permissions (role_code text REFERENCES identity.roles, permission text NOT NULL,
+  PRIMARY KEY (role_code, permission));       -- seeded from TO-BE section 10; read-only to the app
+CREATE TABLE identity.memberships (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  user_id uuid NOT NULL REFERENCES identity.users, role_code text NOT NULL REFERENCES identity.roles,
+  status text NOT NULL CHECK (status IN ('active','suspended')), invited_by uuid REFERENCES identity.users,
+  created_at timestamptz NOT NULL, revoked_at timestamptz, rev bigint NOT NULL DEFAULT 1, UNIQUE (organization_id, user_id));
+CREATE TABLE identity.membership_clients (membership_id uuid REFERENCES identity.memberships, client_id uuid
+  REFERENCES infrastructure.clients, organization_id uuid NOT NULL, PRIMARY KEY (membership_id, client_id));
+  -- no row = all clients of the organization
+CREATE TABLE identity.invitations (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  role_code text NOT NULL REFERENCES identity.roles, client_ids uuid[], token_hash text NOT NULL UNIQUE,
+  created_by uuid NOT NULL REFERENCES identity.users, created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+  accepted_by uuid REFERENCES identity.users, accepted_at timestamptz, revoked_at timestamptz);
+CREATE TABLE identity.devices (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users,
+  kind text NOT NULL CHECK (kind IN ('desktop','server','mobile')), form text CHECK (form IN ('phone','tablet','watch')),
+  capability_class text NOT NULL CHECK (capability_class IN ('full','handheld','glance')),
+  name text NOT NULL, os text NOT NULL, os_version text, model text, arch text, app_version text NOT NULL, connector_version text,
+  key_alg text NOT NULL CHECK (key_alg IN ('ed25519','p256')), public_key bytea NOT NULL UNIQUE, public_key_fpr text NOT NULL,
+  CHECK ((key_alg = 'ed25519' AND octet_length(public_key) = 32) OR (key_alg = 'p256' AND octet_length(public_key) = 65)),
+  prev_public_key bytea, prev_valid_until timestamptz, key_store text NOT NULL, scopes text[] NOT NULL,
+  capabilities jsonb NOT NULL DEFAULT '{}', approved_at timestamptz NOT NULL, approved_by_user_id uuid REFERENCES identity.users,
+  approved_by_session_hash text, key_rotated_at timestamptz, expires_at timestamptz NOT NULL, last_seen_at timestamptz,
+  last_ip inet, reauth_until timestamptz, revoked_at timestamptz, revoked_reason text, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1);
+CREATE TABLE identity.authentication_sessions (token_hash text PRIMARY KEY,   -- SHA-256 hex of the cookie token
+  user_id uuid NOT NULL REFERENCES identity.users, device_id uuid REFERENCES identity.devices,
+  assurance text NOT NULL DEFAULT 'password', csrf text NOT NULL, created_at timestamptz NOT NULL,
+  last_seen_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, reauth_until timestamptz, user_agent text NOT NULL, address inet, revoked_at timestamptz);
+CREATE INDEX sessions_user ON identity.authentication_sessions (user_id) WHERE revoked_at IS NULL;
+CREATE TABLE identity.pairing_windows (id uuid PRIMARY KEY, opened_by_user_id uuid REFERENCES identity.users,
+  opened_by_session_hash text NOT NULL, code_hash text NOT NULL, created_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL, failures int NOT NULL DEFAULT 0, closed_at timestamptz);
+CREATE TABLE identity.pairing_requests (id uuid PRIMARY KEY, window_id uuid NOT NULL REFERENCES identity.pairing_windows,
+  public_key bytea NOT NULL, public_key_fpr text NOT NULL, nonce text NOT NULL UNIQUE, name text NOT NULL, kind text NOT NULL,
+  os text NOT NULL, arch text NOT NULL, app_version text NOT NULL, connector_version text NOT NULL, key_store text NOT NULL,
+  core_id text NOT NULL, core_name text NOT NULL, core_version text NOT NULL, mobile jsonb, source_ip inet,
+  created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+  state text NOT NULL CHECK (state IN ('pending','approved','denied','expired','claimed')), deny_reason text,
+  device_id uuid REFERENCES identity.devices, machine_id uuid REFERENCES infrastructure.machines);
+CREATE TABLE identity.device_request_nonces (device_id uuid REFERENCES identity.devices, nonce text, expires_at timestamptz NOT NULL, PRIMARY KEY (device_id, nonce));
+CREATE INDEX device_nonces_expiry ON identity.device_request_nonces (expires_at);
+CREATE TABLE identity.user_preferences (user_id uuid REFERENCES identity.users, key text, value jsonb NOT NULL, rev bigint NOT NULL,
+  updated_at timestamptz NOT NULL, updated_by text NOT NULL, PRIMARY KEY (user_id, key));   -- today's prefs, per-key compare-and-set
+```
+
+| Table | Tenant column | Used by | Note |
+|---|---|---|---|
+| organizations | `id` itself | C2 | RLS: `id` in the caller's organizations |
+| users, devices, authentication_sessions, pairing_*, device_request_nonces, user_preferences | none: a person spans organizations | C1, C4 | RLS on `user_id` = caller, plus Admin read through membership (section 7.3). Whether an Admin of one organization may revoke a device also used for another: left open |
+| service_identities, memberships, membership_clients, invitations | `organization_id` | C1, C2, C3 | `token_hash` = SHA-256; the token is shown once |
+| roles, role_permissions | none (reference data) | C3 | SELECT only for every role |
+
+### 6.2 `infrastructure` (C2, C5, C6, C7 references, E3, E4, E9)
+
+```sql
+CREATE TABLE infrastructure.clients (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  name text NOT NULL, settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE TABLE infrastructure.workspaces (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid REFERENCES infrastructure.clients,
+  name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE TABLE infrastructure.projects (id uuid PRIMARY KEY, organization_id uuid NOT NULL, workspace_id uuid NOT NULL
+  REFERENCES infrastructure.workspaces, name text NOT NULL, repository_refs jsonb NOT NULL DEFAULT '[]',
+  created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE TABLE infrastructure.machines (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid REFERENCES infrastructure.clients,
+  owner_user_id uuid REFERENCES identity.users,             -- set for a private machine (SC-8)
+  owner_device_id uuid REFERENCES identity.devices, display_name text NOT NULL,
+  role text NOT NULL CHECK (role IN ('hub-container','desktop','server','nas-host','ssh-server')),
+  route text NOT NULL CHECK (route IN ('hub-core','hub-ssh','connector','agent','none')),
+  core_id text CHECK (core_id ~ '^[0-9a-f]{32}$'), core_name text, core_version text, os text, arch text, hostname text,
+  app_version text, capabilities jsonb NOT NULL DEFAULT '{}', roots jsonb NOT NULL DEFAULT '[]',
+  state text NOT NULL DEFAULT 'offline', state_since timestamptz, why text, identity_note text,
+  reviewed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL, last_seen_at timestamptz, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE UNIQUE INDEX machines_core ON infrastructure.machines (core_id) WHERE deleted_at IS NULL AND core_id IS NOT NULL;
+CREATE TABLE infrastructure.machine_cores (core_id text PRIMARY KEY, organization_id uuid NOT NULL,
+  machine_id uuid NOT NULL REFERENCES infrastructure.machines, first_seen_at timestamptz NOT NULL, last_seen_at timestamptz NOT NULL, retired_at timestamptz);
+CREATE TABLE infrastructure.machine_sightings (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  seen_by uuid NOT NULL REFERENCES infrastructure.machines, alias text NOT NULL, core_id text, host text, target text,
+  version text, state text, last_seen_at timestamptz NOT NULL, status text NOT NULL CHECK (status IN ('new','linked','ignored','imported')),
+  linked_machine_id uuid REFERENCES infrastructure.machines, UNIQUE (seen_by, alias));
+CREATE TABLE infrastructure.space_layout_cache (machine_id uuid PRIMARY KEY REFERENCES infrastructure.machines,
+  organization_id uuid NOT NULL, core_id text NOT NULL, version bigint NOT NULL, value jsonb NOT NULL,
+  sha256 text NOT NULL, fetched_at timestamptz NOT NULL);     -- today's workspace_cache; "space" per SC-4
+CREATE TABLE infrastructure.machine_groups (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+CREATE TABLE infrastructure.machine_group_members (group_id uuid REFERENCES infrastructure.machine_groups,
+  machine_id uuid REFERENCES infrastructure.machines, organization_id uuid NOT NULL, PRIMARY KEY (group_id, machine_id));
+CREATE TABLE infrastructure.machine_grants (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  machine_id uuid REFERENCES infrastructure.machines, machine_group_id uuid REFERENCES infrastructure.machine_groups,
+  grantee_user_id uuid REFERENCES identity.users, grantee_service_identity_id uuid REFERENCES identity.service_identities,
+  capabilities text[] NOT NULL CHECK (capabilities <@ ARRAY['view','arrange','control','start','end','files','git',
+    'commit','agent_answer','vault_use','files_write','tasks','approve']),            -- SC-3
+  issued_by uuid NOT NULL REFERENCES identity.users, issued_at timestamptz NOT NULL, expires_at timestamptz,
+  revoked_at timestamptz, reason text, rev bigint NOT NULL DEFAULT 1, CHECK (num_nonnulls(machine_id, machine_group_id) = 1),
+  CHECK (num_nonnulls(grantee_user_id, grantee_service_identity_id) = 1));
+CREATE INDEX grants_lookup ON infrastructure.machine_grants (organization_id, grantee_user_id, machine_id) WHERE revoked_at IS NULL;
+CREATE TABLE infrastructure.machine_links (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL REFERENCES infrastructure.machines,
+  link_kind text NOT NULL CHECK (link_kind IN ('hub-core','hub-ssh','connector','agent')),
+  device_id uuid REFERENCES identity.devices,       -- a paired desktop keeps its device key for both roles (SC-6)
+  machine_public_key bytea, machine_key_fpr text, agent_version text, last_heartbeat_at timestamptz, created_at timestamptz NOT NULL, revoked_at timestamptz);
+CREATE TABLE infrastructure.enrollment_requests (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  token_hash text NOT NULL UNIQUE, created_by uuid NOT NULL, created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+  used_at timestamptz, machine_public_key bytea, state text NOT NULL, decided_by uuid, decided_at timestamptz, machine_id uuid REFERENCES infrastructure.machines);
+CREATE TABLE infrastructure.credential_references (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  kind text NOT NULL, label text NOT NULL, public_key text, fingerprint text NOT NULL,
+  vault_item_id uuid NOT NULL,          -- points into the vault's own store; never the secret itself
+  created_by uuid NOT NULL, created_at timestamptz NOT NULL, rotated_at timestamptz, revoked_at timestamptz);
+CREATE TABLE infrastructure.ssh_connections (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  machine_id uuid NOT NULL REFERENCES infrastructure.machines, mode text NOT NULL CHECK (mode IN ('A','B')),
+  hub_alias text, host text, port int, username text, jump_connection_id uuid REFERENCES infrastructure.ssh_connections,
+  host_key_fpr text, host_key_confirmed_at timestamptz, credential_reference_id uuid REFERENCES infrastructure.credential_references,
+  relay_link_id uuid REFERENCES infrastructure.machine_links, rev bigint NOT NULL DEFAULT 1);
+CREATE TABLE infrastructure.nas_connections (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  machine_id uuid NOT NULL REFERENCES infrastructure.machines, collector text NOT NULL, endpoint jsonb NOT NULL,
+  credential_reference_id uuid REFERENCES infrastructure.credential_references, read_only boolean NOT NULL DEFAULT true, last_poll_at timestamptz, status text);
+```
+
+| Table | Used by | Milestone (GAP-ANALYSIS) | Note |
+|---|---|---|---|
+| clients, workspaces, projects | C2 | M17 (schema M13) | "workspace" is the tenancy level, never a terminal space (SC-4) |
+| machines, machine_cores, machine_sightings, space_layout_cache | C5, E2 | M13 (migrated rows) | today's columns kept; `client_id`, `owner_user_id` new ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):95, C2) |
+| machine_groups, machine_group_members, machine_grants | C3, C5 | M14 | grants are the step 4 of the authorization chain (TO-BE section 9) |
+| machine_links, enrollment_requests | C6, E4 | M16 | |
+| credential_references, ssh_connections, nas_connections | C7, E3, E5, E9 | M15, M20 | **no secret column**. The vault's ciphertext lives in a store reachable only by the vault role (section 7.2); its design is the vault file of stage D, not this one |
+
+Hub-SSH targets (host, user) are **not** in `gateway.db`: they live in the Hub core and the `home`
+volume (`gateway/src/import.rs:16-18`; `deployment/self-host/compose.yaml:61`); `host` may be NULL.
+
+### 6.3 `synchronization` (C8)
+
+```sql
+CREATE TABLE synchronization.sync_events (id uuid NOT NULL, created_at timestamptz NOT NULL,
+  organization_id uuid NOT NULL, txid xid8 NOT NULL DEFAULT pg_current_xact_id(), seq bigint,   -- seq set by the publisher
+  topic text NOT NULL, entity_type text NOT NULL, entity_id uuid NOT NULL, rev bigint NOT NULL,
+  op text NOT NULL CHECK (op IN ('upsert','delete')), payload jsonb NOT NULL,    -- metadata only, never input or prompts
+  PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at);
+CREATE INDEX sync_events_cursor ON synchronization.sync_events (organization_id, seq) WHERE seq IS NOT NULL;
+CREATE INDEX sync_events_unpublished ON synchronization.sync_events (txid) WHERE seq IS NULL;
+CREATE TABLE synchronization.sync_cursors (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  subscriber_kind text NOT NULL CHECK (subscriber_kind IN ('device','session','service')), subscriber_id text NOT NULL,
+  last_seq bigint NOT NULL, updated_at timestamptz NOT NULL, UNIQUE (organization_id, subscriber_kind, subscriber_id));
+CREATE TABLE synchronization.deletion_tombstones (organization_id uuid NOT NULL, entity_type text NOT NULL,
+  entity_id uuid NOT NULL, rev bigint NOT NULL, deleted_at timestamptz NOT NULL, deleted_by uuid,
+  PRIMARY KEY (entity_type, entity_id));                  -- hard deletes only; soft deletes use deleted_at
+CREATE TABLE synchronization.event_outbox (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  destination text NOT NULL CHECK (destination IN ('webhook','push','second_brain','export')), destination_id uuid,
+  idempotency_key text NOT NULL UNIQUE, payload jsonb NOT NULL, created_at timestamptz NOT NULL,
+  available_at timestamptz NOT NULL, attempts int NOT NULL DEFAULT 0, locked_until timestamptz, delivered_at timestamptz, last_error text);
+CREATE INDEX outbox_ready ON synchronization.event_outbox (available_at) WHERE delivered_at IS NULL;
+CREATE TABLE synchronization.operation_receipts (op_id text PRIMARY KEY, organization_id uuid, actor text NOT NULL,
+  machine_id uuid, kind text NOT NULL, created_at timestamptz NOT NULL, status text NOT NULL, result jsonb,
+  payload_sha256 text NOT NULL);                         -- today's op_log; kept 24 h (limits OP_DEDUPE_MS)
+```
+
+**Ordering of `sync_events`.** A sequence number given at insert can commit after a larger one,
+and a reader that already passed it would skip it. So rows are inserted with `seq` NULL and the
+current transaction id; one publisher assigns `seq` only to rows whose `txid` is older than the
+oldest transaction still running (`pg_snapshot_xmin(pg_current_snapshot())`), in `(txid, id)`
+order. Readers page by `seq`. A cursor older than the retained log gets a snapshot, as `rea-sync.v1`
+does today ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):104, D1; this reverses
+ADR-17, `docs/ARCHITECTURE-DECISIONS.md:237`, and needs its superseding ADR). The functions named
+are documented system functions; behaviour under load is **NOT CONFIRMED** (stage F / M14 test).
+[../architecture/DATA-PLANE.md](../architecture/DATA-PLANE.md) section 5 describes one outbox feeding
+the bus, indexer and webhooks: here that is `sync_events` (in-Hub consumers, sequenced) plus
+`event_outbox` (external deliveries with retries); the indexer follows `activity_events.ingest_seq`.
+
+### 6.4 `activity` (D1, D2, D3, D4)
+
+```sql
+CREATE TABLE activity.activity_events (event_id uuid NOT NULL, received_at timestamptz NOT NULL,
+  occurred_at timestamptz NOT NULL, clock_quality text NOT NULL CHECK (clock_quality IN ('ok','skewed','unknown')),
+  clock_skew_ms int, schema_version smallint NOT NULL, event_type text NOT NULL, organization_id uuid NOT NULL, client_id uuid, workspace_id uuid, project_id uuid,
+  actor_user_id uuid, actor_service_id uuid, source_device_id uuid, execution_machine_id uuid, attribution jsonb NOT NULL,
+  terminal_session_id uuid, agent_session_id uuid, workflow_run_id uuid, task_id uuid, approval_id uuid,
+  trace_id text, span_id text, parent_span_id text, source_stream text NOT NULL, source_epoch text NOT NULL, source_seq bigint NOT NULL,
+  capture_method text NOT NULL, status text NOT NULL, redaction_applied boolean NOT NULL,
+  payload jsonb NOT NULL, search_text text,          -- built from the redacted payload only
+  search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_text, ''))) STORED,
+  batch_id uuid NOT NULL, ingest_seq bigint,       -- per organization, set by the publisher as sync_events.seq
+  PRIMARY KEY (event_id, received_at)) PARTITION BY RANGE (received_at);
+CREATE INDEX ae_org_time ON activity.activity_events (organization_id, occurred_at DESC);
+CREATE INDEX ae_machine ON activity.activity_events (organization_id, execution_machine_id, occurred_at DESC);
+CREATE INDEX ae_type ON activity.activity_events (organization_id, event_type, occurred_at DESC);
+CREATE INDEX ae_source ON activity.activity_events (source_stream, source_epoch, source_seq);
+CREATE INDEX ae_ingest ON activity.activity_events (organization_id, ingest_seq) WHERE ingest_seq IS NOT NULL;
+CREATE INDEX ae_fts ON activity.activity_events USING gin (search_tsv);
+CREATE INDEX ae_git_repo ON activity.activity_events ((payload->>'repository')) WHERE event_type LIKE 'git.%';
+CREATE TABLE activity.event_receipts (event_id uuid PRIMARY KEY, organization_id uuid NOT NULL, received_at timestamptz NOT NULL, batch_id uuid NOT NULL);
+CREATE TABLE activity.source_streams (source_stream text, source_epoch text, organization_id uuid NOT NULL, machine_id uuid,
+  high_water_seq bigint NOT NULL, last_seen_at timestamptz NOT NULL, PRIMARY KEY (source_stream, source_epoch));  -- dedup and gap detection
+CREATE TABLE activity.event_batches (id uuid PRIMARY KEY, organization_id uuid NOT NULL, source_stream text NOT NULL,
+  received_at timestamptz NOT NULL, event_count int NOT NULL, merkle_root bytea NOT NULL,
+  prev_batch_hash bytea, batch_hash bytea NOT NULL);                   -- tamper evidence per organization chain
+CREATE TABLE activity.security_audit_events (id uuid NOT NULL, received_at timestamptz NOT NULL,
+  occurred_at timestamptz NOT NULL, organization_id uuid,               -- NULL: instance-level event (Hub settings)
+  event_type text NOT NULL, outcome text NOT NULL CHECK (outcome IN ('success','failure','denied')),
+  actor_kind text NOT NULL CHECK (actor_kind IN ('user','device','service','system','unknown')),
+  actor_user_id uuid, actor_device_id uuid, actor_service_id uuid, session_ref text,
+  machine_id uuid, source_ip inet, detail jsonb NOT NULL, legacy_detail text,   -- source_ip is outside the hash (EVENT-SCHEMA 9)
+  chain_seq bigint NOT NULL, prev_hash bytea, row_hash bytea NOT NULL, PRIMARY KEY (id, received_at)) PARTITION BY RANGE (received_at);
+CREATE UNIQUE INDEX sae_chain ON activity.security_audit_events (organization_id, chain_seq, received_at);
+CREATE TABLE activity.terminal_sessions (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL,
+  core_id text, terminal_address text, started_at timestamptz NOT NULL, ended_at timestamptz,
+  started_by_user_id uuid, source_device_id uuid, agent_session_id uuid, program text, end_reason text, recording_id uuid);
+CREATE TABLE activity.command_executions (id uuid NOT NULL, started_at timestamptz NOT NULL,
+  organization_id uuid NOT NULL, client_id uuid, terminal_session_id uuid, execution_machine_id uuid NOT NULL,
+  actor_user_id uuid, source_device_id uuid, agent_session_id uuid, task_id uuid,
+  command_redacted text NOT NULL, cwd text, ended_at timestamptz, duration_ms bigint, exit_code int,
+  capture_method text NOT NULL, started_event_id uuid NOT NULL, completed_event_id uuid,
+  search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', command_redacted)) STORED, PRIMARY KEY (id, started_at)) PARTITION BY RANGE (started_at);
+CREATE TABLE activity.session_recordings (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  terminal_session_id uuid NOT NULL REFERENCES activity.terminal_sessions, policy_id uuid NOT NULL, policy_version int NOT NULL,
+  object_key text NOT NULL, object_sha256 text, size_bytes bigint, encryption_key_id text NOT NULL, format text NOT NULL,
+  started_at timestamptz NOT NULL, ended_at timestamptz, status text NOT NULL, retention_until timestamptz, legal_hold boolean NOT NULL DEFAULT false);
+```
+
+- Security audit, operational activity and diagnostic logs are three stores: the first two are
+  tables here; diagnostic logs stay `tracing` output and are never written to the database
+  (master prompt section 16 asks them to be kept apart).
+- **Tamper evidence.** `security_audit_events`: a hash chain per organization (and one for
+  instance events): `row_hash = SHA-256(prev_hash || canonical JSON of the row)`, written under a
+  per-chain advisory lock (low volume). `activity_events`: one Merkle root per ingestion batch,
+  batches chained per organization, because a per-row chain would serialize all ingestion. A
+  daily checkpoint (last hashes) is copied into `platform.backup_records`. Signing the checkpoint
+  with a dedicated audit key (never `hub.key`, TO-BE section 6) is left open.
+- Recording bytes are in object storage (TO-BE section 7); only metadata is here.
+
+### 6.5 `orchestration` (O1 to O6, E7)
+
+```sql
+CREATE TABLE orchestration.agent_providers (id uuid PRIMARY KEY, code text NOT NULL, version text NOT NULL,
+  declared_capabilities jsonb NOT NULL, evidence_ref text, created_at timestamptz NOT NULL, UNIQUE (code, version));
+CREATE TABLE orchestration.agent_instances (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL,
+  provider_id uuid NOT NULL REFERENCES orchestration.agent_providers, detected_at timestamptz NOT NULL, status text NOT NULL);
+CREATE TABLE orchestration.agent_sessions (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  agent_instance_id uuid NOT NULL REFERENCES orchestration.agent_instances, terminal_session_id uuid, task_id uuid,
+  started_by_user_id uuid, started_at timestamptz NOT NULL, ended_at timestamptz, status text NOT NULL);
+CREATE TABLE orchestration.workflows (id uuid PRIMARY KEY, organization_id uuid NOT NULL, name text NOT NULL,
+  version int NOT NULL, definition jsonb NOT NULL, created_by uuid NOT NULL, created_at timestamptz NOT NULL, UNIQUE (organization_id, name, version));
+CREATE TABLE orchestration.workflow_runs (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  workflow_id uuid NOT NULL REFERENCES orchestration.workflows, project_id uuid, started_by uuid, state text NOT NULL,
+  started_at timestamptz NOT NULL, ended_at timestamptz, trace_id text);
+CREATE TABLE orchestration.tasks (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid, project_id uuid,
+  workflow_run_id uuid REFERENCES orchestration.workflow_runs, parent_task_id uuid REFERENCES orchestration.tasks,
+  created_by_user_id uuid, created_by_service_identity_id uuid, provider_id uuid, requested_machine_id uuid,
+  assigned_machine_id uuid, step_class text NOT NULL, priority int NOT NULL DEFAULT 0,
+  state text NOT NULL CHECK (state IN ('CREATED','QUEUED','ASSIGNED','RUNNING','WAITING_APPROVAL','WAITING_DEPENDENCY',
+    'RETRY_SCHEDULED','SUCCEEDED','FAILED','CANCELLED','TIMED_OUT','UNKNOWN')),
+  available_at timestamptz NOT NULL, lease_owner text, lease_expires_at timestamptz, fencing_token bigint NOT NULL DEFAULT 0,
+  idempotency_key text NOT NULL, attempt_count int NOT NULL DEFAULT 0, max_attempts int NOT NULL, timeout_s int,
+  result_summary text, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, UNIQUE (organization_id, idempotency_key));
+CREATE INDEX tasks_ready ON orchestration.tasks (priority DESC, available_at) WHERE state = 'QUEUED';
+CREATE TABLE orchestration.task_dependencies (task_id uuid REFERENCES orchestration.tasks, depends_on uuid
+  REFERENCES orchestration.tasks, organization_id uuid NOT NULL, PRIMARY KEY (task_id, depends_on));
+CREATE TABLE orchestration.task_attempts (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  task_id uuid NOT NULL REFERENCES orchestration.tasks, attempt_no int NOT NULL, fencing_token bigint NOT NULL,
+  machine_id uuid, agent_session_id uuid, started_at timestamptz, ended_at timestamptz,
+  outcome text CHECK (outcome IN ('succeeded','failed','timed_out','cancelled','unknown')), reconcile_note text, UNIQUE (task_id, attempt_no));
+CREATE TABLE orchestration.approval_policies (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  version int NOT NULL, rules jsonb NOT NULL, created_by uuid NOT NULL, created_at timestamptz NOT NULL, superseded_at timestamptz);
+CREATE TABLE orchestration.approvals (id uuid PRIMARY KEY, organization_id uuid NOT NULL, task_id uuid, agent_session_id uuid,
+  machine_id uuid NOT NULL, action_kind text NOT NULL, action_summary_redacted text NOT NULL, scope jsonb NOT NULL,
+  addressed_to_user_id uuid, requested_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+  decision text CHECK (decision IN ('approved','denied','expired')), decided_by_user_id uuid, decided_via_device_id uuid, decided_at timestamptz);
+CREATE TABLE orchestration.ai_messages (id uuid NOT NULL, created_at timestamptz NOT NULL, organization_id uuid NOT NULL,
+  client_id uuid, agent_session_id uuid NOT NULL, task_id uuid, seq_in_session int NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('prompt','response','tool_call','tool_result')), actor_user_id uuid,
+  body_redacted text, body_object_key text, tool_name text, tool_args_redacted jsonb, redaction_applied boolean NOT NULL,
+  event_id uuid, search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(body_redacted, ''))) STORED,
+  PRIMARY KEY (id, created_at)) PARTITION BY RANGE (created_at);
+CREATE TABLE orchestration.ai_usage (id uuid PRIMARY KEY, organization_id uuid NOT NULL, agent_session_id uuid, task_id uuid,
+  provider_id uuid, model text, input_tokens bigint, output_tokens bigint, reported_cost numeric,
+  source text NOT NULL CHECK (source IN ('provider_reported','not_reported')), period_start timestamptz, period_end timestamptz);
+CREATE TABLE orchestration.task_artifacts (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  task_id uuid NOT NULL REFERENCES orchestration.tasks, kind text NOT NULL, object_key text NOT NULL,
+  sha256 text NOT NULL, size_bytes bigint NOT NULL, media_type text, created_at timestamptz NOT NULL, retention_until timestamptz);
+```
+
+Used by O1 to O6 and E7; milestones M22, M23. States and leases: [../architecture/ORCHESTRATION-PLANE.md](../architecture/ORCHESTRATION-PLANE.md)
+sections 4 and 7. `ai_usage.source` never claims a figure a provider does not report (SD-9).
+
+### 6.6 `knowledge` (K1 to K5)
+
+```sql
+CREATE TABLE knowledge.knowledge_entries (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
+  project_id uuid, machine_id uuid, kind text NOT NULL CHECK (kind IN ('journal','troubleshooting','summary','note','command_recipe')),
+  title text NOT NULL, body_md text NOT NULL, generated boolean NOT NULL, generated_by_model text, journal_date date,
+  visibility text NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, deleted_at timestamptz, rev bigint NOT NULL DEFAULT 1);
+CREATE TABLE knowledge.knowledge_entry_sources (entry_id uuid REFERENCES knowledge.knowledge_entries, event_id uuid NOT NULL,
+  event_received_at timestamptz NOT NULL, organization_id uuid NOT NULL, PRIMARY KEY (entry_id, event_id));
+  -- logical reference: no FK into the partitioned event table, so partitions can be dropped by retention
+CREATE TABLE knowledge.knowledge_relationships (from_entry_id uuid REFERENCES knowledge.knowledge_entries,
+  to_entry_id uuid REFERENCES knowledge.knowledge_entries, relation text NOT NULL, organization_id uuid NOT NULL, PRIMARY KEY (from_entry_id, to_entry_id, relation));
+CREATE TABLE knowledge.second_brain_sync (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  service_identity_id uuid NOT NULL REFERENCES identity.service_identities, destination text NOT NULL,
+  export_cursor text, deletion_cursor text, last_run_at timestamptz, status text NOT NULL);
+-- knowledge_chunks, knowledge_embeddings, embedding_models: VECTOR-SEARCH.md section 3
+```
+
+`generated = true` marks a summary as generated, never as execution evidence (master prompt
+section 22). Milestone M26, schema fields from M13 ([../system-map/GAP-ANALYSIS.md](../system-map/GAP-ANALYSIS.md):86).
+
+### 6.7 `platform` (C9, C10, D6, D7)
+
+```sql
+CREATE TABLE platform.hub_instance (id smallint PRIMARY KEY CHECK (id = 1), hub_id uuid NOT NULL, name text NOT NULL,
+  public_key bytea NOT NULL CHECK (octet_length(public_key) = 32),  -- hub.key stays a file; only its public half here
+  connectors_enabled boolean NOT NULL, mobile_enabled boolean NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL);
+CREATE TABLE platform.retention_policies (id uuid PRIMARY KEY, organization_id uuid, data_class text NOT NULL,
+  keep_days int NOT NULL, floor_days int NOT NULL, version int NOT NULL, created_by uuid, created_at timestamptz NOT NULL,
+  superseded_at timestamptz, CHECK (keep_days >= floor_days));
+CREATE TABLE platform.recording_policies (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid, machine_id uuid,
+  enabled boolean NOT NULL DEFAULT false, mode text NOT NULL, indicator_required boolean NOT NULL DEFAULT true,
+  consent_text_version text, version int NOT NULL, created_by uuid NOT NULL, created_at timestamptz NOT NULL, superseded_at timestamptz);
+CREATE TABLE platform.backup_records (id uuid PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('base','wal','logical',
+  'archive_partition','audit_checkpoint','restore_drill')), started_at timestamptz NOT NULL, ended_at timestamptz,
+  status text NOT NULL, location text NOT NULL, sha256 text, size_bytes bigint, encryption_key_fpr text,
+  pitr_from timestamptz, pitr_to timestamptz, verified_at timestamptz, detail jsonb);
+CREATE TABLE platform.schema_migrations (version text PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('ddl','sqlite_import')),
+  applied_at timestamptz NOT NULL, checksum text NOT NULL, source_sha256 text, row_counts jsonb, validated_at timestamptz);
+CREATE TABLE platform.dependency_versions (component text PRIMARY KEY, version text NOT NULL, source text NOT NULL, checksum text, checked_at timestamptz NOT NULL);
+CREATE TABLE platform.jobs (id uuid PRIMARY KEY, organization_id uuid, kind text NOT NULL, payload jsonb NOT NULL,
+  state text NOT NULL CHECK (state IN ('queued','running','done','failed','dead')), priority int NOT NULL DEFAULT 0,
+  available_at timestamptz NOT NULL, attempts int NOT NULL DEFAULT 0, max_attempts int NOT NULL,
+  locked_by text, lease_expires_at timestamptz, last_error text, created_at timestamptz NOT NULL);
+CREATE INDEX jobs_ready ON platform.jobs (priority DESC, available_at) WHERE state = 'queued';
+```
+
+`schema_migrations` records our release-level steps and the one SQLite import. Whether SQLx's own
+migration bookkeeping table can be placed in `platform` is **NOT CONFIRMED** (section 11).
+
+## 7. Roles and row-level security
+
+### 7.1 Database roles
+
+| Role | Login | Attributes | May |
+|---|---|---|---|
+| `optermix_owner` | no | owns every schema and table | nothing at run time; nobody logs in as it |
+| `optermix_migrator` | yes, only in the migration job | `NOSUPERUSER NOBYPASSRLS`; may `SET ROLE optermix_owner` | DDL; the SQLite import through policies written `TO optermix_migrator` |
+| `optermix_app` | yes, the Hub | `NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`; owns nothing; member of no other role | DML granted per table; no DDL; no `TRUNCATE`; on audit tables `INSERT` and `SELECT` only |
+| `optermix_worker` | yes, worker run modes | as `optermix_app` | claim rows in `platform.jobs`, `synchronization.event_outbox`, unpublished `sync_events` (policies `TO optermix_worker` on those tables only); sets the tenant context per job before touching tenant tables |
+| `optermix_retention` | yes, the retention job | as above | `EXECUTE` on `platform.purge_partition(...)` and `platform.purge_rows(...)` (`SECURITY DEFINER`, pinned `search_path`), which check the policy and floor and write a security audit event |
+| `optermix_reporting` | yes, read-only | `default_transaction_read_only = on` | `SELECT` on reporting views; RLS applies |
+| `optermix_backup` | yes | `REPLICATION` | base backups and WAL streaming. It sees every byte physically: its password lives only with the backup job |
+| `postgres` (superuser) | local socket in the container only | — | initdb, `CREATE EXTENSION vector`; its password is not in the Hub's environment |
+
+### 7.2 Why the application role cannot bypass RLS
+
+The PostgreSQL 18 docs (row security page, fetched 2026-12-10) say superusers and `BYPASSRLS`
+roles always bypass row security, and table owners do too unless the table has `FORCE ROW LEVEL
+SECURITY`. Therefore:
+
+1. `optermix_app` and `optermix_worker` are neither superuser nor `BYPASSRLS` nor owner, and are not
+   members of `optermix_owner` or `optermix_migrator`.
+2. Every table in the seven schemas has `ENABLE` and `FORCE ROW LEVEL SECURITY`, so even code run
+   as the owner is filtered.
+3. No grants on partitions: the app reaches partitioned tables only through the parent, where the
+   policies are defined.
+4. **Start-up check:** the Hub refuses to start when `SELECT rolsuper, rolbypassrls FROM pg_roles
+   WHERE rolname = current_user` is not `false, false`, when it owns any relation, or when any
+   table in the seven schemas has `relrowsecurity` or `relforcerowsecurity` false.
+5. The vault's ciphertext table (designed elsewhere) grants nothing to `optermix_app`; only the
+   vault service's role reads it.
+
+### 7.3 Tenant context and policies
+
+Each request is one transaction that starts with `set_config('optermix.user_id' | 'optermix.org_id'
+| 'optermix.client_ids', $n, true)` (`true` = transaction-local: a pooled connection carries nothing on). Template:
+
+```sql
+CREATE POLICY tenant ON infrastructure.machines FOR ALL TO optermix_app USING (organization_id = optermix.current_org() AND optermix.client_visible(client_id))
+  WITH CHECK (organization_id = optermix.current_org() AND optermix.client_visible(client_id));
+-- helper schema optermix (functions only): current_org() = current_setting('optermix.org_id', true)::uuid; unset -> NULL -> no row
+-- client_visible(NULL) = true; otherwise the id must be in optermix.client_ids or that list is '*'
+```
+
+Person-level tables use `user_id = optermix.current_user_id()`. Pre-authentication look-ups
+(session by token hash, device by id for a signed request, pairing request by id) go through a
+few `SECURITY DEFINER` functions that return one row for one key and nothing else.
+
+**Limit:** the Hub sets the context itself. RLS catches a query that forgot its tenant filter; it does
+not stop arbitrary SQL run as `optermix_app`, which could set another id. API checks stay the first line.
+
+## 8. Partitioning, retention, archival
+
+- Partitioned: `activity_events`, `security_audit_events`, `command_executions` (monthly on
+  receive or start time), `sync_events`, `ai_messages` (monthly on `created_at`). Receive time,
+  not occurrence time, so an emitter's wrong clock cannot write into old or archived partitions
+  ([../architecture/DATA-PLANE.md](../architecture/DATA-PLANE.md) section 4 proposes occurrence time; see EVENT-SCHEMA.md section 13).
+- A Hub job creates partitions two months ahead and alerts when the next one is missing. No
+  partition-management extension is added (none is needed for this volume).
+- Retention per `platform.retention_policies.data_class`. A partition whose newest row is older
+  than the longest keep period of every organization is detached (`DETACH PARTITION …
+  CONCURRENTLY`, PostgreSQL 18 partitioning docs), exported, then dropped. Organizations with a
+  shorter period are purged by batched `DELETE` inside live partitions.
+- Security audit has a floor (`floor_days`, proposed 365, the owner decides) that no policy goes
+  below. A purge writes a `retention.purged` audit event carrying the last purged `row_hash`, so
+  the chain stays verifiable from that point.
+- Archival: a detached partition is exported with `COPY … TO STDOUT`, compressed, encrypted with
+  the backup public key (ROLLBACK-PLAN.md section 5), stored in object storage, and recorded in
+  `platform.backup_records` (kind `archive_partition`, sha256).
+- Deletion propagation to chunks, embeddings and exports: VECTOR-SEARCH.md section 7.
+
+## 9. Transactions, outbox and queue
+
+| Operation | One transaction holds |
+|---|---|
+| Pairing approval | request state, new `devices` row, optional `machines` + `machine_links` rows, security audit event, `sync_events` rows |
+| Grant issue or revoke | grant row, audit event, `sync_events`, outbox row for push |
+| Event ingestion (one batch) | `event_receipts` (ON CONFLICT DO NOTHING), `activity_events`, projections, `event_batches` |
+| Task state change | task row (compare `rev` and `fencing_token`), attempt row, `sync_events` |
+| Machine merge or forget | machine rows, cores, sightings, cache, grants, audit (today one SQLite transaction, `gateway/src/machines.rs:795`, `:905`, `:932`) |
+
+No network call (core, provider, webhook) happens inside a transaction. The **outbox** row is written
+with the change; a worker delivers it; `LISTEN/NOTIFY` only wakes it. The **queue** pattern:
+
+```sql
+WITH next AS (SELECT id FROM platform.jobs WHERE state = 'queued' AND available_at <= now() ORDER BY priority DESC, available_at FOR UPDATE SKIP LOCKED LIMIT 10)
+UPDATE platform.jobs j SET state = 'running', locked_by = $1, attempts = attempts + 1, lease_expires_at = now() + interval '60 seconds'
+FROM next WHERE j.id = next.id RETURNING j.id, j.kind, j.payload;
+```
+
+`SKIP LOCKED`: PostgreSQL 18 `SELECT` reference (fetched 2026-12-10). An expired lease re-queues only
+idempotent kinds; for tasks the fencing token rises on every claim and the machine refuses a stale
+one (ORCHESTRATION-PLANE.md section 7). History tables are never read as a queue.
+
+## 10. Health monitoring
+
+On the Hub's admin health endpoint (C10), no new service: SQLx pool use and wait time;
+transactions older than 60 s (`pg_stat_activity`); archiver failures and last archived WAL age
+(`pg_stat_archiver`); deadlocks (`pg_stat_database`); `age(datfrozenxid)`; dead tuples and last
+autovacuum of large tables; database and volume size; next month's partitions present; oldest
+undelivered outbox row and unpublished `sync_events` row; queued jobs and embedding backlog. The
+container check uses `pg_isready`. Thresholds are set in M13 from first measurements. The data
+directory is on a local volume, never an SMB share; recordings and artifacts go to object
+storage; NAS contents are never copied into the database (master prompt section 14).
+
+## 11. Rust access layer
+
+| | rusqlite (today) | SQLx (proposed) |
+|---|---|---|
+| Version read | 0.43.0, `bundled`, `backup` (`gateway/Cargo.toml:28`) | 0.9.1 newest stable on crates.io (API read 2026-12-10, published 2026-11-18); README on `main` shows `version = "0.9"` |
+| Model | synchronous; one `Connection` behind one `Mutex` for the whole Hub (`gateway/src/db.rs:179-188`) | async, pool; features `runtime-tokio`, `postgres`, `macros`, `migrate`, `json` (README) |
+| Call sites | 332 statement sites in 17 files ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):55-78); a regex recount today over `gateway/src/*.rs` (including test modules) gives 343, not reconciled | each becomes a query in a storage module |
+| SQL checking | at run time; tests | `query!` macros check SQL against the schema at compile time; "offline mode is now always enabled" (README), so builds use committed query data |
+| Fit | blocking calls inside async handlers; Argon2 already moved to `spawn_blocking` (`gateway/src/api.rs:226,254,297`) | native to tokio/axum (`gateway/Cargo.toml:15,32`); `LISTEN/NOTIFY`, JSONB, transactions |
+
+**Recommendation.** SQLx for the Hub's PostgreSQL access, behind a storage module with one
+function per operation (pays [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):82, B1).
+Compile-time checking is the main reason: 332 hand-ported statements are the largest risk of the
+migration ([../system-map/GAP-ANALYSIS.md](../system-map/GAP-ANALYSIS.md):153). Costs: longer
+compile times; CI must check that the committed query data matches the migrations (the exact
+`sqlx-cli` command is NOT CONFIRMED here). Alternatives considered: `tokio-postgres` (no compile-time
+checks), Diesel or SeaORM (a DSL or ORM: a new paradigm across 332 sites). rusqlite stays for the
+read-only SQLite importer and for local SQLite outboxes on machines. Versions are chosen in M13.
+
+## 12. Versions
+
+PostgreSQL versioning page (fetched 2026-12-10): 19 (19.0, released 2026-11-19, supported to
+2031-11-19), 18 (18.7, to 2030-11-14), 17, 16, 15 supported; 14 and older not. pgvector README
+(fetched 2026-12-10): tag `v1.0.0`, "supports Postgres 15+", Docker tags `1.0.0-pg15` to
+`1.0.0-pg19`. **Candidate: PostgreSQL 18 with pgvector 1.0.0** (19.0 is three weeks old with no
+minor release; 18 is supported four more years). Fixed in M13 after a re-check; image pinned by digest.
+
+## 13. Left open
+
+Owner answers to SC-1 to SC-8 and Q1 to Q4; audit floor; checkpoint signing key; an Admin revoking a
+device also used in another organization; the vault store (vault design); retention defaults; partition sizes.
+
+## 14. Acceptance criteria (M13 unless noted)
+
+1. On an empty database the migrations create seven schemas; every table has RLS enabled and forced (catalog query).
+2. The Hub connected as `optermix_app` refuses to start when that role is given `BYPASSRLS`,
+   ownership of a table, or membership in `optermix_owner` (three negative tests).
+3. With two organizations of fixtures, every API route and every direct query as `optermix_app`
+   without context returns zero rows; with context A returns no row of B (automated, every table).
+4. `ids` round trip: for 10,000 random wire ids of each kind, `encode(decode(id)) == id`, and a
+   migrated device signs a request that verifies against its unchanged id.
+5. A transaction that commits after a later one is never skipped by a `sync_events` reader
+   (concurrency test with forced interleaving), M14.
+6. Two workers claiming from `platform.jobs` never get the same row (10,000 claims), and an
+   expired lease of a non-idempotent kind is not re-queued.
+7. Dropping an expired partition writes `retention.purged`, and the audit chain still verifies.
+
+## 15. Security considerations
+
+- No column holds a private key, password, token or cookie: only hashes, public keys and
+  fingerprints. `hub.key` stays a 0600 file (`gateway/src/db.rs:302`, `:311-317`).
+- RLS is the second line (section 7.3). A cross-tenant unique index (`machines_core`) can reveal
+  that a core id exists elsewhere: the API maps such errors to a neutral answer.
+- `optermix_backup` and base backups hold every tenant's rows: encrypted before leaving the host
+  (ROLLBACK-PLAN.md section 5). PostgreSQL listens only on the Compose internal network (Q3).
+- `search_text`, `command_redacted`, `body_redacted` are filled only after redaction (D5), which
+  is incomplete by nature; users are told so (master prompt section 17).

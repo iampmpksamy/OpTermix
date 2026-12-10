@@ -26,3 +26,4 @@ None yet (2026-12-10, stage A).
 | Q3 | Where does PostgreSQL run for a home installation: inside the same Compose project as the Hub, or an existing server? | Same Compose project, not published outside it |
 | Q4 | The master prompt lists "clients" under organizations. Is a client a separate tenant, or a label inside one organization? | A group inside an organization, with its own grants |
 | Q5 | May the master prompt itself be committed to this public repository? | No: it stays outside; the repository holds the product vision derived from it |
+| Q6 | Session recording: the stage D design records **screen output only** in its first release (typed input is never captured, so typed passwords cannot leak), while master prompt section 17 asks for PTY input and output. Is output-only acceptable for the first release? | Output only; input recording only later, and only if the core exposes the terminal's echo state (design/activity/SESSION-RECORDING.md) |
