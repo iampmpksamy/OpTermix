@@ -38,3 +38,5 @@ Times are UTC. One line per action that changed something or produced evidence.
 | 2026-12-10T18:55Z | Applied OD-1..OD-12 across 31 design documents (link check 0 broken; name check PASS; openapi parses). Threat model aligned with the two stage D settlements. Seven new questions Q7-Q13 recorded with proposals | |
 | 2026-12-10T18:58Z | Stage E: 13 web orchestrator boards written (design/ui-ux/v2/project/V2-Orch-*.dc.html) with their canvas part | |
 | 2026-12-10T18:59Z | Stage E: 14 ecosystem flow, state and design-system boards written (V2-Eco-*, V2-State-*) | |
+| 2026-12-10T19:10Z | Stage E: 13 web infrastructure boards written (V2-Web-*) | open question: how a Mode A host key is shown (128-bit grouped hex vs OpenSSH SHA256 base64) |
+| 2026-12-10T19:16Z | Stage E: 14 desktop boards written (V2-Win-*, V2-Linux-*, V2-Mac-*). Noted: the v1 Main board offers "Always for cargo test", which OD-11 rules out; v2 drops it. Started stage F core verification (no execution) | |

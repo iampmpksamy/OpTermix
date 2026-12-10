@@ -1,0 +1,79 @@
+{
+  "pages": [
+    {
+      "id": "android",
+      "name": "Android v2"
+    },
+    {
+      "id": "ios",
+      "name": "iOS v2"
+    },
+    {
+      "id": "tablet",
+      "name": "Tablet v2"
+    },
+    {
+      "id": "wear",
+      "name": "Wear OS v2"
+    }
+  ],
+  "boards": {
+    "V2-Android-Machines.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Machines",
+      "page": "android"
+    },
+    "V2-Android-Machine-Detail.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Machine detail",
+      "page": "android"
+    },
+    "V2-Android-Add-Machine.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Add machine",
+      "page": "android"
+    },
+    "V2-Android-Agents.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Agents and approvals",
+      "page": "android"
+    },
+    "V2-Android-Task-Detail.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Task detail",
+      "page": "android"
+    },
+    "V2-Android-Activity.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Activity search",
+      "page": "android"
+    },
+    "V2-Android-Settings.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Settings",
+      "page": "android"
+    }
+  },
+  "notes": {}
+}

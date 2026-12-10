@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Linux · optermix-agent status</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2dd4bf}
+button,input{font:inherit;color:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; box-sizing: border-box; background: #141518; color: #e7e7ea; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+<div style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #0b0c0e"></div><div style="position: absolute; left: 16px; top: 16px; width: 880px; height: 852px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid #34363c; background: #121316; box-shadow: 0 16px 40px rgba(0,0,0,.5)"><div style="height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #1a1b1f; border-bottom: 1px solid #24262b"><span style="color: #9a9ca3; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></span><span style="flex-grow: 1; text-align: center; font-weight: 600; font-size: 12.5px; color: #c4c6cc">ops@nas-01: ~</span><div style="display: flex; align-items: center; gap: 10px; padding-left: 6px; flex-shrink: 0"><button type="button" aria-label="Minimise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M6 17h12'/></svg></button><button type="button" aria-label="Maximise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x='6' y='6' width='12' height='12' rx='1.5'/></svg></button><button type="button" aria-label="Close" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M7 7l10 10M17 7L7 17'/></svg></button></div></div><div style="flex-grow: 1; padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 19px; color: #c4c6cc; white-space: pre; overflow: hidden"><span style="color: #2dd4bf">ops@nas-01</span>:~$ optermix-agent status
+<span style="color: #e7e7ea">OpTermix agent</span> <span style="color: #858890">· headless run mode · managed by OpTermix</span>
+
+  Machine         <span style="color: #e7e7ea">nas-01</span>  <span style="color: #858890">mc_7Q2SAMPLE · organization Personal</span>
+  Link            <span style="color: #9fd17a">connected</span> to hub.example <span style="color: #858890">· outbound TLS only · Hub key pinned</span>
+  Heartbeat       4 s ago <span style="color: #858890">(every 15 s; offline after 45 s)</span>
+  Inbound ports   <span style="color: #9fd17a">none</span>
+  Machine key     Ed25519 <span style="color: #858890">/var/lib/optermix-agent/machine.key · 0600 · optermix-agent</span>
+  Fingerprint     2D9F 61C0 A7E4 0B38 5CF1 93AE 7D06 E4B2
+  Key rotation    in 22 days <span style="color: #858890">(every 30 days; old key valid 24 h)</span>
+
+  <span style="color: #e7e7ea">Units</span>
+    optermix-agent.service      <span style="color: #9fd17a">active (running)</span>  <span style="color: #858890">user optermix-agent, no shell</span>
+    optermix-core@ops.service   <span style="color: #9fd17a">active (running)</span>  <span style="color: #858890">user ops · core 0.1.22</span>
+
+  <span style="color: #e7e7ea">Local policy</span>  <span style="color: #858890">policy.json · owned by root · the Hub never writes it</span>
+    remote_access              <span style="color: #9fd17a">on</span>   <span style="color: #858890">off = link closes within 2 s</span>
+    view arrange control start <span style="color: #9fd17a">on</span>
+    files git agent_answer     <span style="color: #9fd17a">on</span>
+    end files_write commit     <span style="color: #f8c08a">off</span>
+
+  <span style="color: #e7e7ea">Collectors</span>  <span style="color: #858890">each needs a Hub authorization AND its local switch</span>
+    command events             <span style="color: #9fd17a">on</span>   <span style="color: #858890">authorized by Owner (you), 2026-12-11</span>
+    nas health                 <span style="color: #9fd17a">on</span>   <span style="color: #858890">authorized by Owner (you), 2026-12-11</span>
+    terminal output recording  <span style="color: #f8c08a">off</span>  <span style="color: #858890">recording = false</span>
+
+  Activity outbox <span style="color: #e7e7ea">12 events</span> waiting <span style="color: #858890">· last acknowledged 4 s ago · never input</span>
+  Files           <span style="color: #858890">/usr/bin/optermix-agent, /var/lib/optermix-agent/, 2 units</span>
+<span style="color: #2dd4bf">ops@nas-01</span>:~$ <span style="background: #d4d6db; color: #121316"> </span></div></div><div style="position: absolute; left: 920px; top: 16px; width: 504px; height: 420px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid #34363c; background: #121316; box-shadow: 0 16px 40px rgba(0,0,0,.5)"><div style="height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #1a1b1f; border-bottom: 1px solid #24262b"><span style="color: #9a9ca3; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></span><span style="flex-grow: 1; text-align: center; font-weight: 600; font-size: 12.5px; color: #c4c6cc">pi@lab-pi-03: ~ · enrollment</span><div style="display: flex; align-items: center; gap: 10px; padding-left: 6px; flex-shrink: 0"><button type="button" aria-label="Minimise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M6 17h12'/></svg></button><button type="button" aria-label="Maximise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x='6' y='6' width='12' height='12' rx='1.5'/></svg></button><button type="button" aria-label="Close" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M7 7l10 10M17 7L7 17'/></svg></button></div></div><div style="flex-grow: 1; padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 19px; color: #c4c6cc; white-space: pre; overflow: hidden"><span style="color: #2dd4bf">pi@lab-pi-03</span>:~$ sudo optermix-agent enroll \
+    --bundle enroll-lab-pi-03.json
+  Hub             hub.example
+  Hub key         <span style="color: #9fd17a">matches the bundle (pinned)</span>
+  Token           single use <span style="color: #858890">· expires 14:12</span>
+  Machine key     generated <span style="color: #858890">· 0600</span>
+
+  <span style="color: #e7e7ea">Compare on the Hub (Machines, Pending):</span>
+    4A1E 9C07 F352 B86D
+    0E9B 27C4 D1F8 6A30
+
+  <span style="color: #f8c08a">Waiting for an administrator to approve…</span>
+  <span style="color: #858890">13:48 left · Ctrl+C cancels, nothing is kept</span></div></div><div style="position: absolute; left: 920px; top: 452px; width: 504px; height: 416px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid #34363c; background: #121316; box-shadow: 0 16px 40px rgba(0,0,0,.5)"><div style="height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #1a1b1f; border-bottom: 1px solid #24262b"><span style="color: #9a9ca3; display: flex"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></span><span style="flex-grow: 1; text-align: center; font-weight: 600; font-size: 12.5px; color: #c4c6cc">ops@old-web-02: ~ · revoked</span><div style="display: flex; align-items: center; gap: 10px; padding-left: 6px; flex-shrink: 0"><button type="button" aria-label="Minimise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M6 17h12'/></svg></button><button type="button" aria-label="Maximise" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x='6' y='6' width='12' height='12' rx='1.5'/></svg></button><button type="button" aria-label="Close" style="width: 24px; height: 24px; border-radius: 50%; border: 0; background: #24262b; color: #c4c6cc; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d='M7 7l10 10M17 7L7 17'/></svg></button></div></div><div style="flex-grow: 1; padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 19px; color: #c4c6cc; white-space: pre; overflow: hidden"><span style="color: #2dd4bf">ops@old-web-02</span>:~$ optermix-agent status
+  Machine         old-web-02
+  Link            <span style="color: #ff9a9a">revoked</span> by an administrator
+                  <span style="color: #858890">08:10 · link closed (4403)</span>
+  Agent           <span style="color: #ff9a9a">stopped for good</span>
+  Grants          none remain
+
+  <span style="color: #858890">Remove it with: optermix-agent uninstall</span>
+  <span style="color: #858890">(stops both units, deletes state and key)</span>
+<span style="color: #2dd4bf">ops@old-web-02</span>:~$ <span style="background: #d4d6db; color: #121316"> </span></div></div><div style="position: absolute; bottom: 6px; right: 18px; display: flex; gap: 8px; align-items: center; font-size: 11.5px; color: #858890; z-index: 5"><span style="height: 20px; padding: 0 8px; border-radius: 99px; border: 1px dashed #5a3d1c; background: #2a1f14; color: #f8c08a; display: inline-flex; align-items: center; font-size: 11px">optermix-agent not built: design only</span><span>v2 design · sample data</span></div>
+</div>
+</x-dc>
+</body>
+</html>
