@@ -56,3 +56,16 @@ Each has a proposal written into the design, marked "owner to confirm"; none is 
 | Q12 | Emergency access: must the Organization Owner approve, or may only see it afterwards? | reason, step-up, time limit, read-only, visible to the Owner and Auditors, no second approver |
 | Q13 | The `nas_admin` grant for NAS administrative changes | add it, with approval and step-up |
 
+## Design defects found by the stage F PostgreSQL prototype (2026-12-10)
+
+All 15 prototype checks passed with the corrections below applied in the prototype; the design
+files must carry the same corrections ([evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)).
+
+| # | Defect | Fix shown in the prototype |
+|---|---|---|
+| F1 | Plain foreign keys let a session of organization A reference a row of organization B (foreign-key checks ignore row-level security), and the error reveals whether an id exists in another tenant | composite `(id, organization_id)` keys on every tenant-owned reference |
+| F2 | GIN indexes for JSONB and full-text search are not used by the application role under row-level security (operators not LEAKPROOF): 86 ms against 0.4 ms on the same query | to be measured and a pattern chosen in M13/M18 (for example security-barrier functions, or filtering on indexed tenant columns first) |
+| F3 | The event de-duplication key cannot be unique on the partitioned table, and without `organization_id` another tenant's events were dropped as duplicates | key in an unpartitioned receipt table, with `organization_id`; stream names bound to the authenticated emitter |
+| F4 | Today's id validator accepts 26-character ids whose first character is 8 to z (130 bits), which cannot map losslessly to a uuid | the importer refuses them (`E_ID_OVERFLOW`); M13 must check that no live id has such a first character |
+| F5 | Smaller: the `workspaces` statement does not parse; `current_setting(...)::uuid` fails on a pooled connection ('' after a transaction); `clock_skew_ms int` overflows past 24.8 days; row-level security trusts the context the Hub sets, so an Instance Administrator with no membership saw rows once context was set | fixed in the prototype SQL; the last point means the Hub must never set an organization context for a caller without a membership or an audited emergency access (OD-9) |
+

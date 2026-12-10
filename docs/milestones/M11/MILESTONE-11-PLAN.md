@@ -36,7 +36,7 @@ project, the conflict and the decision that supersedes the old rule are recorded
 | C | Product gap reconciliation: the implementation against the product vision | `design/PRODUCT-VISION.md`, `design/system-map/` (AS-IS, TO-BE, GAP-ANALYSIS) | done 2026-12-10 (documents; diagrams not rendered) |
 | D | Target architecture: the five planes, database, security boundaries, API and protocol contracts | `design/architecture/`, `design/database/`, `design/activity/`, `design/knowledge/`, `design/security/`, `design/api-contracts/`, `design/deployment/` | done 2026-12-10 (proposals; diagrams not rendered) |
 | E | Artifact-first design: flowcharts, System Map v2, UI/UX v2, the FigCraft artifact | `design/system-map/SYSTEM-MAP-v2.pdf`, `design/ui-ux/`, `design/OpTermix-Master-v2.figcraft` | done 2026-12-11, except Mermaid rendering (BLOCKED, B3) |
-| F | Isolated technical validation: upstream core candidate, PostgreSQL schema and migration prototypes on sanitized fixtures, event contract, protocol and branding compatibility, authorization boundaries | proofs and their logs under `docs/milestones/M11/` | not started |
+| F | Isolated technical validation: upstream core candidate, PostgreSQL schema and migration prototypes on sanitized fixtures, event contract, protocol and branding compatibility, authorization boundaries | proofs and their logs under `docs/milestones/M11/` | done 2026-12-11: PostgreSQL 15/15 PASS; core integrity PASS, core execution BLOCKED (B1, B2) |
 | G | Roadmap and reporting: milestones M12 to M30, the GitHub plan, acceptance, handover | `design/ROADMAP-v2.md`, the ten reports in this folder | not started |
 
 ## Rules for this milestone
