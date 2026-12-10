@@ -3,7 +3,7 @@
 **Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, written 2026-12-10 against release v0.12.0
 (commit `01311af7`). OpTermix has no task, queue, workflow, scheduler, execution lease or
 approval record today ([../orchestration/EXISTING-AGENT-CAPABILITY-AUDIT.md](../orchestration/EXISTING-AGENT-CAPABILITY-AUDIT.md),
-called EAC below, lines 8-13). No test was run for this file.
+called EAC below, lines 8-13). No test was run for this file. **Corrected 2026-12-11:** the M11 final corrections in [../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20 win over this file where they differ; the lines below that contradicted them were fixed in place.
 
 It refines modules O1 to O6 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (section 2.2) and
 answers master prompt sections 10.2 and 19, under SD-9 and the owner decision OD-11 (the
@@ -16,11 +16,11 @@ orchestrator is mandatory and gets complete wireframes) in
 1. Agent processes are **unreliable external executors**. The Hub never promises exactly-once
    execution; it promises *at most once for non-idempotent steps* and *reconcile before retry*.
 2. A task step is classed `read_only`, `idempotent` or `effectful`. Only the first two are ever
-   retried without a person.
+   retried without a person. `read_only` must be earned by machine-verified isolation; running tests or builds is `effectful` unless that isolation is verified, and an unknown command is `effectful` (ORCHESTRATOR-DESIGN section 20.2).
 3. Every dispatch carries a **fencing token** and an **idempotency key**; the machine refuses
    stale tokens and answers a repeated key with the first answer.
 4. Approvals are records scoped to user, agent, task, machine, action and expiry, one decision
-   each, no "always".
+   each, no "always"; a binding hash also covers repository, branch, commit SHA, workflow version and authorized actor, and any change invalidates the approval (ORCHESTRATOR-DESIGN section 20.12).
 5. Delegation on a machine uses upstream herdr-core primitives (`hc run --parent`, `hc send`,
    `hc wait --children`); the Hub models parent and child *tasks* on top.
 6. The orchestrator is a run mode of the Hub binary with its queue in PostgreSQL (TO-BE section 11).
@@ -148,7 +148,7 @@ version chosen in `../database/POSTGRESQL-SCHEMA.md`).
 ## 6. Workflows (O4) and delegation
 
 A **workflow template** is a versioned DAG: nodes are task specifications, edges are dependencies
-with a condition (`on_success`, `on_failure`, `always`). A **workflow run** instantiates it.
+with a condition (`on_success`, `on_failure`, `on_timeout`, `on_cancel`, `on_approval_denied`, `always`; ORCHESTRATOR-DESIGN section 20.1). A **workflow run** instantiates it, pinned to one template version and one commit SHA per repository (section 20.3 there).
 Parallel branches run when their parents finish; a join waits for all or any (declared). Limits:
 maximum nodes per run and maximum fan-out per node, set by policy, to stop runaway delegation.
 Result aggregation collects each node's result summary and artifact references into the run.
@@ -226,7 +226,7 @@ sequenceDiagram
 | addressees | users (or a role within the client) who may decide |
 | agent session, task, attempt, fencing token | what asked |
 | machine | where it would act |
-| action | a typed action (`provider.permission`, `git.push`, `production.change`, …) and a digest of its parameters |
+| action | a typed action (`provider.permission`, `git.push`, `production.change`, …) and a digest of its parameters; the record's `binding_hash` also covers repository, branch, commit SHA, workflow version and authorized actor (ORCHESTRATOR-DESIGN section 20.12) |
 | binding | for provider prompts: the (turn, status_ms) of the status report, as today |
 | expires_at | default short (policy); expiry moves the task to `TIMED_OUT` |
 | decision | approve or deny, decided by, from which device, assurance level, time |
@@ -240,7 +240,7 @@ never inferred from screen text.
 
 ## 9. Worktree isolation
 
-When two or more coding tasks target the same repository on one machine, each gets its own Git
+Every agent task that touches a repository (not only two coding tasks sharing one; ORCHESTRATOR-DESIGN section 20.4, which also adds disposable and read-only modes) gets, at the run's pinned commit SHA, its own Git
 worktree and branch (`optermix/task-<short id>`), created by an `idempotent` step through the
 existing worktree add operation (`gateway/src/api_v2.rs:116`) and the machine's `git_write`
 policy. The task's terminal starts in that worktree. Merging back is a separate `effectful` step
@@ -267,9 +267,9 @@ OD-11 requires complete wireframes for every orchestrator function. Where each o
 | Approval inbox | Approval Inbox | O6 (section 8) |
 | Execution timeline, failure and retry management | Task Timeline | O5 attempts, reconciliation, person decisions (section 7) |
 | Prompt history | Task Timeline, activity search | task text as activity under OD-1 (on after the workspace setup authorization) |
-| Token usage and rate limits | Agent Dashboard | only where a provider documents a source; NA for every provider today (section 3) |
+| Token usage and rate limits | Agent Dashboard | only where a provider documents a source; NA for every provider today (section 3); reset counters unsupported for every provider today (ORCHESTRATOR-DESIGN section 20.11) |
 | Artifacts | Task Timeline | output and artifact collection (section 3) |
-| Workflow history | Workflow Builder (runs tab) | O4 run records; history, never a queue |
+| Workflow history | Workflow Builder (runs tab) | O4 run records; history, never a queue; replay is view-only and "run again" is a new run with new approvals (ORCHESTRATOR-DESIGN section 20.13) |
 | Session continuity | Agent Dashboard, Task Timeline | the task's terminal on its core; resume only as section 3 allows |
 
 ## 11. Left open

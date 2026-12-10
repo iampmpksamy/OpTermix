@@ -493,6 +493,11 @@ cleanup; and what must be closed before it starts (section 4).
   Gemini CLI and Craft Anything wherever supported, and GitHub Copilot CLI (issue #25); prompt and
   tool-call capture under redaction; usage and rate limits where supported (the Claude Code
   status-line feed first planned for Wear, issue #32); Agent Dashboard with evidence links.
+  **M11 final corrections (2026-12-11):** provider capability detection per machine with
+  effective capabilities and `capability_missing` placement refusals
+  (`design/orchestration/ORCHESTRATOR-DESIGN.md` section 20.10); usage counters only where a
+  provider reports them; reset counters stay **unsupported** for every provider until a recorded
+  run verifies one (section 20.11).
 - **Depends on.** M16 (ingestion), M18 (activity store), M19 (redaction, "before M21",
   `GAP-ANALYSIS.md:80`). Nothing later.
 - **Security.** Prompt capture under redaction; provider credentials stay on execution machines
@@ -500,7 +505,10 @@ cleanup; and what must be closed before it starts (section 4).
 - **Migration and rollback.** No data migration. An adapter is disabled per provider and version;
   the program still runs as a plain terminal program, as today.
 - **Design acceptance criteria.** `design/orchestration/ORCHESTRATOR-DESIGN.md:441, 451` (OR-1,
-  OR-11); `design/architecture/ORCHESTRATION-PLANE.md:291` (item 7).
+  OR-11); `design/architecture/ORCHESTRATION-PLANE.md:291` (item 7); M11 final corrections:
+  `ORCHESTRATOR-DESIGN.md:888-889` (OR-21 provider version without a declaration runs
+  interactive only and a step needing a missing capability is not placed; OR-22 no reset counter
+  shown for any provider, usage only with `source = provider_reported`).
 - **Closed before start.** None beyond M19.
 - **End-to-end acceptance tests.**
   - **E2E-07 Start Claude Code from Windows and continue the same session from Android.**
@@ -528,18 +536,38 @@ cleanup; and what must be closed before it starts (section 4).
   (approval record, scope, expiry, deny by default, `GAP-ANALYSIS.md:142`); worktree isolation
   for coding tasks; workflow launch from web and Android (needed by E2E-08; the rest of Android
   parity is M25); remote delegation (issue #24); orchestrator run mode
-  (`DEPLOYMENT-ARCHITECTURE.md:49`).
+  (`DEPLOYMENT-ARCHITECTURE.md:49`). **M11 final corrections (2026-12-11,
+  `ORCHESTRATOR-DESIGN.md` section 20):** edge conditions `on_success`, `on_failure`,
+  `on_timeout`, `on_cancel`, `on_approval_denied`, `always` with `end_reason` and skip
+  propagation (20.1); effective step classes, where `read_only` is earned only by
+  machine-verified isolation and tests and builds are `effectful` by default, plus a verified
+  machine `sandbox` capability (20.2); one commit SHA pinned per repository per run, fetched by
+  SHA or imported from a digest-verified bundle (20.3); one isolated worktree per agent task
+  (20.4); typed input and output contracts (20.5); content-addressed, tenant-scoped artifact
+  transfer with size limits (20.6); per-machine resource and concurrency limits (20.9); the
+  core of the approval binding hash and its machine-side check (20.12).
 - **Depends on.** M14 (grants `tasks`, `approve`), M16 (machine link), M18 (events), M21
   (providers). Recovery through OSC 7577 resume additionally needs core 0.1.23 (M12-S4, B1);
   without it M22 reconciles by process inspection only.
 - **Security.** Approvals, scoped tasks, injection containment (`THREAT-MODEL.md:381`); the 27(h)
   proof of concept refused or the Files-write plus Git combination refused (`THREAT-MODEL.md:255-257`);
-  AR-10 accepted.
-- **Migration and rollback.** New tables only. Rollback: disable the orchestrator run mode;
-  running tasks go to `UNKNOWN` and are reconciled on the machine, never silently re-run.
+  AR-10 accepted; threats T17 (side effects of steps called read-only), T18 (code substitution),
+  T22 (artifacts), T23 (resource exhaustion) and the core of T19 (approval context swap) of
+  `THREAT-MODEL.md` section 12.
+- **Migration and rollback.** New tables only (including `POSTGRESQL-SCHEMA.md` section 16).
+  Rollback: disable the orchestrator run mode; running tasks go to `UNKNOWN` and are reconciled on
+  the machine, never silently re-run.
 - **Design acceptance criteria.** `ORCHESTRATION-PLANE.md:284-290` (items 1-6);
-  `ORCHESTRATOR-DESIGN.md:442-450` (OR-2, OR-3, OR-5, OR-6, OR-8, OR-9, OR-10).
-- **Closed before start.** AR-10; B1 if resume-based recovery is in scope.
+  `ORCHESTRATOR-DESIGN.md:442-450` (OR-2, OR-3, OR-5, OR-6, OR-8, OR-9, OR-10); M11 final
+  corrections `ORCHESTRATOR-DESIGN.md:879-884, 887` (OR-12 every edge condition and no edge from
+  UNKNOWN; OR-13 a test step without verified sandbox is `effectful` and planted side effects
+  downgrade it; OR-14 pinned SHA and verified bundle; OR-15 one worktree per agent task; OR-16
+  contracts; OR-17 artifact digests and tenant scope; OR-20 machine limits);
+  `POSTGRESQL-SCHEMA.md` section 16.10; `API-OVERVIEW.md` section 13.5;
+  `WEBSOCKET-CONTRACTS.md` section 13.3.
+- **Closed before start.** AR-10; B1 if resume-based recovery is in scope; the sandbox mechanism
+  per operating system chosen (ORCHESTRATOR-DESIGN section 20.16), otherwise every test and build
+  step stays `effectful` in M22.
 - **End-to-end acceptance tests.**
   - **E2E-08 Launch a multi-agent workflow from a mobile device.** Preconditions: the Android
     test tablet paired; two test machines with grants; a two-step workflow. Expected: the workflow
@@ -548,7 +576,10 @@ cleanup; and what must be closed before it starts (section 4).
   - **E2E-09 Run dependent tasks across multiple execution machines.** Preconditions: two
     machines; a DAG of two parallel tasks and one join. Expected: the join starts only after both
     finish (OR-2); a cut link moves a task to `UNKNOWN` and reconcile finds no second process
-    (OR-3). Evidence: task state history with timestamps and fencing tokens. Cleanup: as E2E-08.
+    (OR-3); both machines work on the run's pinned commit SHA and the join receives its parents'
+    result SHAs, not branch names (OR-14); each task has its own worktree (OR-15). Evidence: task
+    state history with timestamps and fencing tokens, `source.pinned` and `source.synced` events.
+    Cleanup: as E2E-08.
 
 ### M23: Human approvals, recovery, workflow templates and analytics
 
@@ -556,21 +587,35 @@ cleanup; and what must be closed before it starts (section 4).
   reusable templates and workflow analytics.
 - **Scope.** O5 checkpoints and recovery; O6 approval inbox on web, Windows and Linux desktop and
   Android (iOS and macOS in M25, Wear OS in M27: see section 8, change 1); O4 templates; analytics
-  and history; failure and retry management screens.
+  and history; failure and retry management screens. **M11 final corrections (2026-12-11,
+  `ORCHESTRATOR-DESIGN.md` section 20):** scheduled workflows with cron, IANA time zone, overlap
+  and missed-run policies and one authority person (20.7); reusable agent and workflow templates
+  with draft, published and retired versions (20.8); approval binding over action, repository,
+  branch, commit SHA, task, machine, workflow version and authorized actor, with invalidation on
+  any change, `use_by` expiry and revocation until use (20.12); execution history with
+  view-only replay, where "run again" is a new run with new approvals (20.13).
 - **Depends on.** M22. Nothing later (after change 1).
 - **Security.** Approvals cannot be reused for another task, machine or time
-  (`THREAT-MODEL.md:351, 381`).
+  (`THREAT-MODEL.md:351, 381`), nor after any bound field changes; threats T19 in full, T20
+  (history turned into execution) and T21 (schedules outliving their authority) of
+  `THREAT-MODEL.md` section 12.
 - **Migration and rollback.** Template and analytics tables only. Rollback: previous image;
   tasks reconcile as in M22.
 - **Design acceptance criteria.** `ORCHESTRATOR-DESIGN.md:444, 447` (OR-4, OR-7);
-  `ORCHESTRATION-PLANE.md:289` (item 5).
+  `ORCHESTRATION-PLANE.md:289` (item 5); M11 final corrections `ORCHESTRATOR-DESIGN.md:885-886,
+  890-892` (OR-18 schedules across a daylight-saving change, a Hub restart and authority loss;
+  OR-19 immutable published versions; OR-23 approval invalidation by a new commit, machine, epoch
+  or workflow version and the machine-side hash check; OR-24 revocation and `use_by`; OR-25
+  history routes start nothing and "run again" is a new run).
 - **Closed before start.** None.
 - **End-to-end acceptance tests.**
   - **E2E-10 Verify agent approval authorization and expiration.** Preconditions: a task that
     asks for approval; an addressee with `approve`, a person without it. Expected: an approval
     used after expiry, for another digest, or by a person without `approve` is refused and
-    audited; an expired request moves the task to `TIMED_OUT` (OR-7). Evidence: approval audit
-    rows, task state history. Cleanup: as E2E-08.
+    audited; an expired request moves the task to `TIMED_OUT` (OR-7); a commit pushed to the
+    bound branch after approval invalidates the approval and a new request appears, and a
+    revoked approval stops the action and takes the `on_approval_denied` edge (OR-23, OR-24).
+    Evidence: approval audit rows with binding hashes, task state history. Cleanup: as E2E-08.
   - **E2E-11 Recover task state after Hub restart.** Preconditions: two `RUNNING` and three
     `QUEUED` tasks. Expected: after a Hub restart the running ones are reconciled, not restarted;
     the queued ones run after the window (OR-4). Evidence: process list on the machines before and
@@ -639,7 +684,9 @@ cleanup; and what must be closed before it starts (section 4).
   sources, exports to Second Brain and a read-only MCP server.
 - **Scope.** K1 indexer, K2 hybrid search, K3 journals and summaries, K4 API, webhooks and exports,
   K5 read-only MCP server; optional local model runtime; knowledge worker run mode
-  (`DEPLOYMENT-ARCHITECTURE.md:50`).
+  (`DEPLOYMENT-ARCHITECTURE.md:50`); the workflow step `knowledge_retrieve`, which returns
+  source-referenced, tenant-scoped hits under the run's authorized actor's audience
+  (`ORCHESTRATOR-DESIGN.md` section 20.14, M11 final corrections).
 - **Depends on.** M13 (pgvector, schema fields, service identity type), M14 (audience), M17
   (service identity administration), M18 (activity store), M19 (redaction, "before M26"). Nothing
   later.
@@ -650,7 +697,9 @@ cleanup; and what must be closed before it starts (section 4).
   search keeps working with no model (`KNOWLEDGE-PLANE.md:194`).
 - **Design acceptance criteria.** `design/architecture/KNOWLEDGE-PLANE.md:185-195`;
   `VECTOR-SEARCH.md:279-289`; `design/knowledge/MCP-SERVER.md:329-335`;
-  `design/knowledge/SECOND-BRAIN-INTEGRATION.md:220-226`.
+  `design/knowledge/SECOND-BRAIN-INTEGRATION.md:220-226`; `ORCHESTRATOR-DESIGN.md:893` (OR-26:
+  a retrieval step returns only the actor's tenant and client hits, each with source ids;
+  threat T22 of `THREAT-MODEL.md` section 12).
 - **Closed before start.** Q10.
 - **End-to-end acceptance tests.**
   - **E2E-17 Verify Second Brain retrieves source-linked technical knowledge.** Preconditions: a
@@ -847,6 +896,7 @@ M24 3, M26 1, M28 1, M29 2; M13, M25, M27 and M30 none. **Total 30; each test on
 | 6 | Brand release R2 is a second M12 release, not part of M13's release | keeps the PostgreSQL cutover release free of renames; `BRAND-MIGRATION-PLAN.md:181` only says "the one after" R1 |
 | 7 | Old roadmap items are placed: Wear OS (#32) M27, iOS (#33) M25, customization (#20) M24, launch and commercial (#21) M30 | SD-8 (`ARCHITECTURE-DECISIONS.md:22`); customization and launch were not placed by SD-8 and are placed by fit |
 | 8 | Open test and release issues are placed: #24 M22, #25 M21, #26 M14, #27 M12, #28 M25, #29 M30, #58 M25 (desktop browser parts in M24) | each item's subject first changes in that milestone; detail in the GitHub plan |
+| 9 | M21, M22, M23 and M26 gain the orchestrator corrections of 2026-12-11 (edge conditions, earned step classes, pinned commit SHAs, worktree per agent task, contracts, artifacts, machine limits and approval binding core in M22; schedules, template versions, approval invalidation and revocation, view-only history in M23; detection and usage counters in M21; knowledge retrieval in M26) | section 5 of the owner's M11 final-validation prompt; `ORCHESTRATOR-DESIGN.md` section 20; no milestone moved or added |
 
 No milestone was renumbered or dropped; the owner's numbering of section 29 is kept (OD-8).
 
@@ -857,6 +907,9 @@ No milestone was renumbered or dropped; the owner's numbering of section 29 is k
   `EVENT-SCHEMA.md:433-436`; `MIGRATION-PLAN.md:242-243`), but no M13 code exists to prove them;
   F2 stays open by design until M13 measures a pattern.
 - Whether a disposable VM for B1 will exist; M12-S4 and the resume-based part of M22 depend on it.
+- The sandbox mechanism that lets a test or build step earn `read_only` on Linux, Windows and
+  macOS (`ORCHESTRATOR-DESIGN.md` section 20.16); until one is verified, those steps are
+  `effectful` in M22.
 - The release version numbers of M12 to M29: not set here.
 - Whether the Play closed-test rule for a new personal account still applies when M25 starts.
 - Whether Gemini CLI and Craft Anything expose what an adapter needs (OD-11 says "wherever

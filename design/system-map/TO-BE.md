@@ -34,6 +34,7 @@ Today's state is cited from the stage A and B files. Module ids (C1, O2, …) ar
 ```mermaid
 flowchart TB
   subgraph CL["Clients (user devices)"]
+    direction LR
     WEB["Web app"]
     DESK["Desktop: Windows, Linux, macOS"]
     MOB["Phone and tablet: Android, iOS"]
@@ -42,6 +43,7 @@ flowchart TB
   end
   subgraph HUB["optermix-hub: one modular Rust process (proposal)"]
     subgraph CP["Control plane"]
+      direction LR
       C1["Identity and sessions"]
       C2["Tenancy"]
       C3["Authorization"]
@@ -54,6 +56,7 @@ flowchart TB
       C10["Administration and updates"]
     end
     subgraph OP["Orchestration plane"]
+      direction LR
       O1["Provider registry"]
       O2["Task store and queue"]
       O3["Scheduler"]
@@ -62,6 +65,7 @@ flowchart TB
       O6["Approval service"]
     end
     subgraph AD["Activity and data plane"]
+      direction LR
       D1["Event ingestion"]
       D2["Security audit log"]
       D3["Activity store"]
@@ -71,6 +75,7 @@ flowchart TB
       D7["Backup and recovery"]
     end
     subgraph KP["Knowledge plane"]
+      direction LR
       K1["Indexer"]
       K2["Search"]
       K3["Journals and summaries"]
@@ -91,7 +96,7 @@ flowchart TB
   E2 -->|"SSH (Mode A) or relayed (Mode B)"| TGT
   E4 --- E1
   HUB --> PG
-  D4 --> OBJ
+  AD -->|"recordings (D4)"| OBJ
 ```
 
 ## 2. The planes and their modules

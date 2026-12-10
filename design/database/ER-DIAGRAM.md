@@ -317,7 +317,7 @@ erDiagram
   }
 ```
 
-## 6. `orchestration`
+## 6. `orchestration` (additions of the M11 final corrections, 2026-12-11: section 12)
 
 ```mermaid
 erDiagram
@@ -491,3 +491,40 @@ renderer was run for this file: the syntax was checked by reading, and by a stru
 The diagrams show no secret column because the schema has none. They make the tenant boundary
 visible: any new table without an `organization_id` (or an explicit person-level or instance
 reason, POSTGRESQL-SCHEMA.md section 6.1 and this section 8) is a review finding.
+
+## 12. Orchestration additions of the M11 final corrections (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT.** Entities and relationships added by
+[POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 16 for
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20.
+They are given as tables, not as a new Mermaid block, so the count of diagrams to render in M11
+does not change; the section 6 diagram gains them when it is next redrawn (M22). Every
+relationship between tenant tables is a composite key `(x_id, organization_id)` (F1).
+
+| Entity (schema) | Key | Tenant | Relationships (cardinality) |
+|---|---|---|---|
+| `repositories` (infrastructure) | `id`; unique `(id, organization_id)` | yes | project 1 to many repositories; repository 1 to many run sources, worktrees, tasks, approvals |
+| `agent_templates` (orchestration) | `id`; unique `(organization_id, name, version)` | yes | project 0..1 to many; agent template version 1 to many tasks; many to many workflows through `workflow_agent_refs` |
+| `workflow_agent_refs` | `(workflow_id, node_key)` | yes | workflow version 1 to many refs; each ref names exactly one agent template version |
+| `run_sources` | `(run_id, repository_id)` | yes | run 1 to many pinned sources; each names one repository and one commit SHA |
+| `task_worktrees` | `id`; unique `(task_id, attempt_no)` | yes | task attempt 1 to 0..1 worktree; machine 1 to many; repository 1 to many |
+| `artifact_blobs` | `(organization_id, sha256)` | yes, in the key | blob 1 to many `task_artifacts`; blob 1 to many `artifact_transfers` |
+| `artifact_transfers` | `id`; unique `(to_task_id, to_attempt_no, input_name)` | yes | run 1 to many; producing task 1 to many; consuming task 1 to many |
+| `workflow_schedules` | `id`; unique `(id, organization_id)` | yes | workflow version 1 to many schedules; user (authority) 1 to many; schedule 1 to many fires; schedule 0..1 to many runs |
+| `schedule_fires` | `(schedule_id, scheduled_for)` | yes | schedule 1 to many; fire 0..1 to one run |
+| `machine_execution_limits` | `machine_id` | yes | machine 1 to 0..1 |
+| `capability_verifications` | `id`; unique `(subject_kind, subject, version, item)` | **no** (reference data) | logical link to `agent_providers` by code and version |
+| `machine_capability_overrides` | `(machine_id, provider_code, item)` | yes | machine 1 to many |
+| `usage_counters` | `id` | yes | machine 1 to many; task 0..1 to many |
+| `task_knowledge_refs` | `(task_id, rank)` | yes | task 1 to many; logical reference to activity events, knowledge records or chunks (no key, as `knowledge_entry_sources`) |
+
+New columns on existing entities: `workflows` (status, definition digest, input contract,
+production, project, publish and retire fields), `workflow_runs` (definition digest, inputs and
+their digest, outputs, outcome, trigger, schedule, authority user, initiating device,
+`rerun_of_run_id`), `tasks` (declared class, step kind, node key, agent template, repository,
+source and result commit SHAs, end reason, outputs), `task_attempts` (effective class, isolation
+report), `task_dependencies` (condition set, resolution, input bindings), `task_artifacts`
+(output name, attempt, link to the blob), `agent_instances` (detected version, method,
+declaration, effective capabilities), `approvals` (binding, binding hash, bound repository,
+branch, commit SHA, expected remote SHA, attempt, fencing token, run, workflow and digest, actor,
+life-cycle state, use-by, consumed, revoked, invalidated, superseded-by).

@@ -293,7 +293,7 @@ bodies, typed input to programs.
 The text itself is in `ai_messages` (redacted) or an object, never in the payload, so deleting
 text leaves the event with `message_ref: null` and `redaction.fields: ["message_ref"]`.
 
-### 10.7 Workflows, tasks, approvals
+### 10.7 Workflows, tasks, approvals (additions of 2026-12-11: section 16)
 
 | Type | Class | Payload |
 |---|---|---|
@@ -445,3 +445,41 @@ use 120 s for `clock_suspect`; no file uses 2 s. DATA-PLANE.md was updated to ma
   never exported as telemetry (ACTIVITY-INTELLIGENCE section 10).
 - History is never a queue: no consumer of these events re-runs a command, prompt, approval,
   file write or commit (SD-2).
+
+## 16. Orchestrator events added by the M11 final corrections (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT.** For
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20.
+All additions are additive within `schema_version` 1 (section 11 rule 1): new types and new
+optional payload fields. Class A is operational activity, S is security audit (section 2).
+Payloads carry ids, digests and short redacted summaries only, never prompt, command or file
+text.
+
+| Type | Class | Payload |
+|---|---|---|
+| `task.state.changed` (new optional field) | A | `end_reason` (ORCHESTRATOR-DESIGN 20.1), `effective_step_class` |
+| `workflow.run.started` (new optional fields) | A | `workflow_definition_sha256`, `inputs_sha256`, `trigger` (`manual`, `schedule`, `api`), `schedule_id`, `rerun_of_run_id` |
+| `workflow.edge.resolved` | A | `run_id`, `from_task_id`, `to_task_id`, `conditions`, `resolution` (`taken`, `not_taken`), `end_reason` of the source |
+| `source.pinned` | A | `run_id`, `repository_id`, `requested_ref` (redacted, 200 characters), `commit_sha`, `resolved_on_machine_id` |
+| `source.synced` | A | `task_id`, `attempt_no`, `machine_id`, `commit_sha`, `method` (`fetch`, `bundle`), `bundle_sha256`, `verified` |
+| `task.isolation.reported` | A | `task_id`, `attempt_no`, `declared_step_class`, `effective_step_class`, `checks` (`R1` to `R5`, each `held`, `not_held` or `not_enforced`), `mechanism`, `downgrade_reason` |
+| `task.worktree.changed` | A | `task_id`, `attempt_no`, `machine_id`, `repository_id`, `mode`, `state`, `base_commit_sha` |
+| `artifact.stored` | A | `task_id`, `output_name`, `sha256`, `size_bytes`, `media_type` |
+| `artifact.transferred` | A | `run_id`, `from_task_id`, `to_task_id`, `input_name`, `sha256`, `size_bytes`, `state` (`verified`, `refused`), `refused_reason` |
+| `schedule.changed` | S | `schedule_id`, `change` (`created`, `edited`, `paused`, `resumed`, `authority_taken_over`, `ended`), `workflow_id`, `workflow_version` |
+| `schedule.suspended` | S | `schedule_id`, `reason` (`authority_revoked`, `template_retired`, `contract_invalid`) |
+| `schedule.fired` | A | `schedule_id`, `scheduled_for`, `outcome` (the values of `schedule_fires.outcome`), `run_id` |
+| `template.version.changed` | S | `kind` (`workflow`, `agent`), `template_id`, `version`, `definition_sha256`, `status` (`published`, `retired`) |
+| `machine.limits.changed` | S | `machine_id`, changed limit names, `source` (`hub_admin`, `machine_policy`) |
+| `provider.detected` | A | `machine_id`, `provider`, `version`, `declaration_covered` (boolean), `effective_items` (names) |
+| `ai.usage.counter.reported` | A | `machine_id`, `provider`, `provider_version`, `counter_name`, `value`, `unit`, `limit_value` (if reported), `resets_at` (if reported) |
+| `approval.requested` (new optional fields) | A | `binding_hash`, `commit_sha`, `branch`, `repository_id`, `workflow_version`, `actor_user_id`, `use_by` |
+| `approval.decided` (new optional field) | S | `binding_hash` (equals `scope_digest` for new records; `scope_digest` stays for old readers) |
+| `approval.invalidated` | S | `approval_id`, `binding_hash`, `changed_fields`, `superseded_by` |
+| `approval.revoked` | S | `approval_id`, `binding_hash`, `revoked_by`, `revoked_via_device_id` |
+| `approval.consumed` | S | `approval_id`, `binding_hash`, `task_id`, `attempt_no`, `fencing_token` |
+| `knowledge.retrieved` | A | `task_id` or null, `actor_user_id`, filters (client, project, machine, time range, kinds), `hit_count`, `source_ids` (at most 20) |
+| `workflow.history.viewed` | S | `run_id`, `viewer_user_id`, `view` (`summary`, `replay`, `recording`); a read record, starts nothing |
+
+Rule kept from section 15: no consumer of these events re-runs a command, prompt, approval,
+file write or commit. `workflow.history.viewed` and replay reads are records of reading only.

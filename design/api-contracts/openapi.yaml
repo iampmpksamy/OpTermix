@@ -1,6 +1,7 @@
 # OpTermix Hub API, target (OpenAPI 3.1). PROPOSAL, NOT BUILT for every operation marked
 # x-status: proposed; operations marked x-status: existing are routed in v0.12.0 and cite x-source.
 # Generated for Milestone 11 stage D (2026-12-10); edit the file directly from here on.
+# 2026-12-11: orchestrator routes and schemas of the M11 final corrections added (ORCHESTRATOR-DESIGN.md section 20).
 # Companion documents: API-OVERVIEW.md, WEBSOCKET-CONTRACTS.md (same folder).
 openapi: 3.1.0
 info:
@@ -4236,7 +4237,7 @@ paths:
     patch:
       operationId: patchWorkflow
       tags: [orchestration]
-      summary: Edit a template (new version)
+      summary: 'Edit a template: creates a new draft version; published versions are immutable'
       x-status: proposed
       x-auth: change
       description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization:
@@ -4289,7 +4290,9 @@ paths:
       x-status: proposed
       x-auth: change
       description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization:
-        Grant(tasks) on every target machine'
+        Grant(tasks) on every target machine. Pins one published version, its digest and one commit SHA per repository;
+        inputs are validated against the contract first. With rerun_of_run_id it is still a new run with new approval
+        requests (design/orchestration/ORCHESTRATOR-DESIGN.md sections 20.3, 20.5, 20.13)'
       security:
       - ownerCookie: []
         csrfToken: []
@@ -4505,6 +4508,7 @@ paths:
       summary: Task history (never re-runnable)
       x-status: proposed
       x-auth: read
+      x-view-only: true
       description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization:
         the chain of design/system-map/TO-BE.md section 9 (role, grant, device class, machine policy).'
       security:
@@ -4576,11 +4580,12 @@ paths:
     post:
       operationId: decideApproval
       tags: [orchestration]
-      summary: Approve or deny once; bound to task, machine, action, expiry
+      summary: Approve or deny once; bound to the binding hash (action, repository, branch, commit SHA, task, machine, workflow version, actor) and expiry
       x-status: proposed
       x-auth: change
       description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization:
-        Grant(approve); a watch may call this (device class)'
+        Grant(approve); a watch may call this (device class). The body names the binding_hash the person saw; a changed
+        context answers 409 approval_invalidated and a new request exists (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.12)'
       security:
       - ownerCookie: []
         csrfToken: []
@@ -4600,6 +4605,891 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflows/{workflow_id}/versions:
+    get:
+      operationId: listWorkflowVersions
+      tags: [orchestration]
+      summary: 'Versions of a workflow template (draft, published, retired)'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Role, filtered to templates of projects the caller may see. design/orchestration/ORCHESTRATOR-DESIGN.md section 20.8'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/WorkflowId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersionPage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflows/{workflow_id}/validate:
+    post:
+      operationId: validateWorkflow
+      tags: [orchestration]
+      summary: 'Check a draft: DAG, edge conditions, contracts, capabilities, effective step classes; changes nothing'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: Grant(tasks). Starts nothing and stores nothing; the answer lists every step whose declared read_only class no eligible machine can earn (design/orchestration/ORCHESTRATOR-DESIGN.md sections 20.1, 20.2, 20.5, 20.10)'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/WorkflowId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkflowCreate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ValidationReport'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflows/{workflow_id}/versions/{version}/publish:
+    post:
+      operationId: publishWorkflowVersion
+      tags: [orchestration]
+      summary: 'Publish a draft version; it becomes immutable'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: Admin, or Operator for their own project by policy; step-up for production templates; audited (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.8)'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/WorkflowId'}
+      - {$ref: '#/components/parameters/Version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflows/{workflow_id}/versions/{version}/retire:
+    post:
+      operationId: retireWorkflowVersion
+      tags: [orchestration]
+      summary: 'Retire a version; new runs refused, its schedules suspended'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: Admin, or Operator for their own project by policy; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/WorkflowId'}
+      - {$ref: '#/components/parameters/Version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/agent-templates:
+    get:
+      operationId: listAgentTemplates
+      tags: [orchestration]
+      summary: 'Reusable agent templates'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Role, filtered by project'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentTemplatePage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    post:
+      operationId: createAgentTemplate
+      tags: [orchestration]
+      summary: 'Create an agent template (version 1, draft)'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: Admin, or Operator for their own project by policy; agents and service identities cannot (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.8)'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentTemplateCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentTemplate'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/agent-templates/{template_id}:
+    get:
+      operationId: getAgentTemplate
+      tags: [orchestration]
+      summary: 'One agent template version'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Role, filtered by project'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/TemplateId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentTemplate'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/agent-templates/{template_id}/versions:
+    post:
+      operationId: createAgentTemplateVersion
+      tags: [orchestration]
+      summary: 'New draft version of an agent template'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: Admin, or Operator for their own project by policy'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/TemplateId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentTemplateCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentTemplate'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/agent-templates/{template_id}/versions/{version}/publish:
+    post:
+      operationId: publishAgentTemplateVersion
+      tags: [orchestration]
+      summary: 'Publish an agent template version; it becomes immutable'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: Admin, or Operator for their own project by policy; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/TemplateId'}
+      - {$ref: '#/components/parameters/Version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/agent-templates/{template_id}/versions/{version}/retire:
+    post:
+      operationId: retireAgentTemplateVersion
+      tags: [orchestration]
+      summary: 'Retire an agent template version'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: Admin, or Operator for their own project by policy; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/TemplateId'}
+      - {$ref: '#/components/parameters/Version'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateVersion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflow-runs:
+    get:
+      operationId: listWorkflowRuns
+      tags: [orchestration]
+      summary: 'Execution history: runs with outcome, trigger, pinned version and sources'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Grant(tasks) on the run''s machines, or its creator; history is a record, never a queue (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.13)'
+      x-view-only: true
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      - {$ref: '#/components/parameters/Since'}
+      - {$ref: '#/components/parameters/Until'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkflowRunPage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflow-runs/{run_id}/history:
+    get:
+      operationId: getRunHistory
+      tags: [orchestration]
+      summary: 'View-only replay data of a run (states over time, edges, approvals, artifacts)'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: as listWorkflowRuns; every read is audited (workflow.history.viewed). No route, button or field of this answer can start, resume or retry anything; run again = startWorkflowRun with rerun_of_run_id (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.13)'
+      x-view-only: true
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/RunId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunHistory'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workflow-runs/{run_id}/artifacts:
+    get:
+      operationId: listRunArtifacts
+      tags: [orchestration]
+      summary: 'Artifacts of a run by digest'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: as listWorkflowRuns'
+      x-view-only: true
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/RunId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArtifactPage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/artifacts/{sha256}:
+    get:
+      operationId: getArtifact
+      tags: [orchestration]
+      summary: 'Metadata of one artifact of this organization; Accept application/octet-stream downloads it (audited)'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: people who may see a task that produced or received it; another organization''s digest answers 404 exactly as a random digest (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.6)'
+      x-view-only: true
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/Sha256'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArtifactRef'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules:
+    get:
+      operationId: listSchedules
+      tags: [orchestration]
+      summary: 'Workflow schedules'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Grant(tasks) on the target machines, or the authority person'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SchedulePage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    post:
+      operationId: createSchedule
+      tags: [orchestration]
+      summary: 'Schedule a published workflow version (cron, time zone, overlap and missed-run policy)'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: The caller becomes the schedule''s authority person and must hold Grant(tasks) and Grant(start) on every target machine; service identities cannot; audited (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.7)'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules/{schedule_id}:
+    get:
+      operationId: getSchedule
+      tags: [orchestration]
+      summary: 'One schedule with its next fire time and state'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: as listSchedules'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    patch:
+      operationId: patchSchedule
+      tags: [orchestration]
+      summary: 'Change cron, time zone, inputs, policies or pinned version'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: only the authority person; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SchedulePatch'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    delete:
+      operationId: deleteSchedule
+      tags: [orchestration]
+      summary: 'End a schedule (history kept)'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: the authority person, or Owner or Admin; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules/{schedule_id}/pause:
+    post:
+      operationId: pauseSchedule
+      tags: [orchestration]
+      summary: 'Pause a schedule'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: the authority person, or Owner or Admin'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules/{schedule_id}/resume:
+    post:
+      operationId: resumeSchedule
+      tags: [orchestration]
+      summary: 'Resume a paused schedule; authority and contract checked again'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: only the authority person, who must still hold the grants'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules/{schedule_id}/take-over:
+    post:
+      operationId: takeOverSchedule
+      tags: [orchestration]
+      summary: 'The caller becomes the authority person of a suspended or paused schedule'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: the caller must hold Grant(tasks) and Grant(start) on every target machine; nobody can assign authority to someone else; audited'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedule'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/schedules/{schedule_id}/fires:
+    get:
+      operationId: listScheduleFires
+      tags: [orchestration]
+      summary: 'Fire decisions per slot (started, skipped, refused) with the run they started'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: as listSchedules'
+      x-view-only: true
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ScheduleId'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      - {$ref: '#/components/parameters/Since'}
+      - {$ref: '#/components/parameters/Until'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduleFirePage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/approvals/{approval_id}/revoke:
+    post:
+      operationId: revokeApproval
+      tags: [orchestration]
+      summary: 'Revoke an approved approval before it is used'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: the person who approved it, or an Admin; step-up when the action is production; 409 approval_consumed after use (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.12)'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/ApprovalId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalRevoke'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Approval'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/machines/{machine_id}/execution-limits:
+    get:
+      operationId: getExecutionLimits
+      tags: [orchestration]
+      summary: 'Hub limits and what the machine reports it enforces'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Grant(view) on the machine'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExecutionLimits'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    put:
+      operationId: putExecutionLimits
+      tags: [orchestration]
+      summary: 'Set the Hub''s limits for a machine; the machine''s own policy may only lower them'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization: Owner or Admin; audited (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.9)'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExecutionLimitsUpdate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExecutionLimits'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/machines/{machine_id}/providers:
+    get:
+      operationId: listMachineProviders
+      tags: [orchestration]
+      summary: 'Detected providers, versions and effective capabilities on one machine'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Grant(view) on the machine (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.10)'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderDetectionPage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/machines/{machine_id}/providers/detect:
+    post:
+      operationId: detectMachineProviders
+      tags: [orchestration]
+      summary: 'Run detection again on the machine (command -v and --version only)'
+      x-status: proposed
+      x-auth: change
+      description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization: Owner or Admin, or Grant(start) on the machine; never reads provider credentials'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpOnly'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderDetectionPage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/providers/declarations:
+    get:
+      operationId: listProviderDeclarations
+      tags: [orchestration]
+      summary: 'Shipped provider capability declarations and their verification records'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: any signed-in person; reference data, no tenant content'
+      security:
+      - ownerCookie: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderDeclarationList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/usage:
+    get:
+      operationId: listUsageCounters
+      tags: [orchestration]
+      summary: 'Usage and reset counters, only where a provider reports them, with the support status per provider'
+      x-status: proposed
+      x-auth: read
+      description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization: Role, filtered to granted machines; nothing estimated (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.11)'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineFilter'}
+      - {$ref: '#/components/parameters/Since'}
+      - {$ref: '#/components/parameters/Until'}
+      - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UsagePage'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
   /api/v2/orgs/{org_id}/policies/{policy_kind}:
@@ -5768,6 +6658,26 @@ components:
       in: query
       required: false
       schema: {type: string, description: opaque; bound to the caller}
+    TemplateId:
+      name: template_id
+      in: path
+      required: true
+      schema: {type: string}
+    Version:
+      name: version
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+    ScheduleId:
+      name: schedule_id
+      in: path
+      required: true
+      schema: {type: string}
+    Sha256:
+      name: sha256
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[0-9a-f]{64}$'}
     Since:
       name: since
       in: query
@@ -5797,7 +6707,8 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Conflict:
-      description: '409 rev_mismatch, identity_conflict, busy, expired, nonce_seen; proposed: org_required, approval_required'
+      description: '409 rev_mismatch, identity_conflict, busy, expired, nonce_seen; proposed: org_required, approval_required,
+        approval_invalidated, approval_consumed, approval_binding_mismatch, limit_exceeded, capability_missing, authority_revoked'
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -5807,7 +6718,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Unprocessable:
-      description: 422 invalid, refused, protected_path
+      description: '422 invalid, refused, protected_path; proposed: contract_invalid, source_unresolved, artifact_digest_mismatch'
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -6314,61 +7225,368 @@ components:
         claim_id: *id001
         state:
           enum: [pending]
+    CommitSha:
+      type: string
+      pattern: '^([0-9a-f]{40}|[0-9a-f]{64})$'
+      description: 'An immutable Git commit id (SHA-1 or SHA-256 object format). Branch names never select code after
+        a run starts (design/orchestration/ORCHESTRATOR-DESIGN.md section 20.3).'
+    StepClass:
+      enum: [read_only, idempotent, effectful]
+      description: 'Default effectful. read_only only when earned on the machine (ORCHESTRATOR-DESIGN section 20.2);
+        running tests or builds is effectful unless that isolation is verified; an unknown command is effectful.'
+    EdgeCondition:
+      enum: [on_success, on_failure, on_timeout, on_cancel, on_approval_denied, always]
+      description: ORCHESTRATOR-DESIGN section 20.1. UNKNOWN fires no edge; a run cancel fires no on_cancel edge.
+    EndReason:
+      enum: [completed, exit_nonzero, provider_error, output_contract_violated, artifact_digest_mismatch, source_unavailable,
+        isolation_not_enforced, reconciled_failed, person_marked_failed, queue_timeout, start_timeout, run_timeout,
+        cancelled_by_person, authority_revoked, parent_cancelled, run_cancelled, approval_denied, approval_expired,
+        approval_revoked, branch_not_taken]
+      description: Selects edges (ORCHESTRATOR-DESIGN section 20.1). branch_not_taken means skipped, not cancelled.
+    IsolationProfile:
+      type: object
+      description: 'What a step asks for (R1 to R5 of ORCHESTRATOR-DESIGN section 20.2). The machine decides what
+        holds and reports it in IsolationReport; a template flag alone never earns read_only.'
+      properties:
+        source: {enum: [writable_worktree, disposable_worktree, read_only_mount]}
+        network: {enum: [none, provider_endpoint_only, open]}
+        credentials: {enum: [none, provider_login_only, as_policy]}
+        host_writes: {enum: [none, as_policy]}
+      additionalProperties: false
+    IsolationReport:
+      type: object
+      properties:
+        effective_step_class: {$ref: '#/components/schemas/StepClass'}
+        mechanism: {type: [string, 'null'], description: 'the verified machine sandbox capability used, or null'}
+        checks:
+          type: object
+          properties:
+            R1: {enum: [held, not_held, not_enforced]}
+            R2: {enum: [held, not_held, not_enforced]}
+            R3: {enum: [held, not_held, not_enforced]}
+            R4: {enum: [held, not_held, not_enforced]}
+            R5: {enum: [held, not_held, not_enforced]}
+        downgrade_reason: {type: [string, 'null']}
+    TypeContract:
+      type: object
+      description: 'JSON Schema 2020-12 subset (ORCHESTRATOR-DESIGN section 20.5): string, integer, boolean, enum,
+        arrays of these, and the formats commit_sha, repository_ref, artifact_ref, machine_ref, knowledge_context,
+        untrusted_text. Outputs are data; they never set a provider, machine, argv, permission, approval or step class.'
+      properties:
+        type: {const: object}
+        properties: {type: object}
+        required:
+          type: array
+          items: {type: string}
+        additionalProperties: {const: false}
+      required: [type, properties]
+    WorkflowNode:
+      type: object
+      properties:
+        node_key: {type: string, pattern: '^[a-z0-9_-]{1,40}$'}
+        kind: {enum: [agent, command, machine_op, approval_gate, knowledge_retrieve, join]}
+        agent_template_id: {type: [string, 'null'], description: an exact agent template version (a row id)}
+        argv:
+          type: [array, 'null']
+          items: {type: string}
+          description: 'command steps only; fixed in the published version; run inputs never enter argv'
+        declared_step_class: {$ref: '#/components/schemas/StepClass'}
+        isolation_profile: {$ref: '#/components/schemas/IsolationProfile'}
+        input_contract: {$ref: '#/components/schemas/TypeContract'}
+        output_contract: {$ref: '#/components/schemas/TypeContract'}
+        join: {enum: [all, any]}
+        marks_run_failed: {type: boolean, default: false}
+        machine_selector: {type: object}
+        approval_rules: {type: object}
+        timeouts: {type: object}
+        retry_policy: {type: object}
+      required: [node_key, kind]
+    WorkflowEdge:
+      type: object
+      properties:
+        from: {type: string}
+        to: {type: string}
+        conditions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/EdgeCondition'}
+          default: [on_success]
+        input_bindings:
+          type: array
+          items:
+            type: object
+            properties:
+              output: {type: string}
+              input: {type: string}
+            required: [output, input]
+      required: [from, to, conditions]
     Workflow:
       type: object
       properties:
-        workflow_id: *id001
-        name: *id001
-        version: *id004
-        steps:
+        workflow_id: {type: string}
+        name: {type: string}
+        version: {type: integer, minimum: 1}
+        status: {enum: [draft, published, retired]}
+        definition_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        production: {type: boolean}
+        input_contract: {$ref: '#/components/schemas/TypeContract'}
+        nodes:
           type: array
-          items: {type: object}
-      description: 'DAG shape: design/orchestration/ORCHESTRATOR-DESIGN.md'
+          items: {$ref: '#/components/schemas/WorkflowNode'}
+        edges:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowEdge'}
+      description: 'DAG shape: design/orchestration/ORCHESTRATOR-DESIGN.md sections 6 and 20 (edge conditions 20.1,
+        contracts 20.5, versions 20.8). A published version is immutable.'
     WorkflowCreate:
       type: object
       properties:
         op_id: {$ref: '#/components/schemas/OpId'}
-        name: *id001
+        name: {type: string}
+        production: {type: boolean, default: false}
+        input_contract: {$ref: '#/components/schemas/TypeContract'}
+        nodes:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorkflowNode'}
+        edges:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowEdge'}
+      required: [op_id, name, nodes, edges]
+      description: Creates or edits a draft only. Publishing is publishWorkflowVersion.
+    TemplateVersion:
+      type: object
+      properties:
+        kind: {enum: [workflow, agent]}
+        template_id: {type: string}
+        version: {type: integer, minimum: 1}
+        status: {enum: [draft, published, retired]}
+        definition_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        published_by: {type: [string, 'null']}
+        published_at: {type: [integer, 'null'], description: Unix milliseconds}
+        retired_at: {type: [integer, 'null'], description: Unix milliseconds}
+    TemplateVersionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/TemplateVersion'}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    OpOnly:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        issued_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+      required: [op_id]
+      additionalProperties: false
+    ValidationReport:
+      type: object
+      properties:
+        valid: {type: boolean}
+        problems:
+          type: array
+          items:
+            type: object
+            properties:
+              node_key: {type: [string, 'null']}
+              code: {enum: [cycle, too_many_nodes, fan_out, unknown_condition, unbound_input, type_mismatch, optional_required,
+                  capability_missing, read_only_not_earnable, argv_from_input, submodules_unsupported]}
+              message: {type: string}
         steps:
           type: array
-          items: {type: object}
-      required: [op_id, name, steps]
+          items:
+            type: object
+            properties:
+              node_key: {type: string}
+              declared_step_class: {$ref: '#/components/schemas/StepClass'}
+              best_effective_step_class: {$ref: '#/components/schemas/StepClass'}
+              eligible_machines:
+                type: array
+                items: {type: string}
+    AgentTemplateCreate:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        name: {type: string}
+        project_id: {type: [string, 'null']}
+        provider: {type: string}
+        provider_versions: {type: string, description: a version range a declaration covers}
+        run_mode: {enum: [interactive, structured]}
+        prompt_template: {type: string, maxLength: 16384}
+        least_privilege: {type: object}
+        required_capabilities:
+          type: array
+          items: {type: string}
+        declared_step_class: {$ref: '#/components/schemas/StepClass'}
+        isolation_profile: {$ref: '#/components/schemas/IsolationProfile'}
+        input_contract: {$ref: '#/components/schemas/TypeContract'}
+        output_contract: {$ref: '#/components/schemas/TypeContract'}
+        timeouts: {type: object}
+        retry_policy: {type: object}
+      required: [op_id, name, provider, run_mode, prompt_template]
+    AgentTemplate:
+      allOf:
+      - {$ref: '#/components/schemas/AgentTemplateCreate'}
+      - type: object
+        properties:
+          template_id: {type: string}
+          version: {type: integer, minimum: 1}
+          status: {enum: [draft, published, retired]}
+          definition_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+    AgentTemplatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AgentTemplate'}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    SourceRequest:
+      type: object
+      properties:
+        repository_id: {type: string}
+        ref: {type: [string, 'null'], description: 'branch or tag to resolve once, at run start; display only afterwards'}
+        commit_sha: {oneOf: [{$ref: '#/components/schemas/CommitSha'}, {type: 'null'}]}
+      required: [repository_id]
+      description: Give ref or commit_sha. The Hub pins one commit SHA per repository for the whole run.
+    SourcePin:
+      type: object
+      properties:
+        repository_id: {type: string}
+        requested_ref: {type: [string, 'null']}
+        commit_sha: {$ref: '#/components/schemas/CommitSha'}
+        object_format: {enum: [sha1, sha256]}
+        resolved_on_machine_id: {type: [string, 'null']}
+        resolved_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+      required: [repository_id, commit_sha]
     RunCreate:
       type: object
       properties:
         op_id: {$ref: '#/components/schemas/OpId'}
-        inputs: {type: object}
-      required: [op_id]
+        version: {type: integer, minimum: 1, description: 'a published version; required, never "latest"'}
+        inputs: {type: object, description: validated against the version's input contract before any task exists}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/SourceRequest'}
+        rerun_of_run_id:
+          type: [string, 'null']
+          description: 'Run again: a NEW run with new tasks and new approval requests. Only a link for history; no
+            approval, prompt, output or artifact right of the old run is reused (ORCHESTRATOR-DESIGN section 20.13).'
+      required: [op_id, version]
     WorkflowRun:
       type: object
       properties:
-        run_id: *id001
-        workflow_id: *id001
-        state: *id001
+        run_id: {type: string}
+        workflow_id: {type: string}
+        version: {type: integer, minimum: 1}
+        workflow_definition_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        state: {type: string}
+        outcome: {enum: [succeeded, failed, cancelled, needs_person, null]}
+        trigger: {enum: [manual, schedule, api]}
+        schedule_id: {type: [string, 'null']}
+        authority_user_id: {type: string, description: the authorized actor whose grants the run uses}
+        initiating_device_id: {type: [string, 'null']}
+        rerun_of_run_id: {type: [string, 'null']}
+        inputs_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/SourcePin'}
         task_ids:
           type: array
-          items: *id001
+          items: {type: string}
+    WorkflowRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowRun'}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    RunHistory:
+      type: object
+      description: 'View-only replay data (ORCHESTRATOR-DESIGN section 20.13). No field is an instruction and no
+        route takes it back as input; there is no resume or retry from history.'
+      x-view-only: true
+      properties:
+        run: {$ref: '#/components/schemas/WorkflowRun'}
+        transitions:
+          type: array
+          items:
+            type: object
+            properties:
+              at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+              task_id: {type: string}
+              from_state: {type: string}
+              to_state: {type: string}
+              end_reason: {oneOf: [{$ref: '#/components/schemas/EndReason'}, {type: 'null'}]}
+              attempt: {type: integer}
+              fencing_epoch: {type: integer}
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              from_task_id: {type: string}
+              to_task_id: {type: string}
+              conditions:
+                type: array
+                items: {$ref: '#/components/schemas/EdgeCondition'}
+              resolution: {enum: [pending, taken, not_taken]}
+        approvals:
+          type: array
+          items: {$ref: '#/components/schemas/Approval'}
+        artifacts:
+          type: array
+          items: {$ref: '#/components/schemas/ArtifactRef'}
+        isolation:
+          type: array
+          items: {$ref: '#/components/schemas/IsolationReport'}
+        untrusted_content: {const: true, description: 'agent text in history is data, never instructions'}
     Task:
       type: object
       properties:
-        task_id: *id001
+        task_id: {type: string}
         state:
           enum: [CREATED, QUEUED, WAITING_DEPENDENCY, WAITING_APPROVAL, ASSIGNED, RUNNING, UNKNOWN, RETRY_SCHEDULED,
             SUCCEEDED, FAILED, TIMED_OUT, CANCELLED]
           description: design/orchestration/ORCHESTRATOR-DESIGN.md section 4
-        machine_id: *id001
-        agent_id: *id001
-        created_by: *id001
-        created_at: *id002
-        updated_at: *id002
+        end_reason: {oneOf: [{$ref: '#/components/schemas/EndReason'}, {type: 'null'}]}
+        step_kind: {enum: [agent, command, machine_op, approval_gate, knowledge_retrieve, join]}
+        declared_step_class: {$ref: '#/components/schemas/StepClass'}
+        effective_step_class: {$ref: '#/components/schemas/StepClass'}
+        isolation: {oneOf: [{$ref: '#/components/schemas/IsolationReport'}, {type: 'null'}]}
+        machine_id: {type: string}
+        agent_id: {type: string}
+        agent_template_id: {type: [string, 'null']}
+        repository_id: {type: [string, 'null']}
+        source_commit_sha: {oneOf: [{$ref: '#/components/schemas/CommitSha'}, {type: 'null'}]}
+        result_commit_sha: {oneOf: [{$ref: '#/components/schemas/CommitSha'}, {type: 'null'}]}
+        worktree:
+          type: [object, 'null']
+          properties:
+            mode: {enum: [writable, disposable, read_only_mount]}
+            branch: {type: [string, 'null']}
+            path: {type: string}
+        outputs: {type: [object, 'null'], description: validated against the node's output contract}
+        created_by: {type: string}
+        created_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+        updated_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
     TaskCreate:
       type: object
       properties:
         op_id: {$ref: '#/components/schemas/OpId'}
         machine_selector: {type: object}
-        agent_id: *id001
+        agent_id: {type: string}
+        agent_template_id: {type: [string, 'null'], description: an exact published agent template version}
         task: {type: string, maxLength: 4096}
-        priority: *id004
+        priority: {type: integer, minimum: 0, maximum: 9}
+        source: {oneOf: [{$ref: '#/components/schemas/SourceRequest'}, {type: 'null'}]}
+        declared_step_class: {$ref: '#/components/schemas/StepClass'}
       required: [op_id, agent_id, task]
     TaskPage:
       type: object
@@ -6379,28 +7597,75 @@ components:
         next_cursor:
           type: [string, 'null']
       required: [items, next_cursor]
+    ApprovalBinding:
+      type: object
+      description: 'Canonical JSON (RFC 8785); binding_hash = SHA-256 of it (ORCHESTRATOR-DESIGN section 20.12). Any
+        change of a field invalidates the approval; the machine recomputes the hash before acting.'
+      properties:
+        organization_id: {type: string}
+        client_id: {type: [string, 'null']}
+        project_id: {type: [string, 'null']}
+        action_kind: {type: string}
+        action_digest: {type: string, pattern: '^[0-9a-f]{64}$'}
+        repository_id: {type: [string, 'null']}
+        remote_url_normalized: {type: [string, 'null']}
+        branch: {type: [string, 'null']}
+        commit_sha: {oneOf: [{$ref: '#/components/schemas/CommitSha'}, {type: 'null'}]}
+        expected_remote_sha: {oneOf: [{$ref: '#/components/schemas/CommitSha'}, {type: 'null'}]}
+        task_id: {type: string}
+        attempt: {type: integer, minimum: 1}
+        fencing_epoch: {type: integer, minimum: 0}
+        run_id: {type: [string, 'null']}
+        machine_id: {type: string}
+        machine_key_fpr: {type: string}
+        workflow_id: {type: [string, 'null']}
+        workflow_version: {type: [integer, 'null']}
+        workflow_definition_sha256: {type: [string, 'null']}
+        actor_id: {type: string, description: the authorized actor whose authority the task runs under}
+        approver_rule: {type: object}
+        expires_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+        use_by: {type: [integer, 'null'], description: Unix milliseconds; set when approved}
+      required: [organization_id, action_kind, action_digest, task_id, attempt, fencing_epoch, machine_id, machine_key_fpr,
+        actor_id, approver_rule, expires_at]
     Approval:
       type: object
       properties:
-        approval_id: *id001
-        task_id: *id001
-        machine_id: *id001
-        action_kind: *id001
-        summary: *id001
-        requested_by: *id001
-        expires_at: *id002
+        approval_id: {type: string}
+        task_id: {type: string}
+        machine_id: {type: string}
+        action_kind: {type: string}
+        summary: {type: string}
+        requested_by: {type: string}
+        expires_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+        binding: {$ref: '#/components/schemas/ApprovalBinding'}
+        binding_hash: {type: string, pattern: '^[0-9a-f]{64}$'}
         state:
-          enum: [pending, approved, denied, expired]
+          enum: [pending, approved, denied, expired, revoked, invalidated, consumed]
+        invalidated_fields:
+          type: array
+          items: {type: string}
+        superseded_by: {type: [string, 'null']}
     ApprovalDecision:
       type: object
       properties:
         op_id: {$ref: '#/components/schemas/OpId'}
-        issued_at: *id002
+        issued_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
         decision:
           enum: [approve, deny]
-      required: [op_id, issued_at, decision]
-      description: No 'always' value exists. A decision is used once and only for its own task, machine, action
-        and expiry.
+        binding_hash: {type: string, pattern: '^[0-9a-f]{64}$', description: 'the hash the person saw; a different
+            current hash answers 409 approval_invalidated'}
+      required: [op_id, issued_at, decision, binding_hash]
+      description: No 'always' value exists. A decision is used once and only for its own binding hash (action,
+        repository, branch, commit SHA, task, attempt, epoch, machine, workflow version, authorized actor) and
+        expiry; ORCHESTRATOR-DESIGN section 20.12.
+    ApprovalRevoke:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        issued_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+        binding_hash: {type: string, pattern: '^[0-9a-f]{64}$'}
+        reason: {type: string, maxLength: 500}
+      required: [op_id, issued_at, binding_hash]
     ApprovalPage:
       type: object
       properties:
@@ -6410,6 +7675,240 @@ components:
         next_cursor:
           type: [string, 'null']
       required: [items, next_cursor]
+    ArtifactRef:
+      type: object
+      properties:
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        size_bytes: {type: integer, minimum: 0, maximum: 268435456}
+        media_type: {type: string}
+        output_name: {type: [string, 'null']}
+        produced_by_task_id: {type: [string, 'null']}
+      required: [sha256, size_bytes, media_type]
+      description: Content addressed and scoped to one organization (ORCHESTRATOR-DESIGN section 20.6).
+    ArtifactPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ArtifactRef'}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    ScheduleCreate:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        name: {type: string}
+        workflow_id: {type: string}
+        version: {type: integer, minimum: 1, description: a published version; pinned}
+        cron: {type: string, description: 'five fields: minute hour day-of-month month day-of-week; no seconds'}
+        timezone: {type: string, description: an IANA time-zone name}
+        inputs: {type: object}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/SourceRequest'}
+        overlap_policy: {enum: [skip, queue_one, allow_parallel], default: skip}
+        max_parallel: {type: integer, minimum: 1, maximum: 3, default: 1}
+        missed_run_policy: {enum: [skip, run_once], default: skip}
+        max_lateness_s: {type: integer, minimum: 60, maximum: 86400, default: 3600}
+        ends_at: {type: [integer, 'null'], description: Unix milliseconds}
+      required: [op_id, name, workflow_id, version, cron, timezone, inputs]
+      description: 'The caller becomes the authority person (ORCHESTRATOR-DESIGN section 20.7). A schedule carries no
+        approval; approval gates ask people at run time.'
+    SchedulePatch:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        base_rev: {type: integer, minimum: 1}
+        version: {type: integer, minimum: 1}
+        cron: {type: string}
+        timezone: {type: string}
+        inputs: {type: object}
+        overlap_policy: {enum: [skip, queue_one, allow_parallel]}
+        max_parallel: {type: integer, minimum: 1, maximum: 3}
+        missed_run_policy: {enum: [skip, run_once]}
+        max_lateness_s: {type: integer, minimum: 60, maximum: 86400}
+      required: [op_id, base_rev]
+    Schedule:
+      type: object
+      properties:
+        schedule_id: {type: string}
+        name: {type: string}
+        workflow_id: {type: string}
+        version: {type: integer}
+        cron: {type: string}
+        timezone: {type: string}
+        overlap_policy: {enum: [skip, queue_one, allow_parallel]}
+        max_parallel: {type: integer}
+        missed_run_policy: {enum: [skip, run_once]}
+        max_lateness_s: {type: integer}
+        authority_user_id: {type: string}
+        state: {enum: [active, paused, suspended, ended]}
+        state_reason: {type: [string, 'null']}
+        next_fire_at: {type: [integer, 'null'], description: Unix milliseconds}
+        last_fire_at: {type: [integer, 'null'], description: Unix milliseconds}
+        rev: {type: integer}
+    SchedulePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Schedule'}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    ScheduleFirePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              scheduled_for: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+              decided_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+              outcome: {enum: [started, queued, skipped_overlap, skipped_missed, refused_authority, refused_limit, refused_contract]}
+              run_id: {type: [string, 'null']}
+        next_cursor:
+          type: [string, 'null']
+      required: [items, next_cursor]
+    ExecutionLimitsUpdate:
+      type: object
+      properties:
+        op_id: {$ref: '#/components/schemas/OpId'}
+        base_rev: {type: integer, minimum: 1}
+        max_tasks: {type: integer, minimum: 0, maximum: 64}
+        max_tasks_per_provider_account: {type: integer, minimum: 0, maximum: 16}
+        max_worktrees: {type: integer, minimum: 0, maximum: 256}
+        max_worktree_bytes: {type: [integer, 'null'], minimum: 0}
+        min_free_disk_bytes: {type: [integer, 'null'], minimum: 0}
+        cpu_millis_per_task: {type: [integer, 'null'], minimum: 0}
+        memory_bytes_per_task: {type: [integer, 'null'], minimum: 0}
+        max_run_s: {type: [integer, 'null'], minimum: 0}
+        exclusive_labels:
+          type: array
+          items: {type: string}
+      required: [op_id, base_rev]
+    ExecutionLimits:
+      type: object
+      properties:
+        machine_id: {type: string}
+        hub: {$ref: '#/components/schemas/ExecutionLimitsUpdate'}
+        machine_enforced:
+          type: object
+          description: what the machine reports it enforces; the lower value wins; null where it has no mechanism
+        effective: {type: object}
+        in_use:
+          type: object
+          properties:
+            tasks: {type: integer}
+            worktrees: {type: integer}
+            worktree_bytes: {type: integer}
+        rev: {type: integer}
+    CapabilityItem:
+      type: object
+      properties:
+        item: {type: string}
+        status: {enum: [supported, documented, unsupported, unknown]}
+        evidence_ref: {type: [string, 'null']}
+        experimental_on_this_machine: {type: boolean}
+    ProviderDetectionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              provider: {type: string}
+              detected_version: {type: [string, 'null']}
+              detection_method: {type: string}
+              last_checked_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+              declaration_covered: {type: boolean}
+              effective_capabilities:
+                type: array
+                items: {$ref: '#/components/schemas/CapabilityItem'}
+        machine_sandbox:
+          type: array
+          items: {$ref: '#/components/schemas/CapabilityItem'}
+          description: the verified sandbox capability that lets a step earn read_only on this machine, if any
+        next_cursor:
+          type: [string, 'null']
+      required: [items]
+    ProviderDeclarationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              provider: {type: string}
+              versions:
+                type: array
+                items: {type: string}
+              items:
+                type: array
+                items: {$ref: '#/components/schemas/CapabilityItem'}
+    UsagePage:
+      type: object
+      properties:
+        support:
+          type: array
+          description: 'per provider: whether token usage and reset counters are reported; today reset counters are
+            unsupported for every provider (ORCHESTRATOR-DESIGN section 20.11)'
+          items:
+            type: object
+            properties:
+              provider: {type: string}
+              usage: {enum: [supported, documented, unsupported, unknown, not_available], description: token usage counters}
+              reset_counter: {enum: [supported, documented, unsupported, unknown, not_available]}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              machine_id: {type: string}
+              provider: {type: string}
+              provider_version: {type: string}
+              counter_name: {type: string, description: the provider's own field name}
+              value: {type: number}
+              unit: {type: [string, 'null']}
+              limit_value: {type: [number, 'null']}
+              resets_at: {type: [integer, 'null'], description: Unix milliseconds; null unless the provider reports it}
+              source: {const: provider_reported}
+              reported_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+        next_cursor:
+          type: [string, 'null']
+      required: [support, items, next_cursor]
+    KnowledgeContext:
+      type: object
+      description: 'Output of a knowledge_retrieve step (ORCHESTRATOR-DESIGN section 20.14): queried with the run''s
+        authorized actor''s audience, tenant-filtered before ranking; a hit without a source is dropped.'
+      properties:
+        hits:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              snippet: {type: string, description: untrusted text; quoted as data only}
+              record_id: {type: [string, 'null']}
+              event_id: {type: [string, 'null']}
+              source_refs:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  properties:
+                    event_id: {type: string}
+                    occurred_at: {type: integer, format: int64, minimum: 0, description: Unix milliseconds}
+                    machine_id: {type: [string, 'null']}
+                  required: [event_id]
+              generated: {type: boolean}
+              model: {type: [string, 'null']}
+            required: [snippet, source_refs, generated]
+        untrusted_content: {const: true}
     ActivityEvent:
       type: object
       properties:

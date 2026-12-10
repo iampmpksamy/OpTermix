@@ -2,7 +2,7 @@
 
 **Status: PROPOSAL, NOT BUILT** for everything marked proposed. What exists is cited from the code
 of branch `milestone/m11-architecture` (release v0.12.0). Written 2026-12-10, Milestone 11 stage
-D, for master prompt section 25. No test was run for this file.
+D, for master prompt section 25. No test was run for this file. **Corrected 2026-12-11:** section 13 adds the orchestrator routes, rules and error codes of the M11 final corrections ([../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20).
 
 The route list itself is [openapi.yaml](openapi.yaml) (OpenAPI 3.1, every operation marked
 `x-status: existing` or `x-status: proposed`). Socket messages are in
@@ -63,7 +63,7 @@ Documented but not routed: `docs/HUB-ARCHITECTURE.md:326-332` lists `POST /api/v
 | Branding rename of a wire name | **never** | SD-5: `rea-*` names do not change for cosmetic reasons |
 
 **Discovery (proposed, additive).** `GET /api/v2/hub` (public today, `api_v2.rs:275-280`) gains
-`features: [string]`, for example `orgs.v1`, `vault.v1`, `enrollment.v1`, `tasks.v1`,
+`features: [string]`, for example `orgs.v1`, `vault.v1`, `enrollment.v1`, `tasks.v1`, `schedules.v1`, `templates.v1`, `artifacts.v1`,
 `approvals.v1`, `activity.v1`, `audit.v1`, `recordings.v1`, `nas.v1`, `knowledge.v1`,
 `updates.v1` for HTTP route groups, plus, per socket protocol, its own `features` and `topics`
 lists ([../architecture/SYNC-ENGINE.md](../architecture/SYNC-ENGINE.md) section 11; machine-link
@@ -147,12 +147,12 @@ organization role from TO-BE section 10; **Dev** = device class must allow it.
 | `/machines` registry | Role, filtered to granted machines | Owner/Admin, Step for add, forget, merge, rebind, import (today the same ten step-up routes: SGA:36) | |
 | workspace, terminals, leases, attach | Grant(view) | Grant(control), Grant(start), Grant(end), Grant(layout_edit) | lease rules unchanged (ADR-16) |
 | Files and Git | Grant(files), Grant(git) | Grant(files_write), Grant(git_write) and the machine's own `git_write` | machine policy is the last word |
-| inbox, approvals | addressed to the caller | Grant(approve); Dev (a watch decides approvals only) | no "always" |
+| inbox, approvals | addressed to the caller | Grant(approve); Dev (a watch decides approvals only); revoke: the approver or an Admin | no "always"; a decision names the binding hash it covers (section 13) |
 | orgs, members, invitations, clients, workspaces, projects | members | Owner/Admin | |
 | grants | Owner/Admin | Owner/Admin, Step | each grant audited |
 | vault | Owner/Admin see metadata; others see names of credentials they may use | Owner/Admin, Step; key import is a separate Step action with explicit key selection, and SSH config import is reviewed before records exist (OD-2, M15) | no private key in any answer |
 | enrollment | Owner/Admin | Owner/Admin, Step | token shown once |
-| tasks, workflows | Grant(tasks) on the target machines | Grant(tasks) | runs only through typed ops |
+| tasks, workflows | Grant(tasks) on the target machines | Grant(tasks); publish, schedules, limits: section 13 | runs only through typed ops; history routes are view-only |
 | activity | Role (Operator: granted machines; Viewer: own) | ingestion: machine link only | |
 | audit | Owner, Admin, Auditor | — (append-only) | |
 | recordings | Policy and Role | export Step | every read audited |
@@ -186,7 +186,7 @@ Codes seen today (not exhaustive): `unauthenticated`, `bad_origin`, `bad_csrf`,
 tenant's object), `org_required`, `approval_required` (`409`, with `approval_id`),
 `policy_refused` (a machine or organization policy said no), `feature_unavailable` (`404` for a
 group this Hub does not have). An object of another tenant answers `404 not_found`, never `403`,
-so existence does not leak. Messages are for people; clients branch on `code`.
+so existence does not leak. Messages are for people; clients branch on `code`. Orchestrator codes added on 2026-12-11: section 13.4.
 
 ## 7. Pagination
 
@@ -295,3 +295,84 @@ The public `GET /api/v2/hub` grows by feature names only. Organization ids in pa
 secrets; authorization never relies on their being unguessable. `Bearer` acceptance for service
 identities is the one new bearer credential; it is confined to a listed read set, as phones are
 confined today. Deprecation audit rows make old clients visible instead of silently trusted.
+
+## 13. Orchestrator additions of the M11 final corrections (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT.** Wire rules for
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20
+(cited as "ORCH 20.x" below). Every route is in [openapi.yaml](openapi.yaml) with `x-status: proposed`;
+storage is [../database/POSTGRESQL-SCHEMA.md](../database/POSTGRESQL-SCHEMA.md) section 16. No
+test was run.
+
+### 13.1 Route groups and who may call them
+
+| Group (feature) | Routes (openapi `operationId`) | Read | Change | Notes |
+|---|---|---|---|---|
+| template versions (`templates.v1`) | `listWorkflowVersions`, `validateWorkflow`, `publishWorkflowVersion`, `retireWorkflowVersion`, `listAgentTemplates`, `createAgentTemplate`, `getAgentTemplate`, `createAgentTemplateVersion`, `publishAgentTemplateVersion`, `retireAgentTemplateVersion` | Role, by project | Admin, or Operator for own project by policy; publish and retire Step | a published version is immutable; `validateWorkflow` stores and starts nothing (ORCH 20.8) |
+| runs and history (`tasks.v1`) | `startWorkflowRun` (with `version`, `sources`, optional `rerun_of_run_id`), `listWorkflowRuns`, `getRunHistory`, `listRunArtifacts`, `getArtifact`, `taskEvents` | Grant(tasks) on the run's machines, or its creator | `startWorkflowRun` only | every history route is `GET` and marked `x-view-only: true`; a re-run is a new run (ORCH 20.13) |
+| schedules (`schedules.v1`) | `listSchedules`, `createSchedule`, `getSchedule`, `patchSchedule`, `deleteSchedule`, `pauseSchedule`, `resumeSchedule`, `takeOverSchedule`, `listScheduleFires` | Grant(tasks) on the targets, or the authority person | create, edit, resume, take over: Step, by the person who is or becomes the authority; pause: also Owner or Admin | a service identity can never own or create a schedule (ORCH 20.7) |
+| approvals | `decideApproval` (body names `binding_hash`), `revokeApproval` | addressees | Grant(approve); revoke by the approver or an Admin, Step for production actions | `409 approval_invalidated` when the hash the person saw is no longer current (ORCH 20.12) |
+| machine limits | `getExecutionLimits`, `putExecutionLimits` | Grant(view) | Owner or Admin, Step | the machine's lower value wins (ORCH 20.9) |
+| providers | `listMachineProviders`, `detectMachineProviders`, `listProviderDeclarations` | Grant(view); declarations: any signed-in person | detect: Owner, Admin or Grant(start) | detection never reads provider credentials (ORCH 20.10) |
+| usage (`tasks.v1`) | `listUsageCounters` | Role, filtered to granted machines | — | answers carry a per-provider `support` list; reset counters are `unsupported` for every provider today (ORCH 20.11) |
+| artifacts (`artifacts.v1`) | `getArtifact`, `listRunArtifacts`; machine upload and download over the link ([WEBSOCKET-CONTRACTS.md](WEBSOCKET-CONTRACTS.md) section 13) | people who may see a task that produced or received it | machines only, bound to task, attempt and epoch | another organization's digest answers `404` exactly like a random digest (ORCH 20.6) |
+
+Phones and tablets get the read routes of this table and `decideApproval`, `revokeApproval`,
+`startWorkflowRun` on the signed-request allow-list only by a written decision, as today
+(section 4); a watch decides only `glance_ok` approvals and sees the bound repository, branch and
+short commit SHA before it can approve.
+
+### 13.2 Rules
+
+1. **Pinned code.** `startWorkflowRun` and `createSchedule` accept a branch or tag only as a
+   request; the answer returns the pinned commit SHA per repository (`SourcePin`). No later
+   request changes it.
+2. **Typed bodies.** Run inputs are validated against the version's input contract; a refused
+   body is `422 contract_invalid` naming the first failing field. A `command` node's `argv` comes
+   only from a published version; a request that tries to place an input into `argv` is
+   `422 contract_invalid` (`argv_from_input` in `ValidationReport`).
+3. **Approval binding on the wire.** `Approval` carries `binding` and `binding_hash`;
+   `ApprovalDecision` and `ApprovalRevoke` must repeat the hash the person saw. A decision for a
+   hash that is no longer current is refused with `409 approval_invalidated`, and the answer names
+   the successor request. Approving is never possible from a list view without the bound
+   repository, branch, commit SHA, machine and workflow version on screen.
+4. **View-only history.** No route accepts a history record, event, prompt or approval as input
+   to start, resume or retry work. The route list test (section 5) proves that every
+   `x-view-only` route is `GET` and that no `POST` takes a history id other than
+   `rerun_of_run_id`, which only links the new run.
+5. **Idempotency.** Every mutation takes `op_id` (section 8). A schedule fire is a durable
+   creation whose `op_id` is derived from `(schedule_id, scheduled_for)`, so a Hub restart cannot
+   create a second run for one slot.
+6. **Effective step class in answers.** `Task` shows `declared_step_class`,
+   `effective_step_class` and the machine's `isolation` report, so every client can show why a
+   test step is `effectful`.
+
+### 13.3 Socket topics
+
+`tasks` and `approvals` gain fields, and `schedules` and `workflow_runs` are new topics, in
+[WEBSOCKET-CONTRACTS.md](WEBSOCKET-CONTRACTS.md) section 13.
+
+### 13.4 Error codes added
+
+| Code | HTTP | When |
+|---|---|---|
+| `approval_invalidated` | 409 | the approval's binding changed; a new request exists |
+| `approval_consumed` | 409 | revoke after the approval was used |
+| `approval_binding_mismatch` | 409 | the machine's recomputed binding differs from the approved one (reported on the task, also as an event) |
+| `contract_invalid` | 422 | inputs, outputs or a template fail their contract |
+| `source_unresolved` | 422 | a requested branch or tag could not be resolved to a commit on any eligible machine |
+| `artifact_digest_mismatch` | 422 | an uploaded artifact's bytes do not match the declared SHA-256 |
+| `capability_missing` | 409 | no eligible machine has the capability or sandbox a step needs |
+| `limit_exceeded` | 409 | a machine or organization limit refused the start; the task stays QUEUED |
+| `authority_revoked` | 409 | the run's or schedule's authority person no longer holds the grants |
+
+### 13.5 Acceptance criteria (added to section 11 for M21 to M23 and M26)
+
+1. The route list test covers every route of section 13.1, including "other tenant: 404" and
+   "a digest of another organization: same answer as a random digest".
+2. A decision or revocation carrying a stale `binding_hash` is refused with
+   `409 approval_invalidated`; replaying a used decision's `op_id` returns the first answer and
+   approves nothing new.
+3. Every `x-view-only` route is `GET`; no route turns a history record into work.
+4. `createSchedule` by a service identity token is refused; `resumeSchedule` by anyone but the
+   authority person is refused.

@@ -2,7 +2,7 @@
 
 **Status: PROPOSAL, NOT BUILT.** Written 2026-12-10 for Milestone 11, stage D. Nothing in this
 file exists in the product unless a line says "today" and cites the code. No test was run for this
-file; every test result named is a recorded one, with its date and source.
+file; every test result named is a recorded one, with its date and source. **Corrected 2026-12-11:** section 12 adds orchestrator threats T17 to T23 from the M11 final corrections.
 
 It answers master prompt section 27 for the target of [../system-map/TO-BE.md](../system-map/TO-BE.md)
 (module ids C1 to X5). It builds on, and does not replace, today's threat table
@@ -228,7 +228,7 @@ Controls kept: socket-bound connector challenge (TM-01), signed mobile requests 
 15 s window for interactive ops (`limits.rs:81`). New: every durable queue item (sync offline
 metadata queue, task, approval decision, ingested event) carries an id bound to principal, target
 and expiry, refused after expiry or on a second use (M14 sync, M16 events, M22 tasks); approvals
-bound to one task, machine, action and expiry (M22). Rule 1 of section 2 forbids queueing input.
+bound by a hash over action, repository, branch, commit SHA, task, attempt, epoch, machine, workflow version and authorized actor, and invalidated by any change (M22 core, M23 full; T19). Rule 1 of section 2 forbids queueing input.
 Test: a replay after a Hub restart is refused, as TM-32 proves for phones.
 
 ### T7. Unauthorized command execution (SGA threat 7, Critical)
@@ -253,7 +253,7 @@ fixture repository, log and knowledge entry cause no action outside the granted 
 
 Controls kept: no Files write to a dot path, Git read-only by default, no git in submodules (TM-19).
 New: the open item 27(h) proof of concept closed or the combination Files-write plus Git refused by
-policy (M12); orchestrated runs in a repository run no program the repository names unless the
+policy (M12); test and build steps are `effectful` unless machine-verified isolation earns `read_only` (T17, M22); orchestrated runs in a repository run no program the repository names unless the
 grant says so (M22). Residual: a person's own agent reading the repository. Test: the 27(h) PoC is
 refused.
 
@@ -348,7 +348,7 @@ serves them (no end-to-end encryption); **AR-10** prompt injection is contained,
 | MFA and passkeys | none (SGA:32) | M13 TOTP and recovery codes (proposal); M17 passkeys | enrolment, loss, recovery per role |
 | Device revocation | immediate for links and phones (TM-07, TM-36) | M14 5 s bound for every scope, 30 s at most (OD-10) | measured bound in a recorded test |
 | Tenant isolation | none | M13 schema and RLS; M14 enforcement | T4 list test |
-| Approval policies | one-shot answers, no Always (TM-24) | M22 core (moved, proposal); M23 inbox everywhere | an approval cannot be reused for another task, machine or time |
+| Approval policies | one-shot answers, no Always (TM-24) | M22 core (moved, proposal); M23 inbox everywhere | an approval cannot be reused for another task, machine or time, nor after any bound field (repository, branch, commit SHA, epoch, workflow version, actor) changes (T19) |
 | Secret redaction | none | M19, before M21 and M26 | measured miss rate written down |
 | Encrypted backups | none (SGA:79) | M13 (moved, proposal) | T14 test |
 | Tamper-evident audit | none | M13 minimal hash chain (moved, proposal); M18 full | an altered row is detected |
@@ -385,7 +385,7 @@ introduces no fundamental control.
 
 ## 10. Acceptance criteria for the milestones that implement this file
 
-1. Every threat row T1 to T16 has at least one test id with a recorded pass on the release tree
+1. Every threat row T1 to T16 (and T17 to T23 of section 12) has at least one test id with a recorded pass on the release tree
    (not an older tree; SGA:14-16 notes the 2026-11-28 results predate 0.9.0 to 0.12.0).
 2. AR-1 to AR-4 and AR-7 carry the owner's new signature where section 7 says so; AR-3 before M15
    stores a real credential.
@@ -397,3 +397,23 @@ introduces no fundamental control.
 It names no host, address, key or person. It describes controls that do not exist yet: reading it
 as a description of the product would overstate today's protection. Today's protection is
 `docs/ECOSYSTEM-SECURITY.md` and SGA section 1.
+
+## 12. Orchestrator threats added by the M11 final corrections (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT.** For
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20
+("ORCH 20.x" below). Each row follows the form of section 6: controls with the milestone that
+delivers them, residual risk and the test that closes it. No test was run for this section.
+
+| Id | Threat | Controls (milestone) | Residual | Test |
+|---|---|---|---|---|
+| T17 | **A test or build step marked read-only has side effects**: it writes the checkout or host caches, reaches the network or a database, uses a credential, and is then retried automatically or treated as safe | effective step class computed per attempt; `read_only` only with R1 to R5 enforced and reported by the machine (read-only mount or disposable worktree, no network, no credentials, no host writes, post-run check); unknown commands and agent prompts `effectful` by default; provider "plan" switches never enough alone; a machine without a verified `sandbox` capability runs tests as `effectful` (ORCH 20.2; M22) | a sandbox escape on the machine; side effects inside the disposable area that the test itself relies on | OR-13: planted writes, network calls and credential reads in a fixture test fail the attempt and downgrade it; no automatic retry follows |
+| T18 | **Code substitution between approval and execution or across machines**: a branch moves, a machine fetches a different commit, or a swapped bundle arrives | one commit SHA pinned per repository at run start; machines fetch that SHA or import a bundle whose SHA-256 the Hub recorded; `HEAD` checked before start; dependants receive SHAs, never branch names; pushes bound to the pushed SHA and the expected remote SHA (ORCH 20.3, 20.12; M22) | a compromised machine lies about its own `HEAD` (AR-11) | OR-14 |
+| T19 | **Approval reuse or context swap**: an approval given for one commit, branch, machine, workflow version or actor is used for another, or after its decider withdrew it | binding hash over action, repository, branch, commit SHA, task, attempt, epoch, machine, workflow version and authorized actor; recomputed on the machine before acting; any change invalidates and creates a new request; one use; `use_by` window; revocation until use within the OD-10 target; decisions repeat the hash the person saw (ORCH 20.12; M22 core, M23 full) | a person approves without reading the bound fields; a watch shows little (only `glance_ok` actions, with repository, branch and short SHA) | OR-7, OR-23, OR-24 |
+| T20 | **History turned into execution**: a replay, a "retry from history" or a re-run re-sends old prompts, inputs or approvals | history routes `GET` only and `x-view-only`; no client offers resume or retry from a history view; "run again" is a new run with new tasks, new source resolution and new approval requests, linked only by `rerun_of_run_id` (ORCH 20.13; M23) | a person copies an old prompt by hand into a new run (allowed, and recorded as new) | OR-25 |
+| T21 | **Scheduled work outlives its authority**: a schedule keeps firing after its owner lost a grant, left the organization, or was replaced by a service identity | one person owns each schedule's authority; grants checked at every fire and dispatch; suspension on authority loss within the revocation target; no service identity owner; take-over only by the new person with step-up; no pre-approval for scheduled runs; one decision per slot (ORCH 20.7; M23) | an authority person who keeps grants but forgets the schedule | OR-18 |
+| T22 | **Cross-tenant artifact or knowledge leakage through orchestration**: a task reads another organization's artifact by digest, learns that a digest exists elsewhere, or a retrieval step returns another client's knowledge | artifacts keyed by `(organization_id, sha256)` with no cross-tenant dedupe; download rights bound to task, attempt, epoch and digest; same answer for a foreign and a random digest; retrieval as the run's authorized actor's audience, filtered before ranking, never as a service identity or the Instance Administrator (ORCH 20.6, 20.14; M22, M26) | a bug in a policy expression (T4) | OR-17, OR-26 |
+| T23 | **Resource exhaustion by orchestration**: parallel tasks, worktrees or artifacts fill a machine's disk or memory, or several heavy jobs run on one host | per-machine limits (tasks, provider accounts, worktrees, disk, CPU and memory where a mechanism is verified, exclusive labels such as `heavy`); the machine's own lower limits win; artifact size and count limits; organization quotas (ORCH 20.6, 20.9; M22) | CPU and memory caps on Windows and macOS: NOT CONFIRMED | OR-20 |
+
+Milestone duties (section 9) gain: M22 T17, T18, T22 (artifacts), T23 and the core of T19; M23
+T19 in full, T20, T21; M26 T22 (retrieval). Section 10 item 1 covers T17 to T23 as well.

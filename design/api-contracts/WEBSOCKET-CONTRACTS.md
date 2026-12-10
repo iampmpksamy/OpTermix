@@ -2,7 +2,7 @@
 
 **Status: sections 2 to 6 describe what exists (cited from code); sections 7 to 10 are a
 PROPOSAL, NOT BUILT.** Written 2026-12-10, Milestone 11 stage D, for master prompt section 25.
-No test was run for this file.
+No test was run for this file. **Corrected 2026-12-11:** section 13 adds the orchestrator topics and machine-link messages of the M11 final corrections ([../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20).
 
 The single definition of every existing message is the `protocol/rea-protocol` crate
 (`protocol/rea-protocol/src/lib.rs:11-12`); [../../docs/SYNC-PROTOCOL.md](../../docs/SYNC-PROTOCOL.md)
@@ -172,8 +172,8 @@ repeats them as wire contracts and adds three rows of its own (marked *). Featur
 | `grants` | grant id | `{grant_id, machine_id, capabilities[], expires_at}` | the grantee; Owner, Admin | M14 |
 | `enrollments` | request id | `{request_id, state, machine_name, os, key_fpr, requested_at, expires_at}`; never the token | Owner, Admin | M16 |
 | `credentials` | credential id | `{credential_id, kind, fingerprint, state}`; the value type has no field that could hold key material | Owner, Admin | M15 |
-| `tasks` | task id | `{task_id, workflow_id?, state, machine_id?, agent_id?, updated_at}`; states of ORCHESTRATOR-DESIGN section 4 (CREATED to UNKNOWN) | Grant(tasks) on the task's machine; its creator | M22 |
-| `approvals` | approval id | `{approval_id, task_id?, machine_id, action_kind, summary, expires_at, state}` | the people it is addressed to | M22 |
+| `tasks` | task id | `{task_id, workflow_id?, state, machine_id?, agent_id?, updated_at}`; states of ORCHESTRATOR-DESIGN section 4 (CREATED to UNKNOWN); fields added in section 13 (`end_reason`, `effective_step_class`, `source_commit_sha`) | Grant(tasks) on the task's machine; its creator | M22 |
+| `approvals` | approval id | `{approval_id, task_id?, machine_id, action_kind, summary, expires_at, state}`; section 13 adds `binding_hash`, `repository`, `branch`, `commit_sha`, `workflow_version`, `actor_id` and the states `revoked`, `invalidated`, `consumed` | the people it is addressed to | M22 |
 | `alerts` | alert id | machine and NAS alerts; acknowledge with `base_rev` | Grant(view) | M20 |
 | * `activity` | `(source_id, source_seq)` | `{kind, machine_id, actor_ref, occurred_at, severity}`; no command text, no output | per role (TO-BE section 10, "Read activity") | M18; not in SYNC-ENGINE's list: to be agreed there |
 | * `terminals` value gains `recording: {active, policy_ref}` and `history: {commands, prompts}` | — | the indicator of master prompt section 17: full output recording (off by default) and structured command and AI prompt history (on after the workspace setup authorization) shown separately (OD-1) | everyone who sees the terminal | M19 |
@@ -211,7 +211,7 @@ REMOTE-AGENT.md section 6; it keeps the wire name.
 | `activity.ack` (`activity_batches`) | H → C | `{source_id, up_to_seq, rejected: [{source_seq, code}]}`; unique `(source_id, source_seq)` at the Hub; the machine drops only acknowledged rows | M16 |
 | `health` (`health`) | C → H | heartbeat payload: load, disk, service state; NAS collectors in M20 | M16, M20 |
 | task fields on `req` (`task_fencing`) | H → C | `task: {task_id, attempt, epoch}` beside `op_id`; the machine keeps the highest `epoch` per task and refuses a lower one (ORCHESTRATOR-DESIGN section 9) | M22 |
-| `task.start`, task heartbeat (`task_fencing`) | both | as ORCHESTRATOR-DESIGN section 9; a typed op on the allow-list, under the `start` capability and the machine's local policy | M22 |
+| `task.start`, task heartbeat (`task_fencing`) | both | as ORCHESTRATOR-DESIGN section 9; a typed op on the allow-list, under the `start` capability and the machine's local policy; section 13 adds the pinned source, isolation profile, approval binding, source sync, artifacts and limits | M22 |
 | `recording.policy` (`recording`) | H → C | the policy that applies (workspace, client, machine and session level, OD-1; output-only, OD-6); the machine's own refusal wins and is reported back in `policy.changed` | M19 |
 
 **`rea-connector.v2`** is made only for a change an old peer would misread. The one candidate in
@@ -265,3 +265,51 @@ typed; the additions bring one new op (`task.start`), which starts an agent exac
 machine is a claim about that machine (AR-11 proposed), stamped by the Hub with the link's own
 machine and organization. The same sockets carry more tenants' data in the target, so the
 audience filter is a release blocker for M14, not a later hardening.
+
+## 13. Orchestrator additions of the M11 final corrections (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT.** For
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20
+("ORCH 20.x" below). The negotiation rules of sections 7 and 10 apply unchanged: a client or
+machine sends an addition only after the Hub announced its feature, and the Hub sends one only to
+a peer that listed it. No wire name changes. No test was run.
+
+### 13.1 `rea-sync.v1` topics and fields
+
+| Topic or change (feature) | `key` | `value` (summary only) | Audience | Milestone |
+|---|---|---|---|---|
+| `tasks` gains fields (`orch_corrections`) | task id | `end_reason`, `declared_step_class`, `effective_step_class`, `source_commit_sha`, `result_commit_sha`, `run_id` | as `tasks` | M22 |
+| `approvals` gains fields (`orch_corrections`) | approval id | `binding_hash`, `repository` (display name), `branch`, `commit_sha` (full; clients may show 12 characters with the full value one tap away), `workflow` and `workflow_version`, `actor_id`, `use_by`, states `revoked`, `invalidated` (with `superseded_by`), `consumed` | as `approvals` | M22, M23 |
+| `workflow_runs` (`orch_corrections`) | run id | `{run_id, workflow_id, version, state, outcome, trigger, schedule_id?, counts per state, updated_at}` | Grant(tasks) on the run's machines; its creator; the schedule's authority person | M22 |
+| `schedules` (`schedules`) | schedule id | `{schedule_id, name, workflow_id, version, state, state_reason, next_fire_at, last_fire_outcome}` | Grant(tasks) on the targets; the authority person | M23 |
+
+Approval bodies, run history and artifacts are fetched over audited HTTP; the stream carries
+summaries only. A client must not offer "Approve" from a stream summary alone: it fetches the
+approval and shows the bound repository, branch, commit SHA, machine and workflow version first.
+
+### 13.2 `rea-connector.v1` additions (machine link)
+
+| Addition (feature) | Direction | Content | Milestone |
+|---|---|---|---|
+| `task.start` gains `source` (`task_source`) | H → C | `{repository_id, remote_url_normalized, commit_sha, object_format, method: fetch or bundle, bundle_sha256?}`; the machine syncs the exact SHA (ORCH 20.3), creates the worktree (ORCH 20.4) and refuses to start if `HEAD` differs | M22 |
+| `source.resolve` (`task_source`) | H → C, request | resolve a branch or tag of a registered repository to a commit SHA (a read; answer `{commit_sha, object_format}`) | M22 |
+| `task.start` gains `isolation` (`task_isolation`) | H → C | the requested `IsolationProfile`; the machine answers in `started` with an `isolation_report` (R1 to R5, mechanism); a missing or partial report makes the attempt `effectful` (ORCH 20.2) | M22 |
+| `approval.binding` on effectful ops (`approval_binding`) | H → C | `{approval_id, binding, binding_hash}` beside `task` and `op_id`; the machine recomputes the hash, compares the fields with what it is about to do (repository, branch, `HEAD`, remote SHA for a push, task, attempt, epoch, its own machine id) and refuses with `approval_binding_mismatch` on any difference | M23 |
+| `approval.revoked` (`approval_binding`) | H → C | `{approval_id}`; an action not yet started is not started; sent within the OD-10 revocation target | M23 |
+| `artifact.put`, `artifact.get` (`task_artifacts`) | C → H, H → C | streams on the existing binary framing with credit (section 5), opened only for `(task, attempt, epoch, sha256)` the Hub named; the receiver checks SHA-256 and size before use; size limits of ORCH 20.6 | M22 |
+| `limits` in `hello` and `health` (`exec_limits`) | C → H | what the machine enforces (ORCH 20.9); `limit_exceeded` as a start refusal | M22 |
+| `agents.detect` answer gains fields (`provider_detect`) | C → H | per provider: `version`, `method`, `checked_at`; per machine: verified `sandbox` capability items | M21 |
+| `usage.counter` (`usage_counters`) | C → H | `{provider, provider_version, counter_name, value, unit?, limit_value?, resets_at?}` only when the provider's own output carried it; never computed on the machine | M21 |
+
+Rules kept: no addition queues input, prompts, approvals, file writes or commits for replay
+after a reconnection; a machine refuses any task operation with a stale epoch (section 10).
+
+### 13.3 Acceptance criteria (added to section 11)
+
+1. Fixtures for every message of 13.1 and 13.2, decoded by the Hub, web, Android and the
+   connector in CI.
+2. A machine given an `approval.binding` whose hash or fields differ from its own state refuses
+   the operation and reports `approval_binding_mismatch`; nothing runs.
+3. An `artifact.get` for a digest the Hub did not name for that task, attempt and epoch is
+   refused; a received artifact with one changed byte is refused before use.
+4. Audience test for `workflow_runs` and `schedules` as in section 11 item 3.

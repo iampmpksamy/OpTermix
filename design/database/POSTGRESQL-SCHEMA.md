@@ -18,7 +18,7 @@ The SQL below is a **sketch** of names, types, keys and indexes, not a migration
 called "stage F results" below; list in [../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md)
 section "Design defects found by the stage F PostgreSQL prototype"). Where a fragment below was
 replaced by the prototype's SQL, the source file under `evidence/stageF-postgres/sql/` is named.
-Changes the prototype did **not** run are said so.
+Changes the prototype did **not** run are said so. Section 16 (orchestrator corrections, 2026-12-11) was not run in any prototype.
 
 ## 1. What this file decides
 
@@ -456,7 +456,7 @@ CREATE TABLE orchestration.task_artifacts (id uuid PRIMARY KEY, organization_id 
 ```
 
 Used by O1 to O6 and E7; milestones M22, M23. States and leases: [../architecture/ORCHESTRATION-PLANE.md](../architecture/ORCHESTRATION-PLANE.md)
-sections 4 and 7. `ai_usage.source` never claims a figure a provider does not report (SD-9).
+sections 4 and 7. `ai_usage.source` never claims a figure a provider does not report (SD-9). **M11 final corrections (2026-12-11):** edge conditions, template versions, agent templates, pinned sources, worktrees, artifacts, schedules, machine limits, provider detection, usage counters and approval bindings add columns and tables in section 16.
 
 ### 6.6 `knowledge` (K1 to K5)
 
@@ -727,3 +727,302 @@ person-level tables to tenant rows (section 5); whether `is_id` refuses ids abov
   same schema and RLS.
 - `search_text`, `command_redacted`, `body_redacted` are filled only after redaction (D5), which
   is incomplete by nature; users are told so (master prompt section 17).
+
+## 16. M11 final corrections: orchestration additions (2026-12-11)
+
+**Status: PROPOSAL, NOT BUILT, NOT RUN.** Storage for
+[../orchestration/ORCHESTRATOR-DESIGN.md](../orchestration/ORCHESTRATOR-DESIGN.md) section 20
+(owner's M11 final-validation prompt, section 5). No statement below was executed in the stage F
+prototype or anywhere else; it is a sketch in the style of section 6, written as `ALTER` and
+`CREATE` statements so that section 6.5 and its line numbers stay as they were. Every reference
+between tenant tables is written out in the composite form of section 5 (F1); every new tenant
+table gets the RLS policy of section 7.3; `orchestration.capability_verifications` is reference
+data with no tenant (like `agent_providers`), `SELECT` only for every role.
+
+### 16.1 F1 targets and repositories
+
+```sql
+-- Targets of composite keys (F1). Section 6.5 did not show these UNIQUE constraints.
+ALTER TABLE infrastructure.projects       ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.agent_instances ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.workflows       ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.workflow_runs   ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.tasks           ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.task_attempts   ADD UNIQUE (id, organization_id);
+ALTER TABLE orchestration.approvals       ADD UNIQUE (id, organization_id);
+-- A registered repository, so approvals and runs bind a stable id, not a typed URL.
+CREATE TABLE infrastructure.repositories (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  client_id uuid, project_id uuid NOT NULL, display_name text NOT NULL,
+  remote_url_normalized text NOT NULL,        -- user-info removed (as EVENT-SCHEMA 10.8)
+  object_format text NOT NULL DEFAULT 'sha1' CHECK (object_format IN ('sha1','sha256')),
+  created_by uuid NOT NULL REFERENCES identity.users, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
+  FOREIGN KEY (project_id, organization_id) REFERENCES infrastructure.projects (id, organization_id),
+  FOREIGN KEY (client_id, organization_id) REFERENCES infrastructure.clients (id, organization_id),
+  UNIQUE (organization_id, project_id, remote_url_normalized), UNIQUE (id, organization_id));
+```
+
+### 16.2 Template versions and agent templates (ORCHESTRATOR-DESIGN 20.5, 20.8)
+
+```sql
+-- workflows already has one row per (organization, name, version).
+ALTER TABLE orchestration.workflows
+  ADD COLUMN status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','retired')),
+  ADD COLUMN definition_sha256 text NOT NULL CHECK (definition_sha256 ~ '^[0-9a-f]{64}$'),  -- RFC 8785 canonical JSON
+  ADD COLUMN input_contract jsonb NOT NULL DEFAULT '{}', ADD COLUMN production boolean NOT NULL DEFAULT false,
+  ADD COLUMN project_id uuid, ADD COLUMN published_by uuid REFERENCES identity.users, ADD COLUMN published_at timestamptz,
+  ADD COLUMN retired_at timestamptz,
+  ADD FOREIGN KEY (project_id, organization_id) REFERENCES infrastructure.projects (id, organization_id);
+-- A published row changes only in retired_at and status 'retired' (trigger, M22). definition holds nodes,
+-- edges with condition sets, node contracts and bindings.
+CREATE TABLE orchestration.agent_templates (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  project_id uuid, name text NOT NULL, version int NOT NULL,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','retired')),
+  provider_code text NOT NULL, provider_versions text NOT NULL,          -- a version range the declaration covers
+  run_mode text NOT NULL CHECK (run_mode IN ('interactive','structured')),
+  prompt_template text NOT NULL, least_privilege jsonb NOT NULL, required_capabilities text[] NOT NULL DEFAULT '{}',
+  declared_step_class text NOT NULL DEFAULT 'effectful' CHECK (declared_step_class IN ('read_only','idempotent','effectful')),
+  isolation_profile jsonb NOT NULL DEFAULT '{}',                          -- R1 to R5 wanted; the machine decides what holds
+  input_contract jsonb NOT NULL DEFAULT '{}', output_contract jsonb NOT NULL DEFAULT '{}',
+  timeouts jsonb NOT NULL, retry_policy jsonb NOT NULL,
+  definition_sha256 text NOT NULL CHECK (definition_sha256 ~ '^[0-9a-f]{64}$'),
+  created_by uuid NOT NULL REFERENCES identity.users, created_at timestamptz NOT NULL,
+  published_by uuid REFERENCES identity.users, published_at timestamptz, retired_at timestamptz,
+  FOREIGN KEY (project_id, organization_id) REFERENCES infrastructure.projects (id, organization_id),
+  UNIQUE (organization_id, name, version), UNIQUE (id, organization_id));
+CREATE TABLE orchestration.workflow_agent_refs (organization_id uuid NOT NULL, workflow_id uuid NOT NULL, node_key text NOT NULL,
+  agent_template_id uuid NOT NULL,                                       -- an exact version (a row), never "latest"
+  PRIMARY KEY (workflow_id, node_key),
+  FOREIGN KEY (workflow_id, organization_id) REFERENCES orchestration.workflows (id, organization_id),
+  FOREIGN KEY (agent_template_id, organization_id) REFERENCES orchestration.agent_templates (id, organization_id));
+```
+
+### 16.3 Runs, pinned sources, tasks and edges (20.1, 20.3, 20.13)
+
+```sql
+ALTER TABLE orchestration.workflow_runs
+  ADD COLUMN workflow_definition_sha256 text NOT NULL,
+  ADD COLUMN inputs jsonb NOT NULL DEFAULT '{}', ADD COLUMN inputs_sha256 text NOT NULL,
+  ADD COLUMN outputs jsonb,
+  ADD COLUMN outcome text CHECK (outcome IN ('succeeded','failed','cancelled','needs_person')),
+  ADD COLUMN trigger text NOT NULL DEFAULT 'manual' CHECK (trigger IN ('manual','schedule','api')),
+  ADD COLUMN schedule_id uuid, ADD COLUMN authority_user_id uuid NOT NULL REFERENCES identity.users,  -- the authorized actor
+  ADD COLUMN initiating_device_id uuid REFERENCES identity.devices,
+  ADD COLUMN rerun_of_run_id uuid,                                       -- traceability only; nothing is re-sent
+  ADD FOREIGN KEY (workflow_id, organization_id) REFERENCES orchestration.workflows (id, organization_id),
+  ADD FOREIGN KEY (project_id, organization_id) REFERENCES infrastructure.projects (id, organization_id),
+  ADD FOREIGN KEY (rerun_of_run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id);
+  -- schedule_id: composite key added in 16.6 once workflow_schedules exists
+CREATE TABLE orchestration.run_sources (organization_id uuid NOT NULL, run_id uuid NOT NULL, repository_id uuid NOT NULL,
+  requested_ref text,                                                    -- what the person typed; display only
+  commit_sha text NOT NULL CHECK (commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+  resolved_on_machine_id uuid, resolved_by uuid REFERENCES identity.users, resolved_at timestamptz NOT NULL,
+  PRIMARY KEY (run_id, repository_id),
+  FOREIGN KEY (run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id),
+  FOREIGN KEY (repository_id, organization_id) REFERENCES infrastructure.repositories (id, organization_id),
+  FOREIGN KEY (resolved_on_machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id));
+ALTER TABLE orchestration.tasks
+  ADD CONSTRAINT tasks_step_class CHECK (step_class IN ('read_only','idempotent','effectful')),   -- step_class = effective class
+  ALTER COLUMN step_class SET DEFAULT 'effectful',
+  ADD COLUMN declared_step_class text NOT NULL DEFAULT 'effectful' CHECK (declared_step_class IN ('read_only','idempotent','effectful')),
+  ADD COLUMN step_kind text NOT NULL DEFAULT 'agent'
+    CHECK (step_kind IN ('agent','command','machine_op','approval_gate','knowledge_retrieve','join')),
+  ADD COLUMN node_key text, ADD COLUMN agent_template_id uuid, ADD COLUMN repository_id uuid,
+  ADD COLUMN source_commit_sha text CHECK (source_commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+  ADD COLUMN result_commit_sha text CHECK (result_commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+  ADD COLUMN end_reason text,                                            -- selects edges (ORCHESTRATOR-DESIGN 20.1)
+  ADD COLUMN outputs jsonb, ADD COLUMN outputs_valid boolean,
+  ADD FOREIGN KEY (workflow_run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id),
+  ADD FOREIGN KEY (parent_task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  ADD FOREIGN KEY (assigned_machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),
+  ADD FOREIGN KEY (requested_machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),
+  ADD FOREIGN KEY (agent_template_id, organization_id) REFERENCES orchestration.agent_templates (id, organization_id),
+  ADD FOREIGN KEY (repository_id, organization_id) REFERENCES infrastructure.repositories (id, organization_id);
+-- The machine's isolation report is per attempt: it can differ between attempts.
+ALTER TABLE orchestration.task_attempts
+  ADD COLUMN effective_step_class text CHECK (effective_step_class IN ('read_only','idempotent','effectful')),
+  ADD COLUMN isolation_report jsonb,                                     -- R1 to R5: mechanism, held or not, reason
+  ADD FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id);
+ALTER TABLE orchestration.task_dependencies
+  ADD COLUMN conditions text[] NOT NULL DEFAULT '{on_success}'
+    CHECK (conditions <> '{}' AND conditions <@ ARRAY['on_success','on_failure','on_timeout','on_cancel','on_approval_denied','always']),
+  ADD COLUMN resolution text NOT NULL DEFAULT 'pending' CHECK (resolution IN ('pending','taken','not_taken')),
+  ADD COLUMN resolved_at timestamptz,
+  ADD COLUMN input_bindings jsonb NOT NULL DEFAULT '[]',                 -- which outputs of depends_on feed which inputs
+  ADD FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  ADD FOREIGN KEY (depends_on, organization_id) REFERENCES orchestration.tasks (id, organization_id);
+```
+
+### 16.4 Worktrees (20.4)
+
+```sql
+CREATE TABLE orchestration.task_worktrees (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  task_id uuid NOT NULL, attempt_no int NOT NULL, machine_id uuid NOT NULL, repository_id uuid NOT NULL,
+  mode text NOT NULL CHECK (mode IN ('writable','disposable','read_only_mount')),
+  base_commit_sha text NOT NULL CHECK (base_commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+  branch text, path text NOT NULL,
+  state text NOT NULL CHECK (state IN ('creating','ready','in_use','kept','removing','removed','failed')),
+  size_bytes bigint, created_at timestamptz NOT NULL, removed_at timestamptz,
+  UNIQUE (task_id, attempt_no),                                           -- one worktree per task attempt, never shared
+  FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),
+  FOREIGN KEY (repository_id, organization_id) REFERENCES infrastructure.repositories (id, organization_id));
+CREATE UNIQUE INDEX worktree_path_live ON orchestration.task_worktrees (organization_id, machine_id, path) WHERE removed_at IS NULL;
+```
+
+### 16.5 Content-addressed artifacts and transfers (20.6)
+
+```sql
+-- F3 pattern: the key includes the tenant, so equal bytes in two organizations are two rows and
+-- no organization can learn that another holds them. Object metadata as DATA-PLANE section 8.
+CREATE TABLE orchestration.artifact_blobs (organization_id uuid NOT NULL REFERENCES identity.organizations,
+  sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 0 AND 268435456),  -- 256 MiB proposal; policy may lower it
+  media_type text NOT NULL, object_key text NOT NULL, stored_sha256 text NOT NULL, wrapping_key_id text NOT NULL,
+  created_at timestamptz NOT NULL, retention_until timestamptz, legal_hold boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (organization_id, sha256));
+ALTER TABLE orchestration.task_artifacts
+  ADD COLUMN output_name text, ADD COLUMN attempt_no int,
+  ADD FOREIGN KEY (organization_id, sha256) REFERENCES orchestration.artifact_blobs (organization_id, sha256),
+  ADD FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id);
+  -- object_key and size_bytes of task_artifacts become copies of the blob's; the M22 migration drops them
+CREATE TABLE orchestration.artifact_transfers (id uuid PRIMARY KEY, organization_id uuid NOT NULL, run_id uuid NOT NULL,
+  from_task_id uuid NOT NULL, to_task_id uuid NOT NULL, to_attempt_no int NOT NULL, input_name text NOT NULL,
+  sha256 text NOT NULL, size_bytes bigint NOT NULL,
+  state text NOT NULL CHECK (state IN ('offered','delivered','verified','refused')), refused_reason text,
+  offered_at timestamptz NOT NULL, verified_at timestamptz,
+  UNIQUE (to_task_id, to_attempt_no, input_name),
+  FOREIGN KEY (run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id),
+  FOREIGN KEY (from_task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  FOREIGN KEY (to_task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  FOREIGN KEY (organization_id, sha256) REFERENCES orchestration.artifact_blobs (organization_id, sha256));
+```
+
+### 16.6 Schedules (20.7)
+
+```sql
+CREATE TABLE orchestration.workflow_schedules (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  workflow_id uuid NOT NULL,                                             -- one published version (a row of workflows)
+  name text NOT NULL, cron text NOT NULL, timezone text NOT NULL,        -- five-field cron; IANA zone name
+  inputs jsonb NOT NULL, inputs_sha256 text NOT NULL,
+  overlap_policy text NOT NULL DEFAULT 'skip' CHECK (overlap_policy IN ('skip','queue_one','allow_parallel')),
+  max_parallel int NOT NULL DEFAULT 1 CHECK (max_parallel BETWEEN 1 AND 3),
+  missed_run_policy text NOT NULL DEFAULT 'skip' CHECK (missed_run_policy IN ('skip','run_once')),
+  max_lateness_s int NOT NULL DEFAULT 3600 CHECK (max_lateness_s BETWEEN 60 AND 86400),
+  authority_user_id uuid NOT NULL REFERENCES identity.users,             -- a person; never a service identity
+  state text NOT NULL DEFAULT 'active' CHECK (state IN ('active','paused','suspended','ended')), state_reason text,
+  next_fire_at timestamptz, last_fire_at timestamptz, ends_at timestamptz,
+  created_by uuid NOT NULL REFERENCES identity.users, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
+  FOREIGN KEY (workflow_id, organization_id) REFERENCES orchestration.workflows (id, organization_id),
+  UNIQUE (id, organization_id));
+CREATE INDEX schedules_due ON orchestration.workflow_schedules (organization_id, next_fire_at) WHERE state = 'active';
+CREATE TABLE orchestration.schedule_fires (organization_id uuid NOT NULL, schedule_id uuid NOT NULL,
+  scheduled_for timestamptz NOT NULL, decided_at timestamptz NOT NULL,
+  outcome text NOT NULL CHECK (outcome IN ('started','queued','skipped_overlap','skipped_missed',
+    'refused_authority','refused_limit','refused_contract')),
+  run_id uuid,
+  PRIMARY KEY (schedule_id, scheduled_for),                              -- one decision per slot, also across a Hub restart
+  FOREIGN KEY (schedule_id, organization_id) REFERENCES orchestration.workflow_schedules (id, organization_id),
+  FOREIGN KEY (run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id));
+ALTER TABLE orchestration.workflow_runs
+  ADD FOREIGN KEY (schedule_id, organization_id) REFERENCES orchestration.workflow_schedules (id, organization_id);
+```
+
+The schedule worker runs as `optermix_worker` (section 7.1). It finds due schedules through one
+reviewed `SECURITY DEFINER` function that returns only `(organization_id, schedule_id,
+scheduled_for)` rows, then sets that organization's context and the authority person's user id
+before it touches anything else, as for any job. That person's membership and grants are checked
+by the Hub first (section 7.3 rule, F5); a failed check writes `refused_authority`.
+
+### 16.7 Machine limits, provider detection, usage counters (20.9 to 20.11)
+
+```sql
+CREATE TABLE infrastructure.machine_execution_limits (machine_id uuid PRIMARY KEY, organization_id uuid NOT NULL,
+  max_tasks int NOT NULL DEFAULT 2, max_tasks_per_provider_account int NOT NULL DEFAULT 1,
+  max_worktrees int NOT NULL DEFAULT 8, max_worktree_bytes bigint, min_free_disk_bytes bigint,
+  cpu_millis_per_task int, memory_bytes_per_task bigint, max_run_s int,
+  exclusive_labels text[] NOT NULL DEFAULT '{}',                         -- at most one running task per label
+  enforced jsonb NOT NULL DEFAULT '{}',                                  -- what the machine reports it enforces (lower wins)
+  set_by uuid NOT NULL REFERENCES identity.users, set_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1,
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id));
+ALTER TABLE orchestration.agent_instances
+  ADD COLUMN detected_version text, ADD COLUMN detection_method text NOT NULL DEFAULT 'command_v',
+  ADD COLUMN declaration_id uuid REFERENCES orchestration.agent_providers,  -- NULL: no declaration covers the version
+  ADD COLUMN effective_capabilities jsonb NOT NULL DEFAULT '{}', ADD COLUMN last_checked_at timestamptz,
+  ADD FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id);
+CREATE TABLE orchestration.capability_verifications (id uuid PRIMARY KEY,           -- reference data, no tenant
+  subject_kind text NOT NULL CHECK (subject_kind IN ('provider','machine_sandbox')), subject text NOT NULL,
+  version text NOT NULL, item text NOT NULL,
+  status text NOT NULL CHECK (status IN ('supported','documented','unsupported','unknown')),
+  evidence_ref text NOT NULL, test_id text, verified_at timestamptz, UNIQUE (subject_kind, subject, version, item));
+CREATE TABLE orchestration.machine_capability_overrides (organization_id uuid NOT NULL, machine_id uuid NOT NULL,
+  provider_code text NOT NULL, item text NOT NULL, enabled_by uuid NOT NULL REFERENCES identity.users,
+  enabled_at timestamptz NOT NULL, reason text NOT NULL,                  -- a 'documented' item enabled as experimental
+  PRIMARY KEY (machine_id, provider_code, item),
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id));
+CREATE TABLE orchestration.usage_counters (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL,
+  provider_code text NOT NULL, provider_version text NOT NULL,
+  account_scope text NOT NULL,                                           -- machine + OS user + provider; logins are never read
+  counter_name text NOT NULL,                                            -- the provider's own field name
+  value numeric NOT NULL, unit text, limit_value numeric,
+  resets_at timestamptz,                                                 -- NULL unless the provider reports it; none does today
+  source text NOT NULL DEFAULT 'provider_reported' CHECK (source = 'provider_reported'),
+  reported_at timestamptz NOT NULL, task_id uuid,
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),
+  FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id));
+CREATE INDEX usage_recent ON orchestration.usage_counters (organization_id, machine_id, provider_code, reported_at DESC);
+```
+
+### 16.8 Approval binding and life cycle (20.12)
+
+```sql
+ALTER TABLE orchestration.approvals
+  ADD COLUMN binding jsonb NOT NULL,                                     -- canonical fields, ORCHESTRATOR-DESIGN 20.12
+  ADD COLUMN binding_hash text NOT NULL CHECK (binding_hash ~ '^[0-9a-f]{64}$'),
+  ADD COLUMN action_digest text NOT NULL,
+  ADD COLUMN repository_id uuid, ADD COLUMN branch text,
+  ADD COLUMN commit_sha text CHECK (commit_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'),
+  ADD COLUMN expected_remote_sha text, ADD COLUMN attempt_no int, ADD COLUMN fencing_token bigint,
+  ADD COLUMN run_id uuid, ADD COLUMN workflow_id uuid, ADD COLUMN workflow_definition_sha256 text,
+  ADD COLUMN actor_user_id uuid NOT NULL REFERENCES identity.users,      -- the authorized actor
+  ADD COLUMN state text NOT NULL DEFAULT 'pending'
+    CHECK (state IN ('pending','approved','denied','expired','revoked','invalidated','consumed')),
+  ADD COLUMN use_by timestamptz, ADD COLUMN consumed_at timestamptz,
+  ADD COLUMN revoked_at timestamptz, ADD COLUMN revoked_by uuid REFERENCES identity.users,
+  ADD COLUMN invalidated_at timestamptz, ADD COLUMN invalidated_fields text[], ADD COLUMN superseded_by uuid,
+  ADD FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id),
+  ADD FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),
+  ADD FOREIGN KEY (repository_id, organization_id) REFERENCES infrastructure.repositories (id, organization_id),
+  ADD FOREIGN KEY (run_id, organization_id) REFERENCES orchestration.workflow_runs (id, organization_id),
+  ADD FOREIGN KEY (workflow_id, organization_id) REFERENCES orchestration.workflows (id, organization_id),
+  ADD FOREIGN KEY (superseded_by, organization_id) REFERENCES orchestration.approvals (id, organization_id);
+-- `decision` keeps the person's answer (approved, denied, expired); `state` is the life cycle. A changed
+-- context never edits a row: it invalidates it and inserts a new one (superseded_by points forward).
+CREATE UNIQUE INDEX approvals_one_open ON orchestration.approvals (organization_id, task_id, action_digest)
+  WHERE state IN ('pending','approved');
+```
+
+### 16.9 Knowledge references of a task (20.14)
+
+```sql
+CREATE TABLE orchestration.task_knowledge_refs (organization_id uuid NOT NULL, task_id uuid NOT NULL, rank int NOT NULL,
+  source_kind text NOT NULL CHECK (source_kind IN ('event','record','chunk')), source_id uuid NOT NULL,
+  occurred_at timestamptz, generated boolean NOT NULL, source_deleted_at timestamptz,
+  PRIMARY KEY (task_id, rank),
+  FOREIGN KEY (task_id, organization_id) REFERENCES orchestration.tasks (id, organization_id));
+  -- ids only, no text; a logical reference into partitioned activity tables (as knowledge_entry_sources)
+```
+
+### 16.10 Acceptance criteria for these additions (M22, M23, M26)
+
+1. As `optermix_app` with context A, inserting any row of section 16 that references a row of
+   organization B (repository, run, task, machine, template, schedule, blob, approval) is
+   refused, and the error for an existing id of B equals the error for a random id (F1, item 10
+   of section 14 extended).
+2. The same artifact bytes stored by A and B give two `artifact_blobs` rows; A cannot reference
+   B's `(organization_id, sha256)`.
+3. Two schedule workers deciding the same `(schedule_id, scheduled_for)` at once produce one
+   `schedule_fires` row and at most one run.
+4. A published `workflows` or `agent_templates` row refuses every update except retirement.
+5. `approvals_one_open` refuses a second open request for the same task and action digest; an
+   invalidated row keeps its binding and points to its successor.
+6. A `tasks` row without a declared or effective class gets `effectful`.

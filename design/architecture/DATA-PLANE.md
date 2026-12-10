@@ -69,17 +69,17 @@ Fields this design depends on: `event_id`, `schema_version`, `event_type`, `occu
 ```mermaid
 sequenceDiagram
   participant Cap as Capture on machine E8
-  participant Box as Local SQLite outbox
+  participant Outbox as Local SQLite outbox
   participant Link as Machine link
   participant D1 as Hub ingestion D1
   participant PG as PostgreSQL
-  Cap->>Box: append event with source_seq n, after local redaction
-  Box->>Link: batch of events from the last acknowledged seq
+  Cap->>Outbox: append event with source_seq n, after local redaction
+  Outbox->>Link: batch of events from the last acknowledged seq
   Link->>D1: activity.batch over the authenticated link
   D1->>D1: check source owns machine id, envelope valid, policy allows kind
   D1->>PG: one transaction - insert new events, skip seen event ids, advance high-water mark, outbox rows
   D1-->>Link: ack up to seq n
-  Link-->>Box: delete acknowledged events
+  Link-->>Outbox: delete acknowledged events
 ```
 
 - **Source identity.** A machine may only report events for its own machine id; a device only
