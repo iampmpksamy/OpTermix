@@ -64,7 +64,7 @@ organization's Owner and Auditors see. It never reveals a private key.
 
 - **Password** stays as built (Argon2id, sign-in limits `gateway/src/auth.rs:26-28`). The hash
   moves from `owner` to the user's credential row unchanged.
-- **Second factor (M13 schema; built in M15 at the latest, before the vault holds a real key; reconciled in stage D with [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md)):** time-based one-time codes (TOTP) and single-use
+- **Second factor (built in M13 per design/ROADMAP-v2.md, and in any case before the vault holds a real key in M15; reconciled in stage D with [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md)):** time-based one-time codes (TOTP) and single-use
   recovery codes. Recovery codes are stored hashed. A TOTP secret must be readable to check a
   code, so it is stored encrypted under a Hub key kept outside the database (same rule as the
   vault key-encryption key, TO-BE section 6).
@@ -329,7 +329,7 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
 - Answered by the owner: a person may hold memberships in several organizations and switch
   between them (OD-4). Which client groups are moved into independent client organizations is a
   per-client decision at M17 (client workspace administration, OD-8).
-- The WebAuthn library and the TOTP parameters (M17).
+- The TOTP parameters (M13, where design/ROADMAP-v2.md builds the second factor) and the WebAuthn library (M17).
 
 ## 11. Acceptance criteria (M13 for identity, tenancy and the migration; M14 for roles, grants and revocation, OD-8; M17 for multi-user administration and passkeys)
 
