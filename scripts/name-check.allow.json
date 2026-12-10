@@ -38,6 +38,22 @@
       "why": "Milestone 11 register of superseded rules: SD-5 names the legacy identifiers it supersedes"
     },
     {
+      "glob": "design/ui-ux/v2/project/V2-Linux-Keyring.dc.html",
+      "why": "UI/UX v2 board showing today's Secret Service key id herdr-rea-connector, kept for compatibility (design/branding/BACKWARD-COMPATIBILITY.md)"
+    },
+    {
+      "glob": "design/ui-ux/v2/project/V2-Admin-About.dc.html",
+      "why": "UI/UX v2 About board: 'Formerly Herdr REA' is the product's history, shown on purpose"
+    },
+    {
+      "glob": "design/ui-ux/v2/parts/desktop.json",
+      "why": "canvas note describing today's Secret Service key id, kept for compatibility"
+    },
+    {
+      "glob": "design/ui-ux/v2/project/canvas.json",
+      "why": "merged canvas notes; one describes today's Secret Service key id, kept for compatibility"
+    },
+    {
       "glob": "design/system-map/**",
       "why": "Milestone 11 AS-IS and TO-BE maps: they name today's identifiers (core sessions, container, variables) that stay for compatibility"
     },
