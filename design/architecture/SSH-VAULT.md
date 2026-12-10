@@ -16,8 +16,12 @@ Tables (`ssh_connections`, `credential_references`, master prompt section 14) be
    backups.
 2. Only the Hub's vault module uses a credential, and only to authenticate one SSH connection the
    authorization chain allowed. No caller, client, log or export ever receives a private key.
-3. Generated Ed25519 keys come first. Importing an existing key is a separate permission and a
-   separately authorized action (Q2 default).
+3. The first vault release (M15) has both generated Ed25519 keys and **import of an existing
+   private key** (OD-2, which replaces the Q2 default of generated keys first). Import is a
+   separate permission and a separately authorized action, with **explicit key selection**: the
+   person picks each key; nothing scans or sweeps a machine's keys. M15 also imports existing SSH
+   configuration (section 3.1) and onboards a machine once with a password, after which it has
+   passwordless access (install method (b) below).
 4. The credential lifecycle is the state diagram in section 3.
 5. Mode B (connector relay) carries the Hub's SSH session end to end; the connector never holds a
    vault key (SC-5).
@@ -64,14 +68,30 @@ stateDiagram-v2
 | Step | What happens | Rules |
 |---|---|---|
 | Generate | the vault module makes an Ed25519 key pair; the private part is encrypted at once | the answer holds `credential_ref`, public key and fingerprint only |
-| Import | a person uploads an existing key once. The client seals it to a one-time public key of the vault and sends only the ciphertext, so neither the Hub process nor the TLS terminator ever sees the private key (reconciled in stage D with [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md) and [../api-contracts/API-OVERVIEW.md](../api-contracts/API-OVERVIEW.md)) | own permission `vault_import` (Owner by default); step-up; names the machines it is for; held encrypted and unusable in `ImportPending` until an Owner approves in a separate audited action; a passphrase is used once to decrypt and never stored; the screen says the key still exists where it came from and suggests rotation |
+| Import | a person selects one existing key explicitly and uploads it once; the client never lists, reads or uploads other files of the key folder (OD-2). The client seals it to a one-time public key of the vault and sends only the ciphertext, so neither the Hub process nor the TLS terminator ever sees the private key (reconciled in stage D with [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md) and [../api-contracts/API-OVERVIEW.md](../api-contracts/API-OVERVIEW.md)) | own permission `vault_import` (Owner by default); step-up; names the machines it is for; held encrypted and unusable in `ImportPending` until an Owner approves in a separate audited action; a passphrase is used once to decrypt and never stored; the screen says the key still exists where it came from and suggests rotation |
 | Approved key types | generated: Ed25519. Imported: Ed25519, ECDSA, RSA of at least 3072 bits | DSA and shorter RSA refused; list reviewed in M15 against the OpenSSH release in use |
-| Install public key | (a) the Admin adds the shown line to `authorized_keys`; (b) one-time password provisioning: the Admin types the target account's password once, the Hub uses it for one connection to append the key, then forgets it; (c) through a credential already active (rotation); (d) on a Mode C machine, the agent may install it for its run-as user if its local policy allows | the password is never stored, logged or queued; the appended line carries restrictions the target supports (section 10) |
+| Install public key | (a) the Admin adds the shown line to `authorized_keys`; (b) one-time password provisioning, the initial password-based onboarding of OD-2: the Admin types the target account's password once, the Hub uses it for one connection to append the key, then forgets it, and the machine has passwordless access from then on; (c) through a credential already active (rotation); (d) on a Mode C machine, the agent may install it for its run-as user if its local policy allows | the password is never stored, logged or queued; the appended line carries restrictions the target supports (section 10) |
 | Verify | the Hub logs in with the new key against the pinned host key and checks the core is reachable | failure leaves `AwaitingInstall`, with a diagnostic code |
 | Active use | lent for one connection (section 5) | grant `vault_use` on that machine, plus the rest of the chain |
 | Rotate | new key generated, installed through the old one, verified; then the old line is removed from `authorized_keys` and the old key revoked | both keys valid only during the rotation; a failed removal is shown, never hidden |
-| Revoke | the key is unusable at once; open sessions using it close (SC-7 target 5 s); the Hub removes the line from `authorized_keys` where it can still reach the target | a target the Hub cannot reach is listed "revoked in the vault, still installed on the target" until confirmed |
+| Revoke | the key is unusable at once; open sessions using it close (OD-10 target 5 s, 30 s at most); the Hub removes the line from `authorized_keys` where it can still reach the target | a target the Hub cannot reach is listed "revoked in the vault, still installed on the target" until confirmed |
 | Retire | ciphertext and wrapped data key destroyed; metadata kept for the audit log | irreversible; Owner or Admin, step-up |
+
+### 3.1 Import of existing SSH configuration (OD-2, M15)
+
+A person may import an existing OpenSSH client configuration (`~/.ssh/config` form) that they
+select explicitly, as text. The Hub parses only the client options it supports (`Host`,
+`HostName`, `Port`, `User`, `ProxyJump`, `IdentityFile` as a *name* only) into proposed machine
+records and jump chains, shown for review before anything is created. Rules:
+
+- `IdentityFile` lines never cause a key to be read or uploaded; each named key is offered for a
+  separate, explicit import (section 3) or replaced by a generated key.
+- Options that run local commands (`ProxyCommand`, `LocalCommand`, `Match exec`, `KnownHostsCommand`)
+  are not imported; they are listed as skipped.
+- Host keys are never taken from the imported text: each new record goes through host-key
+  confirmation and pinning.
+- The import is an audited action of an Owner or Admin with step-up; the text itself is not kept
+  after the review.
 
 ## 4. Encryption and key management
 
@@ -79,7 +99,7 @@ stateDiagram-v2
 
 | Key | Protects | Lives | Rotation |
 |---|---|---|---|
-| Root KEK | organization keys | a file outside the data volume, mounted read-only for the Hub user (for example a Compose secret); never in PostgreSQL, never in `backup.sh` output | instance administrator (SC-2); re-wraps organization keys |
+| Root KEK | organization keys | a file outside the data volume, mounted read-only for the Hub user (for example a Compose secret); never in PostgreSQL, never in `backup.sh` output | Instance Administrator (OD-9); re-wraps organization keys. Holding the root KEK file is infrastructure custody: it gives no right to lend, read or export an organization's credentials |
 | Organization key | data keys of one organization | PostgreSQL, wrapped by the root KEK | Admin; re-wraps data keys; deleting it destroys the organization's credentials (crypto-shredding) |
 | Data key | one credential | PostgreSQL, wrapped by the organization key | with each credential rotation |
 
@@ -105,8 +125,8 @@ ships ([../system-map/GAP-ANALYSIS.md](../system-map/GAP-ANALYSIS.md):40).
 
 ## 5. Use by the Hub only: lending a credential
 
-The Hub core runs OpenSSH (`gateway/src/hostkey.rs:4-6`). The proposal lends a key without ever
-writing it to disk:
+The Hub core runs OpenSSH (`gateway/src/hostkey.rs:4-6`). The design lends a key without ever
+writing it to disk. The owner approved this scoped SSH agent socket architecture (OD-2):
 
 1. The Hub writes, per machine, an OpenSSH client configuration it owns: the host, port, user,
    `UserKnownHostsFile` generated from the registry's pinned host keys, `StrictHostKeyChecking yes`,
@@ -235,6 +255,13 @@ connectors may use their own credentials; Hub identity key rotation; memory lock
 5. A changed host key refuses the connection with `host_key_changed`.
 6. Import without the separate approval leaves the key unusable; denial destroys it.
 7. Mode B: a packet capture on the connector machine shows only SSH ciphertext.
+8. Import uploads only the one key the person selected: a test key folder with several planted
+   keys shows exactly one ciphertext arriving and no other file read (OD-2).
+9. An imported SSH configuration with `ProxyCommand` and `IdentityFile` lines creates proposed
+   records only after review, skips the command options, and reads no key file.
+10. Password onboarding: after one password-based connection the target accepts the vault key,
+   the password appears nowhere in storage, logs or queues, and later connections are
+   passwordless.
 
 ## 14. Security considerations
 

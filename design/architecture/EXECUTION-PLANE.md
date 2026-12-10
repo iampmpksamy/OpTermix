@@ -6,8 +6,10 @@ container was run for this file.
 
 It refines modules E1 to E9 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (sections 2.3 and
 4) and answers master prompt sections 10.3, 11 (connectivity modes) and 13 in part. It follows
-SC-5 and SC-6 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md), still pending the
-owner. Details by other stage D agents: [REMOTE-AGENT.md](REMOTE-AGENT.md) (headless agent and
+SC-5 and SC-6 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md), which no owner
+decision names explicitly (still pending), and the owner decisions OD-2 (vault and scoped SSH
+agent socket, M15), OD-6 (output-only recording), OD-8 (M16 connector relay and standalone
+enrollment) and OD-10 (fail-closed bounded leases) in the same file. Details by other stage D agents: [REMOTE-AGENT.md](REMOTE-AGENT.md) (headless agent and
 enrollment), [SSH-VAULT.md](SSH-VAULT.md) (credentials), [NAS-MANAGER.md](NAS-MANAGER.md),
 [MACHINE-REGISTRY.md](MACHINE-REGISTRY.md). Upstream facts come from `../upstream/`.
 
@@ -98,7 +100,10 @@ person acting. Resume is on in the Hub because its core runs unelevated as user 
 The Hub's core runs OpenSSH (`gateway/src/hostkey.rs:4-6`). The vault (C7) serves, for one
 connection, an SSH agent socket named by `IdentityAgent` in a Hub-owned OpenSSH configuration; it
 answers signing requests for that one credential only, so the private key stays inside the vault
-process. Detail and key hierarchy: [SSH-VAULT.md](SSH-VAULT.md) section 5. NOT CONFIRMED there
+process. The owner approved this scoped SSH agent socket architecture (OD-2). A new machine may be
+onboarded once with a password, which installs a vault key and leaves the machine with
+passwordless access; the password is not stored (OD-2, M15). Detail and key hierarchy:
+[SSH-VAULT.md](SSH-VAULT.md) section 5. NOT CONFIRMED there
 and here: that herdr-core passes that configuration through unchanged and re-dials only when the
 Hub asks; M15 tests it first. Host keys are verified
 against the registry before the first byte of authentication (today's host-key confirmation,
@@ -181,8 +186,10 @@ socket by default. Detail: [NAS-MANAGER.md](NAS-MANAGER.md).
 
 ## 8. Activity capture (E8, summary)
 
-Shell integration events, PTY recording only where a recording policy allows it (Q1 default off,
-with a visible indicator), local redaction, and a SQLite outbox with sequence numbers, shipped
+Shell integration events (structured command history, on after an explicit workspace setup
+authorization, OD-1), agent-adapter events (AI prompts, responses, tool calls, OD-6), output-only
+PTY recording only where a recording policy allows it (off by default, OD-1 and OD-6; never raw
+keystrokes or authentication input), with a visible indicator, local redaction, and a SQLite outbox with sequence numbers, shipped
 over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) section 4.
 
 ## 9. What is authoritative on the machine
@@ -203,8 +210,10 @@ over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) sec
 - Whether Mode B may also use credentials kept on the connector's own machine (TO-BE section 12).
 - Separating terminals of people who share the Hub container's OS user
   ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):49). Options for the owner: (a) run
-  Hub-owned work only for the instance administrator and send everyone else to Mode A or C
+  Hub-owned work only for the Instance Administrator and send everyone else to Mode A or C
   targets; (b) one OS user per person in the Hub container. This file recommends (a) for M17.
+  Under OD-9 the Instance Administrator's Hub-owned terminals are infrastructure work; no client
+  content may be placed on them.
 
 ## 11. Acceptance criteria (M12 core upgrade; M15 Mode A with vault; M16 Modes B and C; M19 capture)
 
@@ -233,5 +242,7 @@ over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) sec
   removed.
 - Resume is a new persistence path that starts code without a person; it stays off for remote
   starts until tested.
+- A machine disconnected or partitioned from the Hub acts only under bounded leases (control,
+  execution, cached grants) and fails closed when they expire (OD-10).
 - The upstream binary is unsigned (`../upstream/UPSTREAM-SECURITY-REVIEW.md`); it is accepted only
   by the hash in the lock file.

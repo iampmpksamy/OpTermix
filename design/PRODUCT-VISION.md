@@ -1,11 +1,14 @@
 # OpTermix product vision
 
 Written 2026-12-10 for Milestone 11, stage C. Source: the owner's Milestone 11 master prompt,
-which stays outside this repository (open question Q5 in
+which stays outside this repository (owner decision OD-5, answering Q5 in
 [../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../docs/milestones/M11/MILESTONE-11-BLOCKERS.md)).
+OD-5 keeps the master prompt itself private; it does not exclude authorized AI prompt history
+from the product database, which is a required feature.
 It is paraphrased here and cited as "master prompt section N". Where an earlier rule of this
 project is replaced, the register is [ARCHITECTURE-DECISIONS.md](ARCHITECTURE-DECISIONS.md)
-(SD-1 to SD-9, and the stage C decisions SC-1 to SC-8).
+(SD-1 to SD-9, the stage C decisions SC-1 to SC-8, and the owner decisions OD-1 to OD-12 of
+2026-12-10, which supersede any conflicting proposal).
 
 This file says what the product is meant to become. It is not a statement of what is built. What
 is built today, with evidence, is in [audit/FEATURE-EVIDENCE-MATRIX.md](audit/FEATURE-EVIDENCE-MATRIX.md)
@@ -45,7 +48,7 @@ The owner's six principles (master prompt section 2), and what each one means in
 
 | Client | Role in the product | Today (0.12.0) |
 |---|---|---|
-| Web app (Angular, served by the Hub) | Full workspace and administration: machines, terminals, agents, workflows, approvals, activity, search, organization and user management | ships ([audit/PLATFORM-PARITY-MATRIX.md](audit/PLATFORM-PARITY-MATRIX.md):44); one owner account only ([audit/TECHNICAL-DEBT.md](audit/TECHNICAL-DEBT.md):42) |
+| Web app (Angular, served by the Hub) | Full workspace and administration: machines, terminals, agents, workflows, approvals, activity, search, organization and user management; an organization switcher in every app (OD-4) | ships ([audit/PLATFORM-PARITY-MATRIX.md](audit/PLATFORM-PARITY-MATRIX.md):44); one owner account only ([audit/TECHNICAL-DEBT.md](audit/TECHNICAL-DEBT.md):42) |
 | Windows and Linux desktop apps (Rust, GPUI, Ghostty) | Native terminal workspace; works without a Hub in local mode; can also be an execution machine through its connector | ship, unsigned ([audit/PLATFORM-PARITY-MATRIX.md](audit/PLATFORM-PARITY-MATRIX.md):45-46) |
 | macOS app | Same role as the other desktop apps | nothing exists (same file:47) |
 | Android phone (Kotlin, Compose) | Monitor, take control of a terminal, receive "needs you" notifications, decide scoped approvals | ships, sideloaded (same file:48) |
@@ -63,7 +66,11 @@ terminals) are different things with different identities, even when one desktop
 
 The Hub is the source of truth for (master prompt sections 2, 11; decision SD-6):
 
-- people, organizations, clients, workspaces, projects, memberships, roles and machine grants;
+- people, organizations, clients, workspaces, projects, memberships, roles and machine grants.
+  A client is either a group inside an organization or, preferred where it needs its own users,
+  permissions, infrastructure and history, an independent client organization with its own
+  isolated tenant boundary (OD-4). One authorized operator switches between permitted
+  organizations from every app; no client's data is exposed to another;
 - the device registry (paired user devices) and the machine registry (enrolled machines, their
   connection methods, credential references, health and last-seen state);
 - the encrypted SSH credential vault (decision SD-3);
@@ -107,9 +114,15 @@ it achieves.
    capability, the machine's own policy and the control lease are all checked. A denied person
    sees no metadata, counts, output or search results of what they may not reach. Revoking access
    ends active access, not only future sign-ins (master prompt section 21).
-6. **Recording only by policy, never covert.** Recording is off unless a policy turns it on,
-   with a visible indicator (default for open question Q1). Passwords, keys and tokens are not
-   intentionally recorded; redaction runs before indexing or export; the limits of capture and of
+6. **Recording only by policy, never covert.** Structured activity and full terminal recording
+   are separate (OD-1). Security audit metadata is always on. Structured command history and AI
+   prompt and task history are on **after an explicit workspace setup authorization**. Full
+   terminal session recording is off by default and, in its first release, output-only (OD-6).
+   Raw keystroke logging is off; recording of authentication input is prohibited. Client machines
+   are recorded only through authorized client-specific policies. Policies exist at workspace,
+   client, machine and session level, with a visible indicator. The owner's personal workspace
+   offers long-term history across all authorized machines (OD-1, OD-7). Passwords, keys and
+   tokens are not intentionally recorded; redaction runs before indexing or export; the limits of capture and of
    redaction are stated, never hidden (master prompt section 17; decision SD-2).
 7. **Uncertain means look first.** When the outcome of a remote action is unknown, the machine's
    state is checked before any retry. Exactly-once execution is not promised (master prompt
@@ -141,6 +154,12 @@ it achieves.
 
 The roadmap of master prompt section 29 runs from M12 to M30 in six phases: runtime and
 foundation, centralized ecosystem, activity intelligence, agent orchestration, cross-platform
-clients, production engineering. Milestones M01 to M10 and their records stay as they are
+clients, production engineering. The owner fixed the order of the security-relevant milestones
+(OD-8): M13 PostgreSQL, tenant identities, database-level isolation, minimum tamper-evident audit
+chain and encrypted backup foundation; M14 authorization engine and authorization-aware sync; M15
+SSH vault with key import and passwordless SSH; M16 connector relay and standalone machine
+enrollment; M17 multi-user management and client workspace administration; M18 advanced activity
+intelligence; M19 command auditing and terminal session recording; M28 final security hardening
+and disaster-recovery validation. Milestones M01 to M10 and their records stay as they are
 (decision SD-8). The dependency check of that roadmap, with a proposed reordering, is in
 [system-map/GAP-ANALYSIS.md](system-map/GAP-ANALYSIS.md) section 2.

@@ -316,6 +316,10 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | `export.created` | `export_id`, `scope`, `format`, `destination_kind` |
 | `deletion.executed` | `scope`, `data_class`, `counts`, `chain_head_before`, `chain_head_after` |
 | `retention.purged` | `data_class`, `partition`, `rows`, `last_row_hash` |
+| `history.authorized`, `history.withdrawn` | `workspace_id`, `data_classes` (`command_history`, `ai_prompt_history`), `policy_version`: the explicit workspace setup authorization that turns structured history on (OD-1) |
+| `emergency_access.started`, `.ended` | `emergency_access_id`, `user_id`, `reason_code`, `scope`, `expires_at`: Instance Administrator emergency access, visible to the organization (OD-9) |
+| `retention.warning` | `data_class`, `scope`, `expires_at` or `quota_used_pct` (OD-7 retention and quota warnings) |
+| `archive.keep_forever.set`, `.cleared` | `scope`, `data_class`: authorized personal history kept without expiry (OD-7) |
 | `clock.skew.detected` | `source_stream`, `offset_ms` |
 
 ### 10.11 Synchronization and capture health (A)
@@ -325,7 +329,7 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | `sync.conflict.detected` | `entity_type`, `entity_id`, `base_rev`, `current_rev`, `fields` (names only) |
 | `sync.conflict.resolved` | `entity_type`, `entity_id`, `resolution` (`mine`, `server`), `resulting_rev` |
 | `capture.gap.detected` | `source_stream`, `source_epoch`, `from_seq`, `to_seq` |
-| `capture.hook.installed`, `.removed`; `recording.started`, `.paused`, `.stopped` | `shell` or `recording_id`, `policy_version` |
+| `capture.hook.installed`, `.removed`; `recording.started`, `.paused`, `.stopped` | `shell` or `recording_id`, `policy_version`; a recording is output-only in its first release, never keystrokes (OD-6) |
 
 ### 10.12 `legacy.audit` (S, `legacy_import`)
 

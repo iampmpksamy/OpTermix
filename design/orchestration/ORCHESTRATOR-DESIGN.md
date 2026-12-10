@@ -8,7 +8,14 @@ What exists today is in [EXISTING-AGENT-CAPABILITY-AUDIT.md](EXISTING-AGENT-CAPA
 (EAC below): launch, status and attach exist; no task, queue, workflow, lease, retry or verified
 approval adapter exists (EAC:8-13). Milestones: M21 adapters, M22 tasks, DAG, leases, M23
 approvals inbox, recovery, templates (`design/system-map/GAP-ANALYSIS.md`, section 1.2).
-No agent, test or build was run for this file.
+No agent, test or build was run for this file. Owner decision OD-11
+(`design/ARCHITECTURE-DECISIONS.md`): the orchestrator is mandatory and gets complete wireframes
+in stage E for every function listed there (workflow builder, provider registry, machine
+selection, parent-child delegation, agent-to-agent communication, parallel and sequential
+execution, DAG view, task queue, dependencies, approval inbox, execution timeline, failure and
+retry management, prompt history, token usage and rate limits where supported, artifacts,
+workflow history, session continuity); the mapping of each to a screen is in
+`design/architecture/ORCHESTRATION-PLANE.md` section 10.
 
 ## 1. What this file decides, and what it leaves open
 
@@ -119,8 +126,12 @@ read with `curl -s` GET on 2026-12-10, not tested by OpTermix.
 **Craft Anything**
 - KNOWN: it is not an agent program in the registry; the repository mentions it only as an
   analysis tool (EAC:215). It is an MCP tool server, not something the orchestrator launches.
-- Adapter: NOT AVAILABLE. It can be offered to an agent as an MCP server configured on the
+- Adapter today: NOT AVAILABLE. It can be offered to an agent as an MCP server configured on the
   execution machine; that is the agent's configuration, outside this contract.
+- OD-11 lists a Craft Anything adapter "wherever supported". The adapter is therefore
+  **conditional**: it is built only if a Craft Anything release is shown, with a recorded run, to
+  work as a program the orchestrator can start, watch and stop under this contract. Until then
+  every contract item stays NOT AVAILABLE and nothing is invented.
 
 **Local AI integrations (Ollama)**
 - KNOWN: registry entry without a launch command (`defaults/programs.json:27`).
@@ -141,11 +152,15 @@ by provider name outside the adapter.
 ## 4. Task model (O2)
 
 A task: `task_id`, `workflow_run_id`, `parent_task_id`, `organization_id`, `client_id`,
-`project_id`, `created_by` (person or service), `source_device_id`, `provider`, `prompt_ref`
+`project_id`, `created_by` (person or service), `source_device_id` (the initiating device),
+`created_at`, `started_at`, `ended_at`, `provider`, `prompt_ref`
 (encrypted object, ACTIVITY-INTELLIGENCE section 11), `machine_selector`, `machine_id`,
 `priority` (0 to 9), `idempotency` (section 9), `approval_rules`, `timeouts`, `retry_policy`,
 `attempt` (counter), `lease_epoch` (fencing token), `idempotency_key` (today's op-id format,
-`gateway/src/workspace_ops.rs:105-106`), `state`, `trace_id`, `result_ref`.
+`gateway/src/workspace_ops.rs:105-106`), `state`, `trace_id`, `result_ref`. With `machine_id`
+(the execution machine), every task is correlated with initiating device, execution machine,
+timestamps, user and project (OD-11). The prompt itself is AI prompt history under OD-1 (on after
+the workspace setup authorization) and OD-7 (5 years).
 
 ```mermaid
 stateDiagram-v2
@@ -243,7 +258,9 @@ switches at least as strict, same client. Depth limit 3 (proposal).
 An **execution lease** is separate from today's terminal input lease (`rea.control`,
 `docs/ARCHITECTURE-DECISIONS.md` ADR-16), but follows its pattern: compare-and-set and an epoch.
 Timings follow the machine link's own heartbeat (15 s) and dead-link (45 s) numbers
-(`protocol/rea-protocol/src/limits.rs:50-51`), as the plane overview proposes.
+(`protocol/rea-protocol/src/limits.rs:50-51`), as the plane overview proposes. Leases are bounded:
+a machine cut off from the Hub does not start new steps after its lease expires and fails closed
+(OD-10).
 
 | Field | Meaning |
 |---|---|

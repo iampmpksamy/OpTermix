@@ -5,6 +5,14 @@ Answers the "Structured Command Auditing" half of master prompt section 17. The 
 [SESSION-RECORDING.md](SESSION-RECORDING.md); the event model is
 [ACTIVITY-INTELLIGENCE.md](ACTIVITY-INTELLIGENCE.md). No hook was installed or run for this file.
 
+Owner decisions (OD-1, OD-6, OD-7 in `design/ARCHITECTURE-DECISIONS.md`): structured command
+history is **on after an explicit workspace setup authorization**, not off by default; it is
+separate from full terminal recording, which stays off by default; raw keystrokes and
+authentication input are never captured; client machines are covered only through an authorized
+client-specific policy; policies exist at workspace, client, machine and session level; default
+retention 5 years. The owner's personal workspace keeps long-term structured command history
+across all authorized machines. Milestone: M19 (OD-8).
+
 Today: NOT IMPLEMENTED (`design/audit/FEATURE-EVIDENCE-MATRIX.md:297`). Nothing in the repository
 emits or reads a shell command event; a search for OSC 133 and OSC 633 outside `vendor/` found
 nothing (`git grep`, 2026-12-10).
@@ -144,7 +152,7 @@ sequenceDiagram
 
 | Step | What happens | Recorded |
 |---|---|---|
-| 1 | An Admin enables "command auditing" in the client or machine policy (C9) | `policy.changed` (security) |
+| 1 | The workspace setup authorization turns structured command history on for that workspace (OD-1); for a client machine an authorized client-specific policy is also required. An Admin may narrow it per client, machine or session (C9) | `history.authorized` and `policy.changed` (security) |
 | 2 | The machine's own policy must also allow it: desktop switch `audit_commands`, agent config `audit.commands = true` (new, default off). A machine's own switch is the last word | machine policy version in heartbeats |
 | 3 | The installer shows the person at that machine what is added (the lines appended to `~/.bashrc`, `~/.zshrc`, `$PROFILE`) and asks; on a headless server the administrator confirms in the agent CLI | `capture.hook.installed` with shell and version |
 | 4 | Each new shell prints the notice line once | none |
@@ -173,6 +181,8 @@ attributed session.
 - The hook scripts are signed with the release and checked by the installer; an altered copy is
   reported as `capture.hook.tampered` at the next shell start when the helper's hash differs.
 - auditd data is high-value: stored in its own event types, readable by Auditor and Owner only.
+- The hook records the submitted command line only, never keystrokes, and never input typed at a
+  password or passphrase prompt (OD-1, OD-6).
 
 ## 11. Acceptance criteria (M19)
 
@@ -185,6 +195,7 @@ attributed session.
 | CA-5 | Removing the hook restores the profile file byte for byte and records `capture.hook.removed` |
 | CA-6 | With the machine switch `audit_commands` off and the policy on, no hook is installed and the coverage view says why |
 | CA-7 | With auditd collection on, `sudo id` over plain SSH shows an exec event with the login uid and `actor_user_id: null` |
+| CA-8 | Before the workspace setup authorization no command event is stored; after it, events are stored with the workspace id; on a client machine without an authorized client policy none is stored (OD-1) |
 
 ## 12. Not confirmed
 

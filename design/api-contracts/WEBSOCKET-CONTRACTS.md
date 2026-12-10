@@ -166,7 +166,7 @@ repeats them as wire contracts and adds three rows of its own (marked *). Featur
 
 | Topic or change | `key` | `value` (summary only) | Audience | Milestone |
 |---|---|---|---|---|
-| `subscribe` gains `org` (feature `org_scope`) | — | — | members of that organization | M14 |
+| `subscribe` gains `org` (feature `org_scope`) | — | — | members of that organization; one organization per socket. The organization switcher of every app (OD-4) closes the socket and subscribes again for the selected organization with that organization's cursor | M14 |
 | stable `epoch` across restarts (feature `durable_epoch`) | — | `since` survives a Hub restart | — | M14 |
 | `tenancy` | object id | organizations, clients, tenancy workspaces, projects, memberships | members; edits by Owner, Admin | M14 |
 | `grants` | grant id | `{grant_id, machine_id, capabilities[], expires_at}` | the grantee; Owner, Admin | M14 |
@@ -176,7 +176,7 @@ repeats them as wire contracts and adds three rows of its own (marked *). Featur
 | `approvals` | approval id | `{approval_id, task_id?, machine_id, action_kind, summary, expires_at, state}` | the people it is addressed to | M22 |
 | `alerts` | alert id | machine and NAS alerts; acknowledge with `base_rev` | Grant(view) | M20 |
 | * `activity` | `(source_id, source_seq)` | `{kind, machine_id, actor_ref, occurred_at, severity}`; no command text, no output | per role (TO-BE section 10, "Read activity") | M18; not in SYNC-ENGINE's list: to be agreed there |
-| * `terminals` value gains `recording: {active, policy_ref}` | — | the indicator of master prompt section 17 | everyone who sees the terminal | M19 |
+| * `terminals` value gains `recording: {active, policy_ref}` and `history: {commands, prompts}` | — | the indicator of master prompt section 17: full output recording (off by default) and structured command and AI prompt history (on after the workspace setup authorization) shown separately (OD-1) | everyone who sees the terminal | M19 |
 | * `machines` value gains `health: {state, checked_at}` | — | — | as `machines` | M14, M20 for NAS |
 
 Detail bodies (a command's text, a recording, an approval's full context) are fetched over HTTP,
@@ -187,8 +187,8 @@ could replay as input (rule 2 of the threat model).
 
 | Feature | Change | Why |
 |---|---|---|
-| `terminal.recording` | attach query gains `features=recording`; the Hub then sends `{type:'recording', active, reason}` on attach and on every change | the visible indicator (Q1, section 17); old clients never receive an unknown type |
-| `terminal.revoked_scope` | `lost.reason` gains `grant_revoked`, sent only to clients that listed the feature; others get `machine_revoked`, which they understand | 5 s revocation of a grant (SC-7) |
+| `terminal.recording` | attach query gains `features=recording`; the Hub then sends `{type:'recording', active, reason}` on attach and on every change | the visible indicator (OD-1, section 17); old clients never receive an unknown type |
+| `terminal.revoked_scope` | `lost.reason` gains `grant_revoked`, sent only to clients that listed the feature; others get `machine_revoked`, which they understand | 5 s revocation of a grant, 30 s at most (OD-10, confirming SC-7) |
 | `terminal.private` | `{type:'private', active}` from the Hub when a session is in private mode (recording suppressed) | section 17 private mode |
 
 Input rules stay: binary input only in control mode, never buffered.
@@ -206,13 +206,13 @@ REMOTE-AGENT.md section 6; it keeps the wire name.
 | Addition (feature) | Direction | Content | Milestone |
 |---|---|---|---|
 | `features` in `hello` (`link_features`) | C → H | the list of additions the machine speaks; sent only to a Hub that announced `link_features` | M16 |
-| machine identity in `hello` (`machine_identity`) | C → H | `machine_kind: desktop or headless`, `machine_key_fpr` (SC-6) | M16 |
+| machine identity in `hello` (`machine_identity`) | C → H | `machine_kind: desktop or headless`, `machine_key_fpr` (SC-6) of at least 128 bits; the Hub verifies the full public key it pinned at approval, never the short form alone (OD-10) | M16 |
 | `activity` (`activity_batches`) | C → H | `{source_id, events: [envelope]}` from the machine's SQLite outbox, already redacted on the machine; envelope of ACTIVITY-INTELLIGENCE section 12 | M16 contract, M18 full |
 | `activity.ack` (`activity_batches`) | H → C | `{source_id, up_to_seq, rejected: [{source_seq, code}]}`; unique `(source_id, source_seq)` at the Hub; the machine drops only acknowledged rows | M16 |
 | `health` (`health`) | C → H | heartbeat payload: load, disk, service state; NAS collectors in M20 | M16, M20 |
 | task fields on `req` (`task_fencing`) | H → C | `task: {task_id, attempt, epoch}` beside `op_id`; the machine keeps the highest `epoch` per task and refuses a lower one (ORCHESTRATOR-DESIGN section 9) | M22 |
 | `task.start`, task heartbeat (`task_fencing`) | both | as ORCHESTRATOR-DESIGN section 9; a typed op on the allow-list, under the `start` capability and the machine's local policy | M22 |
-| `recording.policy` (`recording`) | H → C | the policy that applies; the machine's own refusal wins and is reported back in `policy.changed` | M19 |
+| `recording.policy` (`recording`) | H → C | the policy that applies (workspace, client, machine and session level, OD-1; output-only, OD-6); the machine's own refusal wins and is reported back in `policy.changed` | M19 |
 
 **`rea-connector.v2`** is made only for a change an old peer would misread. The one candidate in
 view is framing bound to the handshake (X25519 plus AEAD, the "future fix" of AR-1,

@@ -5,8 +5,9 @@
 this file.
 
 It refines modules C1 to C10 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (section 2.1)
-and answers master prompt sections 10.1 and 21. It builds on SC-1, SC-2, SC-3, SC-7 and SC-8 in
-[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md), which are still pending the owner.
+and answers master prompt sections 10.1 and 21. It builds on SC-1, SC-2, SC-3 and SC-7, confirmed
+by the owner decisions OD-9 and OD-10, and on OD-4, which supersedes SC-8, in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md).
 Companion files by other stage D agents: [MACHINE-REGISTRY.md](MACHINE-REGISTRY.md),
 [SSH-VAULT.md](SSH-VAULT.md), [SYNC-ENGINE.md](SYNC-ENGINE.md), [REMOTE-AGENT.md](REMOTE-AGENT.md),
 and the schema in `../database/`. Code paths are relative to the repository root.
@@ -48,7 +49,16 @@ this design generalizes for every principal.
 | Person (user) | password, passkey, second factor | sessions, memberships, devices, grants | shares a session with another person |
 | Device | its device key (desktop Ed25519, Android P-256), already today | a binding to one person; a capability class | acts without its person's live membership |
 | Machine | its machine key (SC-6; [REMOTE-AGENT.md](REMOTE-AGENT.md)) | a machine record; no role | calls client APIs |
-| Service identity | a hashed bearer token with scopes and expiry | read scopes (Second Brain, MCP) | signs in interactively, holds a device, takes a lease, decides an approval (TO-BE section 10) |
+| Service identity (Restricted Service Identity, OD-9) | a hashed bearer token with scopes and expiry | read scopes (Second Brain, MCP) | signs in interactively, holds a device, takes a lease, decides an approval (TO-BE section 10) |
+
+The **Instance Administrator** (OD-9) is an attribute of a person, not an organization role. It
+administers the infrastructure (Hub settings, backups, updates, instance policy floors) and gives
+**no automatic access to confidential client content**: terminals, output, activity, recordings,
+prompts, credentials and knowledge of an organization are reachable only through a membership and
+grants in that organization. **Emergency access** is a separate action: the Instance
+Administrator states a reason, passes step-up, receives a time-limited, read-only scope on named
+resources of one organization, and the action writes a security audit record that the
+organization's Owner and Auditors see. It never reveals a private key.
 
 ### 3.1 Password today, then MFA and passkeys
 
@@ -109,20 +119,31 @@ sequenceDiagram
 - Machine links: a revoked machine or enrollment closes its link, as device revocation does
   today (recorded 2026-11-28, [../audit/SECURITY-GAP-ANALYSIS.md](../audit/SECURITY-GAP-ANALYSIS.md):49).
 - Temporary grants expire by the same path: a timer publishes the change at the expiry time.
-- **Measurable target (SC-7):** from the revoking request's successful answer to the last
-  affected socket losing the scope: at most 5 s at the 99th percentile, never more than 30 s.
+- **Measurable target (OD-10, confirming SC-7; engineering target until measured):** from the
+  revoking request's successful answer to the last affected socket losing the scope: at most 5 s
+  at the 99th percentile, never more than 30 s under healthy connectivity.
+- **Partitioned machines (OD-10):** a machine that cannot reach the Hub keeps acting only under
+  bounded leases (control leases, execution leases, cached grants) with an expiry. When a lease
+  expires without renewal the machine fails closed: it refuses new Hub-originated operations
+  until it can re-validate.
 
 ## 4. Tenancy (C2): users, organizations, clients, workspaces, projects
 
-Organization → client → workspace → project (TO-BE section 8; Q4 default: a client is a group
-inside an organization).
+Organization → client → workspace → project (TO-BE section 8; OD-4, which supersedes the Q4
+default). A client is either a **client group** inside an organization or an **independent client
+organization** with its own isolated tenant boundary; the independent form is preferred where a
+client needs its own users, permissions, infrastructure and history. Each organization has its own
+machine registry, users and permissions, SSH credentials, agent sessions, task history, activity
+logs, retention and recording policies and Second Brain integrations. A person may hold
+memberships in several organizations and switches between the permitted ones with the
+**organization switcher** in every app; each request is evaluated in exactly one organization.
 
 | Entity | Key fields (logical; schema in `../database/POSTGRESQL-SCHEMA.md`) | Rules |
 |---|---|---|
 | User | id, username, display name, optional e-mail, status (active, suspended, removed), `instance_admin` | removing a user keeps the id for audit; personal data can be cleared |
-| Organization | id, name, settings, policy references | tenant boundary: every row, event, recording and embedding carries its id |
-| Membership | user, organization, role, optional client list | "member" is a membership, not a role (SC-1) |
-| Client | id, organization, name, policy references | a group inside the organization with its own grants and policies |
+| Organization | id, name, kind (`standard` or `client`), optional managing organization (for display and switching only, never for access), settings, policy references | tenant boundary: every row, event, recording and embedding carries its id; nothing crosses it, also not to a managing organization |
+| Membership | user, organization, role, optional client list | "member" is a membership, not a role (OD-9, confirming SC-1) |
+| Client (group) | id, organization, name, policy references | a group inside the organization with its own grants and policies; a client with its own users, permissions, infrastructure and history is an independent organization instead (OD-4) |
 | Workspace | id, organization, optional client, name | not a terminal "space" (SC-4) |
 | Project | id, workspace, name, repository references | groups tasks, activity and knowledge |
 | Invitation | id, organization, role, client scope, token hash, expiry, created by, accepted by | single use; shown as a link or code to the inviting Admin; no mail server is assumed |
@@ -133,7 +154,11 @@ inside an organization).
 [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):94) become one registry with a `kind` and a
 **capability class**. A device belongs to one person. Pairing keeps today's flow (window, hashed
 code, fingerprint tick, step-up; `gateway/src/pairing.rs:397-416`); an Admin may approve a
-member's device, a person may pair their own.
+member's device, a person may pair their own. Today's fingerprint shown for the tick is 64 bits
+(`protocol/rea-protocol/src/ids.rs:247-252`); the target for device pairing, as for machine
+enrollment, is a human-verifiable fingerprint of at least 128 bits with full public-key
+verification and pinning (OD-10). Already paired devices keep their keys; only the displayed
+form changes.
 
 | Class | Kinds | May | May not |
 |---|---|---|---|
@@ -152,7 +177,9 @@ machine key) is separate from device pairing (TO-BE section 5); detail in
 
 ### 6.1 Roles and grants
 
-Roles and the capability table are TO-BE section 10 (SC-1), unchanged here. A role allows a
+Roles and the capability table are TO-BE section 10 (OD-9, confirming SC-1), unchanged here.
+"Owner" and "Admin" are short for Organization Owner and Administrator. The Organization Owner
+does not bypass machine-level authorization (OD-9). A role allows a
 *kind* of action; a **machine grant** allows it on a machine. Grant fields: principal (user or
 service identity), target (machine or machine group), capability set, optional folder roots,
 optional client scope, `not_after`, issued by, reason. Owner and Admin issue grants, also to
@@ -198,7 +225,7 @@ and fails if any route has no declared action. "Steps" refers to the chain in 6.
 | `/api/v1/health`, `/ready` (`gateway/src/api.rs:62-63`) | public | none; `ready` reveals only true or false | — |
 | `/api/v1/setup` (`api.rs:64`) | first-run | setup token file only; closed once any user exists | — |
 | `/api/v1/auth/*`, `/sessions` (`api.rs:65-70`) | self | 1; a person sees and revokes only their own sessions; Admin revokes a member's sessions (audited) | — |
-| `/api/v1/admin/info` (`api.rs:71`) | instance admin | 1, `instance_admin` flag | — |
+| `/api/v1/admin/info` (`api.rs:71`) | instance admin | 1, `instance_admin` flag; no client content (OD-9) | — |
 | `/api/v1/machines`, `/terminals`, `/attach`, `/agents`, `/files`, `/git` (`api.rs:72-87`) | **removed** | v1 machine routes lack step-up and audit ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):116, E4); closed in M14 before any grant exists | — |
 | `/api/v2/hub` (`api_v2.rs:48`) | public | none: Hub identity for pairing | — |
 | `/api/v2/auth/reauth`, `/mobile/reauth` (`api_v2.rs:49,68`) | self | 1 | — |
@@ -255,9 +282,13 @@ itself and the `delete` events sent when it shrinks are specified in
 
 ## 7. Policies (C9)
 
-Versioned policy documents attached to instance, organization, client, workspace or machine.
-Kinds: session (lengths, required assurance per role), device (phones allowed, glance approvals),
-recording (Q1: off by default), retention, approval (who must approve which action, expiry),
+Versioned policy documents attached to instance, organization, client, workspace, machine or
+session. Kinds: session (lengths, required assurance per role), device (phones allowed, glance
+approvals), recording (OD-1: security audit metadata always on; structured command history and AI
+prompt and task history on after an explicit workspace setup authorization; full terminal
+recording off by default and output-only, OD-6; client machines only under an authorized
+client-specific policy; keystroke logging off; authentication input never recorded; policy at
+workspace, client, machine and session level), retention (OD-7 defaults), approval (who must approve which action, expiry),
 export, knowledge indexing, connector and relay, resume of programs after restart
 ([EXECUTION-PLANE.md](EXECUTION-PLANE.md) section 3). Rule: the most restrictive applicable value
 wins, and the machine's own policy is the last word. Today's Hub-wide switches
@@ -292,15 +323,15 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
 
 ## 10. Left open
 
-- The owner's answers to SC-1, SC-2, SC-3, SC-7, SC-8 and Q4.
 - Separating people who share the Hub container's OS user ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):49, A8).
   Until it is built, a Hub-owned machine is granted to people of one client only (TO-BE section 9)
   and the grant screen says that any `control` there is shared with every other grantee.
-- Whether a person may hold memberships in two organizations on one Hub (the model allows it;
-  the first release may limit it).
+- Answered by the owner: a person may hold memberships in several organizations and switch
+  between them (OD-4). Which client groups are moved into independent client organizations is a
+  per-client decision at M17 (client workspace administration, OD-8).
 - The WebAuthn library and the TOTP parameters (M17).
 
-## 11. Acceptance criteria (M13 for identity, tenancy and the migration; M17 for roles, grants, MFA, passkeys)
+## 11. Acceptance criteria (M13 for identity, tenancy and the migration; M14 for roles, grants and revocation, OD-8; M17 for multi-user administration and passkeys)
 
 1. A route-coverage test lists every route in the router and fails on one without a declared action.
 2. For each route group in 6.3, a test with a principal lacking exactly one chain step gets a
@@ -310,9 +341,16 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
    99th percentile and never later than 30 s; sockets of the other principal are untouched.
 4. A sync subscriber without a grant receives no row, count or snapshot entry of that machine.
 5. Migration on a copy of a v0.12.0 fixture: the owner signs in with the old password, keeps its
-   sessions, devices and machines, and holds the instance administrator flag.
+   sessions, devices and machines, and holds the Instance Administrator flag (OD-9).
 6. Row-level security test: the application role, with no organization set, reads zero rows.
 7. Passkey and TOTP sign-in, step-up with each factor, and the recovery-file path, each audited.
+8. The Instance Administrator without a membership in an organization reads none of its terminals,
+   activity, recordings, prompts or knowledge; emergency access needs a reason and step-up,
+   expires, and is visible in that organization's audit log (OD-9).
+9. A person with memberships in two organizations sees only the selected organization's rows in
+   every route and topic; switching changes the scope without leaking counts (OD-4).
+10. The Organization Owner without a grant on a machine is denied every machine operation on it
+   (OD-9).
 
 ## 12. Security considerations
 

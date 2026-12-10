@@ -117,7 +117,7 @@ administrator password to store.
 
 | Rule | How |
 |---|---|
-| Separate capability | new grant capability `nas_admin` (extends the SC-3 list, owner to confirm); never implied by `view`, `files` or `control` |
+| Separate capability | new grant capability `nas_admin` (extends the SC-3 grant list that OD-9 confirmed; `nas_admin` itself is still for the owner to confirm); never implied by `view`, `files` or `control` |
 | Approval | each change goes through the approval service (O6, [ORCHESTRATION-PLANE.md](ORCHESTRATION-PLANE.md)), scoped to person, machine, action and expiry |
 | Step-up | required at the moment of the change |
 | Typed actions only | first list: restart a named service, restart a named container, start a scrub or a SMART self-test; nothing else in M20 |
@@ -135,14 +135,17 @@ updates, arbitrary commands. The machine's own policy can still refuse any of th
   ([SYNC-ENGINE.md](SYNC-ENGINE.md) section 3), visible to people with `view` on that machine.
   Acknowledging is a metadata edit.
 - Maintenance history is the list of administrative changes, acknowledged alerts and diagnostic
-  runs for the machine, read from the activity store.
+  runs for the machine, read from the activity store. Default retention 5 years; collector
+  metrics (infrastructure metrics) 180 days; both configurable (OD-7).
+- The NAS, its collectors, alerts and history belong to the organization that holds the machine;
+  for a client with its own organization (OD-4) that is the client organization.
 
 ## 8. Files on a NAS
 
 - **Browsing and transfers** use the agent's confined file operations, or SFTP over Mode A or B
   with a vault credential. Roots map to shares; each root belongs to the NAS's client.
 - **Client-specific permissions.** A `files` grant names the roots it covers; `files_write` is a
-  separate capability (SC-3). People of another client see neither the roots nor their names.
+  separate capability (SC-3, confirmed by OD-9). People of another client see neither the roots nor their names.
 - **Every file operation is audited** as an activity record (the `file_operations` table of
   `design/database/`): actor, device, machine, root, relative path, operation, size, result, time.
   Never the content. Today's audit rows avoid paths (`gateway/src/files_v2.rs:29-30`); storing

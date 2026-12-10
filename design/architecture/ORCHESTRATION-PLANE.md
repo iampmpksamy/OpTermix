@@ -6,7 +6,8 @@ approval record today ([../orchestration/EXISTING-AGENT-CAPABILITY-AUDIT.md](../
 called EAC below, lines 8-13). No test was run for this file.
 
 It refines modules O1 to O6 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (section 2.2) and
-answers master prompt sections 10.2 and 19, under SD-9 in
+answers master prompt sections 10.2 and 19, under SD-9 and the owner decision OD-11 (the
+orchestrator is mandatory and gets complete wireframes) in
 [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md). Machine-side parts are in
 [EXECUTION-PLANE.md](EXECUTION-PLANE.md); access checks in [CONTROL-PLANE.md](CONTROL-PLANE.md).
 
@@ -70,16 +71,21 @@ custom CLI agents. K = KNOWN, U = UNKNOWN, NA = NOT AVAILABLE.
 | Output and artifact collection | K screen and scrollback | same | same | same | same | NA | NA | same | `terminal.read`, Git diff and worktree contents as artifacts |
 
 Craft Anything and local AI are not agent entries today (EAC:211-217); adding one is a registry
-change with its own evidence. A custom CLI agent becomes startable by an administrator adding an
+change with its own evidence. OD-11 asks for adapters for Claude Code, Codex, Antigravity,
+OpenCode, Gemini CLI and Craft Anything **wherever supported**: the Craft Anything adapter is
+therefore **conditional**. It is built only if Craft Anything is shown to run as an agent program
+the core can start and watch; until then its column stays NA and no capability is invented. A custom CLI agent becomes startable by an administrator adding an
 entry; it never runs a client-supplied argv (`docs/ARCHITECTURE-DECISIONS.md:63-68`).
 
 ## 4. Task model (O2)
 
 A **task** is one unit of agent or command work on one machine. Fields (logical; schema in
 `../database/POSTGRESQL-SCHEMA.md`): id, organization, client, project, workflow run, parent task,
-creator (person or service identity), provider entry, machine (requested and assigned), priority,
+creator (person or service identity), initiating device, provider entry, machine (requested and
+assigned, i.e. the execution machine), created, started and ended timestamps, priority,
 timeout, retry policy, step class, idempotency key, state, attempt count, current lease, result
-summary, artifacts. Each try is a **task attempt** with its own fencing token, start and end
+summary, artifacts. Every task is correlated with initiating device, execution machine,
+timestamps, user and project (OD-11). Each try is a **task attempt** with its own fencing token, start and end
 times, and outcome. Task text (the prompt) is stored as activity data under the recording and
 redaction rules of [DATA-PLANE.md](DATA-PLANE.md); it is history, never a queue to replay.
 
@@ -185,7 +191,9 @@ sequenceDiagram
 
 - **Lease:** one row per active attempt: task, attempt, machine, fencing token, expiry, last
   heartbeat. Proposed heartbeat 15 s and expiry 45 s, mirroring the machine link's own numbers
-  (`protocol/rea-protocol/src/limits.rs:50-51`); to be measured in M22.
+  (`protocol/rea-protocol/src/limits.rs:50-51`); to be measured in M22. Leases are bounded:
+  a machine cut off from the Hub stops claiming new steps when its lease expires and fails
+  closed (OD-10).
 - **Fencing token:** a database sequence value, strictly increasing per task. The Hub writes task
   state only with `WHERE fencing_token = N`. The machine executor keeps the highest token per
   task in its local store and refuses any operation with a lower one.
@@ -238,7 +246,7 @@ existing worktree add operation (`gateway/src/api_v2.rs:116`) and the machine's 
 policy. The task's terminal starts in that worktree. Merging back is a separate `effectful` step
 that needs an approval. Worktrees are removed only after the run's result is accepted.
 
-## 10. Functions behind the four orchestration screens (screens in stage E)
+## 10. Functions behind the orchestration screens (screens in stage E)
 
 | Screen | Functions it needs |
 |---|---|
@@ -246,6 +254,23 @@ that needs an approval. Worktrees are removed only after the run's result is acc
 | Agent Dashboard | providers per machine with detected version and declared capabilities; running tasks with state, lease age, machine; concurrency use |
 | Task Timeline | per task and run: state changes, attempts, fencing tokens, reconciliations, approvals, artifacts, linked activity events |
 | Approval Inbox | pending approvals addressed to me, with context, expiry and binding; decide with the required assurance; history |
+
+OD-11 requires complete wireframes for every orchestrator function. Where each one sits:
+
+| OD-11 function | Screen | Backed by |
+|---|---|---|
+| Workflow builder, DAG view, dependencies, parallel and sequential execution | Workflow Builder | O4 templates and runs (section 6) |
+| Provider registry | Agent Dashboard (provider tab) | O1 (section 3) |
+| Machine selection | Workflow Builder, task form | O3 placement with grants checked at dispatch (section 5) |
+| Parent-child delegation, agent-to-agent communication | Task Timeline (tree view) | parent and child tasks; `hc send`, `hc wait --children` (section 6) |
+| Task queue | Agent Dashboard (queue tab) | O2 queue |
+| Approval inbox | Approval Inbox | O6 (section 8) |
+| Execution timeline, failure and retry management | Task Timeline | O5 attempts, reconciliation, person decisions (section 7) |
+| Prompt history | Task Timeline, activity search | task text as activity under OD-1 (on after the workspace setup authorization) |
+| Token usage and rate limits | Agent Dashboard | only where a provider documents a source; NA for every provider today (section 3) |
+| Artifacts | Task Timeline | output and artifact collection (section 3) |
+| Workflow history | Workflow Builder (runs tab) | O4 run records; history, never a queue |
+| Session continuity | Agent Dashboard, Task Timeline | the task's terminal on its core; resume only as section 3 allows |
 
 ## 11. Left open
 

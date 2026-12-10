@@ -32,7 +32,7 @@ webhooks, files in Markdown and JSON) and assumes nothing about Second Brain's i
 | Interfaces: REST, webhooks (notify then fetch), Markdown and JSON export, MCP (read-only) | Second Brain's import side (NOT CONFIRMED) |
 | Three knowledge record kinds: daily journal, troubleshooting record, project summary | Prompt wording of the summarizers (M26) |
 | Every generated statement carries source event ids; generated and verified are labelled apart | Embedding model and dimension (vector search file in `design/database/`; M26) |
-| Service identities with scopes, bound to one organization and listed clients | Whether one integration may span several organizations (proposal: no) |
+| Service identities with scopes, bound to one organization and listed clients. Each organization, including an independent client organization, has its own Second Brain integrations; one integration never spans organizations (OD-4) | |
 | Local AI processing preferred; external models only by client policy, recorded as an export | Which local runtime is supported first (Ollama is the candidate) |
 | A deletion ledger of what went where, and deletion requests to subscribers | |
 
@@ -138,7 +138,10 @@ Read-only tools for an AI assistant on the Second Brain side: [MCP-SERVER.md](MC
 - Changing the embedding model creates a new index generation; both are kept until the new one
   is complete, then the old one is dropped. Results always state the model version used.
 - What is indexed by default: redacted command events, task and workflow events, journals and
-  records. Off by default: prompt and response text (per client policy). Recordings: only their
+  records. Off by default for **indexing**: prompt and response text (per client policy). This
+  is about the knowledge index only: AI prompt history itself is captured after the workspace
+  setup authorization (OD-1) and stays searchable through the structured activity API under its
+  own retention (5 years, OD-7). Recordings: only their
   command markers, never their transcripts (KNOWLEDGE-PLANE section 2). Never: file contents of
   client machines, security audit records, vault data.
 - Reusable command history is a search result kind with a "copy" action only. It is never an
@@ -195,7 +198,7 @@ prompt's words, and the UI says so.
 | Scopes | `knowledge:read`, `activity:read`, `commands:read`, `prompts:read`, `tasks:read`, `sessions:read`, `journal:generate`, `export:create`, `webhook:receive`; `recordings:read` only with a separate Owner grant |
 | Never | sign in interactively, hold a device, take a control lease, decide an approval, start a task, write anything except export jobs (TO-BE section 10) |
 | Token | shown once, stored as a hash, expiry required (proposal: 90 days maximum), rotation with overlap |
-| Revocation | open connections lose access within the revocation target of SC-7 |
+| Revocation | open connections lose access within the revocation target of OD-10 (5 s, 30 s at most) |
 
 ## 9. Security considerations
 

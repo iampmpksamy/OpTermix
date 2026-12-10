@@ -49,8 +49,8 @@ Kept columns keep their names where they exist today, so the migration maps them
 | Field | Values | Written by | Today |
 |---|---|---|---|
 | `machine_id` | `mc_…`, never reissued | Hub at creation | `machines.id` |
-| `organization_id` | required; the tenant boundary (SC-8) | Admin at creation; never changed in place | none |
-| `client_id` | optional; a group inside the organization (Q4 default) | Admin | none |
+| `organization_id` | required; the tenant boundary (OD-4). Each organization, including an independent client organization, has its own registry | Admin at creation; never changed in place | none |
+| `client_id` | optional; a client group inside the organization (OD-4). Not used for a client that is its own organization | Admin | none |
 | `display_name`, `description` | printable text, bounded | Admin; Operator with a grant if the organization allows | `display_name` |
 | `role` | today's five values; `nas-host` is the NAS kind | Admin | `role` |
 | `connection_method` | `hub_core`, `mode_a_ssh`, `mode_b_relay`, `link` (section 4) | Admin | `route` |
@@ -105,14 +105,16 @@ Phones need new routes on their allow-list (`gateway/src/mobile.rs:56-76`). The 
 is a fresh device unlock plus the signed request; the exact form is left to the API design.
 
 Delete removes access first: grants on the machine end, open links and terminal streams close
-within the SC-7 target (5 s), and the vault binding is detached. The vault credential itself is
+within the revocation target (5 s, 30 s at most; OD-10), and the vault binding is detached. The vault credential itself is
 not destroyed by a machine delete; it moves to `revoked` and an Admin retires it
 ([SSH-VAULT.md](SSH-VAULT.md)). The tombstone keeps 30 days as today, then goes.
 
 ## 6. Ownership, groups, tags, favourites
 
-- **Ownership.** A machine belongs to one organization and at most one client (SC-8). Moving it
-  to another client is an Admin edit; grants scoped to the old client end at once. Moving it to
+- **Ownership.** A machine belongs to one organization and at most one client group (OD-4). A
+  client with its own users, permissions, infrastructure and history is an independent client
+  organization, and its machines are in that organization's registry. Moving a machine to another
+  client group is an Admin edit; grants scoped to the old client end at once. Moving it to
   another organization is not supported in the first release: forget and enroll again.
 - **Private and shared.** A desktop enrolled as a machine starts private: only its owner holds
   grants ([../system-map/TO-BE.md](../system-map/TO-BE.md) section 8). It becomes shared when an
@@ -131,13 +133,13 @@ not destroyed by a machine delete; it moves to `revoked` and an Admin retires it
 
 | Today | Target | Rule |
 |---|---|---|
-| `machines` row | registry record | same `machine_id`, `rev`, `deleted`; `organization_id` = the first organization (SC-2); `client_id` empty; `route` becomes `connection_method` (`hub-core` to `hub_core`, `hub-ssh` to `mode_a_ssh`, `connector` to `link` with kind `desktop`, `none` stays `none`) |
+| `machines` row | registry record | same `machine_id`, `rev`, `deleted`; `organization_id` = the first organization (CONTROL-PLANE section 9); `client_id` empty; `route` becomes `connection_method` (`hub-core` to `hub_core`, `hub-ssh` to `mode_a_ssh`, `connector` to `link` with kind `desktop`, `none` stays `none`) |
 | `machines.host_key_fpr` | first entry of `host_keys`, marked "confirmed before migration" | the Hub's `known_hosts` file is read once to check the fingerprint still matches; a mismatch holds the row in `identity_conflict` |
 | `machine_cores` | core-id history | unchanged |
 | `machine_sightings` | discovery list (import candidates), scoped to the organization of the machine that saw them | classification `certain`, `possible`, `new` kept; `possible` is never merged automatically (`docs/MACHINE-REGISTRY.md:170-176`) |
 | `workspace_cache` | offline layout cache | unchanged; it is a cache, not a record |
 | desktop-paired machine | record with method `link`, kind `desktop` | the device keeps its key and gains no new identity (SC-6; master prompt section 15) |
-| Hub-SSH machine | record with method `mode_a_ssh`, `credential_ref` empty, state `needs_login` until a vault credential is attached | keys in the `home` volume are not moved silently; the Admin either generates a vault key or imports the old one as a separately authorized action (Q2) |
+| Hub-SSH machine | record with method `mode_a_ssh`, `credential_ref` empty, state `needs_login` until a vault credential is attached | keys in the `home` volume are not moved silently; the Admin either generates a vault key or imports the old one as a separately authorized action with explicit key selection (OD-2, M15) |
 
 The existing owner gets grants on every migrated machine (SC-3), so nothing it can do today is
 lost. The database migration itself is `design/database/`'s and master prompt section 15's.
@@ -151,7 +153,8 @@ They enter the registry only by import:
 3. The host key is shown and confirmed against the core id the desktop reported.
 4. The credential is a new vault key, installed on the target ([SSH-VAULT.md](SSH-VAULT.md)).
    The desktop's own private key is never uploaded as a side effect; importing it is a separate,
-   separately authorized action.
+   separately authorized action with explicit key selection, never a sweep of the desktop's keys
+   (OD-2).
 5. The sighting becomes `imported` and links to the new record. The desktop shows the entry as
    "also in the Hub" and may keep using its local route.
 

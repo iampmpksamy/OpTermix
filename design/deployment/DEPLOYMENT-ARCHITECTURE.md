@@ -6,8 +6,12 @@ section 26. Today's deployment is one container (`deployment/self-host/compose.y
 started, built or inspected for this file, and the live Hub was not looked at.
 
 Inputs: [../system-map/TO-BE.md](../system-map/TO-BE.md) section 11 (service mapping) and section
-7 (stores); the owner's default Q3 (PostgreSQL in the same Compose project, never published,
-`docs/milestones/M11/MILESTONE-11-BLOCKERS.md`); [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md)
+7 (stores); the owner decision OD-3 (`../ARCHITECTURE-DECISIONS.md`, answering Q3 in
+`docs/milestones/M11/MILESTONE-11-BLOCKERS.md`): PostgreSQL with pgvector in the default Docker
+Compose deployment, never published; an external PostgreSQL server with a compatible pgvector as
+an option; a future distributed deployment; SQLite for local device state, offline functions and
+durable local event queues; large recordings, transcripts and artifacts in encrypted object storage
+or suitable NAS storage; also OD-10 (RPO, RTO) and OD-12 (stage F isolation); [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md)
 (vault process, backups, network zones); [../branding/BRAND-MIGRATION-PLAN.md](../branding/BRAND-MIGRATION-PLAN.md):106-109
 (names and paths that stay). The database design is in `design/database/`; this file does not
 repeat it.
@@ -18,6 +22,14 @@ Decides (pending the owner): which logical services run inside the Hub process; 
 process from M15; PostgreSQL as a second container on an internal network; object storage as an
 encrypted folder first; backups as a separate job that can encrypt but not decrypt; the volume
 names and paths; start order, health checks and the upgrade and rollback rules.
+
+**Deployment forms (OD-3).** (1) Default: PostgreSQL with pgvector as a container of the same
+Compose project, on the internal network (this file). (2) External: the Hub points at an existing
+PostgreSQL server with a compatible pgvector; the `postgres` service is left out, the connection
+uses TLS with full certificate verification (section 7), and the server's own backups must meet
+the RPO and RTO of section 12. (3) Distributed (future, not designed in detail): Hub run modes as
+separate containers or hosts against one database; nothing in this file may assume a single host
+for the database, object storage or workers.
 
 Leaves open: PostgreSQL and pgvector versions and image (`design/database/POSTGRESQL-SCHEMA.md`
 names candidates; the final pick is M13 after checking the official support policy); the backup
@@ -36,8 +48,8 @@ Kubernetes are not used (stage D brief).
 | `optermix-activity-worker` | run mode inside the Hub process | inside `gateway` | M16 to M18 | TO-BE section 1; moves out only on a measured need |
 | `optermix-orchestrator` | run mode inside the Hub process | inside `gateway` | M22 | same |
 | `optermix-knowledge-worker` | run mode inside the Hub process; embeddings may call a local model server | inside `gateway` | M26 | CPU-heavy embedding is the first candidate to move out |
-| `optermix-postgres` | PostgreSQL with pgvector | `postgres` | M13 | Q3 |
-| `optermix-object-storage` | a folder on a volume; objects encrypted by the Hub before writing | volume `objects` | M19 | first needed by recordings (GAP-ANALYSIS section 2) |
+| `optermix-postgres` | PostgreSQL with pgvector | `postgres` | M13 | OD-3; omitted when an external PostgreSQL server is configured |
+| `optermix-object-storage` | a folder on a volume, or suitable NAS storage (OD-3); objects encrypted by the Hub before writing | volume `objects` | M19 | first needed by recordings and transcripts (GAP-ANALYSIS section 2) |
 | `optermix-backup` | the Hub image in a `backup` run mode, on a schedule | `backup` | M13 | holds only the backup **public** key: it can encrypt, never decrypt |
 | (new) vault | the Hub image in a `vault` run mode; holds the KEK | `vault` | M15 | a different trust boundary (TO-BE section 1 allows a process for that): the Hub process never holds a private SSH key (THREAT-MODEL T2). [../architecture/SSH-VAULT.md](../architecture/SSH-VAULT.md) section 10 starts the vault inside the Hub process with the KEK as a Compose secret and moves it out "later": the owner decides; until then the `vault` row is empty and the KEK is mounted into `gateway` only |
 
@@ -234,7 +246,8 @@ The owner's homelab rule (one heavy job at a time) applies to backups and indexi
 
 **Backup (M13).** The method is [../architecture/DATA-PLANE.md](../architecture/DATA-PLANE.md)
 section 9: continuous WAL archiving plus scheduled base backups (point-in-time recovery), tool
-chosen in M13; proposed targets there: at most 15 minutes of lost changes, restore within 1 hour.
+chosen in M13; targets (OD-10, engineering targets until measured): RPO 15 minutes, RTO 60
+minutes, validated by restore drills and finally in M28 (OD-8).
 This file adds how it runs: the `backup` container writes, to the `backups` volume, the base
 backups and WAL encrypted to the backup **public** key, the `data` volume the same way, `objects`
 copied as stored (already ciphertext), the Hub keys each wrapped to the offline recovery key, and,
@@ -283,6 +296,13 @@ become more valuable (vault ciphertext, activity); asymmetric encryption keeps t
 from reading what it writes. AR-7 (a local process choosing its reported address) is re-accepted
 in M13 or replaced by a unix-socket proxy hop. Nothing in this file names a real host, address or
 domain; the CasaOS file's own values are not repeated here.
+
+Testing rule (OD-12): an unsigned upstream binary (herdr-core 0.1.23) is never run on the
+production host; it runs only in a disposable VM or an isolated staging system with networking
+off, otherwise its tests are BLOCKED. The PostgreSQL with pgvector image is tested from a pinned
+digest with no external network, no published port, no production volume or mount, no Docker
+socket and no privileges, on generated fixtures with resource limits; afterwards only the named
+test resources are removed, never by a broad prune.
 
 NOT CONFIRMED: whether Cloudflare Access is set up on the live tile; whether the tunnel reaches the
 Hub by host port or by container name (BRAND-MIGRATION-PLAN:106); disk encryption of the host

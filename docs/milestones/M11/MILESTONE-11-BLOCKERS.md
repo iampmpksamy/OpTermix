@@ -30,3 +30,18 @@ All six were answered by the owner on 2026-12-10; the answers are OD-1 to OD-6 i
 | Q4 | The master prompt lists "clients" under organizations. Is a client a separate tenant, or a label inside one organization? | A group inside an organization, with its own grants |
 | Q5 | May the master prompt itself be committed to this public repository? | No: it stays outside; the repository holds the product vision derived from it |
 | Q6 | Session recording: the stage D design records **screen output only** in its first release (typed input is never captured, so typed passwords cannot leak), while master prompt section 17 asks for PTY input and output. Is output-only acceptable for the first release? | Output only; input recording only later, and only if the core exposes the terminal's echo state (design/activity/SESSION-RECORDING.md) |
+
+## Questions raised while applying the owner's decisions (2026-12-11)
+
+Each has a proposal written into the design, marked "owner to confirm"; none is decided.
+
+| # | Question | Proposal in the design |
+|---|---|---|
+| Q7 | SC-4 ("workspace" is the tenancy level, "space" stays the terminal layout), SC-5 (Mode B relays bytes to allow-listed targets; SSH end to end from the Hub) and SC-6 (connector and headless agent are one library with two modes) are not covered by OD-1..OD-12 | keep them as proposed |
+| Q8 | Retention not named by OD-7: other operational activity (terminal lifecycle, file and Git operations, sync conflicts), task artifacts, diagnostic logs; hot and warm boundaries; may the 3-year audit floor be lowered | 5 years; project life + 90 days; 14 days; floor not lowerable below 1 year |
+| Q9 | OD-1 personal history "across all authorized machines" against OD-4 isolation, when a machine belongs to an independent client organization | assembled at query time, nothing copied across the boundary; Keep Forever of client content only with that client's authorization |
+| Q10 | Is personal-workspace AI prompt text indexed into the knowledge search by default? (Client organizations: off by default) | off until enabled in the personal workspace |
+| Q11 | OD-10 names 128 bits for machine enrollment; also for device pairing, and from which release? | yes, from the release that changes the pairing screens (M14 or M16) |
+| Q12 | Emergency access: must the Organization Owner approve, or may only see it afterwards? | reason, step-up, time limit, read-only, visible to the Owner and Auditors, no second approver |
+| Q13 | The `nas_admin` grant for NAS administrative changes | add it, with approval and step-up |
+

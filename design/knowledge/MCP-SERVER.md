@@ -50,7 +50,9 @@ revisions.
 
 A person's token gives the person's own audience; a service identity's token gives only its
 scopes, organization and listed clients. Every call is checked again at the Hub; a revoked token
-stops working on open connections within SC-7's target.
+stops working on open connections within the OD-10 revocation target (5 s, 30 s at most). A
+token is bound to exactly one organization; a client that is its own organization (OD-4) gets
+its own MCP tokens, and `get_client_activity` applies to client groups inside an organization.
 
 ## 4. Shared schema parts
 
@@ -330,7 +332,7 @@ attacker can write to (a repository, a log, a web page an agent read). The serve
 | MCP-4 | No tool call changes any row outside the journal cache (database diff before and after a scripted run of all tools) |
 | MCP-5 | `get_session_metadata` without `recordings:read` never returns transcript text |
 | MCP-6 | The 31st `search_activity` call in a minute returns a tool error with a retry time |
-| MCP-7 | A revoked token's open HTTP connection is refused on its next call within the SC-7 target |
+| MCP-7 | A revoked token's open HTTP connection is refused on its next call within the OD-10 revocation target |
 
 ## 10. Not confirmed
 

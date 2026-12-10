@@ -186,7 +186,7 @@ ORDER BY f.score DESC LIMIT $4;
 
 ## 6. Re-embedding when the model changes
 
-1. An instance administrator registers model M2 (`status = 'building'`). The Hub creates its
+1. An Instance Administrator registers model M2 (`status = 'building'`). The Hub creates its
    partial HNSW index concurrently on the still-empty set of M2 rows.
 2. A job (`platform.jobs`, kind `knowledge.reembed`) walks chunks in `id` order, writes M2
    embeddings in batches, and records progress. It runs at a bounded rate and only when no other
@@ -230,7 +230,9 @@ ORDER BY f.score DESC LIMIT $4;
    in M26).
 3. The audience predicate runs in SQL before ranking and counting; no application-side filtering
    after a cross-tenant query.
-4. A client inside an organization (Q4 default) is isolated by `client_id`: a Viewer of client A
+4. A client group inside an organization (OD-4) is isolated by `client_id`; an independent client
+   organization (OD-4, preferred) is isolated by `organization_id` like any other tenant, with
+   its own chunks, embeddings and Second Brain integrations. A Viewer of client A
    never sees a rank, count or snippet of client B (master prompt section 22: no exposure of one
    client's activity to another through retrieval).
 5. Query vectors and caches are per request; nothing computed for one tenant is reused for another.

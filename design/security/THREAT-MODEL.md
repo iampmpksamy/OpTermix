@@ -23,18 +23,18 @@ COMMAND-AUDITING.md; in `design/knowledge/` SECOND-BRAIN-INTEGRATION.md and MCP-
 [../api-contracts/WEBSOCKET-CONTRACTS.md](../api-contracts/WEBSOCKET-CONTRACTS.md),
 [../deployment/DEPLOYMENT-ARCHITECTURE.md](../deployment/DEPLOYMENT-ARCHITECTURE.md).
 
-Two points where this file asks for more than a companion file, for the owner to settle:
-(1) **vault process.** SSH-VAULT.md section 10 starts the vault as a module inside the Hub process
-in M15 and makes it "later its own process and OS user". This file asks for the separate process
-in M15, because the new AR-3 wording "never the private keys" (section 7) holds only then: inside
-one process, a compromised Hub can read key memory during a lend. (2) **second factor.**
-CONTROL-PLANE.md section 3.1 builds TOTP and passkeys in M17. This file asks for TOTP and
-recovery codes before the vault holds a real key (M15 at the latest; M13 proposed), because from
-M15 one stolen password reaches every vault target.
+Two points where this file asked for more than a companion file were **settled by the stage
+lead on 2026-12-10, to the safer choice**, and the companion files were changed to match:
+(1) **vault process**: the vault is its own process from M15 (SSH-VAULT.md section 10), because
+the new AR-3 wording "never the private keys" (section 7) holds only then; (2) **second factor**:
+TOTP and recovery codes are built by M15 at the latest, before the vault holds a real key
+(CONTROL-PLANE.md section 3.1); passkeys stay in M17.
 
 ## 1. What this file decides, and what it leaves open
 
-Decides (pending the owner): the asset list; the trust zones; one control set per threat with its
+Decides (pending the owner, except where an owner decision OD-1 to OD-12 of
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) already settles a point; those are
+cited where they apply): the asset list; the trust zones; one control set per threat with its
 milestone; the controls of section 27 with the milestone where each lands; the new wording of the
 accepted risks that the target changes; the rule that every milestone carries security work.
 
@@ -81,9 +81,9 @@ These come from the stage D brief and today's design. Every control below must k
 
 | Actor | Trust | Can do by design |
 |---|---|---|
-| Instance administrator | full on the Hub host (SC-2) | Hub settings, backups, updates; no tenant data without a membership |
-| Owner, Admin, Operator, Viewer, Auditor of an organization | per role, per grant (TO-BE section 10) | what the authorization chain allows (TO-BE section 9) |
-| Service identity | read scopes only | knowledge and activity reads listed in its token |
+| Instance Administrator | full on the Hub host (OD-9, confirming SC-2) | Hub settings, backups, updates; no access to confidential client content without a membership and grants; emergency access only as an explicit, time-limited, audited action visible to the organization (OD-9) |
+| Organization Owner, Administrator, Operator, Viewer, Auditor of an organization | per role, per grant (TO-BE section 10); the Organization Owner does not bypass machine grants (OD-9) | what the authorization chain allows (TO-BE section 9) |
+| Restricted Service Identity | read scopes only | knowledge and activity reads listed in its token |
 | Paired device (browser, desktop, phone, tablet, watch) | the person's, narrowed by device class | today: phones limited to `gateway/src/mobile.rs:56-76` |
 | Enrolled machine (connector or headless agent) | untrusted input source | sends facts and events about itself only |
 | AI agent program on a machine | untrusted; runs with the OS user's rights | whatever its OS user and the grant allow |
@@ -160,7 +160,7 @@ must prove (SGA section 2 gives the gap behind each).
 | Control | Milestone |
 |---|---|
 | Keep: device keys non-exportable; the Hub stores public keys only (`gateway/src/mobile.rs:1-17`) | today |
-| TOTP second factor and recovery codes for every person; step-up asks the second factor | M13 (proposal; CONTROL-PLANE.md section 3.1 says M17; at the latest before M15 stores a real key) |
+| TOTP second factor and recovery codes for every person; step-up asks the second factor | M13 schema; built by M15 at the latest, before the vault stores a real key (settled with CONTROL-PLANE.md section 3.1) |
 | Passkeys (WebAuthn) as sign-in and step-up | M17 |
 | Vault with authenticated encryption; KEK outside the database (A3) | M15 |
 | Machine enrollment tokens single use, short-lived, stored hashed (C6) | M16 |
@@ -176,7 +176,7 @@ the database and the backup yields no usable key or session; MFA loss and recove
 |---|---|
 | Keep: machine-side policy, kill switch and local audit (TM-11) | today |
 | Vault as a separate process: the Hub asks it to sign an SSH authentication for one target under one grant; the private key never enters the Hub process. SSH-VAULT.md section 5 already lends by signature through an agent socket; this row adds that the socket's other end is another process and OS user, which SSH-VAULT.md section 10 leaves to "later" (owner decides) | M15 |
-| Hash-chained security audit log; checkpoints signed with a separate audit signing key and written outside PostgreSQL (DATA-PLANE.md section 6); each backup manifest records the latest checkpoint | M13 minimal (moved, proposal); M18 full |
+| Hash-chained security audit log; checkpoints signed with a separate audit signing key and written outside PostgreSQL (DATA-PLANE.md section 6); each backup manifest records the latest checkpoint | M13 minimal (OD-8); M18 full |
 | Hub-owned machines granted to one client only until people sharing an OS user are separated (TO-BE section 9) | M13 decision, M17 |
 | Separate secrets for `hub.key`, KEK, object-storage key, audit signing key, backup key, database passwords (TO-BE section 6; DATA-PLANE.md section 6) | M13 |
 
@@ -188,7 +188,10 @@ detected.
 
 ### T3. Malicious or compromised remote agents (SGA threat 3, High)
 
-Controls: enrollment tokens single use and expiring, Admin approval (M16); every event an agent
+Controls: enrollment tokens single use and expiring, Admin approval with a human-verifiable
+machine fingerprint of at least 128 bits, full public-key verification and pinning (OD-10; today's
+pairing fingerprint is 64 bits, `protocol/rea-protocol/src/ids.rs:247-252`) (M16); bounded leases
+so a machine cut off from the Hub fails closed (OD-10); every event an agent
 sends is stamped by the Hub with the agent's own `machine_id` and organization, and actor fields it
 reports are stored as "reported by machine", never as a verified identity (M16, `design/activity/`);
 today's input hygiene kept: sanitized strings, size and rate limits, `core_id` binding (TM-08,
@@ -201,7 +204,10 @@ machine or tenant; a used token is refused.
 Controls: organization id on every row, event, recording, chunk (M13, `design/database/`);
 row-level security, application role neither owner nor BYPASSRLS (M13); the seven-step chain on
 every route, socket and machine op, and audience filtering of every sync event and search result
-(M14, moved, proposal); search filters before ranking and counting (M26); one route-and-socket
+(M14, OD-8); independent client organizations as separate tenants where a client needs its
+own users, infrastructure and history, and an organization switcher that evaluates one
+organization per request (OD-4, M13 schema, M17 administration); search filters before ranking
+and counting (M26); one route-and-socket
 list test "tenant B gets nothing of tenant A, counts included", in the manner of
 `every_declared_mutation_refuses_a_cookie_without_csrf` (`gateway/src/api_v2.rs:1394`) (M14).
 Residual: a bug in a policy expression. Test: the list test passes for every declared route.
@@ -211,7 +217,7 @@ Residual: a bug in a policy expression. Test: the list test passes for every dec
 Controls kept: `__Host-` cookie, HttpOnly, SameSite=Strict, hashed tokens, CSRF plus exact Origin,
 30 s socket re-validation (`gateway/src/api.rs:161-188`; TM-12 to TM-14); phones hold no token
 (TM-32). New: sessions bound to one person and one organization (M13); revocation removes the
-revoked scope from open sockets within 5 s (SC-7, M14); second factor on step-up (M13). Residual:
+revoked scope from open sockets within 5 s, 30 s at most under healthy connectivity (OD-10, M14); second factor on step-up (M13). Residual:
 AR-1 (the terminator sees the cookie). Test: revoking a person closes their sockets within the
 measured bound.
 
@@ -253,10 +259,13 @@ refused.
 
 ### T10. Sensitive transcript exposure (SGA threat 10, High)
 
-Controls: recording off by default (Q1); sensitive-input suppression and redaction before
+Controls: full terminal recording off by default and output-only (OD-1, OD-6); no keystroke
+logging and no recording of authentication input (OD-1); structured command and AI prompt history
+only after an explicit workspace setup authorization (OD-1); sensitive-input suppression and redaction before
 indexing or export with a measured miss rate (M19, `design/activity/`); recordings and prompt
 bodies encrypted at rest under a key apart from the database (M19, M21); every read audited (M18);
-retention deletes every copy, index and export (M19); product sets `HISTFILE` handling for Hub
+retention (recordings 90 days, histories 5 years by default, OD-7) deletes every copy,
+summary, embedding, index and export (M19); product sets `HISTFILE` handling for Hub
 terminals (SGA:251-252; M13). Residual: redaction misses (new AR-8). Test: secret fixtures measured
 against the redactor; no plaintext recording on disk.
 
@@ -286,14 +295,16 @@ Test: a dump yields no vault plaintext and no usable session.
 
 ### T14. Backup compromise (SGA threat 14, High; Critical once the vault exists)
 
-Controls: scheduled backups encrypted with a backup key kept off the Hub host (M13, moved,
-proposal); the KEK and every other Hub key are in a backup only wrapped to a separate offline recovery key, so the backup key alone never opens the vault (DATA-PLANE.md section 9); restore drills on copies
+Controls: scheduled backups encrypted with a backup key kept off the Hub host (M13, OD-8);
+recovery targets RPO 15 minutes, RTO 60 minutes (OD-10), validated in M28; the KEK and every other Hub key are in a backup only wrapped to a separate offline recovery key, so the backup key alone never opens the vault (DATA-PLANE.md section 9); restore drills on copies
 (M13, then each milestone that changes a store). Residual: a stolen backup together with its key.
 Test: a backup is unreadable without the off-host key; a restore passes end to end.
 
 ### T15. Recording misuse (SGA threat 15, High)
 
-Controls: recording only by a policy of the organization, client or machine (M19); a visible
+Controls: recording only by a policy at workspace, client, machine or session level under the
+organization's master switch, and on client machines only by an authorized client-specific
+policy (OD-1, M19); a visible
 indicator on every client that shows the terminal, and in the machine's local status (M19); private
 session mode (M19); access by role and audited (M18-M19); no path turns a recording into input
 (rule 2); machine-side refusal: a machine whose local policy forbids recording is never recorded,
@@ -335,7 +346,7 @@ serves them (no end-to-end encryption); **AR-10** prompt injection is contained,
 | TLS | terminator; connector TLS never skipped (SGA:46) | M13 internal network; TLS to PostgreSQL required when it is not on the same host | no plaintext hop leaves the host |
 | Secure credential storage | keystores for device keys | M15 vault | dump test of T1 |
 | MFA and passkeys | none (SGA:32) | M13 TOTP and recovery codes (proposal); M17 passkeys | enrolment, loss, recovery per role |
-| Device revocation | immediate for links and phones (TM-07, TM-36) | M14 5 s bound for every scope (SC-7) | measured bound in a recorded test |
+| Device revocation | immediate for links and phones (TM-07, TM-36) | M14 5 s bound for every scope, 30 s at most (OD-10) | measured bound in a recorded test |
 | Tenant isolation | none | M13 schema and RLS; M14 enforcement | T4 list test |
 | Approval policies | one-shot answers, no Always (TM-24) | M22 core (moved, proposal); M23 inbox everywhere | an approval cannot be reused for another task, machine or time |
 | Secret redaction | none | M19, before M21 and M26 | measured miss rate written down |
@@ -359,9 +370,9 @@ introduces no fundamental control.
 |---|---|
 | M12 | upstream lock and verification; SBOM; blocking scans everywhere; 27(h) decision |
 | M13 | DB roles and RLS; org ids; TOTP; encrypted backups; minimal hash-chained audit; separate secrets; AR-2, AR-7 re-accepted |
-| M14 | authorization chain and audience filtering; 5 s revocation; v1 machine routes closed |
+| M14 | authorization chain, role enforcement, machine grants and audience filtering (OD-8); 5 s revocation, 30 s maximum; v1 machine routes closed |
 | M15 | vault process, KEK handling, vault use audited; AR-3 re-accepted before a real key |
-| M16 | enrollment tokens; event provenance; AR-1 decision |
+| M16 | enrollment tokens; machine fingerprint of at least 128 bits with pinning (OD-10); bounded, fail-closed leases; event provenance; AR-1 decision |
 | M17 | passkeys; per-person devices; invitations; AR-4 re-accepted |
 | M18 | full audit and activity access control; Auditor queries; exports |
 | M19 | recording consent, indicator, encryption, redaction, retention |
@@ -370,7 +381,7 @@ introduces no fundamental control.
 | M22-M23 | approvals, scoped tasks, injection containment |
 | M24-M27 | each client's storage and screenshot rules (as TM-40); watch decides approvals only |
 | M26 | tenant-filtered search; MCP read-only; service identities |
-| M28-M30 | hardening, drills, signing |
+| M28-M30 | final security hardening and disaster-recovery validation against RPO 15 min and RTO 60 min (OD-8, OD-10), signing |
 
 ## 10. Acceptance criteria for the milestones that implement this file
 

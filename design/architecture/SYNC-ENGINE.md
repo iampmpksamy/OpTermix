@@ -75,8 +75,11 @@ field that could hold one.
 
 ## 4. Versioned events and the durable log
 
-- Each organization has its own log: `(organization, epoch, seq)`. A subscriber reads one
-  organization at a time. Sequence gaps then reveal nothing across tenants.
+- Each organization has its own log: `(organization, epoch, seq)`, also an independent client
+  organization (OD-4). A subscriber reads one organization at a time. Sequence gaps then reveal
+  nothing across tenants. The organization switcher of every app (OD-4) closes the current
+  subscription and opens one for the newly selected organization with that organization's own
+  cursor; cached rows of the previous organization are hidden at once and never merged.
 - `epoch` becomes the id of that log. It changes only when the log is reset: a restore from a
   backup older than some events, or an Admin-requested reset. A Hub restart keeps it, so clients
   resume instead of resyncing (today a restart forces a full resync: `gateway/src/bus.rs:4-5`).
@@ -223,7 +226,7 @@ queue. Recorded history of them is evidence, never an executable queue (master p
   event, no count and no hint. Per-organization logs keep gaps inside one tenant.
 - When the audience shrinks (grant revoked, client changed, membership removed), the subscriber
   gets `delete` events for what left its view and open terminal streams close, within the 5 s
-  target (SC-7). A subscriber whose membership ends is closed with 4403.
+  target, 30 s at most under healthy connectivity (OD-10, confirming SC-7). A subscriber whose membership ends is closed with 4403.
 - Snapshots are filtered the same way. Today's phone filter (`gateway/src/sync_ws.rs:206-210`)
   becomes one case of this rule (device capability, step 5).
 
@@ -264,7 +267,8 @@ queue. Recorded history of them is evidence, never an executable queue (master p
 | Item | Becomes | Authorization |
 |---|---|---|
 | SSH machines of the desktop's core | registry records through import ([MACHINE-REGISTRY.md](MACHINE-REGISTRY.md) section 7) | Owner or Admin, step-up, host-key confirmation |
-| an SSH private key on the desktop | a vault credential, only by the separate import action | Owner or Admin, separately authorized (Q2) |
+| an SSH private key on the desktop | a vault credential, only by the separate import action, the key selected explicitly by the person, never a sweep of the desktop's keys (OD-2, M15) | Owner or Admin, separately authorized |
+| the desktop's SSH configuration | proposed registry records and jump chains, reviewed before creation ([SSH-VAULT.md](SSH-VAULT.md) section 3.1; OD-2) | Owner or Admin, step-up |
 | preferences | shared or per-person preferences | the person, per group, as today |
 | layouts | stay on the desktop's core; the Hub caches them | none: the core stays authoritative |
 

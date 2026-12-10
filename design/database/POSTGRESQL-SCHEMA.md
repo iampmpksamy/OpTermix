@@ -3,7 +3,8 @@
 **Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, written 2026-12-10 against release
 v0.12.0 (commit `01311af7`). Nothing in this file exists. The Hub's only database today is the
 SQLite file `gateway.db`, schema 3, 15 tables (`gateway/src/db.rs:25`, `:30-169`). Requirements:
-master prompt sections 14, 15, 16 (paraphrased, not copied: Q5). Module ids (C1, D3, K1, ...) are
+master prompt sections 14, 15, 16 (paraphrased, not copied: OD-5). Aligned with the owner
+decisions OD-1 to OD-12 of [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md). Module ids (C1, D3, K1, ...) are
 those of [../system-map/TO-BE.md](../system-map/TO-BE.md). Sibling files:
 [ER-DIAGRAM.md](ER-DIAGRAM.md), [EVENT-SCHEMA.md](EVENT-SCHEMA.md),
 [VECTOR-SEARCH.md](VECTOR-SEARCH.md), [MIGRATION-PLAN.md](MIGRATION-PLAN.md),
@@ -20,7 +21,7 @@ The SQL below is a **sketch** of names, types, keys and indexes, not a migration
 | S2 | Primary keys are `uuid`. New rows get **UUID version 7**; the two id kinds an unauthenticated caller can address (pairing windows, pairing requests) get **version 4** | section 2 |
 | S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged | section 2; no replacement identity (master prompt section 15) |
 | S4 | All times are `timestamptz`, stored and handled in UTC | section 3; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85 (B4, two time units today) |
-| S5 | The organization is the tenant column on every tenant table; row-level security (RLS) is enabled **and forced** on all of them | SC-8 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md):54; section 7 |
+| S5 | The organization is the tenant column on every tenant table; row-level security (RLS) is enabled **and forced** on all of them. A client is either a client group (`infrastructure.clients`) or an independent client organization (`identity.organizations.kind = 'client'`), which has its own rows in every table (OD-4) | OD-4 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) (supersedes SC-8); section 7 |
 | S6 | Event tables are range-partitioned by month on the Hub's receive time | section 5 |
 | S7 | Fourteen tables of the starting list are merged or dropped (section 4) | the requirement to avoid duplicated tables |
 | S8 | Access layer: **SQLx** with its PostgreSQL driver, behind a storage module | section 11 |
@@ -60,7 +61,7 @@ may already be UUID v4 or v7 (`ids.rs:97-118`); core ids are 32 hex characters (
 
 | Starting-list table(s) | Result | Why |
 |---|---|---|
-| `roles`, `permissions` | `identity.roles` + `identity.role_permissions` (seeded, read-only) | roles are the fixed set of SC-1; a free permission table invites roles nobody designed |
+| `roles`, `permissions` | `identity.roles` + `identity.role_permissions` (seeded, read-only) | roles are the fixed set of OD-9 (confirming SC-1); a free permission table invites roles nobody designed |
 | `remote_agents` | `infrastructure.machine_links` | connector and headless agent are one library with two run modes (SC-6); a Hub core and Hub-SSH are links too |
 | `entity_versions` | dropped: a `rev bigint` column on each synced table, as today (`gateway/src/db.rs:47,63,99`) | a separate version table duplicates the row it versions |
 | `event_outbox` + `sync_events` | both kept, split by purpose: `sync_events` is the in-transaction change log for clients; `event_outbox` only for deliveries outside the Hub (webhooks, push, exports) | one table with two consumers mixes retention and retry rules |
@@ -96,10 +97,12 @@ VECTOR-SEARCH.md).
 
 ```sql
 CREATE TABLE identity.organizations (id uuid PRIMARY KEY, name text NOT NULL, slug text NOT NULL UNIQUE,
+  kind text NOT NULL DEFAULT 'standard' CHECK (kind IN ('standard','client')),             -- OD-4 independent client organization
+  managing_organization_id uuid REFERENCES identity.organizations,  -- display and switcher grouping only; grants no access (OD-4)
   settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
 CREATE TABLE identity.users (id uuid PRIMARY KEY, username text NOT NULL, display_name text, email text,
   password_hash text,                       -- Argon2id PHC string, copied byte for byte (auth.rs:53-58)
-  password_changed_at timestamptz, is_instance_admin boolean NOT NULL DEFAULT false,      -- SC-2
+  password_changed_at timestamptz, is_instance_admin boolean NOT NULL DEFAULT false,      -- Instance Administrator (OD-9); no client content
   status text NOT NULL CHECK (status IN ('active','suspended','removed')),
   created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1);
 CREATE UNIQUE INDEX users_username ON identity.users (lower(username));
@@ -107,6 +110,12 @@ CREATE TABLE identity.service_identities (id uuid PRIMARY KEY, organization_id u
   name text NOT NULL, token_hash text NOT NULL UNIQUE, scopes text[] NOT NULL, created_by uuid REFERENCES identity.users,
   created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz);
 CREATE TABLE identity.roles (code text PRIMARY KEY CHECK (code IN ('owner','admin','operator','viewer','auditor')), rank int NOT NULL);
+  -- OD-9 names: owner = Organization Owner, admin = Administrator; Instance Administrator is users.is_instance_admin;
+  -- Restricted Service Identity is identity.service_identities (not a role code)
+CREATE TABLE identity.emergency_access (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  user_id uuid NOT NULL REFERENCES identity.users, reason text NOT NULL, scope jsonb NOT NULL,   -- read-only, named resources
+  started_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, ended_at timestamptz, audit_event_id uuid NOT NULL);
+  -- OD-9: explicit, audited emergency access of an Instance Administrator; visible to the organization's Owner and Auditors
 CREATE TABLE identity.role_permissions (role_code text REFERENCES identity.roles, permission text NOT NULL,
   PRIMARY KEY (role_code, permission));       -- seeded from TO-BE section 10; read-only to the app
 CREATE TABLE identity.memberships (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
@@ -164,12 +173,14 @@ CREATE TABLE identity.user_preferences (user_id uuid REFERENCES identity.users, 
 CREATE TABLE infrastructure.clients (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
   name text NOT NULL, settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
 CREATE TABLE infrastructure.workspaces (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid REFERENCES infrastructure.clients,
-  name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+  name text NOT NULL, kind text NOT NULL DEFAULT 'shared' CHECK (kind IN ('shared','personal')),   -- OD-1 personal workspace
+  owner_user_id uuid REFERENCES identity.users,                                                  -- set when kind = 'personal'
+  history_authorized_by uuid, history_authorized_at timestamptz,  -- OD-1: structured command and AI prompt history start only after this created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
 CREATE TABLE infrastructure.projects (id uuid PRIMARY KEY, organization_id uuid NOT NULL, workspace_id uuid NOT NULL
   REFERENCES infrastructure.workspaces, name text NOT NULL, repository_refs jsonb NOT NULL DEFAULT '[]',
   created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
 CREATE TABLE infrastructure.machines (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid REFERENCES infrastructure.clients,
-  owner_user_id uuid REFERENCES identity.users,             -- set for a private machine (SC-8)
+  owner_user_id uuid REFERENCES identity.users,             -- set for a private machine (TO-BE section 8)
   owner_device_id uuid REFERENCES identity.devices, display_name text NOT NULL,
   role text NOT NULL CHECK (role IN ('hub-container','desktop','server','nas-host','ssh-server')),
   route text NOT NULL CHECK (route IN ('hub-core','hub-ssh','connector','agent','none')),
@@ -412,11 +423,23 @@ section 22). Milestone M26, schema fields from M13 ([../system-map/GAP-ANALYSIS.
 CREATE TABLE platform.hub_instance (id smallint PRIMARY KEY CHECK (id = 1), hub_id uuid NOT NULL, name text NOT NULL,
   public_key bytea NOT NULL CHECK (octet_length(public_key) = 32),  -- hub.key stays a file; only its public half here
   connectors_enabled boolean NOT NULL, mobile_enabled boolean NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL);
-CREATE TABLE platform.retention_policies (id uuid PRIMARY KEY, organization_id uuid, data_class text NOT NULL,
-  keep_days int NOT NULL, floor_days int NOT NULL, version int NOT NULL, created_by uuid, created_at timestamptz NOT NULL,
-  superseded_at timestamptz, CHECK (keep_days >= floor_days));
+CREATE TABLE platform.retention_policies (id uuid PRIMARY KEY, organization_id uuid, client_id uuid, workspace_id uuid, data_class text NOT NULL,
+  keep_days int,                  -- NULL = no automatic expiry (OD-7: knowledge entries, journals; Keep Forever archive)
+  floor_days int NOT NULL, hot_days int, warm_days int,          -- storage lifecycle hot, warm, cold archive (OD-7)
+  keep_forever boolean NOT NULL DEFAULT false,                   -- authorized personal history only (OD-7)
+  version int NOT NULL, created_by uuid, created_at timestamptz NOT NULL,
+  superseded_at timestamptz, CHECK (keep_days IS NULL OR keep_days >= floor_days));
+  -- seeded defaults (OD-7): security_audit 1095; command_history, ai_prompt_history, ai_task_history, nas_maintenance 1825;
+  -- terminal_recording 90; infrastructure_metrics 180; knowledge_entry, daily_journal NULL
+CREATE TABLE platform.storage_quotas (organization_id uuid NOT NULL, store text NOT NULL, limit_bytes bigint NOT NULL,
+  warn_at_percent int NOT NULL DEFAULT 80, used_bytes bigint NOT NULL DEFAULT 0, measured_at timestamptz,
+  PRIMARY KEY (organization_id, store));                         -- quota monitoring and warnings (OD-7)
 CREATE TABLE platform.recording_policies (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid, machine_id uuid,
-  enabled boolean NOT NULL DEFAULT false, mode text NOT NULL, indicator_required boolean NOT NULL DEFAULT true,
+  workspace_id uuid, terminal_session_id uuid,                   -- OD-1: workspace, client, machine and session level
+  data_class text NOT NULL CHECK (data_class IN ('command_history','ai_prompt_history','terminal_output')),
+  enabled boolean NOT NULL DEFAULT false,      -- terminal_output off by default; the two histories on after workspace authorization (OD-1)
+  mode text NOT NULL CHECK (mode IN ('structured','output_only')),   -- no keystroke mode exists (OD-1, OD-6)
+  indicator_required boolean NOT NULL DEFAULT true,
   consent_text_version text, version int NOT NULL, created_by uuid NOT NULL, created_at timestamptz NOT NULL, superseded_at timestamptz);
 CREATE TABLE platform.backup_records (id uuid PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('base','wal','logical',
   'archive_partition','audit_checkpoint','restore_drill')), started_at timestamptz NOT NULL, ended_at timestamptz,
@@ -499,13 +522,17 @@ not stop arbitrary SQL run as `optermix_app`, which could set another id. API ch
   than the longest keep period of every organization is detached (`DETACH PARTITION …
   CONCURRENTLY`, PostgreSQL 18 partitioning docs), exported, then dropped. Organizations with a
   shorter period are purged by batched `DELETE` inside live partitions.
-- Security audit has a floor (`floor_days`, proposed 365, the owner decides) that no policy goes
+- Security audit has a floor (`floor_days`; default retention 3 years, OD-7) that no policy goes
   below. A purge writes a `retention.purged` audit event carrying the last purged `row_hash`, so
   the chain stays verifiable from that point.
 - Archival: a detached partition is exported with `COPY … TO STDOUT`, compressed, encrypted with
   the backup public key (ROLLBACK-PLAN.md section 5), stored in object storage, and recorded in
   `platform.backup_records` (kind `archive_partition`, sha256).
-- Deletion propagation to chunks, embeddings and exports: VECTOR-SEARCH.md section 7.
+- Deletion propagation to chunks, embeddings and exports: VECTOR-SEARCH.md section 7. Retention
+  and deletion also reach summaries, recordings and search indexes (OD-7).
+- Storage lifecycle (OD-7): hot (live partitions), warm (older partitions, compressed), cold
+  archive (the exported partition above), manual export, authorized deletion, quota monitoring
+  through `platform.storage_quotas` with warnings before a limit or an expiry.
 
 ## 9. Transactions, outbox and queue
 
@@ -570,8 +597,11 @@ minor release; 18 is supported four more years). Fixed in M13 after a re-check; 
 
 ## 13. Left open
 
-Owner answers to SC-1 to SC-8 and Q1 to Q4; audit floor; checkpoint signing key; an Admin revoking a
-device also used in another organization; the vault store (vault design); retention defaults; partition sizes.
+Answered by the owner (OD-1, OD-3, OD-4, OD-7, OD-9): roles, recording defaults, client models,
+retention defaults. Still open: SC-4 to SC-6 (not named by any OD); the audit floor below the
+3-year default; checkpoint signing key; an Admin revoking a device also used in another
+organization; the vault store (vault design); partition sizes; day boundaries of the hot and warm
+stages.
 
 ## 14. Acceptance criteria (M13 unless noted)
 
@@ -587,6 +617,11 @@ device also used in another organization; the vault store (vault design); retent
 6. Two workers claiming from `platform.jobs` never get the same row (10,000 claims), and an
    expired lease of a non-idempotent kind is not re-queued.
 7. Dropping an expired partition writes `retention.purged`, and the audit chain still verifies.
+8. An organization of kind `client` and its managing organization share no row: with context of
+   either, every table returns none of the other's rows (OD-4).
+9. The Instance Administrator without a membership reads zero rows of an organization's activity,
+   recordings and knowledge; an `emergency_access` row widens only its named, read-only scope
+   until `expires_at` (OD-9).
 
 ## 15. Security considerations
 
@@ -595,6 +630,9 @@ device also used in another organization; the vault store (vault design); retent
 - RLS is the second line (section 7.3). A cross-tenant unique index (`machines_core`) can reveal
   that a core id exists elsewhere: the API maps such errors to a neutral answer.
 - `optermix_backup` and base backups hold every tenant's rows: encrypted before leaving the host
-  (ROLLBACK-PLAN.md section 5). PostgreSQL listens only on the Compose internal network (Q3).
+  (ROLLBACK-PLAN.md section 5). In the default Compose deployment PostgreSQL listens only on the
+  Compose internal network (OD-3); an external PostgreSQL server with a compatible pgvector is
+  reached over TLS with server certificate verification. A later distributed deployment keeps the
+  same schema and RLS.
 - `search_text`, `command_redacted`, `body_redacted` are filled only after redaction (D5), which
   is incomplete by nature; users are told so (master prompt section 17).

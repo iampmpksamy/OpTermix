@@ -16,13 +16,25 @@ follows those two where they overlap. Detail files of this design:
 
 Module ids (D1 to D7, E4, E7, E8, K1) are those of [../system-map/TO-BE.md](../system-map/TO-BE.md) section 2.
 
+Owner decisions that govern this file (`design/ARCHITECTURE-DECISIONS.md`): **OD-1** security
+audit metadata always on; structured command history and AI prompt and task history on after an
+explicit workspace setup authorization; full terminal recording off by default; client machines
+only under authorized client-specific policies; raw keystroke logging off; authentication input
+never recorded; visible indicator; policies at workspace, client, machine and session level; a
+personal workspace with long-term history across all authorized machines. **OD-6** captures, apart
+from output recording, through shell integration, agent adapters and authorized collectors:
+submitted shell commands, submitted AI prompts, AI responses, AI tool calls, command start and end,
+exit codes, duration, source device, execution machine, user, working directory, project and
+workspace, file operation metadata, task and workflow relationships. **OD-7** retention (section
+11). **OD-8** milestones M18 (activity intelligence) and M19 (command auditing and recording).
+
 ## 1. What this file decides, and what it leaves open
 
 | Decides | Leaves open |
 |---|---|
 | The questions the engine answers and the field that answers each one | Column types and indexes (event schema file in `design/database/`) |
 | Three classes: security audit, operational activity, diagnostics; one class per event | The signing key of audit chain checkpoints (DATA-PLANE section 6; M13) |
-| The event kinds and which capture source emits each | Default retention numbers: as proposed in DATA-PLANE section 7, pending the owner |
+| The event kinds and which capture source emits each | Retention of the kinds OD-7 does not name (DATA-PLANE section 7) |
 | The coverage matrix and its stated limits | Whether auditd collection is offered at all (COMMAND-AUDITING section 6, owner decision) |
 | Clock, sequence and ordering rules; attribution rules; correlation ids | Partition sizes (measured in M18) |
 | Retention and deletion rules per class | |
@@ -70,7 +82,7 @@ field is ever filled from a guess, a screen, or "the only person who was online"
 | Purpose | prove who was allowed to do what and who changed access | answer "what happened in the work" | debug the software |
 | Examples | sign-in, MFA, pairing, revocation, grants, vault use, approval decisions, policy changes, recording viewed or exported, deletions, retention runs | terminals, commands, prompts, tool calls, tasks, Git, files, Docker, NAS, backups, sync conflicts | traces, metrics, error logs of the Hub, links and workers |
 | Store | PostgreSQL, own schema, append-only, hash chain (section 9) | PostgreSQL, partitioned by month and organization | process logs (stdout), optional OpenTelemetry export; never in PostgreSQL activity tables |
-| Who reads | Owner, Admin, Auditor (TO-BE section 10) | by grant and audience (TO-BE section 9) | instance administrator |
+| Who reads | Owner, Admin, Auditor (TO-BE section 10) | by grant and audience (TO-BE section 9) | Instance Administrator (no client content, OD-9) |
 | Changes | never updated; deleted only by its own retention policy | redaction updates create a new version and a security event | rotated |
 | Content rule | no secrets; ids and typed fields | redacted payloads (D5) | no payload text, no command text, no prompt text |
 
@@ -202,16 +214,26 @@ event, gap count) so a reader never takes an empty list for "nothing happened".
 
 ## 11. Retention and deletion
 
-| Class or object | Proposed default (pending the owner) | Who changes it | Deletion |
+| Class or object | Default (OD-7, configurable) | Who changes it | Deletion |
 |---|---|---|---|
-| Security audit | 400 days minimum, an instance floor no organization can lower (DATA-PLANE section 7) | instance administrator sets the floor; Owner may raise it | only by its retention job; each run writes `deletion.executed` with counts and the chain head before and after |
-| Operational activity | 180 days | Owner, per organization or client | retention job by partition; authorized deletion of a scope (client, machine, project, date range) by Owner with step-up |
-| AI prompt and response text | 90 days (proposed here), stored as encrypted objects referenced by the event | per client policy; can be "metadata only" | same as activity; deleting the text keeps the event with `payload.prompt_ref: null, redacted: true` |
-| Recordings | 30 days, only where a recording policy exists (SESSION-RECORDING section 5) | Owner, per policy | sealed key and objects deleted |
-| Diagnostics | 14 days | instance administrator | rotation |
+| Security audit | 3 years, an instance floor no organization can lower (DATA-PLANE section 7) | Instance Administrator sets the floor; Owner may raise it | only by its retention job; each run writes `deletion.executed` with counts and the chain head before and after |
+| Structured command history | 5 years | Owner, per organization, client or workspace | retention job by partition; authorized deletion of a scope (client, machine, project, date range) by Owner with step-up |
+| AI prompt history (prompt and response text, tool calls) | 5 years, text stored as encrypted objects referenced by the event | per client policy; can be "metadata only" | same as activity; deleting the text keeps the event with `payload.prompt_ref: null, redacted: true` |
+| AI task and workflow history | 5 years | Owner | as activity |
+| NAS maintenance history | 5 years | Owner | as activity |
+| Infrastructure metrics | 180 days | Owner | retention job |
+| Other operational activity | not named in OD-7; proposal 5 years, owner to confirm (DATA-PLANE section 7) | Owner | as activity |
+| Full terminal recordings | 90 days, only where a recording policy exists (SESSION-RECORDING section 5) | Owner, per policy | sealed key and objects deleted |
+| Technical knowledge entries, daily journals | no automatic expiry | Owner | authorized deletion only |
+| Diagnostics | 14 days (proposal; not activity) | Instance Administrator | rotation |
 
-Rules: deletion propagates to embeddings, search indexes, generated summaries, cached journals
-and authorized exports where OpTermix can reach them (SECOND-BRAIN-INTEGRATION section 7); a
+Personal history may be moved into a **Keep Forever** archive by an authorized person (OD-7);
+client information is never kept indefinitely without the client's authorization. The storage
+lifecycle (hot, warm, cold archive, manual export, authorized deletion, retention enforcement,
+backup lifecycle, quota monitoring, retention warnings) is DATA-PLANE section 7.
+
+Rules: deletion and retention propagate to recordings, embeddings, search indexes, generated
+summaries, cached journals and authorized exports (OD-7) where OpTermix can reach them (SECOND-BRAIN-INTEGRATION section 7); a
 legal hold flag on a scope stops deletion and is itself a security event; old audit rows from
 `gateway/src/db.rs:235-241` migrate as `legacy.audit` events with their text as opaque detail.
 
@@ -272,6 +294,8 @@ operational events first, never security ones, and reports the count as a gap.
 | AI-8 | M19 | A machine without the hook shows "commands not captured" in its coverage view, not an empty list |
 | AI-9 | M18 | Authorized deletion of a client's activity removes events, embeddings and cached journals within one indexing cycle, and leaves one `deletion.executed` security event (acceptance test 29) |
 | AI-10 | M18 | No diagnostics log line contains a command, prompt or recorded byte (log scan in CI over the test run) |
+| AI-11 | M19 | Before a workspace's setup authorization no command or AI prompt event of that workspace is stored; after it, both are, and a recording is still not made unless a recording policy allows it (OD-1) |
+| AI-12 | M19 | No event, recording or outbox row contains keystrokes or input typed at an authentication prompt (OD-1, OD-6) |
 
 ## 15. Not confirmed
 

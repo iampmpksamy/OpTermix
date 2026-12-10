@@ -9,7 +9,8 @@ The route list itself is [openapi.yaml](openapi.yaml) (OpenAPI 3.1, every operat
 [WEBSOCKET-CONTRACTS.md](WEBSOCKET-CONTRACTS.md). Threats and controls are in
 [../security/THREAT-MODEL.md](../security/THREAT-MODEL.md). Roles, grants and the authorization
 chain come from [../system-map/TO-BE.md](../system-map/TO-BE.md) sections 9 and 10 (SC-1 to SC-3,
-pending the owner). Data shapes behind the new groups are owned by the parallel stage D files in
+confirmed by the owner decision OD-9). "Owner" and "Admin" below are short for Organization Owner
+and Administrator. Data shapes behind the new groups are owned by the parallel stage D files in
 `design/database/`, `design/activity/`, `design/knowledge/` and
 `design/orchestration/ORCHESTRATOR-DESIGN.md`; where they differ from this file, theirs win for
 storage and this file wins for the wire.
@@ -71,11 +72,15 @@ never per-tenant data, so it stays safe to serve without a session. A 0.12.0 Hub
 clients read that as "none of them".
 
 **Organization scoping (proposed).** New tenant data lives under
-`/api/v2/orgs/{org_id}/...`. Existing routes keep their paths and act in the caller's organization;
-after M17, when a person may belong to several, an existing route answers `409 org_required`
+`/api/v2/orgs/{org_id}/...`. A client is a client group inside an organization or an independent
+client organization (`Org.kind = client`), which is addressed like any other organization (OD-4).
+Every app has an **organization switcher** (OD-4): it lists `GET /api/v2/orgs` and puts the
+selected id in the path or in `?org=`. Existing routes keep their paths and act in the caller's
+organization; when a person belongs to several, an existing route answers `409 org_required`
 unless the request names one with `?org=<org_id>`. A person with one membership is never asked.
 Instance-wide routes (Hub settings, updates, backups) live under `/api/v2/instance/...` and need
-the instance administrator flag (SC-2). The MCP server is one more surface, `POST /mcp`
+the Instance Administrator (OD-9), which gives no access to client content; emergency access is
+its own audited route, `/api/v2/orgs/{org_id}/emergency-access`. The MCP server is one more surface, `POST /mcp`
 (Streamable HTTP, JSON-RPC 2.0, read-only tools, service identity token:
 [../knowledge/MCP-SERVER.md](../knowledge/MCP-SERVER.md) section 3); it is listed in openapi.yaml
 as an endpoint only, its bodies being the MCP specification's. Disagreement to settle in M26:
@@ -134,8 +139,10 @@ organization role from TO-BE section 10; **Dev** = device class must allow it.
 |---|---|---|---|
 | `/hub` | public | — | identity and discovery only |
 | `/auth/*`, `/sessions` | S | CSRF; password change Step | own sessions only (M13) |
-| `/settings/ecosystem`, `/instance/*` | S + instance admin | Step | SC-2 |
-| pairing windows, approve, deny | S + Owner or Admin | Step for open and approve (today) | approvers see the fingerprint (AR-4) |
+| `/settings/ecosystem`, `/instance/*` | S + Instance Administrator | Step | OD-9; no client content |
+| emergency access | Owner, Auditor of the organization; the Instance Administrator its own records | Instance Administrator, Step, reason and expiry | OD-9; audited, visible to the organization |
+| workspace history authorization | Owner, Admin | Owner, Admin (own personal workspace: its owner), Step | OD-1; turns on command and AI prompt history, not output recording |
+| pairing windows, approve, deny | S + Owner or Admin | Step for open and approve (today) | approvers see the fingerprint (AR-4); target at least 128 bits with full key pinning (OD-10; 64 bits today) |
 | `/devices` | own devices; Owner/Admin all | Step | |
 | `/machines` registry | Role, filtered to granted machines | Owner/Admin, Step for add, forget, merge, rebind, import (today the same ten step-up routes: SGA:36) | |
 | workspace, terminals, leases, attach | Grant(view) | Grant(control), Grant(start), Grant(end), Grant(layout_edit) | lease rules unchanged (ADR-16) |
@@ -143,7 +150,7 @@ organization role from TO-BE section 10; **Dev** = device class must allow it.
 | inbox, approvals | addressed to the caller | Grant(approve); Dev (a watch decides approvals only) | no "always" |
 | orgs, members, invitations, clients, workspaces, projects | members | Owner/Admin | |
 | grants | Owner/Admin | Owner/Admin, Step | each grant audited |
-| vault | Owner/Admin see metadata; others see names of credentials they may use | Owner/Admin, Step; import is a separate Step action (Q2) | no private key in any answer |
+| vault | Owner/Admin see metadata; others see names of credentials they may use | Owner/Admin, Step; key import is a separate Step action with explicit key selection, and SSH config import is reviewed before records exist (OD-2, M15) | no private key in any answer |
 | enrollment | Owner/Admin | Owner/Admin, Step | token shown once |
 | tasks, workflows | Grant(tasks) on the target machines | Grant(tasks) | runs only through typed ops |
 | activity | Role (Operator: granted machines; Viewer: own) | ingestion: machine link only | |
@@ -259,9 +266,10 @@ or a vault plaintext.
 | Public keys, fingerprints, host keys | anywhere | none |
 | Private keys | nowhere, not even in a request: key import uploads `sealed_key`, ciphertext sealed on the client to a one-time public key of the vault (openapi `completeImport`) | — |
 
-Disagreement to settle in M15: [../architecture/SSH-VAULT.md](../architecture/SSH-VAULT.md)
-section 3 imports a key as an upload "over the Hub's TLS API, straight to the vault module", with
-a passphrase used once. That puts the private key, or its passphrase-protected file, in a request
+Disagreement to settle in M15 (since reconciled in stage D: SSH-VAULT.md section 3 now seals the
+key on the client to a one-time vault key; kept here as the record):
+[../architecture/SSH-VAULT.md](../architecture/SSH-VAULT.md) section 3 imported a key as an upload
+"over the Hub's TLS API, straight to the vault module", with a passphrase used once. That puts the private key, or its passphrase-protected file, in a request
 body the Hub process reads. The sealed upload above keeps it out of every schema and of the Hub
 process; its cost is client-side sealing code in each app. A host-side import command is the
 fallback.

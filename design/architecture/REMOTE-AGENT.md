@@ -38,7 +38,7 @@ Implementing milestone: M16 ([../system-map/GAP-ANALYSIS.md](../system-map/GAP-A
 | Pairing always as kind `desktop`, Windows or Linux | `connector/src/pairing.rs:145-146` | headless NOT IMPLEMENTED (FEM:290) |
 | Approval creates the device and its machine in one transaction | `gateway/src/pairing.rs:577-579` | to be split for enrollment |
 | Per-user autostart (systemd user unit or XDG autostart; Windows Run key) | `connector/src/autostart.rs:1-10` | desktop only |
-| Key fingerprint: first 8 bytes of SHA-256, shown as four groups | `protocol/rea-protocol/src/ids.rs:247-252` | reused, see section 9 |
+| Key fingerprint: first 8 bytes of SHA-256 (64 bits), shown as four groups | `protocol/rea-protocol/src/ids.rs:247-252` | not reused for enrollment: OD-10 requires at least 128 bits (section 5) |
 | The QR pairing link carries the Hub key fingerprint `k` | `web/src/app/core/pairing-link.ts:11-13` | pattern reused for the enrollment bundle |
 
 FEM = [../audit/FEATURE-EVIDENCE-MATRIX.md](../audit/FEATURE-EVIDENCE-MATRIX.md).
@@ -98,6 +98,7 @@ arrows 13 and 14; step 9 the loop; step 10 the last two arrows.
 | Enrollment token | 32 random bytes, in a bundle file with the Hub address and Hub key fingerprint | single use; 15 minutes by default, at most 24 hours (proposal; today's pairing window is 10 minutes, `protocol/rea-protocol/src/limits.rs:125`) | Hub: SHA-256 only, as pairing codes today; machine: the bundle file, deleted after approval |
 | Machine key | Ed25519, generated on the machine | rotated every 30 days, old key valid 24 h (today's values) | `/var/lib/optermix-agent/` mode 0600, owned by the agent user; a TPM or OS keystore later |
 | Machine credential | the Hub's signed record of the machine key, with expiry | 90 days, renewed by use (today's value) | Hub: public key and record |
+| Machine key fingerprint | at least 128 bits of SHA-256 of the public key (proposal: 128 bits as eight groups of four characters), shown on the machine and on the approval screen (OD-10) | for the key's life | Hub: the full public key, pinned at approval; the fingerprint is for the person, the Hub verifies the full key |
 
 - The token is never passed on a command line (visible in process lists) nor in an environment
   variable; it is read from the bundle file or standard input.
@@ -107,6 +108,9 @@ arrows 13 and 14; step 9 the loop; step 10 the last two arrows.
   source address to help spot it.
 - A token can be cancelled before use. Five failed uses close it, as pairing windows do
   (`protocol/rea-protocol/src/limits.rs:127`).
+- The person compares a human-verifiable fingerprint of **at least 128 bits** (OD-10), not
+  today's 64-bit pairing form; the Hub then verifies and pins the full public key, and the agent
+  pins the Hub's full key from the bundle.
 
 ## 6. After enrollment
 
@@ -171,9 +175,10 @@ a container form must not mount the Docker socket.
 
 ## 9. Left open
 
-- The fingerprint shown for comparison is 64 bits (`protocol/rea-protocol/src/ids.rs:247-252`).
-  For machines enrolled from far away a longer form (full SHA-256 in groups) may be wanted; the
-  owner decides.
+- Decided (OD-10): today's comparison fingerprint is 64 bits
+  (`protocol/rea-protocol/src/ids.rs:247-252`); enrollment uses at least 128 bits with full
+  public-key verification and pinning; device pairing designs use the same target. Open: the
+  display form (groups, words) and the release in which the pairing screens change.
 - Token lifetime default (15 min) and maximum (24 h).
 - Package formats beyond `.deb`; TPM use for the machine key.
 - How several work users on one machine are offered (one core unit per user is the proposal).
@@ -186,11 +191,15 @@ a container form must not mount the Docker socket.
 3. `ss -tlnp` on the machine shows no listening socket of the agent or the core reachable from the
    network.
 4. With a wrong Hub key in the bundle the agent stops before sending its token.
-5. Revocation closes the link within 5 s and the agent does not reconnect after a restart.
+5. Revocation closes the link within 5 s (30 s at most, OD-10) and the agent does not reconnect after a restart.
 6. Narrowing the Hub ceiling refuses an operation the local policy allows; the reverse also holds.
 7. No collector runs before both authorizations exist (test: no outbox rows).
 8. `uninstall` leaves no unit, file or key of the agent behind (file list check).
 9. A paired desktop from v0.12.0 keeps working with the same key after the upgrade.
+10. The fingerprint on the approval screen and on the machine has at least 128 bits, and a
+   machine presenting another key with the same first 64 bits is refused (OD-10).
+11. With the Hub unreachable, the agent refuses new Hub-originated operations once its bounded
+   leases expire (fail closed, OD-10).
 
 ## 11. Security considerations
 

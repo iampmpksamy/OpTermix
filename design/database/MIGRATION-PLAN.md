@@ -54,8 +54,10 @@ counted. Created rows get UUID v7. `O` = the owner's user id, `ORG` = the first 
 | Target | Values | Source of truth |
 |---|---|---|
 | `identity.organizations` | one row, `ORG`, name "default" (renameable) | [../architecture/CONTROL-PLANE.md](../architecture/CONTROL-PLANE.md) section 9 |
-| `identity.memberships` | `(ORG, O, owner)` | same |
-| `infrastructure.machine_grants` | per migrated live machine: grantee `O`, capabilities `view, arrange, control, start, end, files, files_write, git, commit, agent_answer` (what the owner can do today; the machine's own policy still applies), `issued_by = O`, reason `migration` | SC-3 ([../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md):49) |
+| `identity.memberships` | `(ORG, O, owner)`: the owner becomes Organization Owner and keeps its credentials, identities and device pairing (OD-9) | same |
+| `infrastructure.workspaces` | one personal workspace of `O` (`kind = personal`), with `history_authorized_at` NULL: structured command and AI prompt history start only after the owner's explicit setup authorization, never by migration (OD-1) | [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) OD-1 |
+| `platform.retention_policies` | instance defaults of OD-7, one row per data class | OD-7 |
+| `infrastructure.machine_grants` | per migrated live machine: grantee `O`, capabilities `view, arrange, control, start, end, files, files_write, git, commit, agent_answer` (what the owner can do today; the machine's own policy still applies), `issued_by = O`, reason `migration` | SC-3, confirmed by OD-9 ([../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md)) |
 | `infrastructure.machine_links` | per machine: `hub-core`, `hub-ssh`, or `connector` with `device_id = id(owner_device)` (the desktop keeps one key, SC-6); none for route `none` | `db.rs:87-89` |
 | `infrastructure.ssh_connections` | per `hub-ssh` machine: mode `A`, `hub_alias`, `host_key_fpr`; host and user NULL (they live in the Hub core, `gateway/src/import.rs:16-18`) | |
 | `platform.schema_migrations` | kind `sqlite_import`, source SHA-256, row counts, `validated_at` after stage 7 | |
@@ -64,7 +66,7 @@ counted. Created rows get UUID v7. `O` = the owner's user id, `ORG` = the first 
 
 | SQLite (`db.rs` lines) | Target | Column mapping |
 |---|---|---|
-| `owner` (31) | `identity.users` | `id` (always 1) → new UUID v7 `O`; `username` → `username`; `hash` → `password_hash` **byte-identical**; `created` → `s()` `created_at`; plus `is_instance_admin = true` (SC-2), `status = active` |
+| `owner` (31) | `identity.users` | `id` (always 1) → new UUID v7 `O`; `username` → `username`; `hash` → `password_hash` **byte-identical**; `created` → `s()` `created_at`; plus `is_instance_admin = true` (Instance Administrator, OD-9), `status = active` |
 | `sessions` (32-33, 128) | `identity.authentication_sessions` | only rows with `revoked = 0` and `expires > now`; `id` (SHA-256 hex of the token, `auth.rs:43-45`, `:249`) → `token_hash`; `csrf` → `csrf`; `created`, `last_seen`, `expires` → `s()`; `user_agent`; `address` → `ip()`; `reauth_until` → `ms()`; `user_id = O`; `assurance = password` |
 | `audit` (34, 129-132) | `activity.security_audit_events` | section 3.3 |
 | `hub` (40-48, 168) | `platform.hub_instance` | `hub_id` → `id()`; `name`; `pubkey` (32 bytes) → `public_key` byte-identical; `connectors_enabled`, `mobile_enabled` → `b()`; `created` → `ms()`; `rev` |
@@ -73,7 +75,7 @@ counted. Created rows get UUID v7. `O` = the owner's user id, `ORG` = the first 
 | `mobile_nonces` (159-165) | `identity.device_request_nonces` | only `expires > now`; `device_id` → `id()`; `nonce`; `expires` → `ms()` |
 | `pairing_windows` (65-71) | `identity.pairing_windows` | `id` → `id()`; `code_hash`; `created`, `expires`, `closed` → `ms()`; `failures`; `opened_by_session` → `opened_by_session_hash`; `opened_by_user_id = O` |
 | `pairing_requests` (72-83, 166-167) | `identity.pairing_requests` | `id`, `window_id` → `id()`; `pubkey`, `pubkey_fpr`, `nonce`, `name`, `kind`, `os`, `arch`, `app_version`, `connector_version`, `key_store`, `core_id`, `core_name`, `core_version` as is; `source_ip` → `ip()`; `created`, `expires` → `ms()`; `state`, `deny_reason`; `device_id` → `id()`, or `id(mobile_device_id)` for a mobile row (one device table now); `machine_id` → `id()` or NULL when the machine no longer exists (no foreign key in SQLite, counted); `mobile` → `j()` |
-| `machines` (84-101) | `infrastructure.machines` | `id` → `id()`; `display_name`, `role`, `route`, `core_id`, `core_name`, `core_version`, `os`, `arch`, `hostname`, `app_version`, `state`, `why`, `identity_note` as is; `owner_device` → `owner_device_id`; `capabilities`, `roots` → `j()`; `state_since`, `created`, `last_seen`, `deleted` → `ms()` (`deleted_at`); `reviewed` → `b()`; `rev`; plus `organization_id = ORG`, `client_id` NULL, `owner_user_id = O` for route `connector` (a desktop starts private, SC-8), else NULL. `hub_alias`, `host_key_fpr` → `ssh_connections` (3.1) |
+| `machines` (84-101) | `infrastructure.machines` | `id` → `id()`; `display_name`, `role`, `route`, `core_id`, `core_name`, `core_version`, `os`, `arch`, `hostname`, `app_version`, `state`, `why`, `identity_note` as is; `owner_device` → `owner_device_id`; `capabilities`, `roots` → `j()`; `state_since`, `created`, `last_seen`, `deleted` → `ms()` (`deleted_at`); `reviewed` → `b()`; `rev`; plus `organization_id = ORG`, `client_id` NULL, `owner_user_id = O` for route `connector` (a desktop starts private, TO-BE section 8), else NULL. `hub_alias`, `host_key_fpr` → `ssh_connections` (3.1) |
 | `machine_cores` (102-105) | `infrastructure.machine_cores` | `core_id`; `machine_id` → `id()`; `first_seen`, `last_seen`, `retired` → `ms()` |
 | `machine_sightings` (106-114) | `infrastructure.machine_sightings` | `id`, `seen_by`, `linked_machine` → `id()`; `alias`, `core_id`, `host`, `target`, `version`, `state`, `status` as is; `last_seen` → `ms()` |
 | `workspace_cache` (115-119) | `infrastructure.space_layout_cache` | `machine_id` → `id()`; `core_id`; `version`; `value` → `j()`; `sha256` kept (it describes the core's text, which `jsonb` does not keep byte for byte; the cache is rewritten at the next link, `gateway/src/link.rs:2117-2141`); `fetched` → `ms()` |
@@ -197,14 +199,17 @@ never `/DATA/AppData`, never a copy of the live database.
 3. **Database.** `docker run -d --name optermix-m11-pgproto --network none --memory 2g --cpus 2
    --tmpfs /var/lib/postgresql/data` with the pgvector image tag `1.0.0-pg18-trixie` (from the
    README's tag list), pinned by digest after the pull. No `-p`. Access only by `docker exec … psql`.
+   Owner decision OD-12 applies: no external networking, published port, production volume,
+   bind mount, Docker socket or privilege; generated fixtures only; resource limits as above.
 4. **Import.** Fixture rows copied in with `docker cp`; the mapping of section 3 written as SQL
    against an `import_stage` schema (the M13 importer is Rust; the prototype proves the mapping,
    not the final code); roles and RLS of POSTGRESQL-SCHEMA.md section 7.
 5. **Checks.** Stages 5, 6, 7 and the section 4 identity checks, plus the RLS assertions as
    `optermix_app`. Stage 8 and 9 need the new Hub and are M13.
 6. **Evidence.** A JSON record per run, labelled "newly executed" with start, end, counts and
-   every difference, as `scripts/m10-upgrade-drill.sh:235-242` does; then `docker rm -f` and a
-   check that nothing of the prototype is left.
+   every difference, as `scripts/m10-upgrade-drill.sh:235-242` does; then `docker rm -f` of the
+   named container only, never a broad prune (OD-12), and a check that nothing of the prototype
+   is left.
 
 ## 9. Acceptance criteria (M13)
 

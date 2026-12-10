@@ -18,9 +18,11 @@ reconciliation); section 27 (encrypted backups) as summarized in
 | R5 | Backups are encrypted to a **public** key; the private key is never on the Hub host and never stored with the backups; the vault key-encryption key is never in the same backup set as the vault ciphertext |
 | R6 | The drill extends `scripts/m10-upgrade-drill.sh` with a PostgreSQL series (section 6) |
 
-Left open: the encryption tool (section 5), the backup tool beyond the built-in ones, retention
-numbers, and the recovery point objective. All are chosen in M13 after checking official
-documentation and support policies.
+Targets set by the owner (OD-10, engineering targets until measured): **RPO 15 minutes, RTO 60
+minutes**. Left open: the encryption tool (section 5), the backup tool beyond the built-in ones,
+and backup retention numbers. They are chosen in M13 after checking official documentation and
+support policies; the choices must meet the RPO and RTO above, proven by a restore drill (M28
+validates disaster recovery, OD-8).
 
 ## 2. Today's rule, and why it does not carry over
 
@@ -118,11 +120,11 @@ replays WAL up to a target time, so any moment since a base backup can be recove
 | Item | Proposal (numbers decided in M13) |
 |---|---|
 | Base backup | nightly, plus one immediately after cutover |
-| WAL archive | continuous; `archive_timeout` bounds the recovery point (proposed 60 s) |
+| WAL archive | continuous; `archive_timeout` bounds the recovery point (proposed 60 s, well inside the 15-minute RPO of OD-10) |
 | Logical dump | weekly `pg_dump`, for moves across major versions |
 | Where | a backup volume on a different disk from the data directory; a NAS share is allowed for **encrypted backup files**, never for the live data directory (master prompt section 14) |
 | Retention | 14 days of WAL and base backups, 8 weekly dumps (proposal) |
-| Restore | new data directory from a base backup, `recovery_target_time` just before the bad event, recovery pauses, the owner verifies, then promotes; the Hub is pointed at it |
+| Restore | within the 60-minute RTO of OD-10: new data directory from a base backup, `recovery_target_time` just before the bad event, recovery pauses, the owner verifies, then promotes; the Hub is pointed at it |
 | Monitoring | `pg_stat_archiver` failures and last archived age on the health endpoint (POSTGRESQL-SCHEMA.md section 10) |
 | Records | every backup and every restore test in `platform.backup_records` |
 

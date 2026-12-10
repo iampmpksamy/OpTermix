@@ -34,7 +34,7 @@ other stage D agents.
 | AI prompts, responses, tool-call summaries | yes | same, with a separate policy switch (prompts may hold secrets) |
 | Task and workflow results, approval outcomes (not the decision record itself) | yes | policy |
 | File and Git events (path, operation, commit message, diff statistics) | yes | policy; paths only |
-| Terminal recordings | only their searchable command markers | a recording policy exists (Q1) and indexing of markers is allowed |
+| Terminal recordings | only their searchable command markers | a recording policy exists (OD-1; output-only, OD-6) and indexing of markers is allowed |
 | Infrastructure and NAS events | yes | policy |
 | Generated journals and troubleshooting records | yes, as their own kind | always marked generated |
 | Client file contents, repository contents, NAS contents | **no** by default | only by an explicit, per-project policy with its own approval; never automatic (TO-BE K1 boundary) |
@@ -126,7 +126,7 @@ unfiltered scan.
 
 | Trigger (data plane outbox) | Knowledge plane action |
 |---|---|
-| Event deleted by retention or authorized deletion | delete its chunks and embeddings; mark generated items that cite it as stale and regenerate or withdraw them |
+| Event or recording deleted by retention or authorized deletion (OD-7: deletion and retention propagate to summaries, embeddings, recordings and search indexes) | delete its chunks and embeddings; mark generated items that cite it as stale and regenerate or withdraw them |
 | Policy narrowed (indexing of a kind turned off) | delete chunks of that kind in that scope |
 | Client or organization removed | delete all its chunks, embeddings, generated items |
 | Model changed | re-embed in the background; old vectors stay until replaced, never mixed in one query |
@@ -139,7 +139,15 @@ confirm.
 ## 9. Tenant isolation in retrieval
 
 - One organization's chunks are never in another's result set, count or snippet; the same holds
-  between clients of one organization unless the caller is authorized for both.
+  between clients of one organization unless the caller is authorized for both. An independent
+  client organization (OD-4) has its own chunks, embeddings, generated items and Second Brain
+  integrations; a person who switches organizations searches one organization at a time.
+- The personal workspace (OD-1) offers long-term history across all machines the person is
+  authorized for. Its search is assembled at query time from each organization the person
+  currently belongs to, under that organization's audience rules; no chunk is copied across a
+  tenant boundary. Whether a personal Keep Forever archive (OD-7) may hold content of a client
+  organization needs that organization's authorization (OD-7: client information is not kept
+  indefinitely without it).
 - Service identities for Second Brain or MCP are scoped to one organization and optionally a
   client list, read-only, with expiry (CONTROL-PLANE section 3).
 - Generated items covering several clients are never produced; a journal's scope is at most one
@@ -168,7 +176,9 @@ integration flow: `../knowledge/SECOND-BRAIN-INTEGRATION.md` (another stage D ag
 
 - The embedding model, chunk size and ranking weights (M26 measurements).
 - Whether troubleshooting records need a person's confirmation before being shown to others.
-- Retention of generated items relative to their sources.
+- Retention of generated items: technical knowledge entries and daily journals have no automatic
+  expiry (OD-7); a statement whose source is deleted is still withdrawn or regenerated (section
+  8).
 
 ## 13. Acceptance criteria (schema fields M13; plane M26)
 

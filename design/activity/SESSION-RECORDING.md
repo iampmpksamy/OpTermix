@@ -3,8 +3,13 @@
 **Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, 2026-12-10. Repository at v0.12.0.
 Answers the "Terminal Session Recording" half of master prompt section 17. Today: NOT
 IMPLEMENTED (`design/audit/FEATURE-EVIDENCE-MATRIX.md:298`). No recorder was built or run for
-this file. Defaults until the owner answers (Q1, `docs/milestones/M11/MILESTONE-11-BLOCKERS.md`):
-**recording off by default, enabled by policy, with a visible indicator.**
+this file. Owner decisions OD-1 and OD-6 (`design/ARCHITECTURE-DECISIONS.md`, answering Q1 and
+Q6): **full terminal session recording is off by default, output-only in its first release
+(M19, OD-8), enabled by policy, with a visible indicator.** Client machines are recorded only
+through authorized client-specific policies. Raw keystroke logging is off and recording of
+authentication input is prohibited. Recording is separate from structured command history and AI
+prompt history ([COMMAND-AUDITING.md](COMMAND-AUDITING.md)), which are on after an explicit
+workspace setup authorization (OD-1); output recording replaces neither (OD-6).
 
 Related: [ACTIVITY-INTELLIGENCE.md](ACTIVITY-INTELLIGENCE.md) (events, retention classes),
 [COMMAND-AUDITING.md](COMMAND-AUDITING.md) (command markers come from there), the activity and
@@ -24,9 +29,11 @@ Every client tells people today that typing and terminal text are not stored:
 | UI/UX v1 and System Map pages | "is what I type logged? No" (`design/references/DOCUMENT-TRACEABILITY.md:235`) |
 
 **Rule:** these texts change, in every client, in the release that can first record, and before
-any recording policy can be turned on. The new text says: recording is off unless your
-organization turns it on; when it is on you will see it; what is never recorded (typed input,
-passwords at hidden prompts); who can watch a recording. A Hub refuses to enable a recording
+any recording policy, and before structured command or AI prompt history, can be turned on. The
+new text says: submitted commands and AI prompts are kept as history once your workspace has
+authorized it; full terminal output is recorded only where your organization or client turns it
+on; when either is on you will see it; what is never recorded (keystrokes, passwords and other
+authentication input); who can see history and watch a recording. A Hub refuses to enable a recording
 policy while any paired client is older than the first version with the new text and the
 indicator (capability `recording_indicator`, section 6). Superseded rule: SD-2 in
 [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md).
@@ -38,7 +45,7 @@ indicator (capability `recording_indicator`, section 6). Superseded rule: SD-2 i
 | Recording happens on the **machine link** (connector, headless agent, or the Hub's run mode for its own core) | The AEAD and compression libraries and versions: chosen in M19 from official sources |
 | **Output only**: typed input is never recorded in the first release | Input recording later, only if the core exposes the terminal's echo state (NOT CONFIRMED) |
 | Format: asciicast v2 event lines inside encrypted, compressed segments; export as standard `.cast` v2 | asciicast v3 export (player support NOT CONFIRMED) |
-| Policy levels organization, client, machine, session; the machine's switch is the last word | Default retention numbers (proposed, pending the owner) |
+| Policy levels workspace, client, machine and session (OD-1), under an organization master switch; the machine's switch is the last word | Retention per class is decided (OD-7: 90 days, configurable); the day boundaries of the hot, warm and cold stages |
 | Redaction on the machine before storage and again before indexing or export | The pattern list contents beyond the starting set |
 
 ## 2. Where recording happens
@@ -117,18 +124,23 @@ fields needed to decode it and starts with its offset from the recording start.
 
 ## 5. Storage, access, retention, export
 
-- **Storage.** Object storage (TO-BE section 7): an encrypted folder on a volume first,
-  S3-compatible optional. Object names are `recordings/<organization_id>/<yyyy>/<mm>/<recording_id>/<n>.seg`
+- **Storage.** Encrypted object storage or suitable NAS storage (TO-BE section 7; OD-3): an
+  encrypted folder on a volume first, S3-compatible optional. Recordings and transcripts never go
+  into PostgreSQL rows. Object names are `recordings/<organization_id>/<yyyy>/<mm>/<recording_id>/<n>.seg`
   and `manifest.json`; no person, machine or client names in paths. PostgreSQL keeps the
   recording row (ids, times, policy, sizes, manifest hash, state).
 - **Access.** View: Owner, Admin and Auditor where the client policy allows; an Operator only
   their own sessions and only if policy allows (TO-BE section 10). Every view and every seek
   session is a `recording.viewed` security event. Playback streams decrypted segments to the
   player for one viewer for a limited time (proposal: 15 minutes, renewed while watching); the
-  player shows the viewer's name on screen. No download without export rights.
-- **Retention.** Proposal: 30 days default, 7 to 365 per client policy; legal hold stops
-  deletion and is a security event; deletion removes objects, the sealed key, transcript chunks,
-  embeddings and cached summaries.
+  player shows the viewer's name on screen. No download without export rights. The Instance
+  Administrator has no access to recordings through that role; only audited emergency access
+  (OD-9).
+- **Retention.** 90 days by default, configurable per policy (OD-7). The storage lifecycle of
+  DATA-PLANE section 7 applies (hot, warm, cold archive, export, authorized deletion, quota
+  monitoring, retention warnings). Legal hold stops deletion and is a security event; deletion
+  removes objects, the sealed key, transcript chunks, embeddings, cached summaries and search
+  index entries (OD-7).
 - **Export.** Owner, or Admin where policy allows, with step-up. The export is redacted with the
   current rules, as `.cast` v2 plus a manifest with hashes and the original manifest hash;
   `recording.exported` is recorded with the requester and the hash of what left.
@@ -160,12 +172,14 @@ machine link does not start recording a terminal that such a client is attached 
 | Level | Setting | Default |
 |---|---|---|
 | Organization | `recording.allowed` (master switch) | off |
-| Client | `mode`: `off`, `optional` (a person opts in per session), `default_on` (private sessions allowed), `required` (no private mode) | off |
+| Workspace | `mode` as for client, for the workspace's machines and sessions (OD-1) | off |
+| Client | `mode`: `off`, `optional` (a person opts in per session), `default_on` (private sessions allowed), `required` (no private mode). A client machine is recorded only under an authorized client-specific policy (OD-1) | off |
 | Machine (its own policy, last word) | desktop switch `record`, agent config `recording = false` | off |
 | Session | private mode, chosen at terminal start or later, where the client mode allows | not private |
 
-Effective rule: record only if the organization allows it, the machine allows it, the client mode
-is not `off`, and the session is not private (or private mode is not allowed). Every change is a
+Effective rule: record only if the organization allows it, the machine allows it, the workspace
+and client modes are not `off`, and the session is not private (or private mode is not allowed).
+No setting at any level enables keystroke or authentication-input recording (OD-1, OD-6). Every change is a
 `policy.changed` security event; each terminal's recording row stores the policy versions used.
 
 **Consent.** Before the first attach to a recorded terminal under a policy version, each person

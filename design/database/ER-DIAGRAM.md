@@ -24,6 +24,7 @@ disagree, the schema file wins and the diagram is a defect.
 ```mermaid
 erDiagram
   identity_organizations ||--o{ identity_memberships : "has"
+  identity_organizations |o--o{ identity_organizations : "manages, display only"
   identity_users ||--o{ identity_memberships : "holds"
   identity_users ||--o{ identity_devices : "owns"
   identity_users ||--o{ identity_authentication_sessions : "signs in"
@@ -50,8 +51,14 @@ erDiagram
   activity_activity_events |o..o{ knowledge_knowledge_chunks : "source event"
   knowledge_knowledge_chunks ||--o{ knowledge_knowledge_embeddings : "embedded as"
   identity_organizations |o--o{ platform_retention_policies : "overrides default"
+  identity_organizations ||--o{ platform_storage_quotas : "limits"
+  identity_organizations ||--o{ identity_emergency_access : "audits"
 
 ```
+
+OD-4: a client is either an `infrastructure_clients` group or an independent organization of
+`kind = client`; the self-reference "manages" serves the organization switcher and grants no
+access across the boundary.
 
 ## 2. `identity`
 
@@ -65,6 +72,21 @@ erDiagram
   infrastructure_clients ||--o{ membership_clients : "client"
   organizations ||--o{ invitations : "issues"
   roles ||--o{ invitations : "offers"
+  organizations ||--o{ emergency_access : "audits"
+  users ||--o{ emergency_access : "requests"
+  organizations {
+    uuid id PK
+    text slug UK
+    text kind
+    uuid managing_organization_id FK
+  }
+  emergency_access {
+    uuid id PK
+    uuid organization_id FK
+    uuid user_id FK
+    text reason
+    timestamptz expires_at
+  }
   organizations ||--o{ service_identities : "owns"
   users ||--o{ devices : "owns"
   users ||--o{ authentication_sessions : "has"
@@ -122,6 +144,7 @@ erDiagram
   clients |o--o{ machines : "optionally holds"
   identity_devices |o--o{ machines : "owner device"
   identity_users |o--o{ machines : "private owner"
+  identity_users |o--o{ workspaces : "personal workspace owner"
   machines ||--o{ machine_cores : "core history"
   machines ||--o{ machine_sightings : "sees"
   machines |o--o{ machine_sightings : "linked to"
@@ -387,6 +410,7 @@ erDiagram
 erDiagram
   identity_organizations |o--o{ retention_policies : "overrides default"
   identity_organizations ||--o{ recording_policies : "sets"
+  identity_organizations ||--o{ storage_quotas : "limits"
   identity_organizations |o--o{ jobs : "scopes, null for instance jobs"
 
   hub_instance {
@@ -398,7 +422,21 @@ erDiagram
     uuid id PK
     uuid organization_id FK
     text data_class
+    int keep_days
+    boolean keep_forever
     int version
+  }
+  recording_policies {
+    uuid id PK
+    uuid organization_id FK
+    text data_class
+    text mode
+    boolean enabled
+  }
+  storage_quotas {
+    uuid organization_id PK
+    text store PK
+    bigint limit_bytes
   }
   backup_records {
     uuid id PK
@@ -420,7 +458,8 @@ erDiagram
 ```
 
 `hub_instance`, `backup_records`, `schema_migrations` and `dependency_versions` are instance
-tables with no tenant: only the instance administrator flag (SC-2) reads them through the API.
+tables with no tenant: only the Instance Administrator (OD-9) reads them through the API. They
+hold no client content.
 
 ## 9. Left open
 

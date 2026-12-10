@@ -751,7 +751,7 @@ paths:
       x-status: existing
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
-        target: instance administrator flag (SC-2)'
+        target: Instance Administrator (OD-9, confirming SC-2)'
       x-source: gateway/src/api_v2.rs:50
       x-step-up: true
       security:
@@ -864,7 +864,7 @@ paths:
     post:
       operationId: approvePairing
       tags: [devices-and-pairing]
-      summary: Approve after the fingerprint check
+      summary: Approve after the fingerprint check (target at least 128 bits with full key pinning, OD-10; 64 bits today)
       x-status: existing
       x-auth: step
       description: As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise).
@@ -2705,7 +2705,8 @@ paths:
     get:
       operationId: listOrgClients
       tags: [organizations]
-      summary: Clients (a client is a group inside the organization, Q4)
+      summary: 'Client groups inside the organization (OD-4; a client that needs its own users, permissions,
+        infrastructure and history is an independent organization of kind client instead)'
       x-status: proposed
       x-auth: read
       description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization:
@@ -2931,6 +2932,118 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/workspaces/{workspace_id}/history-authorization:
+    put:
+      operationId: authorizeWorkspaceHistory
+      tags: [organizations]
+      summary: 'Explicit workspace setup authorization that turns on structured command history and AI prompt and
+        task history for the workspace (OD-1)'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
+        Owner, Admin; for a personal workspace its owner. Writes the security event history.authorized. Does not
+        enable full terminal recording, which stays off by default under its own policy (OD-1, OD-6); a client
+        machine is covered only under an authorized client-specific policy'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {name: workspace_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    delete:
+      operationId: withdrawWorkspaceHistory
+      tags: [organizations]
+      summary: Withdraw the authorization; capture stops, stored history follows its retention (OD-7)
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up. Authorization: Owner, Admin; for a personal workspace its owner.
+        Writes history.withdrawn'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      - {name: workspace_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/emergency-access:
+    post:
+      operationId: startEmergencyAccess
+      tags: [organizations]
+      summary: 'Explicit, audited, time-limited, read-only emergency access by an Instance Administrator (OD-9)'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up. Authorization: Instance Administrator. The request names a reason,
+        the resources and an expiry; the security event emergency_access.started is visible to the organization''s
+        Owner and Auditors. Never returns key material. Without it the Instance Administrator reads no client
+        content'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      responses:
+        '201': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    get:
+      operationId: listEmergencyAccess
+      tags: [organizations]
+      summary: Emergency access records of the organization
+      x-status: proposed
+      x-auth: read
+      description: 'Authorization: Owner, Auditor, and the Instance Administrator for its own records'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/storage/quotas:
+    get:
+      operationId: getStorageQuotas
+      tags: [organizations]
+      summary: 'Quota use per store and retention warnings (OD-7)'
+      x-status: proposed
+      x-auth: read
+      description: 'Authorization: Owner, Admin, Auditor'
+      security:
+      - ownerCookie: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
   /api/v2/orgs/{org_id}/projects:
     get:
       operationId: listOrgProjects
@@ -3101,7 +3214,7 @@ paths:
     delete:
       operationId: removeMember
       tags: [members]
-      summary: Remove; ends sessions and sockets within 5 s (SC-7)
+      summary: Remove; ends sessions and sockets within 5 s, 30 s at most (OD-10)
       x-status: proposed
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
@@ -3710,11 +3823,38 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
+  /api/v2/orgs/{org_id}/vault/ssh-config-imports:
+    post:
+      operationId: importSshConfig
+      tags: [vault]
+      summary: 'Import an existing SSH client configuration the person selected, as text, into proposed machine
+        records for review (OD-2, M15)'
+      x-status: proposed
+      x-auth: step
+      description: 'As change, plus a step-up. Authorization: Owner, Admin. IdentityFile lines are names only and
+        never cause a key upload; ProxyCommand, LocalCommand, Match exec and KnownHostsCommand are skipped; host
+        keys are confirmed and pinned per record (design/architecture/SSH-VAULT.md section 3.1)'
+      x-step-up: true
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/OrgId'}
+      responses:
+        '200': {description: Proposed records for review}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
   /api/v2/orgs/{org_id}/vault/import-sessions:
     post:
       operationId: beginImport
       tags: [vault]
-      summary: 'Begin a key import (Q2: separate, explicitly authorized action)'
+      summary: 'Begin a key import (OD-2, M15: separate, explicitly authorized action; one key the person
+        selects explicitly, never a sweep of a machine''s keys)'
       x-status: proposed
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
@@ -3909,7 +4049,7 @@ paths:
     post:
       operationId: approveEnrollment
       tags: [enrollment]
-      summary: Approve after the machine key fingerprint check
+      summary: Approve after the machine key fingerprint check (at least 128 bits, full key pinned; OD-10)
       x-status: proposed
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
@@ -5979,12 +6119,22 @@ components:
       properties:
         org_id: *id001
         name: *id001
+        kind:
+          enum: [standard, client]
+          description: 'client = an independent client organization with its own isolated tenant boundary (OD-4)'
+        managing_org_id:
+          type: [string, 'null']
+          description: 'grouping for the organization switcher only; grants no access across organizations (OD-4)'
         created_at: *id002
     OrgCreate:
       type: object
       properties:
         op_id: {$ref: '#/components/schemas/OpId'}
         name: *id001
+        kind:
+          enum: [standard, client]
+        managing_org_id:
+          type: [string, 'null']
       required: [op_id, name]
     OrgPage:
       type: object
@@ -6003,6 +6153,8 @@ components:
         display_name: *id001
         role:
           enum: [owner, admin, operator, viewer, auditor]
+          description: 'OD-9 names: owner = Organization Owner, admin = Administrator. Instance Administrator and
+            Restricted Service Identity are identity types, not membership roles'
         client_ids:
           type: array
           items: *id001
@@ -6055,8 +6207,9 @@ components:
         expires_at:
           type: [integer, 'null']
         granted_by: *id001
-      description: 'Capability names: the wire vocabulary of design/architecture/CONTROL-PLANE.md section 6 (SC-3
-        names arrange and commit become layout_edit and git_write); nas_admin from design/architecture/NAS-MANAGER.md'
+      description: 'Capability names: the wire vocabulary of design/architecture/CONTROL-PLANE.md section 6 (SC-3,
+        confirmed by OD-9; names arrange and commit become layout_edit and git_write); nas_admin from design/architecture/NAS-MANAGER.md.
+        Every role, the Organization Owner included, needs a grant for machine work (OD-9)'
     GrantCreate:
       type: object
       properties:

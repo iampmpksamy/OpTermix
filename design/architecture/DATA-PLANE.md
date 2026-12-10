@@ -6,8 +6,11 @@
 
 It refines modules D1 to D7 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (section 2.4) and
 answers master prompt sections 10.4, 14 (storage rules), 16 and 17 at the architecture level,
-under SD-1 and SD-2 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) and the Q1 and
-Q3 defaults (recording off by default; PostgreSQL in the same Compose project, never published).
+under SD-1 and SD-2 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) and the owner
+decisions OD-1, OD-3, OD-6, OD-7 and OD-10 there (structured command and AI prompt history on after
+an explicit workspace setup authorization; full terminal recording off by default and
+output-only; PostgreSQL with pgvector in the default Compose deployment, never published, with an
+external server as an option; the retention defaults; RPO and RTO targets).
 The schema, the event contract and the migration are written by another stage D agent in
 `../database/` (`POSTGRESQL-SCHEMA.md`, `EVENT-SCHEMA.md`, `ER-DIAGRAM.md`, `MIGRATION-PLAN.md`,
 `ROLLBACK-PLAN.md`); this file does not define tables.
@@ -47,7 +50,7 @@ The schema, the event contract and the migration are written by another stage D 
 | Examples | sign-in, step-up, pairing, enrollment, grant, role, vault use, approval decision, policy change, revocation, deletion, export | terminal lifecycle, command start and end with exit code, file and Git operations, Docker, AI prompt and tool events, tasks, NAS reads, sync conflicts | request ids, error codes, timings, panics |
 | Store | PostgreSQL, own schema, hash-chained | PostgreSQL, partitioned by time; recordings in object storage | stdout to the container log; never in PostgreSQL by default |
 | Written by | the Hub only, inside the transaction that changes access | machines and clients through ingestion (section 4); the Hub for its own operations | every process |
-| Content rule | ids, kinds, results; never secrets or content | redacted payloads under policy (Q1); never passwords, keys or tokens on purpose (master prompt section 17) | no user content, no secrets, no terminal bytes, no prompts |
+| Content rule | ids, kinds, results; never secrets or content | redacted payloads under policy (OD-1); never keystrokes or authentication input; never passwords, keys or tokens on purpose (master prompt section 17) | no user content, no secrets, no terminal bytes, no prompts |
 | Read by | Owner, Admin, Auditor (TO-BE section 10) | per audience (grant, client, role) | instance administrator |
 | Deletion | only by retention expiry, recorded in the chain | by policy or authorized request (section 7) | rotation |
 
@@ -147,13 +150,36 @@ pruned after every consumer's cursor has passed them and a grace period.
 
 ## 7. Retention and authorized deletion (D6)
 
-| Kind | Proposed default (owner to confirm) | Who may change |
+Defaults are the owner's (OD-7); every one is configurable.
+
+| Kind | Default | Who may change |
 |---|---|---|
-| Security audit | 400 days minimum; an instance floor no organization can lower | instance administrator raises or lowers the floor; Owner raises it |
-| Operational activity | 180 days | Owner, per organization or client |
-| Recordings | 30 days, and only where a recording policy exists (Q1) | Owner, per policy |
-| Task artifacts | life of the project plus 90 days | Owner |
-| Diagnostic logs | container log rotation, 14 days | instance administrator |
+| Security audit | 3 years; an instance floor no organization can lower | Instance Administrator raises or lowers the floor; Owner raises it |
+| Structured command history | 5 years | Owner, per organization, client or workspace |
+| AI prompt history | 5 years | Owner, per organization, client or workspace |
+| AI task and workflow history | 5 years | Owner |
+| NAS maintenance history | 5 years | Owner |
+| Full terminal recordings | 90 days, and only where a recording policy exists (OD-1) | Owner, per policy |
+| Infrastructure metrics | 180 days | Owner |
+| Technical knowledge entries and daily journals | no automatic expiry | Owner; authorized deletion still applies |
+| Other operational activity (terminal lifecycle, file and Git operations, sync conflicts) | not named in OD-7; proposal 5 years with the command history it explains, owner to confirm | Owner |
+| Task artifacts | not named in OD-7; proposal: life of the project plus 90 days, owner to confirm | Owner |
+| Diagnostic logs | container log rotation, 14 days (not activity; proposal) | Instance Administrator |
+
+**Keep Forever.** An authorized person may move their own personal history (structured
+commands, AI prompts, operational activity of the personal workspace, OD-1) into a Keep Forever
+archive, which retention expiry skips. Client information is never kept indefinitely without the
+client organization's authorization (OD-7).
+
+**Storage lifecycle (OD-7).** Each retention class moves through **hot** (PostgreSQL partitions
+and object storage on fast local volumes, searchable), **warm** (older partitions compressed,
+still queryable, possibly on NAS storage) and **cold archive** (encrypted export files on object
+or NAS storage, restorable on request), then expiry. Alongside: **manual export** by an authorized
+person; **authorized deletion**; **retention enforcement** by the retention routine; a **backup
+lifecycle** in which expired data also leaves backups when their own retention ends; **quota
+monitoring** per organization and store; and **retention warnings** to Owners before a class
+expires or a quota fills. Stage boundaries (days per stage) are not set by OD-7 and are a design
+parameter of M18.
 
 A **legal hold** flag on an organization, client or machine stops expiry. **Authorized
 deletion** of activity, recordings or artifacts before expiry: requested by an Owner (or by a
@@ -161,7 +187,8 @@ person for their own personal data), approved per policy, executed by the retent
 which first writes a deletion record (what range, which policy, who asked, who approved; never
 the content) into the audit chain, then deletes rows and objects, then emits deletion events
 through the outbox so the knowledge plane removes chunks and embeddings and export targets are
-told ([KNOWLEDGE-PLANE.md](KNOWLEDGE-PLANE.md) section 8). Security audit records are not deleted
+told ([KNOWLEDGE-PLANE.md](KNOWLEDGE-PLANE.md) section 8). Expiry and deletion propagate in the
+same way to summaries, embeddings, recordings and search indexes (OD-7). Security audit records are not deleted
 before their retention ends; erasing a person replaces their profile data, while audit records
 keep only the user id.
 
@@ -177,9 +204,11 @@ keep only the user id.
   later (TO-BE section 11). Because objects are encrypted, the volume may be on a NAS, including
   an SMB or NFS mount.
 - **PostgreSQL's data directory is never on an SMB share** or any network file share; it lives on
-  a local volume of the Compose project (master prompt section 14; Q3).
-- **Recordings.** Written by the recording service (D4) only where policy allows it, with a visible
-  indicator, chunked with timing, integrity-checked by the stored hashes, exportable by an
+  a local volume of the Compose project, or on the external PostgreSQL server an installation
+  chooses (master prompt section 14; OD-3).
+- **Recordings.** Large recordings, transcripts and artifacts go here (OD-3). Written by the
+  recording service (D4) only where policy allows it, output-only in the first release (OD-6),
+  with a visible indicator, chunked with timing, integrity-checked by the stored hashes, exportable by an
   authorized person. Format: decided in M19.
 
 ## 9. Backup and point-in-time recovery (D7, outline)
@@ -200,8 +229,8 @@ flowchart LR
   [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):124). Each Hub key (identity, vault
   key-encryption key, object-storage key, audit signing key, backup key) is backed up encrypted
   to a recovery key the owner keeps offline.
-- Proposed targets for a home install (owner to confirm): data loss at most 15 minutes of
-  database changes; restore within 1 hour. A restore drill on a throwaway host is recorded each
+- Targets (OD-10; engineering targets until measured): RPO 15 minutes of database changes; RTO
+  60 minutes. A restore drill on a throwaway host is recorded each
   quarter and after every schema migration.
 - Encrypted backups exist before the vault holds any key (GAP-ANALYSIS dependency 4,
   [../system-map/GAP-ANALYSIS.md](../system-map/GAP-ANALYSIS.md)).
@@ -211,7 +240,9 @@ flowchart LR
 - The recording format and the redaction rules (D4, D5; M19), and the capture coverage matrix
   (master prompt section 16): designed in `../activity/` (`ACTIVITY-INTELLIGENCE.md`,
   `COMMAND-AUDITING.md`, `SESSION-RECORDING.md`) by another stage D agent.
-- Retention defaults and backup targets (owner).
+- Retention defaults and backup targets: decided (OD-7, OD-10). Open: the retention of the two
+  kinds OD-7 does not name (other operational activity, task artifacts) and the day boundaries of
+  the hot, warm and cold stages.
 - Whether the activity store needs its own database role per organization for very large tenants.
 
 ## 11. Acceptance criteria (M13 audit, outbox and backup; M18 ingestion and activity; M19 recordings)
@@ -231,7 +262,7 @@ flowchart LR
 ## 12. Security considerations
 
 - Activity and recordings are the most sensitive data the product will hold; they are gated by
-  policy (Q1), redacted before indexing or export, and their limits are stated: redaction is not
+  policy (OD-1, OD-6), redacted before indexing or export, and their limits are stated: redaction is not
   complete and some commands are never seen (master prompt section 17).
 - Ingestion trusts a machine only for its own machine id; a compromised machine can lie about its
   own activity, which is why the security audit is written by the Hub, not by machines.
