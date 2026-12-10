@@ -332,6 +332,24 @@
         "NOTICE.md"
       ],
       "why": "the shipped notice states the former product name and the 0.8.0 settings folder once each; it is shipped as plain text, so it carries no inline keep marks (S10 review)"
+    },
+    {
+      "re": "\\.config/herdr-rea\\b|herdr-rea-gateway",
+      "caseSensitive": true,
+      "files": [
+        "docs/milestones/M11/staging-package/FIXTURES.md",
+        "docs/milestones/M11/staging-package/README.md",
+        "docs/milestones/M11/staging-package/scripts/guard.sh"
+      ],
+      "why": "the staging guard refuses to run where the production settings folder or the live Hub container (kept CasaOS app id) exist; it must name them exactly"
+    },
+    {
+      "re": "Developer-FastSSD/Herdr-REA\\b|herdr-rea-linux/app",
+      "caseSensitive": true,
+      "files": [
+        "scripts/m11-export.sh"
+      ],
+      "why": "the owner-named export folder and the canonical checkout path on the homelab host (owner prompt M11 final section 11)"
     }
   ]
 }
