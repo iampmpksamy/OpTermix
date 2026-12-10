@@ -17,7 +17,10 @@ None yet (2026-12-10, stage A).
 | R4 | PostgreSQL and migration prototypes | This host is the owner's homelab and also runs production containers | Throwaway container, no published port, removed afterwards; fixtures are generated, never a copy of the live database |
 | R5 | GitHub milestones, issues and Project 8 | Changing them is outward-facing | Stage G writes the plan and an importable manifest first; GitHub is changed only with the owner's go-ahead |
 
-## Questions for the owner (answers change the design, not stage A)
+## Questions for the owner: answered 2026-12-10
+
+All six were answered by the owner on 2026-12-10; the answers are OD-1 to OD-6 in
+[design/ARCHITECTURE-DECISIONS.md](../../../design/ARCHITECTURE-DECISIONS.md). The table below keeps the questions as asked.
 
 | # | Question | Default taken until answered |
 |---|---|---|
