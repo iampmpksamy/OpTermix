@@ -1,0 +1,144 @@
+{
+ "pages": [
+  {
+   "id": "ecosystem",
+   "name": "Ecosystem v2"
+  },
+  {
+   "id": "states",
+   "name": "States & design system"
+  }
+ ],
+ "boards": {
+  "V2-Eco-Map.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Ecosystem · Map v2",
+   "page": "ecosystem"
+  },
+  "V2-Eco-Pair-vs-Enroll.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Flow · Pairing vs enrollment",
+   "page": "ecosystem"
+  },
+  "V2-Eco-Add-Machine-Once.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 760,
+   "title": "Flow · Add a machine once",
+   "page": "ecosystem"
+  },
+  "V2-Eco-SSH-Onboarding.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Flow · SSH onboarding and key import",
+   "page": "ecosystem"
+  },
+  "V2-Eco-Workflow-Phone-Watch.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Flow · Workflow, phone to watch",
+   "page": "ecosystem"
+  },
+  "V2-Eco-Activity-To-Memory.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 760,
+   "title": "Flow · Activity to memory",
+   "page": "ecosystem"
+  },
+  "V2-Eco-Tenancy.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Ecosystem · Organizations and clients",
+   "page": "ecosystem"
+  },
+  "V2-State-Design-System.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Design system v2",
+   "page": "states"
+  },
+  "V2-State-Loading-Empty-Offline.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Loading, empty, offline",
+   "page": "states"
+  },
+  "V2-State-Errors-Denied.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Errors and permission denied",
+   "page": "states"
+  },
+  "V2-State-Recording.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Recording and private session",
+   "page": "states"
+  },
+  "V2-State-Sync-Conflict.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Sync conflict resolution",
+   "page": "states"
+  },
+  "V2-State-Expired-Revoked.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Expired and revoked",
+   "page": "states"
+  },
+  "V2-State-Upgrade-Recovery.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "States · Upgrade, migration, recovery",
+   "page": "states"
+  }
+ },
+ "notes": {
+  "n_eco_1": {
+   "x": 0,
+   "y": -240,
+   "w": 1440,
+   "text": "Ecosystem v2. Boards follow design/system-map/TO-BE.md (planes, modes A/B/C, data stores, tenancy), design/architecture/REMOTE-AGENT.md, SSH-VAULT.md, SYNC-ENGINE.md, design/orchestration/ORCHESTRATOR-DESIGN.md, design/activity/*, design/knowledge/SECOND-BRAIN-INTEGRATION.md, and owner decisions OD-1 to OD-12 (design/ARCHITECTURE-DECISIONS.md). Everything drawn as new is DESIGN ONLY in 0.12.0. Sample data only.",
+   "kind": "note",
+   "page": "ecosystem"
+  },
+  "n_states_1": {
+   "x": 0,
+   "y": -240,
+   "w": 1440,
+   "text": "States and design system. Tokens and components reuse design/uiux-v1 (GUIDE.md palette); new v2 parts: recording pills (design/activity/SESSION-RECORDING.md section 6, OD-1, OD-6), task states (design/orchestration/ORCHESTRATOR-DESIGN.md section 4), approval card (section 12), 128-bit fingerprint (OD-10), conflict handling (design/architecture/SYNC-ENGINE.md sections 6-8), maintenance and rollback (design/database/MIGRATION-PLAN.md section 7, design/deployment/DEPLOYMENT-ARCHITECTURE.md section 12). Sample data only.",
+   "kind": "note",
+   "page": "states"
+  }
+ }
+}

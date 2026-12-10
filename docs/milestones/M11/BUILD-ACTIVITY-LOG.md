@@ -36,3 +36,5 @@ Times are UTC. One line per action that changed something or produced evidence.
 | 2026-12-10T15:29Z | Owner reviewed stages A-D and decided Q1-Q6, retention, roadmap order, roles, targets, orchestrator scope and stage F isolation: recorded as OD-1 to OD-12 | design/ARCHITECTURE-DECISIONS.md |
 | 2026-12-10T18:43Z | All nine stage E/F agents stopped at the account usage limit before writing anything; no docker resource was created. Restarting them in batches of three | |
 | 2026-12-10T18:55Z | Applied OD-1..OD-12 across 31 design documents (link check 0 broken; name check PASS; openapi parses). Threat model aligned with the two stage D settlements. Seven new questions Q7-Q13 recorded with proposals | |
+| 2026-12-10T18:58Z | Stage E: 13 web orchestrator boards written (design/ui-ux/v2/project/V2-Orch-*.dc.html) with their canvas part | |
+| 2026-12-10T18:59Z | Stage E: 14 ecosystem flow, state and design-system boards written (V2-Eco-*, V2-State-*) | |
