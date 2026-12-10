@@ -1,6 +1,6 @@
 # Milestone 11: blockers, risks and open questions
 
-A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
+**Status (stage G, 2026-12-10T20:17Z UTC): B1, B2 and B3 remain BLOCKED; Q7-Q13 open; Milestone 11 is PARTIALLY COMPLETE ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)); Q14 and two stage F proofs not executed are in [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md) section 4.** A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
 until it is produced. Risks and questions are listed so that nothing is decided silently.
 
 ## Blocked
@@ -69,3 +69,9 @@ files must carry the same corrections ([evidence/stageF-postgres/POSTGRES-PROTOT
 | F4 | Today's id validator accepts 26-character ids whose first character is 8 to z (130 bits), which cannot map losslessly to a uuid | the importer refuses them (`E_ID_OVERFLOW`); M13 must check that no live id has such a first character |
 | F5 | Smaller: the `workspaces` statement does not parse; `current_setting(...)::uuid` fails on a pooled connection ('' after a transaction); `clock_skew_ms int` overflows past 24.8 days; row-level security trusts the context the Hub sets, so an Instance Administrator with no membership saw rows once context was set | fixed in the prototype SQL; the last point means the Hub must never set an organization context for a caller without a membership or an audited emergency access (OD-9) |
 
+
+## Question raised in stage E (2026-12-11)
+
+| # | Question | Today |
+|---|---|---|
+| Q14 | How is a Mode A (Hub SSH) host key shown for comparison: the 128-bit grouped hex of OD-10, the OpenSSH `SHA256:` base64 form people know, or both side by side (as the v2 boards draw it)? | today the web shows `SHA256:` plus a 4x4 grid (`gateway/src/hostkey.rs:12-14`) |

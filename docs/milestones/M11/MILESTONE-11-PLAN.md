@@ -1,7 +1,7 @@
 # Milestone 11: architecture reconciliation, upstream audit and artifact-first design
 
-Status: **in progress** (started 2026-12-10). This file is the plan; results go in the reports
-beside it as each stage ends.
+Status: **PARTIALLY COMPLETE**: stages A-G done (2026-12-10, UTC); B1, B2, B3 BLOCKED; 28 of 33 acceptance gates MET, 5 PARTIALLY MET;
+awaiting the owner's review ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md), [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md)). This file is the plan; results are in the reports beside it.
 
 Milestone 11 is an audit, design and compatibility-validation milestone. It does not migrate
 production, does not rename anything in an installed system and does not implement the large
@@ -35,9 +35,9 @@ project, the conflict and the decision that supersedes the old rule are recorded
 | B | Upstream and branding audit: Herdr dependencies and candidates, legacy names, licence obligations; what agents can do today | `design/upstream/` (five files), `design/branding/` (four files), `design/orchestration/EXISTING-AGENT-CAPABILITY-AUDIT.md` | done 2026-12-10 (documents; upstream read, nothing run) |
 | C | Product gap reconciliation: the implementation against the product vision | `design/PRODUCT-VISION.md`, `design/system-map/` (AS-IS, TO-BE, GAP-ANALYSIS) | done 2026-12-10 (documents; diagrams not rendered) |
 | D | Target architecture: the five planes, database, security boundaries, API and protocol contracts | `design/architecture/`, `design/database/`, `design/activity/`, `design/knowledge/`, `design/security/`, `design/api-contracts/`, `design/deployment/` | done 2026-12-10 (proposals; diagrams not rendered) |
-| E | Artifact-first design: flowcharts, System Map v2, UI/UX v2, the FigCraft artifact | `design/system-map/SYSTEM-MAP-v2.pdf`, `design/ui-ux/`, `design/OpTermix-Master-v2.figcraft` | done 2026-12-11, except Mermaid rendering (BLOCKED, B3) |
-| F | Isolated technical validation: upstream core candidate, PostgreSQL schema and migration prototypes on sanitized fixtures, event contract, protocol and branding compatibility, authorization boundaries | proofs and their logs under `docs/milestones/M11/` | done 2026-12-11: PostgreSQL 15/15 PASS; core integrity PASS, core execution BLOCKED (B1, B2) |
-| G | Roadmap and reporting: milestones M12 to M30, the GitHub plan, acceptance, handover | `design/ROADMAP-v2.md`, the ten reports in this folder | not started |
+| E | Artifact-first design: flowcharts, System Map v2, UI/UX v2, the FigCraft artifact | `design/system-map/SYSTEM-MAP-v2.pdf`, `design/ui-ux/`, `design/OpTermix-Master-v2.figcraft` | done 2026-12-11 (local date), except Mermaid rendering (BLOCKED, B3); UI/UX v2 has a list of what is not drawn |
+| F | Isolated technical validation: upstream core candidate, PostgreSQL schema and migration prototypes on sanitized fixtures, event contract, protocol and branding compatibility, authorization boundaries | proofs and their logs under `docs/milestones/M11/` | done 2026-12-11 (local date): PostgreSQL 15/15 PASS; core integrity PASS, core execution BLOCKED (B1, B2); existing runtime behaviour and branding compatibility not executed (SKIPPED, see the test report section 4.3) |
+| G | Roadmap and reporting: milestones M12 to M30, the GitHub plan, acceptance, handover | `design/ROADMAP-v2.md`, `GITHUB-PLAN.md`, `github-issue-manifest.json`, the ten reports in this folder | done 2026-12-10T20:17Z UTC: roadmap and GitHub plan committed (`3bbe0369`; GitHub not changed); reports written, not yet committed |
 
 ## Rules for this milestone
 
