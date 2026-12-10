@@ -1,0 +1,19 @@
+# id=M1-optermix-migrate start=2026-12-10T21:41:00Z wd=<repo>/crates/optermix-migrate cmd: cargo test --locked
+running 36 tests
+test tests::unix_a_live_socket_defers_and_a_stale_one_does_not ... FAILED
+failures:
+---- tests::unix_a_live_socket_defers_and_a_stale_one_does_not stdout ----
+
+thread 'tests::unix_a_live_socket_defers_and_a_stale_one_does_not' (1694993) panicked at src/tests.rs:472:80:
+called `Result::unwrap()` on an `Err` value: Error { kind: InvalidInput, message: "path must be shorter than SUN_LEN" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::unix_a_live_socket_defers_and_a_stale_one_does_not
+
+test result: FAILED. 35 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.08s
+
+error: test failed, to rerun pass `--lib`
+# id=M1-optermix-migrate end=2026-12-10T21:41:07Z rc=101 duration_s=7
+

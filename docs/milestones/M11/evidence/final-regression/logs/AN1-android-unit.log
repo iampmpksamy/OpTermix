@@ -1,0 +1,3 @@
+# id=AN1-android-unit start=2026-12-10T22:04:26Z wd=<repo>/android cmd: env ANDROID_HOME=<android-sdk> GRADLE_USER_HOME=~/.gradle PATH=<repo>/.tools/bin:/usr/local/bin:/usr/bin:/bin ./gradlew --no-daemon --offline testDebugUnitTest
+BUILD SUCCESSFUL in 42s
+# id=AN1-android-unit end=2026-12-10T22:05:09Z rc=0 duration_s=43

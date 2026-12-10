@@ -1,0 +1,22 @@
+# id=P2-protocol-all-features start=2026-12-10T21:40:27Z wd=<repo>/protocol/rea-protocol cmd: cargo test --locked --all-features
+running 121 tests
+test tests::cas_update_writes_nothing_when_refused_or_done ... ok
+test wire_connector::tests::non_ascii_paths_never_panic_and_windows_escapes_are_refused ... ok
+test result: ok. 121 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+running 30 tests
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 20 tests
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 8 tests
+test the_10000_deep_document_is_refused_and_never_overflows ... ok
+test malicious_fixtures_are_refused ... ok
+test a_2_mib_herdr_app_is_refused_before_parsing ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+running 1 test
+test hello_subscribe_doc_cas_attach_observe_against_a_real_core ... ignored, needs a sandbox herdr-core 0.1.22 (run inside scripts/m08-sandbox.sh exec)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+# id=P2-protocol-all-features end=2026-12-10T21:41:00Z rc=0 duration_s=33

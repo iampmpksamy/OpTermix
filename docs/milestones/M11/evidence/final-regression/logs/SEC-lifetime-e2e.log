@@ -1,0 +1,13 @@
+# id=SEC-lifetime-e2e start=2026-12-10T22:09:29Z wd=<repo> cmd: bash <scratch>/lifetime.sh
+PASS  program running: sleep pid 2101393
+PASS  gateway stopped: browser stream closed: close 1001
+PASS  gateway stopped: program still running: pid 2101393
+PASS  gateway restarted: same session cookie still valid: 200
+PASS  gateway restarted: reattached to the same program: pid 2101393 alive=true
+PASS  core stopped: browser told the stream was lost: {"type":"exit","reason":"server_stop","exit_code":null}
+PASS  core stopped: the program ended (pid gone): pid 2101393
+PASS  core back: the terminal is there again (kept, with a fresh shell): {"address":"t1","foreground":"bash","pid":2102105}
+PASS  nothing was re-run after the core restart: runs.txt lines 1
+PASS  the fresh shell works
+10 pass, 0 fail
+# id=SEC-lifetime-e2e end=2026-12-10T22:09:39Z rc=0 duration_s=10

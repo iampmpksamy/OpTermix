@@ -1,0 +1,2 @@
+# id=C2-connector-build-debug start=2026-12-10T21:50:39Z wd=<repo>/connector cmd: cargo build --locked
+# id=C2-connector-build-debug end=2026-12-10T21:51:02Z rc=0 duration_s=23

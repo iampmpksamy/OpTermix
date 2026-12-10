@@ -1,0 +1,11 @@
+# id=SEC-m10-migrate start=2026-12-10T21:56:53Z wd=<repo> cmd: node gateway/tests/m10-migrate.mjs 18960 <repo>/.tools/m09/s8/new/optermix-hub <repo>/gateway/target/debug/optermix-hub /tmp/m11fr/m10w <scratch>/out/m10-migrate.json
+PASS  the 0.9.x Hub made a schema-2 database: owner, session, desktop connections on, one paired desktop with its machine: user_version 2; 0.9.0-dev; device dv_6z3pn2…
+PASS  the new Hub starts on it and writes a verified backup first (gateway-v2-<UTC>.db + .sha256, 0600 in a 0700 folder): gateway-v2-20261210T215654Z.db,gateway-v2-20261210T215654Z.db.sha256
+PASS  the log names the migration (schema 2 to 3) and the backup's SHA-256: 2026-12-10T21:56:54.832144Z  WARN gateway.db migrated from schema 2 to 3; the previous database is backed up at <work>/data/backups/gateway-v2-20261210T215654Z.db (sha256 dbd13ce347bfdfaa123fd7173216d392fd91809240412a0de
+PASS  after migration: the same Hub id, key and name; the 0.9.x session and the password work; the desktop device is unchanged; phones and tablets are off: 0.12.0; me 200, login 200, devices 1
+PASS  schema 3 at rest: hub, owner, devices, machines and pairing rows byte-equal to schema 2; hub.key the same file; nothing mobile: user_version 3; mobile [0,0,0,0]
+PASS  the backup is schema 2 with the same rows (what 0.9.x wrote)
+PASS  0.9.x refuses the migrated database (newer schema 3) and leaves it unchanged:     gateway.db is from a newer gateway (schema 3); refusing to change it
+PASS  rollback: 0.9.x runs on the restored backup with the same Hub identity, session and device: 0.9.0-dev; me 200; devices 1
+8 pass, 0 fail
+# id=SEC-m10-migrate end=2026-12-10T21:56:56Z rc=0 duration_s=3

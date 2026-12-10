@@ -1,0 +1,5 @@
+# id=W4-web-e2e-firefox start=2026-12-10T22:12:37Z wd=<repo> cmd: bash <scratch>/web-e2e.sh firefox
+Running 30 tests using 1 worker
+  11 skipped
+  19 passed (2.5m)
+# id=W4-web-e2e-firefox end=2026-12-10T22:15:10Z rc=0 duration_s=153

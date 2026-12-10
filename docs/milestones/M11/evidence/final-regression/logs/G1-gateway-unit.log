@@ -1,0 +1,26 @@
+# id=G1-gateway-unit start=2026-12-10T21:41:07Z wd=<repo>/gateway cmd: cargo test --locked
+running 219 tests
+test api_v2::tests::bearer_is_refused_on_v2_only ... ok
+test db::tests::a_missing_or_foreign_hub_key_is_refused ... ok
+test db::tests::a_newer_database_is_refused_untouched ... ok
+test files_v2::tests::download_names_are_safe_headers ... ok
+test files_v2::tests::hub_changes_never_name_head_and_run_behind_the_guard ... ok
+test files_v2::tests::hub_changes_refuse_protected_paths_and_git_writes_are_off_by_default ... ok
+test files_v2::tests::hub_paths_map_both_ways ... ok
+test files_v2::tests::hub_reads_the_core_cut_say_truncated ... ok
+test files_v2::tests::hub_writes_whose_outcome_is_unknown_are_202_never_a_failure ... ok
+test files_v2::tests::a_commit_is_never_replayed_or_retried ... ok
+test files_v2::tests::changes_uploads_and_downloads_go_through_the_link ... ok
+test files_v2::tests::git_writes_to_a_desktop_with_git_write_off_never_leave_the_hub ... ok
+test hubkey::tests::a_loosened_key_is_made_private_and_a_bad_one_refused ... ok
+test files_v2::tests::protected_writes_never_leave_the_hub_and_git_write_is_its_own_switch ... ok
+test files_v2::tests::reads_go_to_the_desktop_and_bad_paths_never_leave_the_hub ... ok
+test files_v2::tests::the_hub_git_write_route_guard_keeps_writes_off_unless_named ... ok
+test files_v2::tests::writes_into_the_git_folder_never_leave_the_hub ... ok
+test files_v2::tests::writes_to_a_path_that_names_no_machine_store_nothing_under_it ... ok
+test link::tests::refused_prefs_changes_are_logged_once_per_link ... ok
+test pairing::tests::replays_bad_signatures_and_stale_clocks_are_refused ... ok
+test sync_ws::tests::a_socket_over_its_rate_is_refused ... ok
+test mobile::tests::a_flood_of_refused_requests_locks_nobody_out_and_is_audited_only_so_often ... ok
+test result: ok. 219 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.06s
+# id=G1-gateway-unit end=2026-12-10T21:42:46Z rc=0 duration_s=99

@@ -1,0 +1,3 @@
+# id=NC2-name-check start=2026-12-10T21:40:07Z wd=<repo> cmd: node scripts/name-check.mjs
+name-check: 1293 files scanned, 0 text and 59 comment findings, 462 allowed, 89 in history; PASS
+# id=NC2-name-check end=2026-12-10T21:40:07Z rc=0 duration_s=0

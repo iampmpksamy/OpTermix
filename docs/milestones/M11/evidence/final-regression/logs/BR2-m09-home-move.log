@@ -1,0 +1,2 @@
+# id=BR2-m09-home-move start=2026-12-10T22:09:39Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m09/fhm M08_SCOPE=0 node scripts/m09-s2-home-move.mjs 18973 <repo>/.tools/m09/s2/ref/conn080 <repo>/connector/target/debug/optermix-connector <repo>/gateway/target/debug/optermix-hub <scratch>/out/m09-home-move.json
+# id=BR2-m09-home-move end=2026-12-10T22:09:40Z rc=2 duration_s=1

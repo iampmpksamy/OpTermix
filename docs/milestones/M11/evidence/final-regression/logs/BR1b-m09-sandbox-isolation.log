@@ -1,0 +1,9 @@
+# id=BR1b-m09-sandbox-isolation start=2026-12-10T22:26:24Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m09/s7i M08_SCOPE=0 node scripts/m09-sandbox-isolation.mjs 18972 <repo>/connector/target/debug/optermix-connector <repo>/gateway/target/debug/optermix-hub <scratch>/out/m09-sandbox-isolation.json
+PASS sandbox Hub up: owner, step-up, desktop connections on (200 200 200 200)
+PASS 1. both explicit --home sandboxes pair with the Secret Service and go online as two different devices ({"exit":0,"approve":[200,200],"state":["online","online"],"key_store":["secret-service","secret-service"],"hub_devices":2,"online":2})
+PASS 2. neither sandbox migrates: no migrated-from.json and no pinned tag in either home
+PASS 2. the 0.8.0 default home is untouched (byte-identical, same times) and no default optermix home is created ([".","..","herdr-rea"])
+PASS 3. each home's key-store items carry its own path's tag; the two homes share no item and no tag ({"total":2,"a":1,"b":1,"other":0,"tags_differ":true})
+PASS cleanup: everything started is stopped, the run destroyed; the person's core, keyrings, home folder and shell history unchanged ({"left":false,"same":true})
+6 passed, 0 failed
+# id=BR1b-m09-sandbox-isolation end=2026-12-10T22:26:37Z rc=0 duration_s=13

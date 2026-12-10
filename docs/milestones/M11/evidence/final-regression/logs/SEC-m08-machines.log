@@ -1,0 +1,43 @@
+# id=SEC-m08-machines start=2026-12-10T22:09:40Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m08/fma HUB_PORT=18974 M08_SCOPE=0 bash scripts/m08/s13-machines-e2e.sh suite <scratch>/out/m08-machines.json
+PASS  sandbox Hub up (its ssh: the isolated wrapper, known_hosts empty): owner, step-up, connectors on: 200 200 200 200
+PASS  host-key preview: the key the machine shows (as ssh-keygen -lf prints it inside the container), unknown to the Hub, StrictHostKeyChecking on: 200 SHA256:vZsnMcm4Wo45k3obTUd5+phb3ItxRCkvyB90IETolJ8 unknown [127.0.0.1]:22313 true
+PASS  TM-18: adding without a confirmed fingerprint (none, or `true`) is 422 fingerprint_required; known_hosts untouched, nothing added: 422 fingerprint_required / 422 fingerprint_required
+PASS  another fingerprint than the machine shows is 409 fingerprint_mismatch; known_hosts untouched: 409 fingerprint_mismatch
+PASS  adding with the confirmed fingerprint: a hub-ssh row, and exactly that key written to the Hub's known_hosts: 200 hub-ssh online 333 ms
+PASS  the add is bound at once (online within 10 s)
+PASS  host-key preview now says trusted: trusted
+PASS  a terminal starts on the Hub-SSH machine (routed through the Hub core): 200 5fbb238cf077f3afc2e9c0af66f35e35/t1
+PASS  a newly paired desktop's review preview: its spaces and live terminals (from its link, not bound), the space name the Hub's core uses too, the theme it sets otherwise than the Hub: {"spaces":["api",""],"live":1,"names":["api"],"prefs":[{"key":"theme","hub":null,"here":"moss"}],"duplicates":[{"machine_id":"mc_0y56p97gy6sb9n1s347th4k71s","reason":"same_hostname"}]}
+PASS  the owner accepts the desktop; it goes online: 200
+PASS  the desktop's own core adds the same server (default session there): 0 5fbb238cf077f3afc2e9c0af66f35e35
+PASS  import preview asks the online desktop for its machine list; the same core is `certain`, matched to the Hub-SSH machine: {"sighting_id":"sg_4ck8a9j5eyh3v6aqh0gnz532h9","alias":"fxd","core_id":"5fbb238cf077f3afc2e9c0af66f35e35","host":"2b7c442e4ef7","target":"ssh://rea@127.0.0.1:22313","seen_by":"mc_1cjsrwfgk8ekzvh7c3a9hj8d8c","classification":"certain","match
+PASS  add_to_hub of a `certain` sighting is refused (422 already_known): link it instead: 422 already_known
+PASS  link: the sighting is that machine; no row is added or merged: 200 [{"sighting_id":"sg_4ck8a9j5eyh3v6aqh0gnz532h9","ok":true,"machine_id":"mc_7865gncxx7bnr5k49dq6shre7a"}] rows=3
+PASS  same host name with another core is only `possible` (a hint), matched by host name: {"sighting_id":"sg_204ra9x61h6d2afd4v5dgmfm0a","alias":"fxo","core_id":"4a726fc69c5a23ba21dd2b176062de90","host":"2b7c442e4ef7","target":"ssh://rea@127.0.0.1:22313","seen_by":"mc_1cjsrwfgk8ekzvh7c3a9hj8d8c","classification":"possible","matc
+PASS  a `possible` sighting is never linked or merged: link is 422 not_certain, and after a poll the registry is unchanged (3 rows, the Hub-SSH machine keeps its core): 422 not_certain rows=3
+PASS  add_to_hub of the `possible` sighting while the Hub core already has that target: herdr-core refuses it before dialling (already_added), nothing added: 200 {"sighting_id":"sg_204ra9x61h6d2afd4v5dgmfm0a","ok":false,"error":{"code":"already_added","message":"The Hub core already has this machine"}}
+PASS  forget a Hub-SSH machine: tombstone (410), its alias leaves the Hub core, its terminal keeps running there: 200 {"machine_id":"mc_7865gncxx7bnr5k49dq6shre7a","forgotten":true,"alias_removed":"fx","returns_on_connect":false} get=410
+PASS  its terminals leave the sync state
+PASS  add_to_hub naming another target than the sighting's: 409 sighting_changed with what it names, nothing done (no alias, no row, known_hosts unchanged): 409 sighting_changed ssh://rea@127.0.0.1:22313
+PASS  add_to_hub of the `possible` sighting reaching another core than it names: 409 core_mismatch, the alias removed again (machine.list has no fxp), no row added after a poll, the sighting still new: 200 {"sighting_id":"sg_204ra9x61h6d2afd4v5dgmfm0a","ok":false,"error":{"code":"core_mismatch","message":"The Hub reached another core at that target than the desktop sees (another hc session there?): nothing was added"}} aliases=[]
+PASS  added again, the forgotten core comes back as a NEW row in pending_review (known_hosts unchanged: the key was trusted): 200 pending_review mc_1frdstfakw77mh4mh9qbq6mn1n
+PASS  held for review, the line is never bound: no terminals in the sync state, workspace and starts answer 409 pending_review (S5 SshUpsert::Held): 0 409 409
+PASS  its review preview reads the machine through the Hub core without binding it: the live terminal there, no duplicates (the old record is a tombstone): {"machine_id":"mc_1frdstfakw77mh4mh9qbq6mn1n","spaces":[],"terminals_live":1,"duplicates":[],"conflicting_space_names":[],"prefs_differences":[],"source":"live","prefs_known":false}
+PASS  open item 9: after the review the line is bound and its terminals are read again (terminal.list through the alias): the terminal started before the forget is back: 258 ms
+PASS  the same server added again under a second target spelling (fxalias): herdr-core refuses it itself (409 already_added); no second alias on the Hub core (fx2 only), FX2 online, known_hosts unchanged: 409 {"error":{"code":"already_added","message":"The Hub core already has this machine"}} aliases=["fx2"]
+PASS  a known server whose name the Hub core lost, added under another name: 409 already_known naming FX2, the new alias removed again (machine.list empty), no row added after a poll; fx2 put back, FX2 online again: lost=true 409 {"error":{"code":"already_known","message":"This machine is in the registry already as fx2: nothing was added"},"machine_id":"mc_1frdstfakw77mh4mh9qbq6mn1n"} aliases=[] rows=3/3 back=true
+PASS  forget a paired desktop's machine: its link closes, the connector reconnects and the machine is back as pending_review with the same id: 200 {"machine_id":"mc_1cjsrwfgk8ekzvh7c3a9hj8d8c","forgotten":true,"returns_on_connect":true} 1006 ms
+PASS  while back for review it is not routed (409); its preview shows its spaces again, and no preference difference: at the first review its theme (set only there) went to the Hub (first-sync rule): 409 ["api",""] [] hub theme=moss
+PASS  accepted again, online
+PASS  a wiped core behind the alias (herdr-core refuses it: 'a different core answers there'): identity_conflict naming the new core, never bound (no terminals, starts 409 identity_conflict): da563c15a0db0e3482d658441ed9036b "a different core answers there ("da563c15a0db0e3482d658441ed9036b")" 409 identity_conflict 4022 ms
+PASS  a rebind to another core than the one it waits for is 409 not_held (nothing changed on the Hub core): 409 not_held
+PASS  rebind (step-up) to the core it waits for: the same machine id, online, routed again; the Hub core has one name for the server (fx2, no second alias): 200 200 da563c15a0db0e3482d658441ed9036b/t1 aliases=["fx2"]
+PASS  after the fixture's host key rotates the machine goes unreachable with a host-key reason: unreachable "cannot reach ssh://rea@127.0.0.1:22313: Host key verification failed." 5017 ms
+PASS  reconnect now (machine.connect through the Hub core) is refused by ssh too: the line stays unreachable: 200 {"machine_id":"mc_1frdstfakw77mh4mh9qbq6mn1n","state":"unreachable","why":"cannot reach ssh://rea@127.0.0.1:22313: Host key verification failed."}
+PASS  nothing reconnects silently: never online again over 20 s, the Hub's known_hosts unchanged (one line, the old key)
+PASS  host-key preview: `changed`, the new key shown with the key the Hub trusts: changed true
+PASS  adding with the new key confirmed is refused (409 host_key_changed), by import too; known_hosts still unchanged, no row added: 409 host_key_changed {"sighting_id":"sg_57k77cy2sd05crhg0jpngbh6g3","ok":false,"error":{"code":"host_key_changed","message":"The machine shows SHA256:GGiyoalRsmnbyziqtFLFzBzhnAAmjyzHZbKaPUSnw5s, but the Hub already trusts another key for it
+PASS  a wiped machine whose host key then changed: the rebind to the core it waits for is 409 host_key_changed; fx2 stays the Hub core's only name, known_hosts unchanged, FX2 still waits (identity_conflict): key back=true online=true held=true rekeyed=true 409 host_key_changed aliases=["fx2"] state=identity_conflict
+PASS  an add that fails after its key was confirmed and appended (a user the machine refuses): the line is taken back (known_hosts byte for byte as before), nothing added: unknown fxnouser-key 502 refused "fxnouser wants a login typed by a person (a password or a code)" aliases=["fx2"]
+40 passed, 0 failed
+# id=SEC-m08-machines end=2026-12-10T22:12:03Z rc=0 duration_s=143
