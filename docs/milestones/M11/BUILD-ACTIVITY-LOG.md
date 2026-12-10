@@ -42,3 +42,4 @@ Times are UTC. One line per action that changed something or produced evidence.
 | 2026-12-10T19:16Z | Stage E: 14 desktop boards written (V2-Win-*, V2-Linux-*, V2-Mac-*). Noted: the v1 Main board offers "Always for cargo test", which OD-11 rules out; v2 drops it. Started stage F core verification (no execution) | |
 | 2026-12-10T19:17Z | Stage E: 18 administration boards written (V2-Admin-*). Started stage F PostgreSQL prototype | |
 | 2026-12-10T19:24Z | Stage F core: 0.1.23 archives (Linux x86-64, aarch64, Windows x86-64) and 0.1.22 downloaded and verified against the manifests and the repository pins (all PASS); archives inspected statically; no binary executed. Execution tests BLOCKED (B1). New risks R6 (no switch for OSC 7577 resume) and R7 (PATH order) | evidence/stageF-core/ |
+| 2026-12-10T19:25Z | Stage E: 20 mobile boards written (Android 7, iOS 4, tablet 4, Wear OS 5). All six board groups done: 92 boards | |
