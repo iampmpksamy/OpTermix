@@ -19,3 +19,8 @@ Notes:
 - The admin user-management and invitation screens are design only. The Hub is single-owner.
 - FigCraft has no Inter Medium or JetBrains Mono, so the FigCraft file uses Inter SemiBold and Liberation Mono.
 - To regenerate the FigCraft file after canvas changes: `bash design/figcraft-uiux-v1/build.sh` (needs `figcraft-cli` and `web/node_modules`).
+| `ui-ux/v2/` | **UI/UX v2** (Milestone 11, design only): 92 boards on 12 pages (ecosystem, states and design system, orchestrator, web, administration, Windows, Linux, macOS, Android, iOS, tablet, Wear OS), canvas file, searchable boards PDF ([ui-ux/v2/README.md](ui-ux/v2/README.md)) |
+| `OpTermix-Master-v2.figcraft` | FigCraft version of UI/UX v2, built from the boards and reopened for validation. Open with `figcraft design/OpTermix-Master-v2.figcraft` |
+| `figcraft-uiux-v2/` | The v1 FigCraft converter pointed at UI/UX v2 (`build.sh`, scores in `score.json`) |
+| `system-map/` | Milestone 11 AS-IS and TO-BE maps, gap analysis, Mermaid source, and the searchable `SYSTEM-MAP-v2.pdf` compiled from the design documents (`system-map-v2.html`) |
+

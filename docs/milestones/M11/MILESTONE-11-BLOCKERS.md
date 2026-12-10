@@ -9,6 +9,7 @@ until it is produced. Risks and questions are listed so that nothing is decided 
 |---|---|---|---|
 | B1 | herdr-core 0.1.23 execution tests T1-T6, W1 (PATH, lifecycle, session continuity, agent recovery with resume off, protocol compatibility, rollback, Windows signature validity) | OD-12: an unsigned upstream binary never runs on the production host, and this host has no VM | a disposable VM or separate staging machine; the plan is in [evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) |
 | B2 | Reproducible build comparison of herdr-core 0.1.23 (R1) | heavy build, needs the ghostty submodule and pinned toolchains; out of scope on this host | the same VM, or a CI job |
+| B3 | Rendering the Mermaid diagrams (the Mermaid blocks in design/*.md plus system-map.mmd) | no Mermaid renderer is installed on this host; fetching the mermaid library from a CDN and running it was refused by this session's safety check, so the diagrams are structure-checked only and appear as source in SYSTEM-MAP-v2.pdf | the owner allows fetching a pinned mermaid release (or installing `@mermaid-js/mermaid-cli`) for rendering only |
 
 ## New risks found in stage F
 
