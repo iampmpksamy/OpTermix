@@ -17,7 +17,7 @@
  },
  {
   "board": "V2-Eco-Workflow-Phone-Watch.dc.html",
-  "pct_pixels_off": 0.99
+  "pct_pixels_off": 1.55
  },
  {
   "board": "V2-Eco-Activity-To-Memory.dc.html",
@@ -61,31 +61,31 @@
  },
  {
   "board": "V2-Orch-Providers.dc.html",
-  "pct_pixels_off": 1.64
+  "pct_pixels_off": 1.95
  },
  {
   "board": "V2-Orch-Workflow-Builder.dc.html",
-  "pct_pixels_off": 1.62
+  "pct_pixels_off": 2.58
  },
  {
   "board": "V2-Orch-Workflow-Run.dc.html",
-  "pct_pixels_off": 1.73
+  "pct_pixels_off": 2.76
  },
  {
   "board": "V2-Orch-Task-Queue.dc.html",
-  "pct_pixels_off": 1.8
+  "pct_pixels_off": 1.93
  },
  {
   "board": "V2-Orch-Task-Detail.dc.html",
-  "pct_pixels_off": 2.73
+  "pct_pixels_off": 3.03
  },
  {
   "board": "V2-Orch-Approval-Inbox.dc.html",
-  "pct_pixels_off": 1.7
+  "pct_pixels_off": 2.0
  },
  {
   "board": "V2-Orch-Failures.dc.html",
-  "pct_pixels_off": 1.68
+  "pct_pixels_off": 1.7
  },
  {
   "board": "V2-Orch-Prompt-History.dc.html",
@@ -93,11 +93,11 @@
  },
  {
   "board": "V2-Orch-Usage.dc.html",
-  "pct_pixels_off": 1.42
+  "pct_pixels_off": 1.4
  },
  {
   "board": "V2-Orch-History-Templates.dc.html",
-  "pct_pixels_off": 1.7
+  "pct_pixels_off": 2.01
  },
  {
   "board": "V2-Orch-Empty-No-Providers.dc.html",
@@ -233,7 +233,7 @@
  },
  {
   "board": "V2-Win-Workspace.dc.html",
-  "pct_pixels_off": 1.95
+  "pct_pixels_off": 1.96
  },
  {
   "board": "V2-Win-Org-Switcher.dc.html",
@@ -241,7 +241,7 @@
  },
  {
   "board": "V2-Win-Orchestrator-Panel.dc.html",
-  "pct_pixels_off": 1.49
+  "pct_pixels_off": 1.56
  },
  {
   "board": "V2-Win-Add-Machine-Import-Key.dc.html",
@@ -257,7 +257,7 @@
  },
  {
   "board": "V2-Linux-Workspace.dc.html",
-  "pct_pixels_off": 1.72
+  "pct_pixels_off": 1.74
  },
  {
   "board": "V2-Linux-Keyring.dc.html",
@@ -273,7 +273,7 @@
  },
  {
   "board": "V2-Mac-Workspace.dc.html",
-  "pct_pixels_off": 1.57
+  "pct_pixels_off": 1.59
  },
  {
   "board": "V2-Mac-Onboarding.dc.html",
@@ -281,11 +281,11 @@
  },
  {
   "board": "V2-Mac-Command-Palette.dc.html",
-  "pct_pixels_off": 0.84
+  "pct_pixels_off": 0.85
  },
  {
   "board": "V2-Mac-MenuBar-Approvals.dc.html",
-  "pct_pixels_off": 0.55
+  "pct_pixels_off": 0.58
  },
  {
   "board": "V2-Android-Machines.dc.html",
@@ -305,7 +305,7 @@
  },
  {
   "board": "V2-Android-Task-Detail.dc.html",
-  "pct_pixels_off": 3.2
+  "pct_pixels_off": 3.49
  },
  {
   "board": "V2-Android-Activity.dc.html",
@@ -333,15 +333,15 @@
  },
  {
   "board": "V2-Tablet-Workspace.dc.html",
-  "pct_pixels_off": 2.87
+  "pct_pixels_off": 2.92
  },
  {
   "board": "V2-Tablet-DAG-Run.dc.html",
-  "pct_pixels_off": 1.21
+  "pct_pixels_off": 1.58
  },
  {
   "board": "V2-Tablet-Approvals.dc.html",
-  "pct_pixels_off": 1.87
+  "pct_pixels_off": 2.93
  },
  {
   "board": "V2-Tablet-NAS.dc.html",
@@ -349,22 +349,22 @@
  },
  {
   "board": "V2-Wear-Needs-You.dc.html",
-  "pct_pixels_off": 22.82
+  "pct_pixels_off": 1.1
  },
  {
   "board": "V2-Wear-Approval.dc.html",
-  "pct_pixels_off": 23.65
+  "pct_pixels_off": 3.03
  },
  {
   "board": "V2-Wear-Agent-Tile.dc.html",
-  "pct_pixels_off": 22.59
+  "pct_pixels_off": 0.87
  },
  {
   "board": "V2-Wear-Usage.dc.html",
-  "pct_pixels_off": 23.67
+  "pct_pixels_off": 2.21
  },
  {
   "board": "V2-Wear-Offline.dc.html",
-  "pct_pixels_off": 22.58
+  "pct_pixels_off": 0.86
  }
 ]

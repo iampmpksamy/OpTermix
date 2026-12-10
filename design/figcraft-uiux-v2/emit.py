@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """Turn the boards recorded by extract.mjs into a FigCraft command script.
 
-Usage: emit.py <project-dir> <extract-dir> <out.json> [--only Board.dc.html ...]
+Usage: emit.py <project-dir> <extract-dir> <out.json> [--only Board.dc.html ...] [--no-components]
 Pages, board positions, titles and sticky notes follow canvas.json; every board is a top-level
 frame (clipped to its canvas size); links between boards on the same page become click-navigate
 prototype interactions, and each page gets a flow starting at its first board.
+
+M11 final (2026-12-11):
+- Components: a frame subtree that the browser drew identically (same boxes, paints, text, relative
+  positions; at least MIN_NODES layers; no link to another board inside) two or more times across
+  the boards becomes a main component where it first appears, and every later copy is an instance
+  of it (instance.create). Editing the main changes every copy; text stays editable per instance.
+- Round boards (Wear OS): the board frame keeps the root's 50 % corner radius, fill and border, so
+  the frame is the round screen and nothing is painted in the corners of the square canvas.
 """
-import base64, json, os, sys
+import base64, collections, json, os, sys
 
 PROJECT, EXTRACT, OUT = sys.argv[1:4]
-ONLY = set(sys.argv[sys.argv.index("--only") + 1:]) if "--only" in sys.argv else None
+ONLY = set(a for a in sys.argv[sys.argv.index("--only") + 1:] if not a.startswith("--")) if "--only" in sys.argv else None
+COMPONENTS = "--no-components" not in sys.argv
+MIN_NODES = 4
 canvas = json.load(open(os.path.join(PROJECT, "canvas.json")))
 MONO = "Liberation Mono"
 # FigCraft's Inter has Regular, SemiBold and Bold only: Medium (500) keeps its emphasis as SemiBold.
@@ -17,7 +27,33 @@ STYLE = {100: "Regular", 200: "Regular", 300: "Regular", 400: "Regular", 500: "S
 NOTE = {"teal": ("#d5f5ef", "#0f3d37"), "orange": ("#fde6cf", "#4a2a0c"), "yellow": ("#fdf3c4", "#3d3410")}
 
 steps, refs = [], [0]
-stats = {"frames": 0, "texts": 0, "svgs": 0, "links": 0, "links_cross_page": 0, "notes": 0}
+stats = {"frames": 0, "texts": 0, "svgs": 0, "links": 0, "links_cross_page": 0, "notes": 0, "components": 0, "instances": 0}
+
+
+def canon(n, ox, oy):
+    """What the browser drew for this subtree, positions relative to its own top-left."""
+    d = {k: v for k, v in n.items() if k not in ("children", "x", "y", "name")}
+    d["x"], d["y"] = round(n["x"] - ox, 1), round(n["y"] - oy, 1)
+    if n["t"] == "frame":
+        d["children"] = [canon(c, ox, oy) for c in n["children"]]
+    return d
+
+
+def size(n):
+    return 1 + sum(size(c) for c in n.get("children", []))
+
+
+def board_link(n):
+    h = n.get("href") or ""
+    return (".dc.html" in h) or any(board_link(c) for c in n.get("children", []))
+
+
+def signature(n):
+    return json.dumps(canon(n, n["x"], n["y"]), sort_keys=True)
+
+
+SIG_COUNT = collections.Counter()
+MAINS = {}  # signature -> ref of the main component
 
 
 def ref():
@@ -128,6 +164,17 @@ def emit(n, parent, ox, oy, links):
         stats["frames"] += 1
         steps.append({"command": "vector.create", "params": {"parent": {"$ref": parent}, "path": path, "name": "Rule", "select": False, **pos, "props": props}})
         return
+    sig = None
+    if COMPONENTS and not n.get("href") and size(n) >= MIN_NODES:
+        sig = signature(n)
+        if SIG_COUNT[sig] < 2:
+            sig = None
+    if sig and sig in MAINS:
+        r = ref()
+        stats["instances"] += 1
+        steps.append({"command": "instance.create", "as": r, "params": {"component": {"$ref": MAINS[sig]}, "parent": {"$ref": parent},
+                                                                        "x": rnd(n["x"] - ox), "y": rnd(n["y"] - oy)}})
+        return
     r = ref()
     stats["frames"] += 1
     steps.append({"command": "frame.create", "as": r, "params": {"parent": {"$ref": parent}, "name": n["name"][:60], "select": False,
@@ -137,6 +184,10 @@ def emit(n, parent, ox, oy, links):
         links.append((r, n["href"]))
     for c in n["children"]:
         emit(c, r, n["x"], n["y"], links)
+    if sig:
+        steps.append({"command": "component.create", "params": {"ids": [{"$ref": r}]}})
+        MAINS[sig] = r
+        stats["components"] += 1
 
 
 def title_step(note):
@@ -158,6 +209,38 @@ def sticky_step(note):
         steps.append({"command": "node.create", "params": {"parent": {"$ref": r}, "type": "text", "text": rest, "select": False,
                                                            "props": {"fontFamily": "Inter", "fontStyle": "Regular", "fontSize": 16, "lineHeight": 24, "fill": fg, "sizingH": "fill", "textAutoResize": "height"}}})
 
+
+if COMPONENTS:
+    # Count every frame subtree once per place it is drawn (subtrees with a link to another board are left
+    # out: their interactions belong to that copy).
+    def count(n):
+        for c in n.get("children", []):
+            if c["t"] == "frame":
+                if not board_link(c) and size(c) >= MIN_NODES:
+                    SIG_COUNT[signature(c)] += 1
+                count(c)
+    roots = [json.load(open(os.path.join(EXTRACT, f.replace(".dc.html", ".json"))))["root"]
+             for p in canvas["pages"] for f in canvas["order"]
+             if canvas["boards"].get(f, {}).get("page") == p["id"] and (not ONLY or f in ONLY)]
+    for rt in roots:
+        count(rt)
+    # Dry run in emission order: a repeat inside a copy that is itself an instance is never drawn on its
+    # own, so only subtrees that are really placed two or more times become components.
+    uses, seen = collections.Counter(), set()
+    def sim(n):
+        for c in n.get("children", []):
+            if c["t"] != "frame":
+                continue
+            sg = signature(c) if (not c.get("href") and size(c) >= MIN_NODES) else None
+            if sg and SIG_COUNT[sg] >= 2:
+                uses[sg] += 1
+                if sg in seen:
+                    continue
+                seen.add(sg)
+            sim(c)
+    for rt in roots:
+        sim(rt)
+    SIG_COUNT = collections.Counter({k: v for k, v in uses.items() if v >= 2})
 
 first = True
 for page in canvas["pages"]:
@@ -183,8 +266,13 @@ for page in canvas["pages"]:
         props = frame_props(root, top=True)
         props["fill"] = root.get("fill") or "#0f1012"
         props.pop("effects", None)
-        props.pop("cornerRadius", None)
-        props.pop("stroke", None), props.pop("strokeWeight", None), props.pop("strokeAlign", None)
+        rad = root.get("radius") or [0, 0, 0, 0]
+        if min(rad) >= min(meta["w"], meta["h"]) / 2 - 0.5:
+            # a round board (Wear OS): the frame is the round screen
+            props["cornerRadius"] = min(meta["w"], meta["h"]) / 2
+        else:
+            props.pop("cornerRadius", None)
+            props.pop("stroke", None), props.pop("strokeWeight", None), props.pop("strokeAlign", None)
         steps.append({"command": "frame.create", "as": r, "params": {"name": meta.get("title", f), "x": meta["x"], "y": meta["y"], "width": meta["w"], "height": max(meta["h"], data.get("overflowH") or 0),
                                                                        "select": False, "props": props}})
         stats["frames"] += 1

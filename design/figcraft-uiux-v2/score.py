@@ -10,7 +10,11 @@ for f in c['order']:
     a = Image.open('ex/' + f.replace('.dc.html', '.browser.png')).convert('RGB')
     if not os.path.exists(fx):
         rows.append({'board': f, 'missing': fx}); continue
-    b = Image.open(fx).convert('RGB').crop((0, 0, a.width, a.height))
+    # The browser render has the page's white background where a board paints nothing (the corners of a
+    # round Wear OS board); FigCraft exports those pixels transparent, so compare on the same white.
+    im = Image.open(fx).convert('RGBA')
+    bg = Image.new('RGBA', im.size, (255, 255, 255, 255))
+    b = Image.alpha_composite(bg, im).convert('RGB').crop((0, 0, a.width, a.height))
     d = ImageChops.difference(a, b).convert('L')
     rows.append({'board': f, 'pct_pixels_off': round(sum(1 for v in d.getdata() if v > 40) / (a.width * a.height) * 100, 2)})
 json.dump(rows, open('score.json', 'w'), indent=1)

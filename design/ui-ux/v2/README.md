@@ -13,7 +13,7 @@ under the owner's decisions OD-1 to OD-12 ([../../ARCHITECTURE-DECISIONS.md](../
 | Canvas parts as each design group wrote them | `parts/*.json` |
 | Editable FigCraft file | [../../OpTermix-Master-v2.figcraft](../../OpTermix-Master-v2.figcraft) |
 | FigCraft build (copy of the v1 pipeline, pointed here) | [../../figcraft-uiux-v2/](../../figcraft-uiux-v2/) |
-| All boards as one searchable PDF | `UI-UX-v2-boards.pdf` (93 pages, one board per page) |
+| All boards as one searchable PDF | `UI-UX-v2-boards.pdf` (93 pages, one board per page; rebuilt 2026-12-11) |
 
 ## Rebuild
 
@@ -38,6 +38,51 @@ compares each export with the browser render (`score.json`).
 | Searchable PDF | PASS: `pdftotext` finds board titles |
 
 Not validated: opening the file in the FigCraft desktop window (the command-line tool reopened it).
+
+## M11 final corrections and validation (2026-12-11)
+
+Full record: [../../../docs/milestones/M11/evidence/final-figcraft/FIGCRAFT-VALIDATION.md](../../../docs/milestones/M11/evidence/final-figcraft/FIGCRAFT-VALIDATION.md)
+and [WEAR-SAFE-AREA.md](../../../docs/milestones/M11/evidence/final-figcraft/WEAR-SAFE-AREA.md).
+Still 92 boards on 12 pages with 29 notes; `canvas.json` and `parts/` unchanged.
+
+What changed on the boards (30 of 92 regenerated, same format and visual language):
+
+- **Orchestrator corrections** of [../../orchestration/BOARD-CORRECTIONS.md](../../orchestration/BOARD-CORRECTIONS.md)
+  (from ORCHESTRATOR-DESIGN.md section 20) on the workflow builder and run, task queue, task detail,
+  approval inbox, failures, usage, providers, history and templates, agent dashboard, the Windows
+  orchestrator panel, the macOS menu bar, the phone-to-watch flow, tablet run graph and inbox, Android
+  task detail and the Wear OS approval and usage boards: six labelled edge conditions with failure,
+  timeout and approval-denied branches; `read_only` only when earned ("Run the test suite" is a
+  `command` step, option B, on every board); runs pinned to a commit SHA; typed outputs (commit SHAs,
+  artifact digests); approvals that show the whole binding before Approve and are replaced when it
+  changes, expire as a deny, and are revocable; view-only replay and "run again"; schedules; agent
+  templates; reset counters "not reported"; machine limits with worktrees, disk and `heavy`.
+- The "Needs you" strip in the Windows, Linux and macOS sidebars keeps only "Open to decide" (no
+  Approve without the binding).
+- **Wear OS**: everything inside the round safe circle (0.9 R); touch targets at least 48; footer
+  moved up.
+- Sample person names replaced by role labels on the boards changed here; other boards still carry
+  invented sample names (owner decision).
+
+FigCraft file and build: `emit.py` now turns parts drawn identically in several places into **61 main
+components with 172 instances** (the file had none) and keeps round Wear boards round; `score.py`
+compares on white. Rebuild 2026-12-10T22:45Z: 92 of 92 boards, 24,385 layers, render difference mean
+**1.73 %** (was 2.83 %), Wear boards 0.9 % to 3.0 % (were about 23 %).
+
+| Check (2026-12-11) | Result |
+|---|---|
+| `figcraft-cli info` | 12 pages, 92 board frames, 29 notes, 24,385 layers, 0 styles, 0 variables |
+| Round trips `.figcraft → .json → .figcraft`, `--strict`, `.fig` and back, `diff` | same counts in all three |
+| Text | 8,612 text layers with their characters; no outlined text |
+| Components | 61 mains, 172 instances; no variants, styles or variables (gap) |
+| Diagram lines | vectors and imported SVG, not connector objects (FigCraft connectors exist only in board documents) |
+| Native GUI test on a virtual display (Xvfb, copy of the file, scratch HOME, software rendering) | PASS: 12 pages loaded, one text edited and one frame moved in the app, saved to another copy; `diff` and a field-by-field comparison show exactly those changes |
+| Layout check of all 92 boards in Chromium | changed boards clean; minor pre-existing findings recorded |
+| `UI-UX-v2-boards.pdf` | rebuilt: 93 pages |
+
+The line above ("Not validated: opening the file in the FigCraft desktop window") is superseded by the
+GUI test. Not confirmed: the Wear OS unit (1 px = 1 dp is assumed; a 192 dp watch at 2× would fail
+targets and text sizes), the GUI on Windows and macOS.
 
 ## What is not drawn
 
