@@ -6,6 +6,13 @@ found on 2026-12-10 (sources in `HERDR-CORE-COMPARISON.md` and `HERDR-DESKTOP-CO
 answers in the M11 scratchpad folder `m11/upstream-raw/`, called `raw/`). Repository paths are
 relative to the root at `01311af7` (v0.12.0).
 
+**Corrected 2026-12-11** with the stage F checks of the 0.1.23 candidate (no binary executed;
+[../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md),
+"stage F core checks") and risks R6, R7 of
+[../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md):
+the candidate entry of section 2, the version-specific checks of section 4.3, and the
+NOT CONFIRMED list.
+
 ## 1. Problems this plan fixes
 
 | Today | Evidence |
@@ -65,10 +72,12 @@ api_generation = 1
 manifest = "https://releases.herdr.dev/core/0.1.23/manifest.json"
 linux-x86_64.sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
 windows-x86_64.sha256 = "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723"
+windows-x86_64.authenticode = "block present, signer CN=herdr; validity NOT CONFIRMED (test W1)"  # stage F, 2026-12-10
 binary_sha256 = "not published"          # to be measured by upstream-compatibility
-signature = "none published"
+signature = "none published"             # Linux archives and manifest; see authenticode above for the Windows exe
 license = "Apache-2.0"
-compatibility = "UNTESTED"               # known risk: PATH reset (HERDR-CORE-COMPARISON.md 3.2)
+compatibility = "UNTESTED"               # known risks: R7 PATH order on an implicit start, R6 no switch to turn
+                                         # OSC 7577 resume off (HERDR-CORE-COMPARISON.md 3.1, 3.2); tests T1, T4
 last_checked = 2026-12-10
 
 [[component]]
@@ -169,7 +178,24 @@ Jobs, each in a fresh runner with scratch `XDG_*` folders:
 5. Core swap: a running pinned core with live terminals is replaced by the candidate, then the
    pinned binary is put back (`hc update` cannot downgrade, `raw/core/docs-security-v0.1.23.md:90`).
 6. Version-specific checks from the report (for 0.1.23: OSC 7577 resume, high-output viewer,
-   remote `status_ms`, environment isolation; see `HERDR-CORE-COMPARISON.md` section 5).
+   remote `status_ms`, environment isolation; see `HERDR-CORE-COMPARISON.md` section 5 and the
+   test plan T1 to T6, W1 of the stage F core checks, section 9.1). For 0.1.23 two of them gate
+   adoption:
+   - **T1, `PATH` (R7).** On an implicit start (`hc connect`) the core puts the login shell's
+     `PATH` first and the caller's folders last on Linux, and drops the caller's `PATH` on
+     Windows (`core@v0.1.23:crates/herdr-core/src/platform/unix_login.rs:92`, `:139-157`;
+     `platform/mod.rs:128-169`). The bundled `hc` can lose to another `hc` earlier on `PATH`.
+     OpTermix starts the core explicitly with an allow-listed environment
+     (`../architecture/EXECUTION-PLANE.md` section 2.1); T1 must show the bundled core wins
+     against a decoy on Linux, Windows and the Hub image.
+   - **T4, resume (R6).** 0.1.23 has no switch to turn OSC 7577 resume off
+     (`core@v0.1.23:crates/herdr-core/src/resume.rs:19-33`, `kept.rs:103-108`). How OpTermix
+     keeps resume off by default for Hub- and connector-started terminals must be proven by T4
+     in a VM **before M12 ships 0.1.23**; without a working measure 0.1.23 is not adopted.
+   - **W1, Windows signature.** Verify the Authenticode signature of `herdr-core.exe`
+     (`Get-AuthenticodeSignature`, `signtool verify /pa`), since the signer certificate expired
+     2026-12-03 and validity depends on the timestamp.
+   These jobs run only in an isolated runner or VM, never on the production host (OD-12).
 7. Output: one result per matrix cell with the run id as evidence.
 
 ### 4.4 `release-validation.yml`: on a release draft or tag
@@ -243,8 +269,12 @@ records above); Android shows the Hub's row read-only.
 
 ## NOT CONFIRMED or not reached
 
-- Whether upstream's Windows `herdr-core.exe` 0.1.22 or 0.1.23 is Authenticode-signed: not checked
-  (no binary was downloaded).
+- Windows Authenticode: the 0.1.23 `herdr-core.exe` **carries an Authenticode block** (signer
+  `CN=herdr`, timestamp countersignature present; read with `objdump` and `openssl` without running
+  the file, stage F core checks section 5). Its **validity was not checked** (test W1). Whether the
+  0.1.22 exe is signed: not checked (not downloaded).
+- Which OpTermix measure keeps OSC 7577 resume off by default in 0.1.23 (R6, test T4), and the
+  real `PATH` order in Hub and desktop terminals (R7, test T1): nothing was executed.
 - Whether GitHub's attestation and SBOM endpoints returned 404 because nothing exists or because of
   access: the answer was `HTTP 404 Not Found` (`raw/recheck/commands.txt`).
 - Whether a desktop downgrade over an MSI is allowed by the installer outside the recorded drill.

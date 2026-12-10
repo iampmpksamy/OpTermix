@@ -1,7 +1,8 @@
 # OpTermix migration: SQLite schema 3 to PostgreSQL
 
 **Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, written 2026-12-10 against release
-v0.12.0. Nothing here has been run. The migration is **never run against the live Hub in
+v0.12.0. Nothing here has been run against real data; the stage F prototype ran the mapping on
+generated fixtures (section 8), and its finding F4 was applied on 2026-12-11. The migration is **never run against the live Hub in
 Milestone 11** (master prompt section 15; [../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md):75, R4).
 Target: [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md). Rollback: [ROLLBACK-PLAN.md](ROLLBACK-PLAN.md).
 
@@ -42,7 +43,16 @@ release once; `db.rs:283-350` migrates with its verified backup). The importer r
 ## 3. Mapping: every table and column
 
 **General transforms.** `id(x)`: a Hub id `<prefix><26 Crockford>` becomes the `uuid` of its 16
-bytes (POSTGRESQL-SCHEMA.md section 2); an id that fails `is_id` stops the import. `s(x)`: Unix
+bytes (POSTGRESQL-SCHEMA.md section 2); an id that fails `is_id` stops the import (`E_BAD_ID`).
+**An id that passes `is_id` but whose first body character is `8` to `z` also stops it, with
+`E_ID_OVERFLOW`** (F4, corrected 2026-12-11): 26 Crockford characters carry 130 bits, `encode_id`
+only writes `0` to `7` first (`protocol/rea-protocol/src/ids.rs:75`), but `is_id` accepts any
+first character (`ids.rs:70`), and such an id has no `uuid`. The stage F prototype refused it in
+the prechecks and, with prechecks skipped, inside the transaction (target left empty), recorded
+2026-12-10 ([../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
+check 13, finding F-6). **M13 must check the live ids first**: stage 1 on a copy of the owner's
+database (with the owner's go-ahead) counts ids by first body character; any count above 0 for
+`8`-`z` blocks the migration until a mapping is decided. `s(x)`: Unix
 seconds to `timestamptz`; `ms(x)`: Unix milliseconds to `timestamptz` (B4,
 [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85); `0`/`NULL` "never" values become NULL.
 `b(x)`: integer 0/1 to boolean. `j(x)`: JSON text parsed to `jsonb` (or `text[]` for word lists);
@@ -140,7 +150,7 @@ them anyway. Paired desktops and phones do not use browser sessions and are unaf
 
 | # | Stage | What happens | Passes when | On failure |
 |---|---|---|---|---|
-| 1 | Inventory | read-only open of a copy: `user_version`, the 15 tables, row counts, `PRAGMA integrity_check`, `foreign_key_check`, orphan counts for columns without a foreign key (`pairing_requests.machine_id`, `audit.machine_id`, `op_log.machine_id`), file sizes, SHA-256 of `gateway.db` and `hub.key` → `inventory.json` | schema 3, integrity `ok`, 15 tables, no unknown table | stop; nothing changed |
+| 1 | Inventory | read-only open of a copy: `user_version`, the 15 tables, row counts, `PRAGMA integrity_check`, `foreign_key_check`, orphan counts for columns without a foreign key (`pairing_requests.machine_id`, `audit.machine_id`, `op_log.machine_id`), count of Hub ids whose first body character is `8`-`z` (F4), file sizes, SHA-256 of `gateway.db` and `hub.key` → `inventory.json` | schema 3, integrity `ok`, 15 tables, no unknown table, no id above 128 bits | stop; nothing changed |
 | 2 | Backup and integrity | Hub stopped; `backup.sh` (gateway.db + hub.key + SHA256SUMS, `deployment/self-host/backup.sh:1-12`); the copy re-opened read-only and checked as `db.rs:378-418` does; an encrypted copy off the host (ROLLBACK-PLAN.md section 5) | checks pass; SHA-256 recorded | stop; restart the old Hub |
 | 3 | Target initialization | PostgreSQL on the internal network only; roles; DDL as `optermix_migrator`; `CREATE EXTENSION vector` by the superuser; RLS assertions (POSTGRESQL-SCHEMA.md section 7.2) | target empty, assertions pass | drop the target; restart the old Hub |
 | 4 | Transformation | importer reads the **copy**; loads raw rows into an `import_stage` schema; one transaction applies sections 3 and 4 and writes `schema_migrations` | commit succeeds | the transaction rolls back; target stays empty |
@@ -195,7 +205,15 @@ never `/DATA/AppData`, never a copy of the live database.
    `op_log` rows (half older than 24 h), 10 preferences; Unicode names, empty and malformed IPs.
 2. **Negative fixtures:** a device in both device tables; a 31-byte desktop key; an id that is not
    Crockford; invalid JSON in `capabilities`; schema 2; a non-empty target. Each must stop the
-   import with a named error.
+   import with a named error. Added by the run (F4): an id whose first body character is above
+   `7` (`E_ID_OVERFLOW`).
+
+The prototype ran on 2026-12-10 (all 15 checks PASS on fixtures; results, deviations from this
+section and the design defects F1 to F5 it found:
+[../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)).
+The importer writes the target with the corrected schema of POSTGRESQL-SCHEMA.md: composite
+tenant keys (F1; every migrated row is in `ORG`, so they hold by construction) and `bigint`
+`clock_skew_ms` (F5).
 3. **Database.** `docker run -d --name optermix-m11-pgproto --network none --memory 2g --cpus 2
    --tmpfs /var/lib/postgresql/data` with the pgvector image tag `1.0.0-pg18-trixie` (from the
    README's tag list), pinned by digest after the pull. No `-p`. Access only by `docker exec … psql`.
@@ -221,7 +239,8 @@ never `/DATA/AppData`, never a copy of the live database.
    connect without re-pairing; a revoked device stays refused.
 3. An old SQLite image started on the fenced file refuses it and changes no byte (as
    `db.rs:633-648` tests today for a newer schema).
-4. The importer refuses a non-empty target, a schema other than 3, and the live file path.
+4. The importer refuses a non-empty target, a schema other than 3, the live file path, and an id
+   whose first body character is `8`-`z` (`E_ID_OVERFLOW`, F4).
 5. A failed transformation leaves the target empty and the source byte-identical.
 
 ## 10. Security considerations

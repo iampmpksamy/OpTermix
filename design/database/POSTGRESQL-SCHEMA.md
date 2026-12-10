@@ -13,13 +13,20 @@ those of [../system-map/TO-BE.md](../system-map/TO-BE.md). Sibling files:
 
 The SQL below is a **sketch** of names, types, keys and indexes, not a migration file (order, grants: M13).
 
+**Corrected 2026-12-11** with the defects F1 to F5 that the stage F prototype found (recorded
+2026-12-10, [../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md),
+called "stage F results" below; list in [../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md)
+section "Design defects found by the stage F PostgreSQL prototype"). Where a fragment below was
+replaced by the prototype's SQL, the source file under `evidence/stageF-postgres/sql/` is named.
+Changes the prototype did **not** run are said so.
+
 ## 1. What this file decides
 
 | # | Decision | Reason |
 |---|---|---|
 | S1 | Seven schemas: `identity`, `infrastructure`, `synchronization`, `activity`, `orchestration`, `knowledge`, `platform` | master prompt section 14 list |
 | S2 | Primary keys are `uuid`. New rows get **UUID version 7**; the two id kinds an unauthenticated caller can address (pairing windows, pairing requests) get **version 4** | section 2 |
-| S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged | section 2; no replacement identity (master prompt section 15) |
+| S3 | Existing Hub ids (`dv_…`, `mc_…`, `hb_…`, …) map to a `uuid` **without a lookup table**: the 16 bytes behind the 26 Crockford characters. The wire id is unchanged. Only ids whose first body character is `0`-`7` fit; others are refused (F4, section 2 item 1) | section 2; no replacement identity (master prompt section 15) |
 | S4 | All times are `timestamptz`, stored and handled in UTC | section 3; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):85 (B4, two time units today) |
 | S5 | The organization is the tenant column on every tenant table; row-level security (RLS) is enabled **and forced** on all of them. A client is either a client group (`infrastructure.clients`) or an independent client organization (`identity.organizations.kind = 'client'`), which has its own rows in every table (OD-4) | OD-4 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) (supersedes SC-8); section 7 |
 | S6 | Event tables are range-partitioned by month on the Hub's receive time | section 5 |
@@ -37,6 +44,13 @@ may already be UUID v4 or v7 (`ids.rs:97-118`); core ids are 32 hex characters (
 1. Every key is `uuid`. A Hub-issued object's wire id is `prefix + Crockford(uuid bytes)`, the
    encoding of `encode_id` (`ids.rs:75-86`): lossless both ways, so every `dv_…` maps to one
    `uuid` and back; signed strings, pinned ids and URLs keep working.
+   **Exception (F4, stage F results check 13, finding F-6).** 26 Crockford characters carry 130
+   bits. `encode_id` always writes a first body character `0` to `7` (`ids.rs:75`), but `is_id`
+   accepts any 26 Crockford characters (`ids.rs:70`). An id whose first body character is `8` to
+   `z` passes validation today and **cannot map to a `uuid`**. The importer refuses such an id
+   with `E_ID_OVERFLOW` (shown in the prototype, [MIGRATION-PLAN.md](MIGRATION-PLAN.md) section 3).
+   M13 must first check that no live id has such a first character (on a copy, with the owner's
+   go-ahead), and decides whether `is_id` should refuse them too.
 2. Migrated ids are 128 random bits, not RFC 9562 v4 or v7. PostgreSQL's `uuid` stores any value
    (PostgreSQL 18 docs, "UUID Functions", fetched 2026-12-10: version extraction gives null for
    other variants). **No code may read meaning from a uuid's version bits.**
@@ -80,6 +94,19 @@ VECTOR-SEARCH.md).
 
 - Tenant tables: `organization_id uuid NOT NULL REFERENCES identity.organizations(id)`, first
   column of every composite index, RLS policy of section 7.
+- **Composite tenant keys (F1).** Foreign-key checks ignore row-level security, and `WITH CHECK`
+  looks only at the new row's own `organization_id`. With plain keys an organization A session
+  stored a grant pointing at a machine of organization B, and the error for a random id told the
+  caller whether an id exists in another tenant (stage F results check 4, gap G-1). Therefore
+  every tenant-owned table that is the target of a reference carries `UNIQUE (id, organization_id)`,
+  and every reference from a tenant row to another tenant-owned row is
+  `FOREIGN KEY (x_id, organization_id) REFERENCES t (id, organization_id)`. **In the sketch below,
+  a plain `REFERENCES` between two tenant tables stands for this composite form**; it is written
+  out for `machine_grants` (the case the prototype broke) and for the embedding-to-chunk key
+  (the case it proved, [VECTOR-SEARCH.md](VECTOR-SEARCH.md) section 3). A nullable reference
+  that should be cleared on delete uses `ON DELETE SET NULL (x_id)` (column list, PostgreSQL 15
+  and later; not run in stage F) so that `organization_id` stays set. References from person-level tables to tenant rows (for example
+  `pairing_requests.machine_id`) cannot use this form; M13 lists and reviews them.
 - Synced entities: `rev bigint NOT NULL DEFAULT 1` (optimistic concurrency, as today),
   `created_at`, `updated_at`, and `deleted_at` (soft delete for the sync horizon).
 - JSON: `jsonb` only where the shape varies by kind (event payloads, capabilities, layout
@@ -171,11 +198,17 @@ CREATE TABLE identity.user_preferences (user_id uuid REFERENCES identity.users, 
 
 ```sql
 CREATE TABLE infrastructure.clients (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
-  name text NOT NULL, settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
-CREATE TABLE infrastructure.workspaces (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid REFERENCES infrastructure.clients,
-  name text NOT NULL, kind text NOT NULL DEFAULT 'shared' CHECK (kind IN ('shared','personal')),   -- OD-1 personal workspace
-  owner_user_id uuid REFERENCES identity.users,                                                  -- set when kind = 'personal'
-  history_authorized_by uuid, history_authorized_at timestamptz,  -- OD-1: structured command and AI prompt history start only after this created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+  name text NOT NULL, settings jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
+  UNIQUE (id, organization_id));                                     -- F1: target of composite keys (sql/02-schema.sql)
+-- F5: the earlier sketch put "created_at ..., rev ..., deleted_at ...);" inside a "--" comment, so the
+-- statement did not parse (stage F results check 3, defect D-1). Statement as run in sql/02-schema.sql:
+CREATE TABLE infrastructure.workspaces (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
+  client_id uuid REFERENCES infrastructure.clients, name text NOT NULL,
+  kind text NOT NULL DEFAULT 'shared' CHECK (kind IN ('shared','personal')), owner_user_id uuid REFERENCES identity.users,
+  history_authorized_by uuid, history_authorized_at timestamptz,
+  created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+  -- kind 'personal': OD-1 personal workspace, owner_user_id set. history_authorized_at: OD-1, structured
+  -- command and AI prompt history start only after this. client_id: composite with organization_id (F1)
 CREATE TABLE infrastructure.projects (id uuid PRIMARY KEY, organization_id uuid NOT NULL, workspace_id uuid NOT NULL
   REFERENCES infrastructure.workspaces, name text NOT NULL, repository_refs jsonb NOT NULL DEFAULT '[]',
   created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
@@ -187,7 +220,8 @@ CREATE TABLE infrastructure.machines (id uuid PRIMARY KEY, organization_id uuid 
   core_id text CHECK (core_id ~ '^[0-9a-f]{32}$'), core_name text, core_version text, os text, arch text, hostname text,
   app_version text, capabilities jsonb NOT NULL DEFAULT '{}', roots jsonb NOT NULL DEFAULT '[]',
   state text NOT NULL DEFAULT 'offline', state_since timestamptz, why text, identity_note text,
-  reviewed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL, last_seen_at timestamptz, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+  reviewed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL, last_seen_at timestamptz, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
+  UNIQUE (id, organization_id));                                     -- F1: target of composite keys (sql/02-schema.sql)
 CREATE UNIQUE INDEX machines_core ON infrastructure.machines (core_id) WHERE deleted_at IS NULL AND core_id IS NOT NULL;
 CREATE TABLE infrastructure.machine_cores (core_id text PRIMARY KEY, organization_id uuid NOT NULL,
   machine_id uuid NOT NULL REFERENCES infrastructure.machines, first_seen_at timestamptz NOT NULL, last_seen_at timestamptz NOT NULL, retired_at timestamptz);
@@ -199,11 +233,15 @@ CREATE TABLE infrastructure.space_layout_cache (machine_id uuid PRIMARY KEY REFE
   organization_id uuid NOT NULL, core_id text NOT NULL, version bigint NOT NULL, value jsonb NOT NULL,
   sha256 text NOT NULL, fetched_at timestamptz NOT NULL);     -- today's workspace_cache; "space" per SC-4
 CREATE TABLE infrastructure.machine_groups (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
-  name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz);
+  name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
+  UNIQUE (id, organization_id));                                     -- F1
 CREATE TABLE infrastructure.machine_group_members (group_id uuid REFERENCES infrastructure.machine_groups,
   machine_id uuid REFERENCES infrastructure.machines, organization_id uuid NOT NULL, PRIMARY KEY (group_id, machine_id));
 CREATE TABLE infrastructure.machine_grants (id uuid PRIMARY KEY, organization_id uuid NOT NULL,
-  machine_id uuid REFERENCES infrastructure.machines, machine_group_id uuid REFERENCES infrastructure.machine_groups,
+  machine_id uuid, machine_group_id uuid,
+  FOREIGN KEY (machine_id, organization_id) REFERENCES infrastructure.machines (id, organization_id),             -- F1: the plain key accepted
+  FOREIGN KEY (machine_group_id, organization_id) REFERENCES infrastructure.machine_groups (id, organization_id), -- org B's machine (G-1); this
+  -- composite form for grants was not run in stage F (the same form for embeddings was, and refused the cross-tenant row)
   grantee_user_id uuid REFERENCES identity.users, grantee_service_identity_id uuid REFERENCES identity.service_identities,
   capabilities text[] NOT NULL CHECK (capabilities <@ ARRAY['view','arrange','control','start','end','files','git',
     'commit','agent_answer','vault_use','files_write','tasks','approve']),            -- SC-3
@@ -286,7 +324,8 @@ the bus, indexer and webhooks: here that is `sync_events` (in-Hub consumers, seq
 ```sql
 CREATE TABLE activity.activity_events (event_id uuid NOT NULL, received_at timestamptz NOT NULL,
   occurred_at timestamptz NOT NULL, clock_quality text NOT NULL CHECK (clock_quality IN ('ok','skewed','unknown')),
-  clock_skew_ms int, schema_version smallint NOT NULL, event_type text NOT NULL, organization_id uuid NOT NULL, client_id uuid, workspace_id uuid, project_id uuid,
+  clock_skew_ms bigint,   -- F5: int overflowed past 24.8 days (22003, stage F check 8); a reset clock can be years off
+  schema_version smallint NOT NULL, event_type text NOT NULL, organization_id uuid NOT NULL, client_id uuid, workspace_id uuid, project_id uuid,
   actor_user_id uuid, actor_service_id uuid, source_device_id uuid, execution_machine_id uuid, attribution jsonb NOT NULL,
   terminal_session_id uuid, agent_session_id uuid, workflow_run_id uuid, task_id uuid, approval_id uuid,
   trace_id text, span_id text, parent_span_id text, source_stream text NOT NULL, source_epoch text NOT NULL, source_seq bigint NOT NULL,
@@ -298,13 +337,23 @@ CREATE TABLE activity.activity_events (event_id uuid NOT NULL, received_at times
 CREATE INDEX ae_org_time ON activity.activity_events (organization_id, occurred_at DESC);
 CREATE INDEX ae_machine ON activity.activity_events (organization_id, execution_machine_id, occurred_at DESC);
 CREATE INDEX ae_type ON activity.activity_events (organization_id, event_type, occurred_at DESC);
-CREATE INDEX ae_source ON activity.activity_events (source_stream, source_epoch, source_seq);
+CREATE INDEX ae_source ON activity.activity_events (organization_id, source_stream, source_epoch, source_seq);  -- look-up only; cannot be
+  -- UNIQUE on the partitioned table (0A000: the partition key must be in it), so de-duplication lives in event_receipts (F3)
 CREATE INDEX ae_ingest ON activity.activity_events (organization_id, ingest_seq) WHERE ingest_seq IS NOT NULL;
 CREATE INDEX ae_fts ON activity.activity_events USING gin (search_tsv);
 CREATE INDEX ae_git_repo ON activity.activity_events ((payload->>'repository')) WHERE event_type LIKE 'git.%';
-CREATE TABLE activity.event_receipts (event_id uuid PRIMARY KEY, organization_id uuid NOT NULL, received_at timestamptz NOT NULL, batch_id uuid NOT NULL);
+-- F3: receipt table as run in sql/02-schema.sql (unpartitioned, carries the source triple), plus organization_id
+-- in the unique key. The prototype's key (source_stream, source_epoch, source_seq) was exact under concurrency, but
+-- org B's events on a stream name org A already used were dropped as duplicates (stage F check 7, finding F-4).
+-- The organization_id in the key is the fix; it was not run in stage F.
+CREATE TABLE activity.event_receipts (event_id uuid PRIMARY KEY, organization_id uuid NOT NULL, received_at timestamptz NOT NULL, batch_id uuid NOT NULL,
+  source_stream text NOT NULL, source_epoch text NOT NULL, source_seq bigint NOT NULL,
+  UNIQUE (organization_id, source_stream, source_epoch, source_seq));
+  -- event_id is chosen by the emitter too: whether the key becomes (organization_id, event_id) is decided in M13
 CREATE TABLE activity.source_streams (source_stream text, source_epoch text, organization_id uuid NOT NULL, machine_id uuid,
-  high_water_seq bigint NOT NULL, last_seen_at timestamptz NOT NULL, PRIMARY KEY (source_stream, source_epoch));  -- dedup and gap detection
+  high_water_seq bigint NOT NULL, last_seen_at timestamptz NOT NULL,
+  PRIMARY KEY (organization_id, source_stream, source_epoch));  -- gap detection; F3: organization_id in the key
+  -- source_stream is bound to the authenticated emitter by the Hub, never chosen freely by it (EVENT-SCHEMA.md section 7)
 CREATE TABLE activity.event_batches (id uuid PRIMARY KEY, organization_id uuid NOT NULL, source_stream text NOT NULL,
   received_at timestamptz NOT NULL, event_count int NOT NULL, merkle_root bytea NOT NULL,
   prev_batch_hash bytea, batch_hash bytea NOT NULL);                   -- tamper evidence per organization chain
@@ -341,6 +390,19 @@ CREATE TABLE activity.session_recordings (id uuid PRIMARY KEY, organization_id u
   daily checkpoint (last hashes) is copied into `platform.backup_records`. Signing the checkpoint
   with a dedicated audit key (never `hub.key`, TO-BE section 6) is left open.
 - Recording bytes are in object storage (TO-BE section 7); only metadata is here.
+- **Open item F2: GIN indexes and row-level security** (stage F results checks 6 and 9, finding
+  F-2). The operators behind JSONB containment, jsonpath and full-text match (`jsonb_contains`,
+  `jsonb_path_exists_opr`, `ts_match_vq`) are not `LEAKPROOF` (`uuid_eq` is). Under RLS the
+  planner must apply the policy before such a condition, so `optermix_app` does **not** use the
+  GIN indexes `ae_fts`, the payload GIN index and `chunks_fts`. Measured for 30 rare rows in an
+  organization of 24,000 events: superuser with an explicit organization filter, GIN index,
+  70 buffers, 0.42 ms; `optermix_app` under RLS, organization index then filter over 24,000 rows,
+  3,847 buffers, 86 ms; same answer (30). Fast enough at this size, not at millions of rows per
+  tenant. The B-tree expression index `ae_git_repo` was used. Candidate patterns, **none tested**:
+  (a) filter on indexed tenant columns first, or partition or index by tenant; (b) a reviewed
+  `SECURITY DEFINER` search function with an explicit tenant predicate and pinned `search_path`;
+  (c) mark specific operators `LEAKPROOF` after review. To be measured at volume and decided in
+  M13 (schema) and M18 (activity search).
 
 ### 6.5 `orchestration` (O1 to O6, E7)
 
@@ -499,8 +561,17 @@ Each request is one transaction that starts with `set_config('optermix.user_id' 
 ```sql
 CREATE POLICY tenant ON infrastructure.machines FOR ALL TO optermix_app USING (organization_id = optermix.current_org() AND optermix.client_visible(client_id))
   WITH CHECK (organization_id = optermix.current_org() AND optermix.client_visible(client_id));
--- helper schema optermix (functions only): current_org() = current_setting('optermix.org_id', true)::uuid; unset -> NULL -> no row
--- client_visible(NULL) = true; otherwise the id must be in optermix.client_ids or that list is '*'
+-- Helper schema optermix (functions only), as run in sql/01-database.sql. F5: after a transaction that used
+-- set_config(..., true) ends, current_setting(..., true) returns '' (not NULL) on the same pooled connection,
+-- and ''::uuid raises an error; NULLIF turns it into NULL -> no row.
+CREATE FUNCTION optermix.current_org() RETURNS uuid LANGUAGE sql STABLE SET search_path = pg_catalog
+  AS $$ SELECT nullif(current_setting('optermix.org_id', true), '')::uuid $$;
+CREATE FUNCTION optermix.current_user_id() RETURNS uuid LANGUAGE sql STABLE SET search_path = pg_catalog
+  AS $$ SELECT nullif(current_setting('optermix.user_id', true), '')::uuid $$;
+CREATE FUNCTION optermix.client_visible(cid uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog
+  AS $$ SELECT cid IS NULL
+        OR coalesce(current_setting('optermix.client_ids', true), '') = '*'
+        OR cid = ANY (string_to_array(nullif(current_setting('optermix.client_ids', true), ''), ',')::uuid[]) $$;
 ```
 
 Person-level tables use `user_id = optermix.current_user_id()`. Pre-authentication look-ups
@@ -509,6 +580,14 @@ few `SECURITY DEFINER` functions that return one row for one key and nothing els
 
 **Limit:** the Hub sets the context itself. RLS catches a query that forgot its tenant filter; it does
 not stop arbitrary SQL run as `optermix_app`, which could set another id. API checks stay the first line.
+
+**Rule (F5, OD-9).** The database trusts the context: with `org_id = A` and the user id of an
+Instance Administrator who has no membership in A, all 30 machines of A were visible (stage F
+results check 5, limit L-1). So **the Hub never sets an organization context for a caller without
+an active membership in that organization or a live, audited `identity.emergency_access` row**
+(read-only, named scope, before `expires_at`). The check happens in the Hub before `set_config`.
+Option for M13, not tested: `current_org()` also returns NULL unless such a membership or
+emergency access row exists for `current_user_id()`.
 
 ## 8. Partitioning, retention, archival
 
@@ -540,7 +619,7 @@ not stop arbitrary SQL run as `optermix_app`, which could set another id. API ch
 |---|---|
 | Pairing approval | request state, new `devices` row, optional `machines` + `machine_links` rows, security audit event, `sync_events` rows |
 | Grant issue or revoke | grant row, audit event, `sync_events`, outbox row for push |
-| Event ingestion (one batch) | `event_receipts` (ON CONFLICT DO NOTHING), `activity_events`, projections, `event_batches` |
+| Event ingestion (one batch) | `event_receipts` (ON CONFLICT DO NOTHING on `event_id` or on `(organization_id, stream, epoch, seq)`, F3), `activity_events`, `source_streams` high-water mark, projections, `event_batches`; tenant and `received_at` from the Hub, never from the event |
 | Task state change | task row (compare `rev` and `fencing_token`), attempt row, `sync_events` |
 | Machine merge or forget | machine rows, cores, sightings, cache, grants, audit (today one SQLite transaction, `gateway/src/machines.rs:795`, `:905`, `:932`) |
 
@@ -601,7 +680,9 @@ Answered by the owner (OD-1, OD-3, OD-4, OD-7, OD-9): roles, recording defaults,
 retention defaults. Still open: SC-4 to SC-6 (not named by any OD); the audit floor below the
 3-year default; checkpoint signing key; an Admin revoking a device also used in another
 organization; the vault store (vault design); partition sizes; day boundaries of the hot and warm
-stages.
+stages. From stage F: the GIN-under-RLS pattern (F2, section 6.4; M13/M18); whether `event_id`
+joins `organization_id` in the receipt key (section 6.4); the review of references from
+person-level tables to tenant rows (section 5); whether `is_id` refuses ids above 128 bits (F4).
 
 ## 14. Acceptance criteria (M13 unless noted)
 
@@ -621,14 +702,24 @@ stages.
    either, every table returns none of the other's rows (OD-4).
 9. The Instance Administrator without a membership reads zero rows of an organization's activity,
    recordings and knowledge; an `emergency_access` row widens only its named, read-only scope
-   until `expires_at` (OD-9).
+   until `expires_at` (OD-9). The Hub refuses to set an organization context for such a caller
+   (section 7.3, F5).
+10. As `optermix_app` with context A, a row of A that references a row of B (every composite key
+    of section 5) is refused, and the error for an existing id of B equals the error for a random
+    id (F1).
+11. Organization B ingesting a stream, epoch and seq already used by A stores all of B's events;
+    a stream name not bound to B's authenticated emitter is refused (F3).
+12. An event whose clock is six years off stores its exact `clock_skew_ms` (F5); after a context
+    transaction ends, the same pooled connection returns zero tenant rows and no error (F5).
 
 ## 15. Security considerations
 
 - No column holds a private key, password, token or cookie: only hashes, public keys and
   fingerprints. `hub.key` stays a 0600 file (`gateway/src/db.rs:302`, `:311-317`).
 - RLS is the second line (section 7.3). A cross-tenant unique index (`machines_core`) can reveal
-  that a core id exists elsewhere: the API maps such errors to a neutral answer.
+  that a core id exists elsewhere: the API maps such errors to a neutral answer. Plain foreign
+  keys revealed the same for any referenced id; composite tenant keys remove that path (F1,
+  section 5).
 - `optermix_backup` and base backups hold every tenant's rows: encrypted before leaving the host
   (ROLLBACK-PLAN.md section 5). In the default Compose deployment PostgreSQL listens only on the
   Compose internal network (OD-3); an external PostgreSQL server with a compatible pgvector is

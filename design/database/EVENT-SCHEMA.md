@@ -52,7 +52,7 @@ action); **H** = the Hub at ingestion, overriding anything the emitter sent.
 | `terminal_session_id`, `agent_session_id`, `workflow_run_id`, `task_id`, `approval_id` | UUID or null | yes | E, checked by H | must exist in the same organization, else set null and `attribution.note = "unverified_ref"` |
 | `trace_id` | 32 lowercase hex | yes | E or H | W3C Trace Context size (ACTIVITY-INTELLIGENCE section 10); H starts a trace when none is given |
 | `span_id`, `parent_span_id` | 16 lowercase hex or null | no | E | |
-| `source` | object `{stream, epoch, seq}` | yes | E | section 7 |
+| `source` | object `{stream, epoch, seq}` | yes | E, `stream` checked by H | section 7; H refuses a `stream` not bound to the authenticated emitter (F3) |
 | `capture_method` | enum, section 9 | yes | E, checked by H | H refuses a method the emitter kind cannot have (a phone cannot send `auditd`) |
 | `status` | enum | yes | E | `ok`, `error`, `denied`, `cancelled`, `timed_out`, `unknown`, `in_progress` |
 | `redaction` | object `{applied, ruleset, fields}` | yes | E, then H | section 12; replaces the example's single boolean |
@@ -62,7 +62,8 @@ Changes from the master prompt example: ids that may be unknown are nullable (th
 `execution_machine_id` required, but sign-in happens on no machine); `sent_at_utc`, `clock`,
 `attribution`, `source`, `span_id` added; `sequence` became `source.seq` within a stream and
 epoch; `redaction_applied` became an object. Ids are canonical UUID text in the envelope; the
-`dv_`/`mc_` wire spellings convert losslessly (POSTGRESQL-SCHEMA.md section 2).
+`dv_`/`mc_` wire spellings convert losslessly (POSTGRESQL-SCHEMA.md section 2; only ids whose
+first body character is `0`-`7` fit a UUID, F4).
 
 ## 4. JSON Schema (draft 2020-12)
 
@@ -139,11 +140,23 @@ section 10 in M16; the envelope is validated before the payload.
 
 ## 5. Idempotent receipt
 
-Two keys make a retry harmless: `event_id` (table `activity.event_receipts`, kept 30 days,
-longer than the outbox may hold an event) and `(source.stream, source.epoch, source.seq)`
-against the stream's high-water mark (`activity.source_streams`). Either match: acknowledge,
-do not insert. A seq above the mark plus one is a gap (section 7). This is the "skip seen event
-ids, advance high-water mark" step of DATA-PLANE section 4.
+Two keys make a retry harmless, both in the **unpartitioned** table `activity.event_receipts`
+(kept 30 days, longer than the outbox may hold an event): `event_id`, and
+`(organization_id, source.stream, source.epoch, source.seq)`. Either match: acknowledge, do not
+insert. `organization_id` comes from the authenticated emitter (section 3), never from the event.
+The stream's high-water mark (`activity.source_streams`, keyed by organization too) serves gap
+detection: a seq above the mark plus one is a gap (section 7). This is the "skip seen event ids,
+advance high-water mark" step of DATA-PLANE section 4.
+
+Corrected 2026-12-11 (F3), from the stage F prototype (recorded 2026-12-10,
+[../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
+check 7): the triple cannot be `UNIQUE` on the partitioned `activity_events` (PostgreSQL refuses a
+unique key without the partition column, 0A000; adding `received_at` is useless because a retry
+has a new receive time), so it lives in the receipt table, where it was exact under concurrency
+(two sessions, 2,000 events, stored once). Without `organization_id` in the key, organization B's
+events on a stream name organization A had used were dropped as duplicates of rows B cannot see
+(5 of 5). The organization in the key and the stream binding of section 7 are the fix; that fix
+was not run in stage F. Table: [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 6.4.
 
 ## 6. Time and clocks
 
@@ -154,6 +167,9 @@ ids, advance high-water mark" step of DATA-PLANE section 4.
   `sent_at_utc` gives a second estimate per batch. Times are never corrected silently.
 - `quality = unknown` until the first heartbeat of a link; `skewed` above the threshold
   (section 13).
+- The stored `clock_skew_ms` is `bigint` (F5): a 32-bit integer overflows past 24.8 days, and a
+  machine whose real-time clock was reset can be years off (stage F results check 8: a six-year
+  offset raised `integer out of range`). The skew is stored exactly, never clamped.
 
 ## 7. Sequence and ordering
 
@@ -161,6 +177,12 @@ ids, advance high-water mark" step of DATA-PLANE section 4.
   one Hub module. `source.epoch` is 16 random hex characters chosen when the stream's outbox is
   created (as the bus epoch today, `gateway/src/bus.rs:104`); `source.seq` counts from 1 with no
   gaps within the epoch.
+- **Stream bound to the emitter (F3).** The emitter does not choose its stream name freely. The
+  Hub accepts a `source.stream` only if it is derived from the authenticated emitter (for example
+  it starts with the machine id of the link or the id of the Hub module) and refuses any other
+  with a typed error; the exact naming rule is fixed in M16. Together with `organization_id` in
+  the receipt key (section 5), this stops one emitter from making another's events look like
+  duplicates.
 - **Gaps.** Held briefly for late arrivals, then recorded as `capture.gap.detected` naming the
   missing range. Nothing is fabricated to fill a gap.
 - **Order.** Within a stream: `source.seq`. Across streams: `occurred_at_utc` adjusted by the
@@ -408,6 +430,10 @@ use 120 s for `clock_suspect`; no file uses 2 s. DATA-PLANE.md was updated to ma
 5. Hash verification over 10,000 security events passes; changing one byte of any hashed field
    fails at that row; nulling `source_ip` does not.
 6. An emitter on schema 2 against a schema-1 Hub gets a typed refusal and keeps its outbox.
+7. Organization B sending a stream, epoch and seq already used by organization A stores all of
+   B's events; a `source.stream` not derived from the sending emitter is refused (F3).
+8. An event from an emitter whose clock is six years off is stored with its exact
+   `clock_skew_ms` and `quality = skewed` (F5).
 
 ## 15. Security considerations
 

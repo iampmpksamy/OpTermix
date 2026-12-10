@@ -104,7 +104,7 @@ No change in 0.1.23 is labelled a security fix by upstream, and no advisory exis
 
 ## NOT CONFIRMED or not reached
 
-- Whether the Windows `herdr-core.exe` of 0.1.22 or 0.1.23 carries an Authenticode signature: no
+- Whether the Authenticode signature of the Windows `herdr-core.exe` 0.1.23 is valid: it **carries** one (signer `CN=herdr`, Microsoft ID Verified CS chain, timestamped), found by a static parse in stage F ([../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md)); validity (digest, chain, revocation) is not checked (test W1, BLOCKED: needs a VM or a Windows host). Whether 0.1.22's exe is signed: not checked
   binary was downloaded.
 - Whether the `HTTP 404` answers of the attestation and SBOM endpoints mean "none exists" or "not
   available to this account".

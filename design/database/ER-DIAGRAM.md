@@ -18,6 +18,12 @@ disagree, the schema file wins and the diagram is a defect.
 - Array types are written `uuid_array`, `text_array` (Mermaid attribute types).
 - Every tenant table also relates to `identity_organizations` through `organization_id`. Those
   lines are drawn only in the overview, to keep the schema diagrams readable.
+- **Composite tenant keys (F1, corrected 2026-12-11).** A relationship line between two tenant
+  tables is a foreign key on `(x_id, organization_id)` to the target's `UNIQUE (id, organization_id)`,
+  not on `x_id` alone ([POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 5; stage F results,
+  [../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md)
+  check 4). Where an attribute block is drawn, `organization_id` of such a table is marked `FK`
+  with the comment "composite"; the target's `id` carries the comment "unique with organization_id".
 
 ## 1. Cross-schema overview
 
@@ -166,8 +172,8 @@ erDiagram
   credential_references |o--o{ nas_connections : "lends key"
 
   machines {
-    uuid id PK
-    uuid organization_id FK
+    uuid id PK "unique with organization_id"
+    uuid organization_id FK "composite with client_id"
     uuid client_id FK
     uuid owner_user_id FK
     uuid owner_device_id FK
@@ -188,7 +194,7 @@ erDiagram
   }
   machine_grants {
     uuid id PK
-    uuid organization_id FK
+    uuid organization_id FK "composite with machine_id and machine_group_id"
     uuid machine_id FK
     uuid machine_group_id FK
     uuid grantee_user_id FK
@@ -270,13 +276,18 @@ erDiagram
     bytea prev_batch_hash
   }
   source_streams {
-    text source_stream PK
+    uuid organization_id PK
+    text source_stream PK "bound to the authenticated emitter"
     text source_epoch PK
     bigint high_water_seq
   }
   event_receipts {
     uuid event_id PK
     uuid batch_id FK
+    uuid organization_id UK "unique with the source triple"
+    text source_stream UK
+    text source_epoch UK
+    bigint source_seq UK
   }
   activity_events {
     uuid event_id PK
@@ -383,7 +394,7 @@ erDiagram
     text relation PK
   }
   knowledge_chunks {
-    uuid id PK
+    uuid id PK "unique with organization_id"
     uuid organization_id FK
     uuid client_id FK
     uuid entry_id FK
@@ -400,7 +411,7 @@ erDiagram
     uuid id PK
     uuid chunk_id FK
     uuid model_id FK
-    uuid organization_id FK
+    uuid organization_id FK "composite with chunk_id"
   }
 ```
 

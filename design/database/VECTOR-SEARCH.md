@@ -13,6 +13,11 @@ and 22.
 (install tag `v1.0.0`, "supports Postgres 15+"). Anything not in that README is marked
 NOT CONFIRMED. No pgvector code was run for this file.
 
+**Corrected 2026-12-11** with the stage F prototype (PostgreSQL 18.7, pgvector 1.0.0, recorded
+2026-12-10 on generated fixtures, [../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md](../../docs/milestones/M11/evidence/stageF-postgres/POSTGRES-PROTOTYPE-RESULTS.md),
+"stage F results" below): the embedding-to-chunk key is now composite (F1, section 3 and 8), and
+the full-text branch's index use under row-level security is an open item (F2, section 5).
+
 ## 1. What this file decides
 
 | # | Decision |
@@ -74,7 +79,8 @@ CREATE TABLE knowledge.knowledge_chunks (
   content text NOT NULL,                                 -- redacted
   search_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED,
   created_at timestamptz NOT NULL,
-  UNIQUE (organization_id, source_kind, source_id, chunk_no));
+  UNIQUE (organization_id, source_kind, source_id, chunk_no),
+  UNIQUE (id, organization_id));                         -- F1: target of the composite key below (sql/02-schema.sql)
 CREATE INDEX chunks_fts ON knowledge.knowledge_chunks USING gin (search_tsv);
 CREATE INDEX chunks_scope ON knowledge.knowledge_chunks (organization_id, client_id, occurred_at DESC);
 CREATE INDEX chunks_purge ON knowledge.knowledge_chunks (organization_id, source_received_at);
@@ -83,13 +89,15 @@ CREATE TABLE knowledge.knowledge_embeddings (
   id uuid PRIMARY KEY,
   organization_id uuid NOT NULL,                         -- copied from the chunk, for RLS without a join
   client_id uuid,                                        -- copied, for the audience filter before ranking
-  chunk_id uuid NOT NULL REFERENCES knowledge.knowledge_chunks ON DELETE CASCADE,
+  chunk_id uuid NOT NULL,
   model_id uuid NOT NULL REFERENCES knowledge.embedding_models,
   model_version text NOT NULL, dimension int NOT NULL,   -- as recorded at embedding time
   embedding vector NOT NULL,                             -- no typmod: several models can coexist
   created_at timestamptz NOT NULL,
   UNIQUE (chunk_id, model_id),
-  CHECK (vector_dims(embedding) = dimension));
+  CHECK (vector_dims(embedding) = dimension),
+  -- F1, as run in sql/02-schema.sql: an embedding's tenant must be its chunk's
+  FOREIGN KEY (chunk_id, organization_id) REFERENCES knowledge.knowledge_chunks (id, organization_id) ON DELETE CASCADE);
 -- one per model, created when the model row is inserted (example for a 768-dimension cosine model):
 CREATE INDEX CONCURRENTLY emb_hnsw_<model> ON knowledge.knowledge_embeddings
   USING hnsw ((embedding::vector(768)) vector_cosine_ops) WHERE model_id = '<model uuid>';
@@ -183,6 +191,18 @@ ORDER BY f.score DESC LIMIT $4;
 - `websearch_to_tsquery` and `ts_rank_cd` are PostgreSQL text search functions (PostgreSQL 18
   docs, text search chapter); the `simple` configuration is used because commands and paths are
   not English prose.
+- **Open item F2 (full-text branch under RLS).** The `@@` operator (`ts_match_vq`) is not
+  `LEAKPROOF`, so under forced RLS the planner applies the policy first and `optermix_app` did
+  not use `chunks_fts`: the plan used the organization index instead (stage F results check 9;
+  counts were correct). On activity events the same effect cost 86 ms and 3,847 buffers against
+  0.42 ms and 70 buffers with the GIN index, for 30 rare rows among 24,000 (check 6 follow-up).
+  The vector branch is not affected: `<=>` is not `LEAKPROOF` either, but an `ORDER BY` operator
+  is not a qualification, so `optermix_app` used the HNSW index, with recall@10 0.994 and 0 rows
+  of other organizations over 50 queries (check 10). Candidate patterns, none tested: filtering on
+  indexed tenant columns first or per-tenant partitions or indexes; a reviewed `SECURITY DEFINER`
+  search function with an explicit tenant predicate; marking specific operators `LEAKPROOF` after
+  review. Measure at volume, decide in M13/M18 ([POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md)
+  section 6.4).
 
 ## 6. Re-embedding when the model changes
 
@@ -225,9 +245,14 @@ ORDER BY f.score DESC LIMIT $4;
 1. `knowledge_chunks` and `knowledge_embeddings` carry `organization_id` and have forced RLS with
    the policy of POSTGRESQL-SCHEMA.md section 7.3 (organization plus `client_visible`). Embeddings
    copy `organization_id` and `client_id` so the policy needs no join.
-2. A `CHECK`-like guarantee that an embedding's tenant equals its chunk's: a trigger on insert
-   compares them (the composite foreign key `(chunk_id, organization_id)` is the alternative; chosen
-   in M26).
+2. An embedding's tenant equals its chunk's through the composite foreign key
+   `(chunk_id, organization_id)` (section 3). Decided 2026-12-11 (F1): plain foreign keys ignore
+   row-level security, so a plain key let a tenant attach rows to another tenant's rows and told it
+   whether an id exists there (stage F results check 4, gap G-1). The composite key refused an
+   embedding of organization A for a chunk of organization B (23503) and still cascaded on delete
+   (recorded 2026-12-10, same check). The trigger alternative is dropped. The same rule covers
+   `knowledge_chunks.entry_id` and every other tenant-to-tenant reference
+   ([POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) section 5).
 3. The audience predicate runs in SQL before ranking and counting; no application-side filtering
    after a cross-tenant query.
 4. A client group inside an organization (OD-4) is isolated by `client_id`; an independent client
@@ -244,7 +269,8 @@ ORDER BY f.score DESC LIMIT $4;
 The embedding model and its dimension (local first, for example through an optional Ollama
 service; nothing is chosen here); chunk sizes; the recall target and the measured point at which
 per-organization partitions are introduced; HNSW parameters; the RRF constant; whether
-`halfvec` storage is used.
+`halfvec` storage is used; how the full-text branch uses its GIN index under RLS (F2, section 5;
+M13/M18).
 
 ## 10. Acceptance criteria (M26; schema fields in M13)
 

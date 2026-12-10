@@ -6,6 +6,15 @@ files on `releases.herdr.dev`, saved in the M11 scratchpad folder `m11/upstream-
 `raw/` below; it is a scratch folder and may be cleared). Repository paths are relative to the
 repository root at commit `01311af7` (v0.12.0, branch `milestone/m11-architecture`).
 
+**Corrected 2026-12-11** with the stage F checks of 0.1.23 (archives downloaded and hashed,
+source of tag `v0.1.23` read; no binary executed):
+[../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md)
+("stage F core checks"), risks R6 and R7 of
+[../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md).
+Changed: section 3.1 (no resume switch), 3.2 (`PATH` order), section 2 (Windows signature),
+section 5 (tests T1 to T6, W1). Paths `core@v0.1.23:<path>:<line>` are under
+`crates/herdr-core/src/` of that tag.
+
 Decision labels: ADOPT (take as is with the core update), ADAPT (take, but OpTermix code must
 change), DEFER (not now), ALREADY PRESENT, NOT APPLICABLE.
 
@@ -44,6 +53,14 @@ against `deployment/self-host/Dockerfile:27` and `.github/workflows/release-wind
 | GitHub releases | none: `gh release list -R herdrdev/herdr-core` prints nothing; releases live only on `releases.herdr.dev` | `raw/recheck/gh-release-list-herdr-core.txt`, `raw/releases-herdr-core.json` (`[]`) |
 | After 0.1.23 | `master` is 29 commits ahead (head `659a7547…`, 2026-12-09), **unreleased** | `raw/core/compare-v0.1.23-master.json`, `raw/commit-herdr-core-master.json` |
 
+**Signatures (stage F core checks section 5).** The 0.1.23 manifest and archives have no
+signature, attestation, SBOM or provenance file (all probes 404), and the tag and release commit
+are unsigned. The Windows `herdr-core.exe` 0.1.23 **carries an Authenticode block**: signer
+`CN=herdr`, issued under Microsoft ID Verified CS EOC CA 04, certificate valid 2026-11-30 to
+2026-12-03, a timestamp countersignature present. Only presence and certificate names were read;
+**validity (digest, chain, timestamp, revocation) was not checked** (test W1 in a Windows VM).
+Whether the 0.1.22 exe is signed: not checked.
+
 The 0.1.22 tag is `6e2984629fcd600b0165f69b2e5b0bda5985ec1c` (2026-11-22). The "herdr-core
 (source reference)" OpTermix records, `300a455b…` (`packaging/windows/build-msi.ps1:115`), is the
 first commit after that tag ("docs: correct the 0.1.22 notes", `raw/commit-herdr-core-300a455b8cfa.json`).
@@ -64,12 +81,13 @@ the first 10 characters. Nothing below was tried against OpTermix.
 |---|---|---|---|
 | Kept terminals bring their program back: a program that reports a resume command with OSC 7577 restarts in its folder after a reboot, crash or core stop, instead of a bare shell (#429, #433; `1f903917`, `2e8043a2`; new `crates/herdr-core/src/resume.rs`, `resume/launch.rs`, `resume/protocol.rs`) | ADAPT | Every terminal the Hub and the connector start is kept (`gateway/src/api.rs:483`, `gateway/src/agents.rs:397`, `gateway/src/workspace_ops.rs:496`; the connector refuses a run without `keep:true`, `connector/src/core_link.rs:104-105`), so after a reboot a program may restart by itself. The desktop's lost-program report and the Hub's notion of "lost" must expect a resumed program. The `keep` description changed to "Recover a lost terminal in place using its OSC 7577 resume command, if available, or a shell" (`raw/core/compare-v0.1.22-v0.1.23.json`, `schema/hc.openrpc.json` and `api/types.rs` patches) | Hub `gateway/src/corewatch.rs` and the lost/finished event handling in `protocol/rea-protocol/src/wire_connector.rs` (projection near line 1002); desktop lost-program report (M05, `docs/MASTER-ROADMAP.md:52`); docs |
 | Resume is switched off when the core runs elevated or its state folder is not private (`raw/core/resume-v0.1.23.rs:19-31`) | ADOPT | The Hub image runs as user `rea` (`deployment/self-host/Dockerfile:36,58`), so resume would be on in the Hub | none; record in docs |
+| **No switch turns resume off** (R6, added 2026-12-11): no `config.toml` key and no environment switch; resume runs whenever a kept terminal is recovered and is disabled only when the core runs as root or another effective user, or its state folder is not private (`core@v0.1.23:resume.rs:19-33`, `kept.rs:103-108`, `platform/unix_resume.rs:10-15`; stage F core checks section 7.2). A client override of `OSC7577_TOKEN` through `terminal.run` is dropped (`core@v0.1.23:api/run.rs:289-296`) | **ADAPT (blocking)** | OpTermix wants resume off by default for Hub- and connector-started terminals (`../architecture/EXECUTION-PLANE.md` section 2.2). That cannot be done in core configuration: OpTermix needs its own measure (for example not keeping such terminals, or an environment that leaves the token empty inside the terminal) or an upstream change. Which measure works is NOT CONFIRMED; it must be **proven by test T4 in a VM before M12 ships 0.1.23** | Hub and connector terminal start (`gateway/src/api.rs:483`, `connector/src/core_link.rs:102-105`), `connector/src/policy.rs` |
 
 ### 3.2 Environment isolation
 
 | Change | Decision | Reason | OpTermix code it touches |
 |---|---|---|---|
-| A core that starts by itself (for example from `hc connect`) no longer inherits the caller's environment. On Unix it starts from a clean set (home, user, shell, locale, the `HC_*` inputs, SSH and session variables), sets `PATH` to the system path, then reads the login shell's environment. On Windows it takes the user and system environment from the registry plus the `HC_*` inputs (#86; commit `c0a21b93`, `raw/core/commit-c0a21b9387-env.json`; `raw/core/unix_login-v0.1.23.rs:42-90`) | **ADAPT (blocking)** | OpTermix relies on the inherited `PATH`. The desktop puts the bundled core folder first on `PATH` "so `hc` in its terminals and agents is the same core" (`src/rea.rs:173-190`). The Hub image sets `PATH=/opt/optermix/core:…` (`deployment/self-host/Dockerfile:50-51`). With 0.1.23 a fresh core resets `PATH`, so terminals would no longer find the bundled `hc` first. `HC_SESSION` is in the kept list, so the session choice survives. Fix options: start the core explicitly with `hc server start` (explicit start keeps the caller's environment), or ship a profile line; to be decided and tested | `src/rea.rs:177-190`, `src/core_bin.rs`, `protocol/rea-protocol/src/hc.rs:243-290`, `deployment/self-host/Dockerfile:50-56` |
+| A core that starts by itself (for example from `hc connect`) no longer inherits the caller's environment. On Unix it starts from a clean set (home, user, shell, locale, the `HC_*` inputs, SSH and session variables), sets `PATH` to the system path, then reads the login shell's environment. On Windows it takes the user and system environment from the registry plus the `HC_*` inputs (#86; commit `c0a21b93`, `raw/core/commit-c0a21b9387-env.json`; `raw/core/unix_login-v0.1.23.rs:42-90`) | **ADAPT (blocking)** | OpTermix relies on the inherited `PATH`. The desktop puts the bundled core folder first on `PATH` "so `hc` in its terminals and agents is the same core" (`src/rea.rs:173-190`). The Hub image sets `PATH=/opt/optermix/core:…` (`deployment/self-host/Dockerfile:50-51`). **Corrected 2026-12-11 (R7, stage F core checks section 7.1):** with 0.1.23 an implicitly started core (`hc connect` → `core@v0.1.23:client.rs:77-78`, `:98`, `:227-229`) on Unix builds `PATH` as **the login shell's `PATH` first, then the caller's folders not already present, appended last** (`core@v0.1.23:platform/unix_login.rs:92`, `:139-157`). So the bundled folder is still on `PATH` but last: terminals no longer find the bundled `hc` **first**, and another `hc` earlier on the login `PATH` (for example `~/.local/bin`) wins. The earlier wording "resets `PATH`" was right about the order, wrong about "no longer found". On Windows the environment is rebuilt from the registry and **the caller's `PATH` is dropped** (`core@v0.1.23:platform/mod.rs:128-169`). `HC_SESSION` is in the kept list (`core@v0.1.23:platform/mod.rs:77`), so the session choice survives. Fix options: start the core explicitly with `hc server start` (explicit start keeps the caller's environment, `core@v0.1.23:cli.rs:572`, `client.rs:81-83`) with an allow-listed environment (`../architecture/EXECUTION-PLANE.md` section 2.1), or ship a profile line; to be proven by test T1 | `src/rea.rs:177-190`, `src/core_bin.rs`, `protocol/rea-protocol/src/hc.rs:243-290`, `deployment/self-host/Dockerfile:50-56` |
 | `hc server restart --fresh` and `hc server start` keep taking the caller's environment (`raw/core/commit-c0a21b9387-env.json`, `cli/server.rs` patch) | ADOPT | gives OpTermix the explicit path above | as above |
 
 ### 3.3 Unexpected termination
@@ -172,11 +190,24 @@ empty `HISTFILE`), each of these needs a recorded result:
 5. A kept terminal with an OSC 7577 program across a container restart (Hub) and a reboot (desktop).
 6. Status events for a terminal on an SSH machine carry `status_ms` through connector and Hub.
 
+Stage F turned these into the VM test plan T1 to T6 and W1, with steps and pass criteria (stage F
+core checks section 9.1): T1 `PATH` order with a decoy `hc` (R7; item 3 here), T2 process
+lifecycle, T3 session continuity (item 4), T4 resume off by default (R6; item 5), T5 protocol
+compatibility (items 1, 2, 6), T6 rollback to 0.1.22, W1 Authenticode validity. All are
+**BLOCKED** on this host (OD-12: an unsigned upstream binary runs only in a disposable VM;
+blocker B1); no recorded outcome exists. T1 and T4 must pass before M12 ships 0.1.23.
+
 ## NOT CONFIRMED or not reached
 
-- Behaviour of 0.1.23 with OpTermix: nothing was run. Every decision is from source and notes.
+- Behaviour of 0.1.23 with OpTermix: nothing was run (stage F did not execute the binary either).
+  Every decision is from source and notes.
 - Whether anything run inside Hub terminals needs `/opt/optermix/core` on `PATH` (3.2).
-- Whether a login-shell capture works in the Hub container on first start (user `rea`, `/bin/bash`).
+- Whether a login-shell capture works in the Hub container on first start (user `rea`, `/bin/bash`),
+  and which `PATH` it gives, so whether `hc` in Hub terminals still resolves to the bundled core
+  (test T1).
+- Which OpTermix measure keeps OSC 7577 resume off by default, since 0.1.23 has no switch (3.1, R6;
+  test T4).
+- Validity of the Authenticode signature on the 0.1.23 Windows `herdr-core.exe` (section 2; test W1).
 - Release notes page: `https://herdr.dev/changelog` and `https://herdr.dev/core/changelog` return
   the home page (`raw/site/_index.txt`); no notes file under `releases.herdr.dev/core/0.1.23/`
   (404, `raw/releases/_index.txt`). The changelog in the repository was used instead.

@@ -4,6 +4,14 @@
 (commit `01311af7`). Nothing here exists unless it is cited as today's code. No test, core or
 container was run for this file.
 
+**Corrected 2026-12-11** with the stage F static checks of herdr-core 0.1.23 (no binary was
+executed; [../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md),
+"stage F core checks" below) and risks R6 and R7 of
+[../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md):
+the `PATH` description (section 2.1), the resume switch (section 2.2) and the Windows signature
+(section 12). Upstream paths written `core@v0.1.23:<path>:<line>` are under `crates/herdr-core/src/`
+of tag `v0.1.23` unless they start with another folder.
+
 It refines modules E1 to E9 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (sections 2.3 and
 4) and answers master prompt sections 10.3, 11 (connectivity modes) and 13 in part. It follows
 SC-5 and SC-6 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md), which no owner
@@ -20,9 +28,10 @@ enrollment), [SSH-VAULT.md](SSH-VAULT.md) (credentials), [NAS-MANAGER.md](NAS-MA
 2. herdr-core is reached only through one Rust adapter crate, `optermix-core`; the binary stays
    unmodified.
 3. The 0.1.23 `PATH` change is met by starting the core explicitly with a **constructed**
-   environment, not by inheriting the caller's whole environment.
-4. Program resume (OSC 7577) is a machine-side policy, off for remotely started terminals until
-   the M12 tests pass, and a resumed program is never counted as a retry.
+   environment, not by inheriting the caller's whole environment (R7, proven by test T1).
+4. Program resume (OSC 7577) is a machine-side policy, off for remotely started terminals, and a
+   resumed program is never counted as a retry. 0.1.23 has no switch to turn resume off (R6), so
+   the OpTermix measure must be proven by test T4 in a VM before M12 ships 0.1.23.
 5. Mode B carries encrypted SSH bytes only; the vault key never reaches the connector.
 6. Every machine operation is typed; the machine checks its own policy and refuses anything else.
 
@@ -53,11 +62,21 @@ changes land in one place.
 
 ### 2.1 The 0.1.23 `PATH` change (blocking for the upgrade)
 
-In 0.1.23 a self-started core no longer inherits the caller's environment and resets `PATH`
-(`../upstream/HERDR-CORE-COMPARISON.md` section 3.2, line 72). OpTermix relies on inheritance:
-the desktop puts the bundled core first on `PATH` (`src/rea.rs:173-190`), the Hub image sets
-`PATH=/opt/optermix/core:…` (`deployment/self-host/Dockerfile:51`). Upstream keeps the caller's
-environment for an explicit `hc server start` (same file, line 73).
+OpTermix relies on an inherited `PATH`: the desktop puts the bundled core first on `PATH`
+(`src/rea.rs:173-190`), the Hub image sets `PATH=/opt/optermix/core:…`
+(`deployment/self-host/Dockerfile:51`). What 0.1.23 does instead (R7; read from source, stage F
+core checks section 7.1, which corrects stage B's "resets `PATH`"):
+
+| Start | What the core's terminals get | Source |
+|---|---|---|
+| **Implicit** (`hc connect`, what the Hub and the connector run, `protocol/rea-protocol/src/hc.rs:251-265`, `connector/src/core_link.rs:397-398`) | the core is spawned with `implicit = true` | `core@v0.1.23:client.rs:77-78`, `:98`, `:227-229` |
+| Implicit, Linux (desktop and Hub container) | the environment starts empty plus an allow-list; `PATH` is first set to the system path, the login shell's environment is captured, then the final `PATH` is **the login shell's `PATH` first and the caller's folders appended last** (only those not already present). The bundled folder is still on `PATH`, but last: `hc` in a terminal is the bundled core only if no other `hc` comes earlier (for example an official Herdr in `~/.local/bin`) | `core@v0.1.23:platform/unix_login.rs:50-94` (`PATH` at `:92`), `:111-112`, `:139-157`; `platform/unix.rs:287-291` |
+| Implicit, Windows | the environment is cleared and rebuilt from the user's registry environment; **the caller's `PATH` is dropped**, so the desktop's bundled core folder is not on a terminal's `PATH` unless it is in the registry `PATH` | `core@v0.1.23:platform/mod.rs:128-169`, `platform/windows_env.rs:14-38` |
+| Both | variables OpTermix sets for its own process no longer reach terminals, except the listed core inputs; `HC_SESSION` survives | `core@v0.1.23:platform/mod.rs:76-99` (`HC_SESSION` at `:77`) |
+| **Explicit** (`hc server start`, `hc server restart --fresh`) | keeps the caller's environment | `core@v0.1.23:cli.rs:572`, `client.rs:81-83` |
+
+The real order on each platform is NOT CONFIRMED until test T1 runs (stage F core checks
+section 9.1); T1 is BLOCKED on this host (OD-12, blocker B1).
 
 **Proposal.** `optermix-core` starts the core explicitly with `hc server start`, and builds that
 child's environment from an allow-list: `HOME`, `USER`, `SHELL`, locale, `HC_SESSION`, `PATH` with
@@ -65,8 +84,11 @@ the bundled core folder first and then the system path, and `TERM` values. It ne
 Hub's or desktop's own variables (database URLs, vault settings, tokens). This keeps upstream's
 security gain (no leaked variables, `../upstream/UPSTREAM-SECURITY-REVIEW.md`:78) and fixes `hc`
 resolution. The fallback, a login profile line, is rejected for the Hub because it depends on the
-shell. Acceptance is test 3 of `../upstream/HERDR-CORE-COMPARISON.md` section 5 (`hc` in a new
-terminal resolves to the bundled core on desktop Linux, desktop Windows and the Hub image).
+shell. M12 must make every core start explicit, including the start that `hc connect` would
+otherwise do implicitly, on Linux, Windows and in the Hub image. Acceptance is test T1 of the
+stage F core checks (section 9.1: a decoy `hc` earlier on `PATH` must not win; `command -v hc`,
+or `where hc` on Windows, names the bundled core), which extends test 3 of
+`../upstream/HERDR-CORE-COMPARISON.md` section 5.
 
 ### 2.2 OSC 7577 resume policy
 
@@ -77,10 +99,19 @@ without `keep:true`, `connector/src/core_link.rs:102-105`), so programs could re
 person acting. Resume is on in the Hub because its core runs unelevated as user `rea`
 (`../upstream/HERDR-CORE-COMPARISON.md`:66).
 
+**R6: 0.1.23 has no switch to turn resume off** (stage F core checks section 7.2). There is no
+`config.toml` key and no environment switch. Resume is disabled only when the core runs as root
+or another effective user, or its state folder is not private
+(`core@v0.1.23:resume.rs:19-33`, `platform/unix_resume.rs:10-15`); it runs whenever a **kept**
+terminal is recovered (`core@v0.1.23:kept.rs:103-108`). So "off by default" cannot be set in
+core configuration: OpTermix needs its own measure (or an upstream change), and that measure must
+be **proven by test T4 in a VM before M12 ships 0.1.23**. Without a working measure, 0.1.23 is not
+adopted (risk U12, `../upstream/UPSTREAM-SECURITY-REVIEW.md`:103).
+
 | Rule | Detail |
 |---|---|
 | Policy switch | a machine-side switch `resume_remote`, read by E4 like the other switches; default **off** for terminals started through the Hub or a task; terminals a person starts locally keep upstream's behaviour |
-| Mechanism when off | NOT CONFIRMED which works; both are M12 tests: (a) `hc keep <t> --off` after start (documented for 0.1.23, M11 scratchpad `upstream-raw/core/SKILL-v0.1.23.md:291`), which also gives up shell recovery; (b) an explicit per-terminal `env` override that leaves `OSC7577_TOKEN` empty, if the core allows overriding it |
+| Mechanism when off | NOT CONFIRMED which works; decided by test T4 (d) in a VM. Candidates: (a) not keeping Hub- and task-started terminals, or `hc keep <t> --off` after start (documented for 0.1.23, M11 scratchpad `upstream-raw/core/SKILL-v0.1.23.md:291`); both also give up shell recovery; (b) an environment that leaves the resume token empty inside the terminal. A per-terminal `env` override through `terminal.run` will **not** do it: the core drops a client override of `OSC7577_TOKEN` (`core@v0.1.23:api/run.rs:289-296`), so (b) would have to clear it inside the terminal, NOT CONFIRMED; (c) an upstream switch |
 | After a resume | the core's `restarted` event becomes an activity event `terminal.program.resumed`; the Hub shows the program as resumed, not lost; a task attempt on that terminal moves to `UNKNOWN` and is reconciled ([ORCHESTRATION-PLANE.md](ORCHESTRATION-PLANE.md) section 7) |
 | Never | the Hub never triggers a resume; a resume is never a retry; resume never replays input or prompts |
 | Secret | `OSC7577_TOKEN` is never logged, forwarded or captured (`../upstream/HERDR-CORE-COMPARISON.md`:136); the recorder (E8) must suppress it |
@@ -206,7 +237,8 @@ over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) sec
 
 ## 10. Left open
 
-- Mechanism for `resume_remote` off (2.2), and the shell-integration hooks per shell (M19).
+- Mechanism for `resume_remote` off (2.2; R6, decided by test T4 in a VM before M12 ships 0.1.23),
+  and the shell-integration hooks per shell (M19).
 - Whether Mode B may also use credentials kept on the connector's own machine (TO-BE section 12).
 - Separating terminals of people who share the Hub container's OS user
   ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):49). Options for the owner: (a) run
@@ -218,10 +250,11 @@ over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) sec
 ## 11. Acceptance criteria (M12 core upgrade; M15 Mode A with vault; M16 Modes B and C; M19 capture)
 
 1. With core 0.1.23, `hc` in a new terminal resolves to the bundled core on desktop Linux, desktop
-   Windows and the Hub image, and a test variable set in the Hub's environment is absent in the
-   terminal.
-2. With `resume_remote` off, a Hub-started program that registers OSC 7577 does not restart after a
-   core stop; with it on, it restarts and the Hub shows `resumed`, and a task on it goes to `UNKNOWN`.
+   Windows and the Hub image, also with a decoy `hc` earlier on the login shell's `PATH`, and a
+   test variable set in the Hub's environment is absent in the terminal (test T1, R7).
+2. With `resume_remote` off, a Hub-started or connector-started program that registers OSC 7577
+   does not restart after a core stop; with it on, it restarts and the Hub shows `resumed`, and a
+   task on it goes to `UNKNOWN` (test T4, R6; recorded in a VM before M12 ships 0.1.23).
 3. Mode A: a connection succeeds with a vault key; the key bytes appear in no process environment,
    file, log or API answer outside the vault (search of the test host).
 4. Mode B: a relay to a target not on the allow-list is refused by the connector even when the Hub
@@ -241,8 +274,12 @@ over the machine link. Ingestion and storage: [DATA-PLANE.md](DATA-PLANE.md) sec
 - Starting the core with a constructed environment must not re-introduce the leaks upstream
   removed.
 - Resume is a new persistence path that starts code without a person; it stays off for remote
-  starts until tested.
+  starts, and since 0.1.23 has no switch for it (R6), 0.1.23 is not shipped until T4 proves the
+  OpTermix measure.
 - A machine disconnected or partitioned from the Hub acts only under bounded leases (control,
   execution, cached grants) and fails closed when they expire (OD-10).
-- The upstream binary is unsigned (`../upstream/UPSTREAM-SECURITY-REVIEW.md`); it is accepted only
-  by the hash in the lock file.
+- The upstream binary is accepted only by the hash in the lock file. The Linux archives and the
+  manifests carry no signature, attestation or provenance (`../upstream/UPSTREAM-SECURITY-REVIEW.md`;
+  stage F core checks section 5). The Windows `herdr-core.exe` 0.1.23 **carries an Authenticode
+  block** (signer `CN=herdr`, short-lived certificate, timestamp countersignature present);
+  its **validity was not checked** (no verifier on this host; test W1 in a Windows VM).
