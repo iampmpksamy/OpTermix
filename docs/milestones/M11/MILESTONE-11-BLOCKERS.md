@@ -5,7 +5,17 @@ until it is produced. Risks and questions are listed so that nothing is decided 
 
 ## Blocked
 
-None yet (2026-12-10, stage A).
+| # | Item | Why | What unblocks it |
+|---|---|---|---|
+| B1 | herdr-core 0.1.23 execution tests T1-T6, W1 (PATH, lifecycle, session continuity, agent recovery with resume off, protocol compatibility, rollback, Windows signature validity) | OD-12: an unsigned upstream binary never runs on the production host, and this host has no VM | a disposable VM or separate staging machine; the plan is in [evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) |
+| B2 | Reproducible build comparison of herdr-core 0.1.23 (R1) | heavy build, needs the ghostty submodule and pinned toolchains; out of scope on this host | the same VM, or a CI job |
+
+## New risks found in stage F
+
+| # | Risk | Evidence | Consequence |
+|---|---|---|---|
+| R6 | **herdr-core 0.1.23 has no switch to turn OSC 7577 resume off.** Resume runs when a kept terminal is recovered; it is disabled only when the core runs as root or another effective user, or its state folder is not private | upstream `crates/herdr-core/src/resume.rs:19-33`, `kept.rs:103-108` (read from the v0.1.23 source) | OD-12 requires resume off by default: adopting 0.1.23 needs an OpTermix measure (for example not keeping Hub-started terminals, or an environment that leaves the resume token empty) or an upstream change, proven by test T4 before M12 ships it |
+| R7 | **0.1.23 changes PATH order on an implicit core start**: login shell PATH first, the caller's folders last; on Windows the caller's PATH is dropped | upstream `platform/unix_login.rs:92`, `:139-157`; `platform/mod.rs:128-169` | the bundled `hc` can lose to another `hc` earlier on PATH; M12 must start the core explicitly with an allow-listed environment (EXECUTION-PLANE.md) and prove it with test T1 |
 
 ## Risks to the milestone's own acceptance list
 
