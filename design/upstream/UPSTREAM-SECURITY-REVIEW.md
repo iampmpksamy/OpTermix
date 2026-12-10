@@ -7,6 +7,14 @@ folder `m11/upstream-raw/` (called `raw/`; a scratch folder that may be cleared;
 This document extends `design/audit/SECURITY-GAP-ANALYSIS.md` threats 11 and 12 and section 4; it
 does not repeat them.
 
+**Updated 2026-12-11 (M11 final validation; no binary executed):** the Authenticode signatures of
+the 0.1.23 and 0.1.22 Windows `herdr-core.exe` were validated offline (digest, signatures, chain
+to a Microsoft root, timestamp, CRLs); upstream's updater checks a signature on macOS only; the
+risks U13 and U14 are added; the R6 measure is designed. Details:
+[../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md),
+section "Final validation" (F1 to F5). Staging tests:
+[../../docs/milestones/M11/staging-package/TEST-PLAN.md](../../docs/milestones/M11/staging-package/TEST-PLAN.md).
+
 ## 1. Verification at each acquisition path today
 
 "Integrity" means a hash matches; "origin" means a signature or attestation proves who made it.
@@ -101,16 +109,21 @@ No change in 0.1.23 is labelled a security fix by upstream, and no advisory exis
 | U10 | The `core` build stage uses the moving `debian:bookworm-slim` tag; the core hash check still holds | Low | `deployment/self-host/Dockerfile:24` | image by digest (stage A H4) |
 | U11 | Upstream tags are mutable and unsigned; a sync by tag name could take different code | Low | section 2 | the lock records the commit, and sync checks it |
 | U12 | After a core update to 0.1.23, kept terminals started remotely could restart programs by themselves after a reboot | Medium (new) | section 4 | policy decision before adopting 0.1.23 |
+| U13 | Upstream may publish an **unsigned** Windows core: signing runs only when a repository variable is set, and publishing accepts a skipped signing job; no OpTermix path checks Authenticode today (added 2026-12-11) | Medium | `core@v0.1.23:.github/workflows/release.yml:132-140,193-195`; final validation F1, F4 rows 2 and 8 | require `Status = Valid`, the pinned signer identity and a timestamp before bundling or installing a Windows core |
+| U14 | Upstream's updater (`hc update`) verifies the archive against the same server's manifest; its signature check runs on macOS only (added 2026-12-11) | Medium | `core@v0.1.23:crates/herdr-core/src/releases.rs:103-104,110-125`, `platform/mod.rs:311-319` | no network core update in packaged builds (`UPSTREAM-INTEGRATION-PLAN.md` section 5); final validation F4 |
 
 ## NOT CONFIRMED or not reached
 
+- **Resolved offline 2026-12-11 (final validation F1):** both the 0.1.23 and the 0.1.22 `herdr-core.exe` carry a valid Authenticode signature (PE digest match, RSA signatures, chain to Microsoft Identity Verification Root CA 2020 taken from Microsoft, RFC 3161 timestamp inside the signer's validity, no certificate on the fetched CRLs), by the same Microsoft-validated identity "herdr". Still open: the Windows-native check W1, OCSP, and whether that identity is the `herdrdev` GitHub organization. The text below is the stage F state.
 - Whether the Authenticode signature of the Windows `herdr-core.exe` 0.1.23 is valid: it **carries** one (signer `CN=herdr`, Microsoft ID Verified CS chain, timestamped), found by a static parse in stage F ([../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](../../docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md)); validity (digest, chain, revocation) is not checked (test W1, BLOCKED: needs a VM or a Windows host). Whether 0.1.22's exe is signed: not checked
   binary was downloaded.
 - Whether the `HTTP 404` answers of the attestation and SBOM endpoints mean "none exists" or "not
   available to this account".
 - What `hc update` verifies beyond the manifest hash, read only from upstream's documentation, not
-  from its updater code.
+  from its updater code. (2026-12-11: read in code: archive SHA-256 against the manifest, `releases.rs:110-125`, and a
+  signature check on macOS only, `platform/mod.rs:311-319`; risk U14.)
 - Upstream's build runners for Linux use `ubuntu-latest` (`raw/core/release-workflow-v0.1.23.yml:32`);
-  whether builds are reproducible: not checked.
+  whether builds are reproducible: not checked. (2026-12-11: still not checked, blocker B2; the exact procedure is TEST-PLAN.md R1 of the
+  staging package.)
 - herdr.dev has no separate security or release-notes page: `/security`, `/releases`, `/changelog`
   return the home page (`raw/site/_index.txt`).

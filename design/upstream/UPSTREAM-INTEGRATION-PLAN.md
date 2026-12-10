@@ -13,6 +13,12 @@ relative to the root at `01311af7` (v0.12.0).
 the candidate entry of section 2, the version-specific checks of section 4.3, and the
 NOT CONFIRMED list.
 
+**Updated 2026-12-11 (M11 final validation; no binary executed):** the `authenticode` values of
+section 2, the R6/R7/W1 items of section 4.3, a note to section 5 (exact checks M12 must add) and
+the NOT CONFIRMED list. Source: "Final validation" section (F1-F5) of the stage F core checks;
+staging tests in
+[../../docs/milestones/M11/staging-package/TEST-PLAN.md](../../docs/milestones/M11/staging-package/TEST-PLAN.md).
+
 ## 1. Problems this plan fixes
 
 | Today | Evidence |
@@ -60,7 +66,8 @@ downstream_patches = []                 # the binary is used as published
   url = "https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip"
   sha256 = "37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9"       # published in manifest
   binary_sha256 = "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b" # measured by OpTermix
-  authenticode = "NOT CONFIRMED"         # upstream signs Windows builds only when its signing profile is set
+  authenticode = "valid offline 2026-12-11: signer CN=herdr (Microsoft ID Verified), timestamp 2026-11-22T20:13:38Z; W1 pending"
+                                         # upstream signs Windows builds only when its signing profile is set
   used_by = ["msi", "zip", "ci"]
 
 [[candidate]]
@@ -72,7 +79,8 @@ api_generation = 1
 manifest = "https://releases.herdr.dev/core/0.1.23/manifest.json"
 linux-x86_64.sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
 windows-x86_64.sha256 = "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723"
-windows-x86_64.authenticode = "block present, signer CN=herdr; validity NOT CONFIRMED (test W1)"  # stage F, 2026-12-10
+windows-x86_64.authenticode = "valid offline: signer CN=herdr (Microsoft ID Verified CS EOC CA 04), timestamp 2026-12-01T16:04:27Z, PE digest 5913369367585d8496a62100c73889d4bd766b6d60cad9bc1780f94bca2d7c51; Windows-native W1 pending"  # final validation, 2026-12-11
+windows-x86_64.binary_sha256 = "8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a"  # measured by OpTermix, stage F
 binary_sha256 = "not published"          # to be measured by upstream-compatibility
 signature = "none published"             # Linux archives and manifest; see authenticode above for the Windows exe
 license = "Apache-2.0"
@@ -192,9 +200,15 @@ Jobs, each in a fresh runner with scratch `XDG_*` folders:
      (`core@v0.1.23:crates/herdr-core/src/resume.rs:19-33`, `kept.rs:103-108`). How OpTermix
      keeps resume off by default for Hub- and connector-started terminals must be proven by T4
      in a VM **before M12 ships 0.1.23**; without a working measure 0.1.23 is not adopted.
+     2026-12-11: the measure is designed (start commands unset `OSC7577_TOKEN`; the Hub's core
+     gets a wrapping `shell` setting that also prevents resume launches; audit of resume
+     records), with an upstream switch drafted; T4 cases D-F prove it or not.
    - **W1, Windows signature.** Verify the Authenticode signature of `herdr-core.exe`
      (`Get-AuthenticodeSignature`, `signtool verify /pa`), since the signer certificate expired
-     2026-12-03 and validity depends on the timestamp.
+     2026-12-03 and validity depends on the timestamp. 2026-12-11: valid offline (digest, chain,
+     timestamp, CRLs); the Windows-native run stays required. The pin must **require** a valid
+     signature by the pinned identity: upstream can publish an unsigned Windows build
+     (`core@v0.1.23:.github/workflows/release.yml:132-140,193-195`).
    These jobs run only in an isolated runner or VM, never on the production host (OD-12).
 7. Output: one result per matrix cell with the run id as evidence.
 
@@ -243,6 +257,15 @@ Jobs, each in a fresh runner with scratch `XDG_*` folders:
 
 Tests and fixtures that name `0.1.22` as data can stay literal; the check covers shipping pins.
 
+2026-12-11 (final validation F4): the exact lines and checks are listed per path, including two
+not in the table above: the core update after an app update (`src/update.rs:600-612`, target from
+an unauthenticated `latest.json`, `src/update.rs:224-226`) and packaging (`packaging/windows/build-msi.ps1:40-41,54-55`
+checks only the zip). For every Windows core OpTermix bundles or installs, M12 adds an
+Authenticode check (`Status = Valid`, signer `CN=herdr, O=herdr, L=Wilmington, ST=Delaware,
+C=US`, the identity EKU OID, chain to Microsoft Identity Verification Root CA 2020, a timestamp)
+next to the SHA-256 pin. Upstream's updater checks signatures on macOS only
+(`core@v0.1.23:crates/herdr-core/src/platform/mod.rs:311-319`).
+
 ## 6. Settings › Updates › Runtime & Dependencies
 
 Today the desktop's Settings › Updates has three groups: OpTermix, herdr-core, OpTermix releases
@@ -269,6 +292,10 @@ records above); Android shows the Hub's row read-only.
 
 ## NOT CONFIRMED or not reached
 
+- 2026-12-11: the Authenticode signatures of the 0.1.23 and 0.1.22 `herdr-core.exe` are **valid
+  offline** (final validation F1); open: the Windows-native W1, OCSP, and whether the validated
+  "herdr" identity is the `herdrdev` GitHub organization. The R6 and R7 measures are designed
+  (F2) but not tested. The stage F text follows.
 - Windows Authenticode: the 0.1.23 `herdr-core.exe` **carries an Authenticode block** (signer
   `CN=herdr`, timestamp countersignature present; read with `objdump` and `openssl` without running
   the file, stage F core checks section 5). Its **validity was not checked** (test W1). Whether the
