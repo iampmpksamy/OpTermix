@@ -361,7 +361,7 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | `deletion.executed` | `scope`, `data_class`, `counts`, `chain_head_before`, `chain_head_after` |
 | `retention.purged` | `data_class`, `partition`, `rows`, `last_row_hash` |
 | `history.authorized`, `history.withdrawn` | `workspace_id`, `data_classes` (`command_history`, `ai_prompt_history`), `policy_version`: the explicit workspace setup authorization that turns structured history on (OD-1) |
-| `emergency_access.started`, `.ended` | `emergency_access_id`, `user_id`, `reason_code`, `scope`, `expires_at`: Instance Administrator emergency access, visible to the organization (OD-9) |
+| `emergency_access.started`, `.ended` | `emergency_access_id`, `user_id`, `reason_code`, `scope`, `expires_at`: Instance Administrator emergency access, visible to the organization (OD-9); Q12 (owner, 2026-12-11) needs `emergency_access.requested`, `.approved`, `.denied` as well (design note, POSTGRESQL-SCHEMA.md section 17.1) |
 | `retention.warning` | `data_class`, `scope`, `expires_at` or `quota_used_pct` (OD-7 retention and quota warnings) |
 | `archive.keep_forever.set`, `.cleared` | `scope`, `data_class`: authorized personal history kept without expiry (OD-7) |
 | `clock.skew.detected` | `source_stream`, `offset_ms` |

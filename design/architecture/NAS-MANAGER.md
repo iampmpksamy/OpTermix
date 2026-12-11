@@ -117,8 +117,8 @@ administrator password to store.
 
 | Rule | How |
 |---|---|
-| Separate capability | new grant capability `nas_admin` (extends the SC-3 grant list that OD-9 confirmed; `nas_admin` itself is still for the owner to confirm); never implied by `view`, `files` or `control` |
-| Approval | each change goes through the approval service (O6, [ORCHESTRATION-PLANE.md](ORCHESTRATION-PLANE.md)), scoped to person, machine, action and expiry |
+| Separate capability | new grant capability `nas_admin` (extends the SC-3 grant list that OD-9 confirmed; `nas_admin` itself **decided by Q13, owner 2026-12-11**: a dedicated grant); never implied by `view`, `files` or `control` |
+| Approval | each change goes through the approval service (O6, [ORCHESTRATION-PLANE.md](ORCHESTRATION-PLANE.md)), scoped to person, machine, action and expiry; if the shared approval service is not available in M20, M20 implements the minimal approval control or keeps administrative operations disabled (Q13; section 12) |
 | Step-up | required at the moment of the change |
 | Typed actions only | first list: restart a named service, restart a named container, start a scrub or a SMART self-test; nothing else in M20 |
 | Never queued or replayed | an administrative change is in the never-replayed list ([SYNC-ENGINE.md](SYNC-ENGINE.md) section 8); an unknown outcome is checked on the NAS before any retry |
@@ -191,3 +191,26 @@ updates, arbitrary commands. The machine's own policy can still refuse any of th
   and redaction rules ([DATA-PLANE.md](DATA-PLANE.md)).
 - Platform facts change between versions (S1: an API removed in a major release). The matrix is
   checked against official sources for each supported version before release.
+
+## 12. Owner decision of 2026-12-11 (Q13)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+
+**Q13 (approved).** A dedicated `nas_admin` grant is introduced. Administrative operations require
+authorization, step-up authentication and scoped approval. If the shared approval service is not
+yet available in M20, M20 either implements the required minimal approval control or keeps
+administrative operations disabled.
+
+What this means for this file:
+
+- `nas_admin` joins the grant vocabulary in M14 (CONTROL-PLANE.md section 6.1); it is never
+  implied by `view`, `files` or `control` (section 6).
+- The approval service of section 6 is planned with the orchestrator (O6). M20 must not depend on
+  an approval control that only a later milestone builds. Before M20 starts, one of two paths is
+  chosen and written into the M20 plan: (a) M20 builds the minimal approval control that NAS
+  administrative operations need (the approval rule of section 6: scoped to person, machine,
+  action and expiry), or (b) M20 ships with administrative operations disabled and only read-only
+  monitoring. If (a) is not ready, (b) applies.
+- Acceptance criterion 3 of section 10 holds in both paths; in path (b) every administrative
+  action is refused.

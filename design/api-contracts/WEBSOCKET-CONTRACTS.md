@@ -206,7 +206,7 @@ REMOTE-AGENT.md section 6; it keeps the wire name.
 | Addition (feature) | Direction | Content | Milestone |
 |---|---|---|---|
 | `features` in `hello` (`link_features`) | C → H | the list of additions the machine speaks; sent only to a Hub that announced `link_features` | M16 |
-| machine identity in `hello` (`machine_identity`) | C → H | `machine_kind: desktop or headless`, `machine_key_fpr` (SC-6) of at least 128 bits; the Hub verifies the full public key it pinned at approval, never the short form alone (OD-10) | M16 |
+| machine identity in `hello` (`machine_identity`) | C → H | `machine_kind: desktop or headless`, `machine_key_fpr` (SC-6) of at least 128 bits, shown as grouped hexadecimal (Q14, owner 2026-12-11); the Hub verifies the full public key it pinned at approval, never the short form alone (OD-10; Q14) | M16 |
 | `activity` (`activity_batches`) | C → H | `{source_id, events: [envelope]}` from the machine's SQLite outbox, already redacted on the machine; envelope of ACTIVITY-INTELLIGENCE section 12 | M16 contract, M18 full |
 | `activity.ack` (`activity_batches`) | H → C | `{source_id, up_to_seq, rejected: [{source_seq, code}]}`; unique `(source_id, source_seq)` at the Hub; the machine drops only acknowledged rows | M16 |
 | `health` (`health`) | C → H | heartbeat payload: load, disk, service state; NAS collectors in M20 | M16, M20 |

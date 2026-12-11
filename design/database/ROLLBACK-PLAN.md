@@ -212,3 +212,8 @@ Evidence: `drill.json` labelled "newly executed" (`:235-242`), under a new evide
   (VECTOR-SEARCH.md section 7) is complete only after the retention window; the admin screen says so.
 - Rolling back reduces access for everyone but the owner (grants do not exist in schema 3), which
   is the safe direction; it never increases access.
+
+## Later migrations (owner, 2026-12-11)
+
+The security-preserving rollback rules RS1-RS5 and gates RG-1 to RG-8 apply to this migration and to
+every later database or schema migration, not only M13: [ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 9.

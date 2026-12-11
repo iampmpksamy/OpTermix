@@ -54,7 +54,7 @@ FEM = [../audit/FEATURE-EVIDENCE-MATRIX.md](../audit/FEATURE-EVIDENCE-MATRIX.md)
 | UI | the desktop's Ecosystem pages | command line: `status`, `policy`, `enroll`, `rotate`, `forget`, `uninstall` |
 | Shared code | link, `rea-connector.v1`, op gate, core supervisor, outbox, TLS, backoff | same |
 
-An existing paired desktop keeps its device key and gains no new identity (SC-6; master prompt
+An existing paired desktop keeps its device key and gains no new identity (SC-6, decided by Q7c on 2026-12-11: separate machine and device identities, existing desktop identities and pairings preserved; master prompt
 section 15).
 
 ## 4. Enrollment: the ten steps
@@ -98,7 +98,7 @@ arrows 13 and 14; step 9 the loop; step 10 the last two arrows.
 | Enrollment token | 32 random bytes, in a bundle file with the Hub address and Hub key fingerprint | single use; 15 minutes by default, at most 24 hours (proposal; today's pairing window is 10 minutes, `protocol/rea-protocol/src/limits.rs:125`) | Hub: SHA-256 only, as pairing codes today; machine: the bundle file, deleted after approval |
 | Machine key | Ed25519, generated on the machine | rotated every 30 days, old key valid 24 h (today's values) | `/var/lib/optermix-agent/` mode 0600, owned by the agent user; a TPM or OS keystore later |
 | Machine credential | the Hub's signed record of the machine key, with expiry | 90 days, renewed by use (today's value) | Hub: public key and record |
-| Machine key fingerprint | at least 128 bits of SHA-256 of the public key (proposal: 128 bits as eight groups of four characters), shown on the machine and on the approval screen (OD-10) | for the key's life | Hub: the full public key, pinned at approval; the fingerprint is for the person, the Hub verifies the full key |
+| Machine key fingerprint | at least 128 bits of SHA-256 of the public key (decided by Q14, owner 2026-12-11: grouped hexadecimal; the group layout, for example eight groups of four characters, is fixed with the screens), shown on the machine and on the approval screen (OD-10) | for the key's life | Hub: the full public key, pinned at approval; the fingerprint is for the person, the Hub verifies the full key |
 
 - The token is never passed on a command line (visible in process lists) nor in an environment
   variable; it is read from the bundle file or standard input.
@@ -177,7 +177,7 @@ a container form must not mount the Docker socket.
 
 - Decided (OD-10): today's comparison fingerprint is 64 bits
   (`protocol/rea-protocol/src/ids.rs:247-252`); enrollment uses at least 128 bits with full
-  public-key verification and pinning; device pairing designs use the same target. Open: the
+  public-key verification and pinning; device pairing uses the same target from M14 (Q11, owner 2026-12-11). Decided by Q14 (2026-12-11): the display form is grouped hexadecimal for OpTermix-native device and machine keys, and verification is of the full key, never truncated to the displayed fingerprint. Formerly open: the
   display form (groups, words) and the release in which the pairing screens change.
 - Token lifetime default (15 min) and maximum (24 h).
 - Package formats beyond `.deb`; TPM use for the machine key.
@@ -213,3 +213,18 @@ a container form must not mount the Docker socket.
   needs a human fingerprint check to become anything.
 - The TLS terminator in front of the Hub sees traffic (accepted risk AR-1,
   `docs/ECOSYSTEM-SECURITY.md:25`); the Hub key proof does not depend on it.
+
+## 12. Owner decisions of 2026-12-11 (Q7c, Q11, Q14)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+
+- **Q7c (approved).** One shared Rust library with separate connector and headless-agent run modes
+  (section 3). Machine and device identities are separate. Existing desktop identities and
+  pairings are preserved (acceptance criterion 9 of section 10).
+- **Q11 (approved).** Device pairing uses human-verifiable fingerprints of at least 128 bits from
+  M14, with complete cryptographic key verification and pinning, the same target as machine
+  enrollment here (section 5).
+- **Q14 (approved).** Machine and device key fingerprints are shown as grouped hexadecimal. The
+  Hub and the agent verify the full public key; the displayed fingerprint is never the whole check
+  (acceptance criterion 10 of section 10 already tests a key that matches only a shorter prefix).

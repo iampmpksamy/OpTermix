@@ -54,7 +54,7 @@ after a Hub restart and stay in memory, as today.
 | `machines` | registry record | Hub (C5) | persistent | yes, `base_rev` ([MACHINE-REGISTRY.md](MACHINE-REGISTRY.md)) | yes |
 | `machines` | live state, core facts | the machine, through its route | volatile part of the record | no | — |
 | `devices` | user devices | Hub (C4) | persistent | rename only, `base_rev` (`gateway/src/api_v2.rs:586-587`) | yes |
-| `workspaces` | a core's layout ("space", SC-4) | the owning core | persistent copy in `workspace_cache`; the core's version wins | edits with `base_version` (`protocol/rea-protocol/src/wire_sync.rs:549-554`) | yes |
+| `workspaces` | a core's layout ("space", SC-4, decided by Q7a on 2026-12-11) | the owning core | persistent copy in `workspace_cache`; the core's version wins | edits with `base_version` (`protocol/rea-protocol/src/wire_sync.rs:549-554`) | yes |
 | `terminals` | terminal facts | the owning core | volatile | no | — |
 | `leases` | control leases | the owning core (ADR-16) | volatile | no (take and release are interactive) | — |
 | `inbox` | "needs you" items | derived from terminal facts, never stored (`gateway/src/agents.rs:9-12`) | volatile | mark seen only, interactive | — |
@@ -69,7 +69,7 @@ after a Hub restart and stay in memory, as today.
 | `alerts` (new) | machine and NAS alerts | Hub (D3) | persistent | acknowledge, `base_rev` | yes |
 
 The topic `workspaces` keeps its name on the wire although it carries core layouts; tenancy
-workspaces use the new topic `tenancy` so one word never means two things on the wire (SC-4).
+workspaces use the new topic `tenancy` so one word never means two things on the wire (SC-4; Q7a, owner 2026-12-11: keep workspace and space separate in APIs, schema and UI).
 The `credentials` topic carries no key material in any field, by type: its value type has no
 field that could hold one.
 

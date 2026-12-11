@@ -135,3 +135,18 @@ in `target/linux` re-links the release binary with test features (rebuild before
 `scripts/test-linux.sh:33-36` warns); `scripts/m07-gateway-run.sh stop` leaves programs of sandbox
 terminals running (REGRESSION-RESULTS.md section 7). None changes a feature status of the audit:
 they are test and tooling facts.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+The audit findings are unchanged by the closure. Stale lines found by the OC-3 check, outside M11's
+files and not changed: `docs/MILESTONE-10-PLAN.md:7` and `docs/MILESTONE-08-PLAN.md:7` say IN
+PROGRESS, `docs/MILESTONE-08-RELEASE.md:3` says not released, `docs/MASTER-ROADMAP.md:57` says M10
+needs an SDK; the wiki is written for 0.9.0 ([GITHUB-OC3-PROPOSAL.md](GITHUB-OC3-PROPOSAL.md)).

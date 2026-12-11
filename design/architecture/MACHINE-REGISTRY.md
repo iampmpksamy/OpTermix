@@ -256,3 +256,14 @@ grant, opens the same machine the same way. Nothing is configured per device.
 - Two people sharing one OS user on a Hub-owned machine are not separated by grants
   ([../system-map/TO-BE.md](../system-map/TO-BE.md) section 9). Until that is solved, grant such a
   machine within one client only.
+
+## 13. Owner decision of 2026-12-11 (Q14)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+**Q14 (approved):** the host-key fingerprint shown for comparison in section 8 ("host-key
+fingerprint to compare") is the OpenSSH SHA256 fingerprint with a visual verification grid, as
+the web shows it today (`gateway/src/hostkey.rs:10-14`). OpTermix-native device and machine keys
+(the `link` machine-key fingerprint of section 3) are shown as grouped hexadecimal. The registry
+pins and verifies the full key in both cases; the displayed fingerprint is never the whole
+check. Screens: M14.

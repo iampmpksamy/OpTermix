@@ -81,7 +81,7 @@ so the first version stays in the branch history either way; see P-1).
 - 0 matches for GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `github_pat_`), Slack, AWS, Google, GitLab or
   JWT-shaped tokens.
 - The GitHub dry-run rehearsal used `GH_TOKEN=invalid` and an empty config folder
-  (GITHUB-DRY-RUN.md:362-371); no token appears.
+  (GITHUB-DRY-RUN.md at `3246d9c1`, lines 362-371); no token appears.
 
 ### 3.4 Private client information: PASS, with a note
 
@@ -152,8 +152,7 @@ path or move it to an environment variable. Not changed here (script, not a repo
 **P-4 (medium for a public repository; owner decision). The storage audit describes the
 homelab.** `docs/milestones/M11/evidence/final-storage/STORAGE-AUDIT.md` lists the host's disks
 and mount points with sizes (lines 9-13), Docker image, volume and container totals, the name of a
-BuildKit volume, the presence of unrelated services (an unrelated application's data volume at :22, another
-application's container at :23), cache and agent-scratch folders of the user (:26-35, :55) and the share and
+BuildKit volume, the presence of unrelated services and their volume sizes (:22-23), cache and agent-scratch folders of the user (:26-35, :55) and the share and
 app-data mount points. No secret, address or credential. Recommended action: the owner chooses
 (a) keep it (useful as evidence; most mount names are already on `main`: `/DATA/AppData` in 28 files),
 or (b) before the push, replace it by a short summary (free space, the M11 footprint, the proposals)
@@ -263,3 +262,48 @@ Reviewed and accepted (PASS):
   the scanned text sources, and the PNGs show boards and a FigCraft window on a virtual display.
 - FigCraft's licence terms.
 - Whether every board's invented names are free of real people's names (they read as invented).
+
+## 6. Closure pre-push check (2026-12-11, owner section 8)
+
+The owner authorized one push and one pull request **only after all pre-push checks pass**, and
+said: "If any sensitive information remains in history, stop before pushing and report the exact
+issue without exposing the sensitive value. Do not rewrite Git history without explicit approval."
+
+### 6.1 Fixed in the closure commit (the tree that would be public)
+
+| Finding | Fix |
+|---|---|
+| P-1 (again): the host name, in lower case, was still in `evidence/final-regression/logs/SEC-m08-sync.log:3` (the earlier fix matched one spelling only) | replaced by `<host>`; `evidence/final-regression/scripts/trim.py` now redacts the machine's host and user name in any letter case |
+| New: `design/system-map/SYSTEM-MAP-v2.pdf` held 307 `file://` links into the build machine's home folder (relative Markdown links resolved by the browser) | `design/system-map/build/build_sysmap.py` turns relative links into repository links on GitHub (`main`); PDF rebuilt: 0 `file://` links, 354 repository links, 127 pages, 39 of 39 diagrams |
+| P-2 follow-up: `design/references/SOURCE-REGISTER.md:20` named the share path of the reference PDFs | "the `design/` folder of the owner's private share" |
+| P-3: `scripts/m11-export.sh` had the export path built in | the export folder is now an argument or `M11_EXPORT_DIR`; no path in the script |
+| P-4: the storage audit described the homelab (disk layout, other applications' volumes and containers, user folders) | applied option (b): `evidence/final-storage/STORAGE-AUDIT.md` is a public summary with the same line numbers for its cited rows; the full audit and the full storage plan are kept in the owner's private export folder, outside the repository; this file's own P-4 text no longer names the other applications |
+| P-5, P-7, P-8, P-9 | already fixed at `3246d9c1` |
+
+### 6.2 Finding H-1: internal host details remain in the branch history (push stopped)
+
+Every blob reachable from the branch and not from `main` was scanned (pattern list as in section 1).
+The tree of the closure commit passes. The earlier commits do not:
+
+| # | Where in history | What (values not repeated here) | Already public on `main`? |
+|---|---|---|---|
+| H-1a | `evidence/final-storage/STORAGE-AUDIT.md` as added in `f8796dd6` and kept until the closure commit | the homelab's disk and mount layout with sizes, names and sizes of other applications' volumes and containers, user cache and scratch folders | **No: new disclosure** |
+| H-1b | `PRE-PUSH-REVIEW.md` at `3246d9c1` (section 3.7, P-4) | names two of those other applications | **No: new disclosure** |
+| H-2 | three sandbox logs in `e9e2501d` (and one at `3246d9c1`) | the host name | yes (5 files) |
+| H-3 | `SYSTEM-MAP-v2.pdf` versions in `e4a4ea98`, `036f573e`, `3246d9c1` | the home folder path (in link targets) | yes (4 files) |
+| H-4 | `design/references/SOURCE-REGISTER.md` from `860013dc`; `scripts/m11-export.sh` from `f8796dd6`; two Android logs in `e9e2501d` | the share path, the file name of the private master prompt (not its content), the checkout path, the SDK path | share and home paths yes; the prompt's file name no |
+
+H-1a and H-1b are internal host details that are not public today. By the owner's rule the push
+and the pull request are **not done**. No history was rewritten.
+
+### 6.3 Options for the owner
+
+| Option | What happens | Effect |
+|---|---|---|
+| **A (recommended)** | Rewrite only this unpushed branch: keep a local backup ref of the current branch, then replace the H-1 to H-4 blobs in every commit of `main..milestone/m11-architecture` with their closure versions (the final tree stays byte-identical; commit count and messages stay), re-run the full history scan and the tree comparison, then push once and open one pull request | nothing sensitive in the public history; stage trail kept; the old commits stay only in the local backup ref |
+| B | Push the branch as it is | H-1a and H-1b become public in the branch history (and in `main` after a merge commit) |
+| C | Push one new branch with a single commit holding the closure tree (the current branch stays local, unchanged) | clean history, but the stage commits are not on GitHub; a squash merge has the same effect on `main` only |
+
+`main` has never contained these commits and the branch was never pushed
+(`git ls-remote origin 'refs/heads/milestone/*'` returned nothing), so option A changes nothing
+that anyone else holds.

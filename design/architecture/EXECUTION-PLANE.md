@@ -15,7 +15,7 @@ of tag `v0.1.23` unless they start with another folder.
 It refines modules E1 to E9 of [../system-map/TO-BE.md](../system-map/TO-BE.md) (sections 2.3 and
 4) and answers master prompt sections 10.3, 11 (connectivity modes) and 13 in part. It follows
 SC-5 and SC-6 in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md), which no owner
-decision names explicitly (still pending), and the owner decisions OD-2 (vault and scoped SSH
+decision named explicitly until 2026-12-11, when the owner decided them as Q7b and Q7c (section 14), and the owner decisions OD-2 (vault and scoped SSH
 agent socket, M15), OD-6 (output-only recording), OD-8 (M16 connector relay and standalone
 enrollment) and OD-10 (fail-closed bounded leases) in the same file. Details by other stage D agents: [REMOTE-AGENT.md](REMOTE-AGENT.md) (headless agent and
 enrollment), [SSH-VAULT.md](SSH-VAULT.md) (credentials), [NAS-MANAGER.md](NAS-MANAGER.md),
@@ -161,7 +161,7 @@ sequenceDiagram
 
 - The connector's allow-list is a local file the machine owner controls; the Hub can propose
   entries, the connector owner confirms them, as pairing confirms fingerprints.
-- The core's own one-hop forwarding (`D/x/t3`) stays rejected (SC-5).
+- The core's own one-hop forwarding (`D/x/t3`) stays rejected (SC-5). **Q7b (owner, 2026-12-11):** connector policy independently authorizes every target, and raw vault keys are never transferred to the connector (section 14).
 - The Hub's OpenSSH reaches the relay through a `ProxyCommand` helper that opens a relay stream
   ([SSH-VAULT.md](SSH-VAULT.md) section 6). That herdr-core's machine transport accepts this is
   NOT CONFIRMED; M16 test.
@@ -169,7 +169,7 @@ sequenceDiagram
 
 ### 3.3 Mode C: headless agent
 
-One Rust library with two run modes, `optermix-connector` and `optermix-agent` (SC-6). The agent
+One Rust library with two run modes, `optermix-connector` and `optermix-agent` (SC-6; decided by Q7c, owner 2026-12-11, section 14). The agent
 runs its own core, keeps the same typed operations, policy file and kill switch as the desktop
 connector, and connects out with its machine key. No inbound port. Enrollment, service packaging
 and key storage: [REMOTE-AGENT.md](REMOTE-AGENT.md).
@@ -291,3 +291,24 @@ This section supersedes the open points of sections 2.2 and 12 where they differ
 - **Windows signature (section 12):** checked offline on 2026-12-11 without running the file. The Authenticode signature of `herdr-core.exe` 0.1.23 (and of `conpty.dll`, `OpenConsole.exe`, and of `herdr-core.exe` 0.1.22) is valid. Signer `CN=herdr` (Microsoft ID Verified CA, chain to Microsoft Identity Verification Root CA 2020), timestamped 2026-12-01; the signer certificate itself expired 2026-12-03, which a valid timestamp covers. This is origin evidence for the Windows exe only: it does not tie the exe to a source commit, and the Linux binaries remain unsigned. M12 requires a valid signature of this identity on every Windows core it ships, plus the pinned SHA-256 of archive and binary; test W1 on Windows itself stays BLOCKED (B1).
 - **Resume off (section 2.2, R6), recommended mechanism:** a downstream adapter with no root and no permission change. (1) Every start command OpTermix builds begins with `unset OSC7577_TOKEN;` (the three `in_shell` builders: `gateway/src/registry.rs:75`, `connector/src/agents.rs:196`, `src/remote_shell.rs:15`); (2) the Hub's own core gets the documented `shell` setting that clears the token before the login shell starts, so recovered shells carry no token; (3) resume records and resumed programs are audited. An upstream switch is requested (issue draft in the staging package, not filed). It is proven or disproven by staging test T4 (cases D, E, F); until then 0.1.23 is not adopted. Windows is not covered by this adapter.
 - **PATH order (R7):** the explicit-start adapter must also remove `SSH_CONNECTION`, `SSH_CLIENT` and `SSH_TTY` from the environment it passes (on Linux the core keeps the caller's environment only without them, `core@v0.1.23:unix_login.rs:46-48`), and the Hub passes `PATH` in its own `terminal.run` calls. Proven by staging test T1.
+
+## 14. Owner decisions of 2026-12-11 (Q7b, Q7c)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+
+- **Q7b (approved).** Mode B uses an allow-listed encrypted byte relay. SSH remains end-to-end from
+  the Hub. Connector policy must independently authorize targets. Raw vault keys are not
+  transferred to the connector. In section 3.2 this is the connector's own allow-list and policy
+  check (`C->>C`), which the Hub cannot override, and the vault lending only a signature to the
+  Hub. Acceptance criterion 4 of section 11 tests the first part; SSH-VAULT.md section 13 item 7
+  and the M15 marker-key scan test the second. Still open (not covered by Q7b): whether a
+  connector may use SSH credentials kept on its own machine (SSH-VAULT.md section 12).
+- **Q7c (approved).** One shared Rust library with separate connector and headless-agent run modes
+  (section 3.3). Machine and device identities are separate. Existing desktop identities and
+  pairings are preserved: an existing paired desktop keeps its key and pairing
+  ([REMOTE-AGENT.md](REMOTE-AGENT.md) section 3).
+- **AR-6 (2026-12-11).** The explicit core start of sections 2.1 and 13 is also the evidence for
+  the AR-6 review at M12-S4 ([../security/THREAT-MODEL.md](../security/THREAT-MODEL.md)
+  section 13): the basis of AR-6 changes under 0.1.23, and staging test T1 must show the bundled
+  core wins. On 0.1.22 nothing changes.

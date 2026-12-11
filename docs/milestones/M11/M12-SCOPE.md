@@ -6,30 +6,69 @@ section 14 of the owner's M11 final-validation prompt. Branch `milestone/m11-arc
 No code was written and no test was run for this file. Every "Acceptance" and "Tests" line is a
 requirement, not a result. Where a recorded result is cited, its date and source are given.
 
+**Updated 2026-12-11 with the owner's M11 closure decisions** (owner decision, 2026-12-11): the
+roadmap is the accepted development baseline (OC-19); M11 is accepted as PARTIALLY COMPLETE
+(OC-5); B1 and B2 stay BLOCKED as M12-S4 release gates with the staging rules of OC-7 and OC-8;
+the branding compatibility proofs run in M12 (OC-6); herdr-app 0.1.21 integration stays optional
+(OC-17); upstream issue drafts are for review only (OC-18); build provenance and SBOM are part of
+the canonical roadmap M12 text (correction item 8). Status stays **PREPARED, NOT STARTED**: M12
+starts only after the M11 pull request is merged and the owner separately authorizes M12. The
+decisions are listed in section 8; the starting checklist is in section 1.1.
+
 The owner's decisions OD-1 to OD-12 are fixed inputs
 ([../../../design/ARCHITECTURE-DECISIONS.md](../../../design/ARCHITECTURE-DECISIONS.md):68-81).
-The open owner choices this scope depends on are listed in
+The owner choices this scope depends on are listed in
 [OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) and cited here by their ids (Q, AR, OC).
+Those that touch M12 were decided by the owner on 2026-12-11 (section 8); the ones still open are
+marked "open" where they appear.
 
 ## 1. Starting conditions
 
 | Condition | State on 2026-12-11 | Source |
 |---|---|---|
-| M11 accepted by the owner and merged by pull request | open (OC-4, OC-5) | [ROADMAP-v2.md](../../../design/ROADMAP-v2.md):111 |
-| The owner says "start M12" | not given; the final-validation prompt says "do not start M12 automatically" | prompt section 14 |
+| M11 accepted by the owner and merged by pull request | accepted as PARTIALLY COMPLETE (OC-5, 2026-12-11); one push and one pull request authorized (OC-4); **merge open**, never automatic | [ROADMAP-v2.md](../../../design/ROADMAP-v2.md):111 |
+| The owner says "start M12" | not given; the final-validation prompt says "do not start M12 automatically"; the closure instructions (2026-12-11) keep M12 PREPARED, NOT STARTED until the owner separately authorizes it | prompt section 14; closure instructions section 10 |
 | herdr-core **0.1.22** is the baseline | yes: pinned by archive and binary SHA-256 in the Hub image, CI and packaging | [MILESTONE-11-UPSTREAM-REPORT.md](MILESTONE-11-UPSTREAM-REPORT.md):14, :23-32 |
-| B1 (0.1.23 execution tests) and B2 (reproducible build) | **BLOCKED**: no staging machine | [MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md):10-11 |
+| B1 (0.1.23 execution tests) and B2 (reproducible build) | **BLOCKED**: no staging machine. Owner, 2026-12-11: both are **M12-S4 release gates**; B1 runs only in dedicated disposable Linux and Windows staging environments; B2 may run in ephemeral, secret-free CI (source build and provenance); a normal hosted runner is not approved staging for executing the candidate; B2 provenance is not waived (OC-7, OC-8) | [MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md):10-11 |
 | Staging package for B1/B2 | written, never run (scripts only `bash -n` checked) | [staging-package/README.md](staging-package/README.md):3-9 |
 
 M12 can start and ship on the 0.1.22 lock without B1 and B2. Only the adoption of 0.1.23 waits for
 them (ROADMAP-v2.md:113-114, :169-170).
+
+### 1.1 Starting checklist (owner decisions of 2026-12-11)
+
+M12 starts only when every box below is ticked and recorded in the repository. None is ticked
+on 2026-12-11.
+
+- [ ] The M11 pull request is merged to `main` by the owner (OC-4, OC-5; never merged
+      automatically).
+- [ ] The owner separately authorizes the start of M12 in writing (closure instructions
+      section 10).
+- [ ] Root disk free space is rechecked on the build host before the first M12 heavy build, and
+      again before each heavy build that follows (owner, storage decisions OC-9 to OC-15). Heavy
+      jobs run one at a time through `scripts/heavy.sh`.
+- [ ] herdr-core **0.1.22** is still the pinned, shipped baseline (archive and binary SHA-256 in the
+      Hub image, CI and packaging; recorded on 2026-12-11 in
+      [MILESTONE-11-UPSTREAM-REPORT.md](MILESTONE-11-UPSTREAM-REPORT.md):14, :23-32), re-read on the
+      start day.
+- [ ] Nothing adopts or executes herdr-core 0.1.23 on the production host. B1 and B2 stay BLOCKED
+      and gate only M12-S4 (OC-7, OC-8).
+- [ ] The existing stack is kept: Angular, Rust, GPUI, Kotlin, Ghostty, xterm.js, existing users,
+      devices, sessions, machine identities, data and backward-compatible wire protocols
+      (closure instructions section 10).
+
+Not start conditions, but needed before specific M12 work: the owner's approval of the release
+workflow permission change for provenance attestations (priority 4); the protected environment
+for compatibility runs (priority 3); each release that changes a name (priorities 5, 6); dedicated
+staging for B1 and an ephemeral, secret-free CI job for B2 (priority 8); the GitHub plan is applied
+only after the M11 merge and the owner's separate apply authorization (OC-2).
 
 ## 2. Relation to ROADMAP-v2.md M12
 
 The roadmap defines M12 at [ROADMAP-v2.md](../../../design/ROADMAP-v2.md):146-194 ("Upstream
 runtime integration, backend rebranding and compatibility migration"), with slices M12-S1 to S8,
 SEC-12, SEC-13 and the tests E2E-23 to E2E-25 ([GITHUB-PLAN.md](GITHUB-PLAN.md):118-130;
-[GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md):162, :180-189, :312-314).
+[GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) section 2.5, M12 rows).
 
 ### 2.1 The nine priorities against the roadmap slices
 
@@ -38,11 +77,11 @@ SEC-12, SEC-13 and the tests E2E-23 to E2E-25 ([GITHUB-PLAN.md](GITHUB-PLAN.md):
 | 1 | Secure all runtime acquisition paths | M12-S2 |
 | 2 | Establish the upstream lock manifest | M12-S1 |
 | 3 | Checksum verification and dependency scanning | M12-S3 (workflows), SEC-12 (scans) |
-| 4 | SBOM and provenance records | SEC-12 (SBOM); provenance: **not in the roadmap**, see 2.2 |
+| 4 | SBOM and provenance records | SEC-12 (SBOM); provenance: in the roadmap's M12 scope, security and acceptance criteria since 2026-12-11 (correction item 8; ROADMAP-v2.md:156, :160, :168); see 2.2 row 2 |
 | 5 | Backward-compatible `OPTERMIX_*` environment variables | M12-S5 (release R1, G4 step 1), M12-S6 (R2, G4 step 3) |
 | 6 | User-facing backend branding | M12-S5 (G1, G10), M12-S6 (G2, `opx`) |
 | 7 | Preserve protocol, pairing, session and installer compatibility | E2E-23, E2E-24, E2E-25; #27 desktop checks |
-| 8 | Test the core candidate only in approved staging | M12-S4 (gated by B1, OWN-05) |
+| 8 | Test the core candidate only in approved staging | M12-S4 (gated by B1 and B2 as release gates, OWN-05; staging rules of OC-7, OC-8) |
 | 9 | Keep 0.1.22 until upgrade requirements pass | M12-S4 gate; "M12 can ship on 0.1.22" (ROADMAP-v2.md:113) |
 
 ### 2.2 Differences between this scope and ROADMAP-v2.md M12
@@ -50,14 +89,16 @@ SEC-12, SEC-13 and the tests E2E-23 to E2E-25 ([GITHUB-PLAN.md](GITHUB-PLAN.md):
 | # | Difference | This scope | Roadmap |
 |---|---|---|---|
 | 1 | Title | the owner's title above | "Upstream runtime integration, backend rebranding and compatibility migration" (:146) |
-| 2 | Provenance | build-provenance attestations for OpTermix's own release artifacts, and an upstream provenance record per pinned version (priority 4) | SBOM only (:158-160); signing left to M30 (:801). The security gap file already says a provenance attestation "need not wait" for M30 ([SECURITY-GAP-ANALYSIS.md](../../../design/audit/SECURITY-GAP-ANALYSIS.md):383-384) |
+| 2 | Provenance | build-provenance attestations for OpTermix's own release artifacts, and an upstream provenance record per pinned version (priority 4) | **Reconciled 2026-12-11 (correction item 8):** the roadmap's M12 scope, security and design acceptance criteria now carry SBOM and build provenance (:156, :160, :168); signing stays M30 (:801). The security gap file already says a provenance attestation "need not wait" for M30 ([SECURITY-GAP-ANALYSIS.md](../../../design/audit/SECURITY-GAP-ANALYSIS.md):383-384) |
 | 3 | Order | acquisition paths first (owner's priority 1) | lock first (M12-S1), install paths depend on it (M12-S2). **Build order stays lock → paths**: the paths need the lock's hashes compiled in. The order of priorities is the order of importance, not of commits |
 | 4 | Windows signature requirement | every Windows core OpTermix bundles or installs must carry a valid Authenticode signature of the pinned identity, besides the SHA-256 pins | not in the M12 text; added by the final validation ([EXECUTION-PLANE.md](../../../design/architecture/EXECUTION-PLANE.md) section 13; [UPSTREAM-INTEGRATION-PLAN.md](../../../design/upstream/UPSTREAM-INTEGRATION-PLAN.md):260-267) |
 | 5 | R6 and R7 measures | concrete adapters: `unset OSC7577_TOKEN` in the three start builders, a wrapping `shell` setting for the Hub's core, audit of resume records; explicit core start without SSH login variables | "an OpTermix measure or an upstream change" (:116-117) |
 | 6 | Environment variable fallback | `OPTERMIX_*` read first; the old `REA_*` names stay readable (Hub, Compose); `HERDR_*` stay read **unchanged** because upstream owns them; optional `OPTERMIX_HOME` alias of `HERDR_APP_HOME`. Exception for security: `HERDR_RELEASES_URL` is ignored in release builds (priority 1) | "`OPTERMIX_*` first with `REA_*` fallback" (:162-163); no mention of the `HERDR_RELEASES_URL` exception |
-| 7 | herdr-app 0.1.21 sync | listed as optional M12 work after the owner's go-ahead (OC-17) | not listed in M12 |
+| 7 | herdr-app 0.1.21 sync | optional M12 work (OC-17, decided 2026-12-11): on an isolated branch, only after verifying the actual upstream version and establishing the upstream lock; OpTermix-specific updater restrictions kept | **Reconciled 2026-12-11:** listed in the roadmap M12 scope (:156) and section 10.2 |
 | 8 | Unverified-path test | new staging test: can `hc update` inside a terminal replace the bundled core? ([CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md):657) | not listed |
 | 9 | Roadmap items not among the nine priorities | kept as supporting work (section 4): M12-S7 Settings page, M12-S8 hand-run suites in CI, SEC-13, #27 | in scope (:151-156) |
+| 10 | Branding compatibility proofs skipped in M11 | run in M12 (OC-6, decided 2026-12-11): E2E-25 and the group proofs of BRAND-MIGRATION-PLAN.md section 3 (priority 7) | **Reconciled 2026-12-11:** in the roadmap M12 design acceptance criteria (:168) |
+| 11 | B2 waiver | B2 provenance is not waived (owner, 2026-12-11) | **Reconciled 2026-12-11:** the route "or the owner accepts it UNTESTED in writing" no longer applies to B2 (:114, :170) |
 
 No roadmap item is dropped. No milestone is renumbered.
 
@@ -163,7 +204,8 @@ a test branch with a candidate that fails one cell (E2E-24, ROADMAP-v2.md:180-18
 entry with an expiry, approved by the owner. Compatibility runs never touch `main` (draft PR only).
 
 **Depends on.** Priority 2. Owner: approve the protected environment for compatibility runs
-(UPSTREAM-INTEGRATION-PLAN.md:229-235); OC-8 (whether a hosted runner may execute a candidate).
+(UPSTREAM-INTEGRATION-PLAN.md:229-235). OC-8 (decided 2026-12-11): a normal hosted runner is not
+approved staging for executing a candidate; hosted jobs only verify, never execute it.
 Not on B1/B2 for 0.1.22.
 
 ### Priority 4. SBOM and provenance records
@@ -176,7 +218,7 @@ is not proven.
 
 | Item | Today | Change |
 |---|---|---|
-| SBOM | none (SGA:376; only `THIRD-PARTY-NOTICES`) | one SBOM per shipped artifact: MSI, ZIP, deb, tar.gz, APK, Hub image (SGA:380-381). Format (CycloneDX or SPDX) to be chosen |
+| SBOM (canonical roadmap M12 text since 2026-12-11, correction item 8) | none (SGA:376; only `THIRD-PARTY-NOTICES`) | one SBOM per shipped artifact: MSI, ZIP, deb, tar.gz, APK, Hub image (SGA:380-381). Format (CycloneDX or SPDX) to be chosen |
 | OpTermix build provenance | none; no attestation step (SGA:377); releases unsigned, `SHA256SUMS` on the same page proves integrity only (SGA:375) | a build-provenance attestation per artifact in the release workflows. Needs extra workflow permissions (today `release-windows.yml:12-13` `contents: read`, `:80-81` `contents: write` for the draft): owner approval. Linux packages are built in `ci.yml:134-150`; whether they are published from CI is NOT CONFIRMED |
 | Upstream provenance record | prose in reports | per pinned version, in the lock and `upstream/reports/`: archive and binary hashes; Windows Authenticode result (0.1.22 and 0.1.23 exe: PASS offline, recorded 2026-12-10 UTC, CORE-0.1.23-VERIFICATION.md:396-404); Linux: no signature exists; upstream SBOM or attestation: none found (404; meaning NOT CONFIRMED); reproducible build: BLOCKED (B2) |
 | Reproducible build of the candidate | BLOCKED (B2) | procedure ready ([staging-package/TEST-PLAN.md](staging-package/TEST-PLAN.md) R1, :278 onwards; comparison by SHA-256 and GNU build id on Linux, by the Authenticode PE digest on Windows) |
@@ -191,7 +233,9 @@ lockfile packages appear with versions).
 **Rollback.** Remove the steps; artifacts are unchanged.
 
 **Depends on.** Priority 3 (release validation). Owner: the workflow permission change. B2 only for
-the 0.1.23 record; OC-7 (CI job for B2) or the owner's written acceptance of an unproven origin.
+the 0.1.23 record: it may run in ephemeral, secret-free CI (source build and provenance
+verification, OC-7 and OC-8, decided 2026-12-11); B2 provenance is not waived, so there is no
+written-acceptance route for an unproven origin.
 
 ### Priority 5. Backward-compatible `OPTERMIX_*` environment variables
 
@@ -274,7 +318,10 @@ connector's minimum core stays 0.1.22 (`protocol/rea-protocol/src/wire_connector
 fixture). The harness version patterns accept only `0.x` (`scripts/m09/upgrade.sh:63`,
 `scripts/m09/upgrade.ps1:44`, `ci.yml:722`, `:863`): fix before any release named 1.0.
 
-**Acceptance.** E2E-23, E2E-24, E2E-25 as written in ROADMAP-v2.md:172-194: settings files
+**Acceptance.** The backend branding compatibility proofs skipped in M11 run and pass here (OC-6,
+decided 2026-12-11): E2E-25 and the group proofs of
+[BRAND-MIGRATION-PLAN.md](../../../design/branding/BRAND-MIGRATION-PLAN.md) section 3.
+E2E-23, E2E-24, E2E-25 as written in ROADMAP-v2.md:172-194: settings files
 byte-identical except named fields; kept terminals survive; same `hub_id` and identity-key bytes;
 owner session valid; paired desktop and phone reconnect without re-pairing; one installed product
 entry (MSI and Linux); old and new program names start the same build.
@@ -306,23 +353,27 @@ machine (OD-12), never on the production host, and adopted only when its tests p
 | R6 adapter, layer C: audit events for resume records and resumed programs | Hub and connector | design |
 | R7 adapter: explicit `<absolute hc> server start` with an allow-listed environment, `SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY` removed; the Hub passes `PATH` in its own `terminal.run` | Hub start, connector, desktop | design (CORE-0.1.23-VERIFICATION.md:566-587) |
 | New staging test: can `hc update` in a terminal replace the bundled core? | add to TEST-PLAN.md | from F4 row 9 |
-| Upstream issue for an R6 switch | draft at CORE-0.1.23-VERIFICATION.md:608-620 | not filed (OC-18) |
+| Upstream issues for an R6 switch and the R7 start behaviour | drafts at CORE-0.1.23-VERIFICATION.md:608-630 | OC-18 (decided 2026-12-11): drafts prepared for the owner's review; never published automatically |
 
 **Acceptance.** [EXECUTION-PLANE.md](../../../design/architecture/EXECUTION-PLANE.md):252-257 items 1-2
 (T1: bundled `hc` wins against a decoy on desktop Linux, desktop Windows and the Hub image; T4:
 resume off for Hub- and connector-started programs); every row marked "gate" in TEST-PLAN.md:27-43
 PASS on the staging machine with evidence copied off before the snapshot is restored; the owner
-accepts the results. Before 0.1.23 ships: B2 closed or the owner's written acceptance of an
-unproven origin; the R6 residual risk and AR-6 decided (OWNER-DECISIONS-PENDING.md Part 2).
+accepts the results. Before 0.1.23 ships: B2 closed (provenance not waived, owner 2026-12-11);
+R6 resume safety and R7 executable resolution passed as mandatory gates; the R6 residual risk and
+AR-6 decided with test evidence (OWNER-DECISIONS-PENDING.md Part 2; architecture approval is not
+risk acceptance).
 
-**Tests.** The staging package, plus `core-integration-tests.yml` jobs that the owner allows to run
-on approved runners (OC-8). The adapter code itself is regression-tested on 0.1.22 in CI (layer A
+**Tests.** The staging package, run only in the dedicated disposable Linux and Windows staging
+environments (OC-7), plus `core-integration-tests.yml` jobs on hosted runners only for steps that
+do not execute the candidate (OC-8, decided 2026-12-11). The adapter code itself is regression-tested on 0.1.22 in CI (layer A
 is a no-op there; the explicit start must not change today's behaviour).
 
 **Rollback.** Snapshot restore of the staging machine (RB-0); core binary, Hub image, desktop and
 state rollback to 0.1.22 (RB-1 to RB-4). In the product: the lock goes back to 0.1.22 by a revert.
 
-**Depends on.** **B1** (OC-7 staging machine, OWN-05), **B2** or written acceptance, OC-8, the R6
+**Depends on.** **B1** (dedicated disposable Linux and Windows staging, OC-7, OWN-05), **B2**
+(ephemeral, secret-free CI allowed; not waived; OC-7, OC-8), R6 and R7 as mandatory gates, the R6
 residual decision, AR-6. Windows: layer A and B do not cover PowerShell
 (CORE-0.1.23-VERIFICATION.md:561-563), so 0.1.23 on Windows also needs the upstream switch or its
 own design.
@@ -359,7 +410,9 @@ across an OpTermix version change.
 | Test fixes found by the regression run | REGRESSION-RESULTS.md:204; SECURITY-SUITES-CI-PLAN.md:137 | the timing-sensitive connector test waits for `arbiter_settled`; `scripts/api-lock.test.ts` needs its dev dependency (REGRESSION-RESULTS.md section 4.4) |
 | SEC-13 decision on open item 27(h) | SECURITY-GAP-ANALYSIS.md:64; `docs/MILESTONE-08-SECURITY-REPORT.md:323` | a repository's config can run a program at a non-dot path when Files and Git are both on |
 | #27 uninstall, DPI and reboot checks | GITHUB-PLAN.md:48 | touched by the program renames of R1 and R2 |
-| herdr-app 0.1.21 sync (optional) | HERDR-DESKTOP-COMPARISON.md:102-110 | tag, not `master`, on an isolated branch; disabled updater kept; owner go-ahead (OC-17) |
+| herdr-app 0.1.21 integration (optional) | HERDR-DESKTOP-COMPARISON.md:102-110 | OC-17 (decided 2026-12-11): on an isolated branch, only after verifying the actual upstream version (tag, not `master`) and establishing the upstream lock (priority 2); OpTermix-specific updater restrictions kept (disabled updater) |
+| R6 and R7 upstream issue drafts | CORE-0.1.23-VERIFICATION.md:608-630 | OC-18 (decided 2026-12-11): prepared for the owner's review; never published automatically |
+| Build provenance and SBOM | priority 4; ROADMAP-v2.md M12 (:156, :160, :168) | canonical roadmap M12 work since 2026-12-11 (correction item 8) |
 
 ## 5. What could start while B1 and B2 stay blocked
 
@@ -370,15 +423,15 @@ binary.
 | Can start after a separate owner approval | Must wait |
 |---|---|
 | Priority 2: the lock file and `scripts/upstream-pins` | adopting 0.1.23 in the lock (M12-S4): B1, T1/T4/W1 PASS, R6 residual and AR-6 decided |
-| Priority 1: pinned install, update, WSL and packaging paths with 0.1.22, including the Authenticode check tested on the signed 0.1.22 exe | shipping 0.1.23: B2 closed or the owner's written acceptance of an unproven origin |
-| Priority 3: monitor (read-only), release validation, checksum steps, dependency scans, image digests | compatibility runs that **execute** a candidate on a hosted runner (OC-8) |
-| Priority 4: SBOMs and OpTermix provenance attestations (after the owner approves the workflow permission change); the 0.1.22 provenance record | the 0.1.23 reproducible build record (B2; or a CI build job if the owner approves OC-7 option (b)) |
+| Priority 1: pinned install, update, WSL and packaging paths with 0.1.22, including the Authenticode check tested on the signed 0.1.22 exe | shipping 0.1.23: B2 closed (provenance not waived, owner 2026-12-11) |
+| Priority 3: monitor (read-only), release validation, checksum steps, dependency scans, image digests | compatibility runs that **execute** a candidate: never on a normal hosted runner (OC-8, decided 2026-12-11); only in the dedicated staging of OC-7 |
+| Priority 4: SBOMs and OpTermix provenance attestations (after the owner approves the workflow permission change); the 0.1.22 provenance record | the 0.1.23 reproducible build record (B2; it may run in ephemeral, secret-free CI, OC-7 and OC-8, decided 2026-12-11) |
 | Priority 5: `OPTERMIX_*` reading in the Hub (R1) with tests and the drill on a fixture | R2 template switch: after R1 shipped and the owner approves R2 |
 | Priority 6: R1 text, notices, About screens, name-check extension, internal renames | R2 program renames and `opx`: after R1 |
-| Priority 7: harness extensions and E2E-25 in sandboxes | any live CasaOS or Hub change: separate owner go-ahead each time |
+| Priority 7: harness extensions and E2E-25 in sandboxes (the branding proofs of OC-6) | any live CasaOS or Hub change: separate owner go-ahead each time |
 | Priority 8: R6 layer A and C code and the R7 explicit-start code, regression-tested on 0.1.22; adding the F4 row 9 test to the staging plan | every execution test T1-T6, W1 and the F4 row 9 test: dedicated staging machine (B1) |
 | Priority 9: release validation pinned to 0.1.22 | live Hub upgrade to any new core: owner, after tests and a backup |
-| M12-S7, M12-S8, SEC-13, #27, test fixes | filing upstream issues (OC-18); herdr-app sync (OC-17); GitHub issue creation (OC-2) |
+| M12-S7, M12-S8, SEC-13, #27, test fixes; the R6 and R7 upstream issue drafts for review (OC-18) | publishing upstream issues: never automatically (OC-18); herdr-app 0.1.21 integration: after the upstream version check and the lock (OC-17); GitHub issue creation: after the M11 merge and separate apply authorization (OC-2) |
 
 ## 6. Out of scope for M12
 
@@ -389,11 +442,30 @@ PostgreSQL, tenants and roles (M13-M14); the vault (M15); connector relay and he
 
 - One heavy build or test at a time on the homelab host, through `scripts/heavy.sh`; test shells
   with `HISTFILE=` set; sandboxes never touch the live Hub, its data folder or its container.
-- No unsigned upstream binary runs on the production host (OD-12).
+- No unsigned upstream binary runs on the production host (OD-12); 0.1.23 is not adopted or
+  executed on the production host (owner, 2026-12-11).
+- Root disk free space is rechecked before each heavy build (owner, 2026-12-11).
 - Fix first, push once: every push starts all CI workflows.
 - Each release that changes a name, each live change and each GitHub write needs the owner's word.
 
-## 8. NOT CONFIRMED
+## 8. Owner decisions of 2026-12-11 applied in this scope
+
+Source: owner decision, 2026-12-11 (M11 closure instructions, sections 1, 4, 6, 7 and 10). Written
+as decided.
+
+| Id | Decision | Where in this file |
+|---|---|---|
+| OC-19 | ROADMAP-v2 is accepted as the development baseline, subject to the owner's corrections (applied 2026-12-11) | header; section 2 |
+| OC-5, OC-4 | M11 accepted as PARTIALLY COMPLETE; one controlled push and one pull request; the pull request is not merged automatically | section 1, 1.1 |
+| OC-6 | the new backend branding compatibility proofs, SKIPPED in M11, run in M12 | priority 7; section 2.2 row 10; section 5 |
+| OC-7, OC-8 | B1 needs dedicated disposable Linux and Windows staging environments; ephemeral, secret-free CI may perform the B2 source build and provenance verification; a normal hosted runner is not approved staging for executing the candidate; B2 provenance is not waived; R6 resume safety and R7 executable resolution remain mandatory gates. B1 and B2 stay BLOCKED and are M12-S4 release gates | section 1; priorities 3, 4, 8; section 5 |
+| OC-17 | herdr-app 0.1.21 integration stays optional M12 work on an isolated branch, after verifying the actual upstream version and establishing the upstream lock; OpTermix-specific updater restrictions are kept | section 2.2 row 7; section 4 |
+| OC-18 | the upstream R6 and R7 issue drafts are prepared for review; they are not published automatically | priority 8; sections 4, 5 |
+| Correction item 8 | M12 build provenance and SBOM requirements are part of the canonical roadmap | sections 2.1, 2.2; priority 4; section 4 |
+| Storage (OC-9 to OC-15) | root disk usage is rechecked before M12 heavy builds; no destructive cleanup without separate approval | section 1.1; section 7 |
+| Closure section 10 | M12 stays PREPARED, NOT STARTED; this file is the initial implementation specification after M11 is merged and the owner separately authorizes M12; the pinned 0.1.22 runtime stays until every candidate upgrade requirement is met | header; section 1.1; priority 9 |
+
+## 9. NOT CONFIRMED
 
 - Whether 0.1.22 accepts the `shell` configuration key used by R6 layer B.
 - Whether `hc update` inside a terminal can replace the bundled core (F4 row 9).
@@ -402,3 +474,7 @@ PostgreSQL, tenants and roles (M13-M14); the vault (M15); connector relay and he
 - Which scanner and SBOM format M12 will use: not chosen.
 - Whether a 404 for upstream attestations and SBOMs means none exist.
 - Every 0.1.23 runtime behaviour: nothing was executed (B1).
+- Whether dedicated disposable Linux and Windows staging environments (B1) and an ephemeral,
+  secret-free CI job for B2 will be available when M12 starts.
+- Whether the actual upstream herdr-app version is 0.1.21 when OC-17 work starts: to be verified
+  first, as OC-17 requires.

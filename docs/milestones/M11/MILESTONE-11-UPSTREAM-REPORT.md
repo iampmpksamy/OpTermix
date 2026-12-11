@@ -186,3 +186,24 @@ issues (OC-18) and the herdr-app 0.1.21 sync (OC-17) are in
 - Whether `hc update` inside a terminal can replace the bundled core (F4 row 9).
 - Resolved since section 9: the Authenticode signatures are valid (offline), and the 0.1.22
   Windows exe is signed.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+Upstream decisions of 2026-12-11: herdr-core **0.1.22** stays the shipped baseline; 0.1.23 is not
+adopted and is not executed on the production homelab. B1 needs dedicated disposable Linux and
+Windows staging; B2 may run in ephemeral, secret-free CI and its provenance requirement is not
+waived; a normal hosted runner is not approved staging for executing the candidate. R6 resume
+safety and R7 executable resolution are mandatory gates. herdr-app 0.1.21 integration is optional
+M12 work on an isolated branch after verifying the actual upstream version and establishing the
+upstream lock, keeping OpTermix's updater restrictions (OC-17). R6 and R7 upstream issue drafts
+for `herdrdev/herdr-core` are prepared for review and not filed ([upstream-issue-drafts/](upstream-issue-drafts/README.md));
+the closure re-read upstream `master` (read-only): still no resume switch and no change to how
+PATH is built.

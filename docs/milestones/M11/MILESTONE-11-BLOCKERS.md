@@ -1,6 +1,6 @@
 # Milestone 11: blockers, risks and open questions
 
-**Current status: section "Final validation (2026-12-11)" at the end of this file (B3 CLOSED; B1, B2 BLOCKED).** **Status (stage G, 2026-12-10T20:17Z UTC): B1, B2 and B3 remain BLOCKED; Q7-Q13 open; Milestone 11 is PARTIALLY COMPLETE ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)); Q14 and two stage F proofs not executed are in [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md) section 4.** A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
+**Current status: sections "Final validation (2026-12-11)" and "Closure (2026-12-11)" at the end of this file (B3 CLOSED; B1, B2 BLOCKED, carried as M12-S4 release gates; Q7-Q14 decided).** **Status (stage G, 2026-12-10T20:17Z UTC): B1, B2 and B3 remain BLOCKED; Q7-Q13 open; Milestone 11 is PARTIALLY COMPLETE ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)); Q14 and two stage F proofs not executed are in [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md) section 4.** A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
 until it is produced. Risks and questions are listed so that nothing is decided silently.
 
 ## Blocked
@@ -9,7 +9,7 @@ until it is produced. Risks and questions are listed so that nothing is decided 
 |---|---|---|---|
 | B1 | herdr-core 0.1.23 execution tests T1-T6, W1 (PATH, lifecycle, session continuity, agent recovery with resume off, protocol compatibility, rollback, Windows signature validity) | OD-12: an unsigned upstream binary never runs on the production host, and this host has no VM | a disposable VM or separate staging machine; the plan is in [evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) |
 | B2 | Reproducible build comparison of herdr-core 0.1.23 (R1) | heavy build, needs the ghostty submodule and pinned toolchains; out of scope on this host | the same VM, or a CI job |
-| B3 | Rendering the Mermaid diagrams (the Mermaid blocks in design/*.md plus system-map.mmd) | no Mermaid renderer is installed on this host; fetching the mermaid library from a CDN and running it was refused by this session's safety check, so the diagrams are structure-checked only and appear as source in SYSTEM-MAP-v2.pdf | the owner allows fetching a pinned mermaid release (or installing `@mermaid-js/mermaid-cli`) for rendering only |
+| B3 (**CLOSED 2026-12-11**, see "Final validation") | Rendering the Mermaid diagrams (the Mermaid blocks in design/*.md plus system-map.mmd) | no Mermaid renderer is installed on this host; fetching the mermaid library from a CDN and running it was refused by this session's safety check, so the diagrams are structure-checked only and appear as source in SYSTEM-MAP-v2.pdf | the owner allows fetching a pinned mermaid release (or installing `@mermaid-js/mermaid-cli`) for rendering only |
 
 ## New risks found in stage F
 
@@ -150,3 +150,24 @@ the R6 residual are in Part 2; other open owner choices OC-1 to OC-20 in Part 3.
 B1 and B2 BLOCKED; B3 CLOSED; Q7-Q14 open (none blocks M11 closure); F1, F3, F4 PASS on fixtures,
 F2 measured (pattern decision open), F5 PASS at the database (API side DESIGN ONLY); Milestone 11 is
 **PARTIALLY COMPLETE**.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+| Item | Closure state (2026-12-11) |
+|---|---|
+| B1 (0.1.23 execution tests) | **BLOCKED**; M12-S4 release gate. Needs dedicated disposable Linux and Windows staging environments (OC-7). A normal hosted runner is not approved staging for executing the candidate (OC-8) |
+| B2 (reproducible build, provenance) | **BLOCKED**; M12-S4 release gate. May run in ephemeral, secret-free CI (source build and provenance only). Not waived |
+| B3 (Mermaid rendering) | **CLOSED** for the 39 rendered diagrams; System Map PDF rebuilt in the closure with repository links instead of the build machine's file paths (127 pages, 39 of 39 rendered, 0 blocked network requests) |
+| R6, R7 | mandatory M12-S4 gates; upstream issue drafts prepared for review, not filed ([upstream-issue-drafts/](upstream-issue-drafts/README.md)) |
+| Q7-Q14 | **decided** by the owner (Part 5.2 of OWNER-DECISIONS-PENDING.md); applied in `design/` |
+| AR-1..AR-4, AR-6, AR-7, AR-8..AR-11, R6 residual | **not accepted** by the architecture approval; each keeps its gate (Part 5.3) |
+| New finding: board follow-ups of Q12 and Q14 | recorded as artifact-first tasks (Part 5.6); boards not redrawn |
+| New finding: branch history holds internal host details | see [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) section 6; the push waits for the owner |

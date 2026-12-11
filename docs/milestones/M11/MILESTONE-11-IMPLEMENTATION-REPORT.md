@@ -68,7 +68,7 @@ validation status per file is [MILESTONE-11-ARTIFACT-REGISTER.md](MILESTONE-11-A
 | Canvas parts (`design/ui-ux/v2/parts/*.json`), `score.json`, manifest, allow-list | 9 JSON | 5,470 | 328,258 | design data, validation output, plan |
 | FigCraft file `design/OpTermix-Master-v2.figcraft` | 1 | binary | 1,631,715 | built and reopened |
 | PDFs (System Map v2, UI/UX v2 boards) | 2 | binary | 15,198,796 | generated, searchable |
-| System Map v2 source `system-map-v2.html`; Mermaid `system-map.mmd` | 2 | 4,951 | 258,576 | source; Mermaid not rendered (B3) |
+| System Map v2 source `system-map-v2.html`; Mermaid `system-map.mmd` | 2 | 4,951 | 258,576 | source; Mermaid rendered since 2026-12-11 (B3 closed) |
 | Prototype SQL (`evidence/stageF-postgres/sql/`) | 23 | 1,111 | 114,651 | prototype, executed in a throwaway container |
 | Scripts: prototype (9 in `evidence/stageF-postgres/scripts/`), FigCraft pipeline (4 in `design/figcraft-uiux-v2/`) | 13 | 1,342 | 93,292 | tooling for M11 only; not product code |
 | `.gitignore` of the FigCraft pipeline folder | 1 | 4 | 38 | — |
@@ -100,7 +100,7 @@ validation status per file is [MILESTONE-11-ARTIFACT-REGISTER.md](MILESTONE-11-A
 
 ## 6. Limitations carried forward
 
-- B1, B2, B3 stay BLOCKED ([MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md)).
+- B1, B2 stay BLOCKED; B3 was BLOCKED at stage G and closed on 2026-12-11 ([MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md)).
 - Two stage F proofs were not executed: existing runtime behaviour and branding compatibility
   ([MILESTONE-11-TEST-REPORT.md](MILESTONE-11-TEST-REPORT.md) section 4.3).
 - UI/UX v2 lists what is not drawn ([../../../design/ui-ux/v2/README.md](../../../design/ui-ux/v2/README.md):87-95).
@@ -175,3 +175,20 @@ commits on `main`. This report set's final-validation edits are not committed ye
   Windows or macOS.
 - The regression run re-linked the ignored release binary in `target/linux` with test features:
   run `scripts/build-linux.sh` before packaging from that folder (REGRESSION-RESULTS.md section 4.3).
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+Implemented in the closure (documents and build scripts only): decision register Part 5; Q7a-Q14
+applied in 20 design files; ROADMAP-v2 accepted baseline (927 to 1168 lines) and M12-SCOPE (404 to
+480 lines); GitHub manifest with option A and OWN-19; GITHUB-OC3-PROPOSAL.md; four upstream draft
+files; STORAGE-PLAN.md and the public summary of STORAGE-AUDIT.md; `build_sysmap.py` writes
+repository links; `trim.py` redacts the host and user name in any case; `m11-export.sh` has no
+built-in path. No product code.

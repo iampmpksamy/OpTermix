@@ -176,3 +176,23 @@ pass on the M13 code (the prototype above is evidence for the design only):
    encrypted dump holds the PostgreSQL audit chain, which still verifies.
 8. **RG-8 Ordinary writes.** Preferences, machine and device names, Hub settings changed after `T0`
    follow PostgreSQL; everything not replayed is in the report.
+
+## 9. Scope: every future database migration (owner, 2026-12-11)
+
+Source: owner decision, 2026-12-11 (M11 closure instructions, section 3, and roadmap item 4),
+recorded in [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of
+2026-12-11". Tenant isolation, revocation and security-preserving rollback requirements are
+preserved across **every future database migration**, not only the first PostgreSQL migration of
+M13.
+
+So the rules RS1 to RS5 (section 2) and the gate RG-1 to RG-8 (section 8) apply to every later
+schema migration and every later data migration, in every milestone. For a later migration:
+
+- "`T0`" is the start of that migration, and "the previous Hub" is the release before it.
+- A security change made after `T0` (revocation, key rotation, password change, a narrowed grant,
+  membership or emergency grant) must survive a rollback, or the rollback is refused (RS1).
+- The migration's own tests show that row-level security still isolates every tenant table it
+  adds or changes (POSTGRESQL-SCHEMA.md section 14, items 3 and 13) and that revocation still acts
+  within the OD-10 target.
+
+Nothing here was run for this section; it extends the scope of the existing gate, not its tests.

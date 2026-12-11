@@ -293,7 +293,7 @@ version upgrade is a dump and restore into a new `pgdata`, keeping the old one u
 The second and third containers add attack surface on the host: the internal network has no
 outbound route, the vault has no network, and every container keeps today's hardening. Backups
 become more valuable (vault ciphertext, activity); asymmetric encryption keeps the backup job
-from reading what it writes. AR-7 (a local process choosing its reported address) is re-accepted
+from reading what it writes. AR-7 (a local process choosing its reported address) keeps its own gate (not accepted by the 2026-12-11 architecture approval; THREAT-MODEL.md section 13) and is reviewed with test evidence and re-accepted
 in M13 or replaced by a unix-socket proxy hop. Nothing in this file names a real host, address or
 domain; the CasaOS file's own values are not repeated here.
 

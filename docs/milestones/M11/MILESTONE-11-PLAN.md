@@ -1,6 +1,6 @@
 # Milestone 11: architecture reconciliation, upstream audit and artifact-first design
 
-Status: **PARTIALLY COMPLETE**: stages A-G done (2026-12-10, UTC) and the final validation done (2026-12-11, section "Final validation (2026-12-11)" below); B1, B2 BLOCKED, B3 closed; 30 of 33 acceptance gates MET, 3 PARTIALLY MET;
+Status: **PARTIALLY COMPLETE**: stages A-G done (2026-12-10, UTC) and the final validation done (2026-12-11, section "Final validation (2026-12-11)" below); B1, B2 BLOCKED, B3 closed; after the owner's closure decisions of 2026-12-11 (section "Closure (2026-12-11)" below): 31 of 33 acceptance gates MET, 2 PARTIALLY MET, status accepted;
 awaiting the owner's review ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md), [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md)). This file is the plan; results are in the reports beside it.
 
 Milestone 11 is an audit, design and compatibility-validation milestone. It does not migrate
@@ -88,3 +88,17 @@ stage A-G record; the final validation added the steps below (times UTC; commits
 
 Still open for closure: the owner's acceptance of the reports and status (OC-5), the push and one
 pull request (OC-4), then the export run.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+The closure added no stage. Its work: decisions recorded and applied, roadmap reconciled and
+accepted, GitHub manifest and dry run refreshed, OC-3 proposal, upstream issue drafts, storage
+plan, System Map rebuilt with repository links, pre-push review, export.

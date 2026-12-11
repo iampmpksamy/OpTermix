@@ -48,7 +48,7 @@ this design generalizes for every principal.
 |---|---|---|---|
 | Person (user) | password, passkey, second factor | sessions, memberships, devices, grants | shares a session with another person |
 | Device | its device key (desktop Ed25519, Android P-256), already today | a binding to one person; a capability class | acts without its person's live membership |
-| Machine | its machine key (SC-6; [REMOTE-AGENT.md](REMOTE-AGENT.md)) | a machine record; no role | calls client APIs |
+| Machine | its machine key (SC-6, decided by Q7c on 2026-12-11: machine and device identities are separate; existing desktop identities and pairings are preserved; [REMOTE-AGENT.md](REMOTE-AGENT.md)) | a machine record; no role | calls client APIs |
 | Service identity (Restricted Service Identity, OD-9) | a hashed bearer token with scopes and expiry | read scopes (Second Brain, MCP) | signs in interactively, holds a device, takes a lease, decides an approval (TO-BE section 10) |
 
 The **Instance Administrator** (OD-9) is an attribute of a person, not an organization role. It
@@ -56,9 +56,9 @@ administers the infrastructure (Hub settings, backups, updates, instance policy 
 **no automatic access to confidential client content**: terminals, output, activity, recordings,
 prompts, credentials and knowledge of an organization are reachable only through a membership and
 grants in that organization. **Emergency access** is a separate action: the Instance
-Administrator states a reason, passes step-up, receives a time-limited, read-only scope on named
+Administrator states a reason, passes step-up (**MFA-protected**, Q12), receives a time-limited, read-only scope on named
 resources of one organization, and the action writes a security audit record that the
-organization's Owner and Auditors see. It never reveals a private key.
+organization's Owner and Auditors see. It never reveals a private key. **Q12 (owner decision, 2026-12-11):** emergency access must be scoped, time-limited, read-only, reason-bound, MFA-protected and audited; independent client organizations require organization-owner approval by default; the Instance Administrator never automatically inherits access to client data (section 13).
 
 ### 3.1 Password today, then MFA and passkeys
 
@@ -144,7 +144,7 @@ memberships in several organizations and switches between the permitted ones wit
 | Organization | id, name, kind (`standard` or `client`), optional managing organization (for display and switching only, never for access), settings, policy references | tenant boundary: every row, event, recording and embedding carries its id; nothing crosses it, also not to a managing organization |
 | Membership | user, organization, role, optional client list | "member" is a membership, not a role (OD-9, confirming SC-1) |
 | Client (group) | id, organization, name, policy references | a group inside the organization with its own grants and policies; a client with its own users, permissions, infrastructure and history is an independent organization instead (OD-4) |
-| Workspace | id, organization, optional client, name | not a terminal "space" (SC-4) |
+| Workspace | id, organization, optional client, name | not a terminal "space" (SC-4; decided by Q7a, owner 2026-12-11: workspace is the tenancy and project grouping concept, space the terminal layout concept, kept separate in APIs, schema and UI) |
 | Project | id, workspace, name, repository references | groups tasks, activity and knowledge |
 | Invitation | id, organization, role, client scope, token hash, expiry, created by, accepted by | single use; shown as a link or code to the inviting Admin; no mail server is assumed |
 
@@ -157,7 +157,7 @@ code, fingerprint tick, step-up; `gateway/src/pairing.rs:397-416`); an Admin may
 member's device, a person may pair their own. Today's fingerprint shown for the tick is 64 bits
 (`protocol/rea-protocol/src/ids.rs:247-252`); the target for device pairing, as for machine
 enrollment, is a human-verifiable fingerprint of at least 128 bits with full public-key
-verification and pinning (OD-10). Already paired devices keep their keys; only the displayed
+verification and pinning (OD-10; for device pairing **decided by Q11, owner 2026-12-11: from M14**, shown as grouped hexadecimal per Q14). Already paired devices keep their keys; only the displayed
 form changes.
 
 | Class | Kinds | May | May not |
@@ -346,7 +346,7 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
 7. Passkey and TOTP sign-in, step-up with each factor, and the recovery-file path, each audited.
 8. The Instance Administrator without a membership in an organization reads none of its terminals,
    activity, recordings, prompts or knowledge; emergency access needs a reason and step-up,
-   expires, and is visible in that organization's audit log (OD-9).
+   expires, and is visible in that organization's audit log (OD-9); without MFA, or without organization-owner approval where the organization requires it (default for independent client organizations), no access starts (Q12).
 9. A person with memberships in two organizations sees only the selected organization's rows in
    every route and topic; switching changes the scope without leaking counts (OD-4).
 10. The Organization Owner without a grant on a machine is denied every machine operation on it
@@ -363,4 +363,27 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
 - The recovery file is as powerful as the setup token: it needs host access, is single use and is
   audited.
 - AR-1 and AR-7 (TLS terminator and local proxy header, `docs/ECOSYSTEM-SECURITY.md:140,146`)
-  are unchanged by this design.
+  are unchanged by this design. Their gates are retained and are not accepted by the 2026-12-11 architecture approval ([../security/THREAT-MODEL.md](../security/THREAT-MODEL.md) section 13).
+
+## 13. Owner decisions of 2026-12-11 (Q7a, Q7c, Q11, Q12)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+
+- **Q7a (approved).** Workspace is the tenancy and project grouping concept. Space is the terminal
+  layout concept. They stay separate in APIs, schema and UI (section 4, Workspace row).
+- **Q7c (approved).** Machine and device identities are separate (section 3); existing desktop
+  identities and pairings are preserved through the migration (section 9, step 4).
+- **Q11 (approved).** Device pairing uses a human-verifiable fingerprint of at least 128 bits from
+  M14, with complete cryptographic key verification and pinning (section 5).
+- **Q12 (approved with conditions).** Emergency access must be scoped, time-limited, read-only,
+  reason-bound, MFA-protected and audited. Independent client organizations require
+  organization-owner approval by default. The Instance Administrator must never automatically
+  inherit access to client data. What this changes in section 3: the step-up for emergency access
+  is a second factor (MFA), not a password alone; for an independent client organization the
+  request waits for its Organization Owner's approval before any access starts (the default; who
+  may change that default for one organization is not decided: NOT CONFIRMED); the request, the
+  approval or denial, the start and the end are each audited.
+  The schema consequences are a design note in
+  [../database/POSTGRESQL-SCHEMA.md](../database/POSTGRESQL-SCHEMA.md) section 17. M13 builds the
+  schema part, M14 the route part.

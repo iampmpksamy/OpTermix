@@ -1,6 +1,6 @@
 # Milestone 11: test report
 
-**Final validation (2026-12-11): see the section of that name at the end; sections 1-8 are the stage G record.** Branch `milestone/m11-architecture`, HEAD `3bbe0369` (16 local commits on `main` at `01311af7`,
+**Final validation and closure (2026-12-11): see the sections of those names at the end; sections 1-8 are the stage G record.** Branch `milestone/m11-architecture`, HEAD `3bbe0369` (16 local commits on `main` at `01311af7`,
 release v0.12.0). Times are UTC. The local date was already 2026-12-11 while UTC was 2026-12-10
 from 18:30Z on; the design files use the local date.
 
@@ -53,7 +53,7 @@ Source: [BUILD-ACTIVITY-LOG.md](BUILD-ACTIVITY-LOG.md) (line numbers given as `:
 | A2 | 2026-12-10T07:57Z | `pdfinfo` on the eight reference PDFs | PASS: all present, 63 pages | :8 |
 | A3 | 2026-12-10T08:05Z | `gh` read-only: milestones, issues, Project 8, pull requests | PASS: 47 closed and 12 open issues, 1 milestone object, 59 project items, no open PR | :12 |
 | B1n | 2026-12-10T14:18Z | `node scripts/name-check.mjs` after stage B | **FAIL**, then PASS after allow-list entries with reasons were added (`scripts/name-check.allow.json`, +72 lines over M11) | :25 |
-| C1 | 2026-12-10T14:30Z | Mermaid structure check of `AS-IS.md` and `system-map.mmd` (script; no renderer) | PASS (structure only); rendering BLOCKED, see B3 | :28 |
+| C1 | 2026-12-10T14:30Z | Mermaid structure check of `AS-IS.md` and `system-map.mmd` (script; no renderer) | PASS (structure only); rendering BLOCKED at the time, B3 closed 2026-12-11 (section "Final validation") | :28 |
 | D1 | 2026-12-10T14:53Z | `openapi.yaml` YAML parse; OAS 3.1 JSON Schema check by the stage D agent | PASS (parse); schema check recorded by the agent, not re-run (NOT CONFIRMED) | :33 |
 | D2 | 2026-12-10T14:56Z | Relative-link check over `design/` and `docs/milestones/M11` | PASS: 0 broken | :35 |
 | D3 | 2026-12-10T18:55Z | Link check, name check, openapi parse after applying OD-1..OD-12 to 31 files | PASS (0 broken; PASS; parses) | :38 |
@@ -62,7 +62,7 @@ Source: [BUILD-ACTIVITY-LOG.md](BUILD-ACTIVITY-LOG.md) (line numbers given as `:
 | E3 | 2026-12-10T19:29Z | Reopen: `figcraft-cli convert` to JSON and back, `figcraft-cli diff` | PASS: "same counts: 23857 layers, 0 styles, 0 variables, 0 images" | same |
 | E4 | 2026-12-10T19:29Z | Export every page, compare with browser render (`score.py`, pixels off by more than 40) | PASS with a known difference: 92 of 92 exported, mean 2.83 %, median 1.65 %; the five Wear OS boards 22.6-23.7 % (round watch face against square frame) | `design/figcraft-uiux-v2/score.json` |
 | E5 | 2026-12-10T19:29Z | `SYSTEM-MAP-v2.pdf` (79 p.) and `UI-UX-v2-boards.pdf` (93 p.) generated; `pdftotext` finds board titles | PASS | :46 |
-| E6 | 2026-12-10T19:29Z | Fetch a pinned mermaid library to render the diagrams | **BLOCKED** (refused by the session safety check; B3) | :46 |
+| E6 | 2026-12-10T19:29Z | Fetch a pinned mermaid library to render the diagrams | **BLOCKED** at the time (refused by the session safety check; B3); superseded: 39 of 39 rendered 2026-12-11 | :46 |
 | E7 | 2026-12-10T19:29Z | Opening the FigCraft file in the FigCraft desktop window | SKIPPED (command-line reopen used instead) | README:40 |
 | G-1 | 2026-12-10T19:54Z | Link check and name check after folding stage F findings into 8 files | PASS | :48 |
 | G-2 | 2026-12-10T20:04Z | Roadmap dependency check (49 rows) | PASS after one fix: 47 OK, 1 inversion found and fixed, 1 conditional on B1 | [ROADMAP-v2.md](../../../design/ROADMAP-v2.md):812-815 |
@@ -150,7 +150,7 @@ this container", not production volume, the Rust Hub or the owner's database
 | T6 | Rollback to 0.1.22 | B1 | same |
 | W1 | Windows Authenticode validity of `herdr-core.exe`, `conpty.dll`, `OpenConsole.exe` | B1 | Windows VM |
 | R1 | Reproducible build of 0.1.23 | B2 | build VM or CI job |
-| M1 | Rendering the 39 Mermaid blocks in 20 design files and `system-map.mmd` | B3 | owner allows a pinned mermaid release or `@mermaid-js/mermaid-cli` |
+| M1 | Rendering the 39 Mermaid blocks in 20 design files and `system-map.mmd` | B3 (closed 2026-12-11) | done: pinned Mermaid 12.4.1, design/system-map/build/README.md |
 
 Plans and pass criteria: CORE-0.1.23-VERIFICATION.md:332-358.
 
@@ -368,3 +368,25 @@ paths (no `sudo`), `journalctl --disk-usage`. Read-only; 24 GB free on `/`.
 
 Builds (G2, C2, W2, the FigCraft and System Map builds) are not counted as tests. F2 performance
 is MEASURED, not PASS or FAIL.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+Checks run for the closure (2026-12-11 UTC):
+
+| Check | Result |
+|---|---|
+| System Map rebuild (`design/system-map/build/build.sh` through `scripts/heavy.sh`) | PASS: 39 of 39 rendered, 0 issues, 0 blocked network requests; PDF 127 pages; 0 `file://` links, repository links instead |
+| Name check (`node scripts/name-check.mjs`) on the closure tree | see [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) section 6 |
+| GitHub dry run (read-only) | see [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) |
+| Pre-push scan of every commit that would become public | see PRE-PUSH-REVIEW.md section 6 |
+| Export with checksum manifest (`scripts/m11-export.sh`) | see the export manifest in the owner's export folder |
+
+No product test was re-run; the regression results of 2026-12-10 stay as recorded.

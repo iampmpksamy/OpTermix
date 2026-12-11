@@ -32,7 +32,7 @@ TOTP and recovery codes are built by M15 at the latest, before the vault holds a
 
 ## 1. What this file decides, and what it leaves open
 
-Decides (pending the owner, except where an owner decision OD-1 to OD-12 of
+Decides (pending the owner, except where an owner decision OD-1 to OD-12 or Q7a to Q14 (2026-12-11) of
 [../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) already settles a point; those are
 cited where they apply): the asset list; the trust zones; one control set per threat with its
 milestone; the controls of section 27 with the milestone where each lands; the new wording of the
@@ -330,10 +330,10 @@ milestone named, before the code that changes the premise is merged.
 | AR-2 | same-user local programs can type past the lease | unchanged on desktops; on headless agents the service user is the boundary; on Hub-owned machines several people share one OS user | add: "On Hub-owned machines, people of one client only, until separated" | M13 |
 | **AR-3** | "a compromised Hub has owner-level control within each desktop's enabled capabilities"; the Hub holds no secret that opens a machine (SGA:131-132) | the Hub will hold the vault, recordings, prompts and tenants' data | "While compromised, the Hub can act within each machine's local policy for every tenant, obtain SSH signatures from the vault for targets that have grants (never the private keys), and read activity, recordings and knowledge it can decrypt. Limits: local policy, kill switch, local audit, vault isolation, tamper-evident log, encrypted backups." | **M15, before the vault holds a real key** |
 | AR-4 | the owner may approve an attacker's pairing | Admins approve members' devices | same risk, more approvers; the same fingerprint step for every approver | M17 |
-| AR-5, AR-6 | core behaviour | unchanged | unchanged | — |
+| AR-5, AR-6 | core behaviour | AR-5 unchanged; **AR-6: the basis changes under core 0.1.23** (corrected 2026-12-11, section 13) | AR-5 unchanged; AR-6: see section 13 | AR-5 —; AR-6 **M12-S4**, before 0.1.23 is adopted |
 | AR-7 | a local process on the Hub host can set the client-address header | more containers share the host (PostgreSQL, workers) | re-accept, or bind the proxy hop to a unix socket | M13 |
 
-Proposed new accepted risks (pending the owner): **AR-8** redaction is imperfect (master prompt
+Proposed new accepted risks (pending the owner; not accepted by the 2026-12-11 architecture approval, section 13): **AR-8** redaction is imperfect (master prompt
 section 17); **AR-9** recordings and prompts are encrypted at rest but readable by the Hub that
 serves them (no end-to-end encryption); **AR-10** prompt injection is contained, not prevented;
 **AR-11** actor fields reported by a machine are claims.
@@ -369,14 +369,14 @@ introduces no fundamental control.
 | Milestone | Security work it must carry (minimum) |
 |---|---|
 | M12 | upstream lock and verification; SBOM; blocking scans everywhere; 27(h) decision |
-| M13 | DB roles and RLS; org ids; TOTP; encrypted backups; minimal hash-chained audit; separate secrets; AR-2, AR-7 re-accepted |
-| M14 | authorization chain, role enforcement, machine grants and audience filtering (OD-8); 5 s revocation, 30 s maximum; v1 machine routes closed |
-| M15 | vault process, KEK handling, vault use audited; AR-3 re-accepted before a real key |
+| M13 | DB roles and RLS; org ids; TOTP; encrypted backups; minimal hash-chained audit; separate secrets; AR-2, AR-7 re-accepted (gates retained, section 13); audit floor configurable to at least 1 year (Q8); emergency-grant approval state and MFA marker (Q12) |
+| M14 | authorization chain, role enforcement, machine grants and audience filtering (OD-8); 5 s revocation, 30 s maximum; v1 machine routes closed; device pairing fingerprint of at least 128 bits with full key verification and pinning (Q11); `nas_admin` grant (Q13) |
+| M15 | vault process, KEK handling, vault use audited; AR-3 re-accepted before a real key; no real credential in the vault until its security gates pass (owner, 2026-12-11) |
 | M16 | enrollment tokens; machine fingerprint of at least 128 bits with pinning (OD-10); bounded, fail-closed leases; event provenance; AR-1 decision |
 | M17 | passkeys; per-person devices; invitations; AR-4 re-accepted |
 | M18 | full audit and activity access control; Auditor queries; exports |
 | M19 | recording consent, indicator, encryption, redaction, retention |
-| M20 | NAS collectors read-only by default; no Docker socket by default |
+| M20 | NAS collectors read-only by default; no Docker socket by default; administrative operations only with `nas_admin`, step-up and scoped approval, else disabled (Q13) |
 | M21 | prompt capture under redaction; provider credentials stay on machines |
 | M22-M23 | approvals, scoped tasks, injection containment |
 | M24-M27 | each client's storage and screenshot rules (as TM-40); watch decides approvals only |
@@ -387,7 +387,7 @@ introduces no fundamental control.
 
 1. Every threat row T1 to T16 (and T17 to T23 of section 12) has at least one test id with a recorded pass on the release tree
    (not an older tree; SGA:14-16 notes the 2026-11-28 results predate 0.9.0 to 0.12.0).
-2. AR-1 to AR-4 and AR-7 carry the owner's new signature where section 7 says so; AR-3 before M15
+2. AR-1 to AR-4, AR-6 and AR-7 carry the owner's new signature where sections 7 and 13 say so, and AR-8 to AR-11 a first signature, each on test evidence (the 2026-12-11 architecture approval signs none of them); AR-3 before M15
    stores a real credential.
 3. The section 8 table shows every control with a recorded pass in or before its milestone.
 4. A security review file per milestone exists and lists its new rows and tests.
@@ -417,3 +417,43 @@ delivers them, residual risk and the test that closes it. No test was run for th
 
 Milestone duties (section 9) gain: M22 T17, T18, T22 (artifacts), T23 and the core of T19; M23
 T19 in full, T20, T21; M26 T22 (retrieval). Section 10 item 1 covers T17 to T23 as well.
+
+## 13. Accepted-risk gates after the owner decisions of 2026-12-11
+
+Source: owner decision, 2026-12-11 (M11 closure instructions, section 3), recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+The architecture approval is **not** residual-risk acceptance. Each AR below keeps its own
+implementation gate and is reviewed with actual test evidence. No AR is accepted by the
+2026-12-11 approval.
+
+| Id | Status after 2026-12-11 | Review with test evidence in |
+|---|---|---|
+| AR-1 | gate retained; not accepted by the 2026-12-11 architecture approval | M16 (merge), section 7 |
+| AR-2 | gate retained; not accepted by the 2026-12-11 architecture approval | M13 (merge), section 7 |
+| AR-3 | gate retained; not accepted by the 2026-12-11 architecture approval; no real credential in the central SSH vault until its security gates pass | M15, before the vault holds a real key, section 7 |
+| AR-4 | gate retained; not accepted by the 2026-12-11 architecture approval; Q11 (128-bit device pairing fingerprints from M14) is in place before it | M17 (merge), section 7 |
+| AR-5 | not named in the owner's section 3; its 2026-11-28 signature for M08 stands; basis unchanged; not re-accepted by the 2026-12-11 approval | — |
+| AR-6 | gate retained; not accepted by the 2026-12-11 architecture approval; **basis changes under 0.1.23** (below) | M12-S4, before core 0.1.23 is adopted |
+| AR-7 | gate retained; not accepted by the 2026-12-11 architecture approval | M13 (merge), section 7 |
+| AR-8 | gate retained; not accepted by the 2026-12-11 architecture approval (first acceptance) | M19, with the measured redaction miss rate |
+| AR-9 | gate retained; not accepted by the 2026-12-11 architecture approval (first acceptance) | M19 |
+| AR-10 | gate retained; not accepted by the 2026-12-11 architecture approval (first acceptance) | M22, with the sandbox gate (T17) in place |
+| AR-11 | gate retained; not accepted by the 2026-12-11 architecture approval (first acceptance) | M16, before ingestion stores machine-reported actors |
+
+**AR-6 correction (2026-12-11).** Section 7 said until now that AR-5 and AR-6 are unchanged.
+For AR-6 that was wrong. AR-6 accepts that `hc connect` starts the session's core by itself. In
+core 0.1.23 an implicitly started core no longer inherits the caller's environment and puts the
+login shell's `PATH` first (R7; [../upstream/HERDR-CORE-COMPARISON.md](../upstream/HERDR-CORE-COMPARISON.md):117-118).
+So under 0.1.23 the bundled `hc` can lose to another `hc` on the login `PATH`, and the basis of
+AR-6 changes. On 0.1.22, the shipped runtime, nothing changes. AR-6 is reviewed at **M12-S4**,
+before 0.1.23 is adopted, with staging test T1 as evidence
+([../architecture/EXECUTION-PLANE.md](../architecture/EXECUTION-PLANE.md) section 13). This is a
+reading of the 0.1.23 source; no test ran (NOT CONFIRMED by execution). The disagreement was
+recorded in [../../docs/milestones/M11/OWNER-DECISIONS-PENDING.md](../../docs/milestones/M11/OWNER-DECISIONS-PENDING.md):259-269
+and :372-373.
+
+**Rules that apply to every milestone from now on** (owner, 2026-12-11): real credentials are not
+enabled in the central SSH vault until its security gates pass (section 9, M15 row); tenant
+isolation, revocation and security-preserving rollback requirements hold across every future
+database migration ([../database/ROLLBACK-SECURITY.md](../database/ROLLBACK-SECURITY.md)
+section 9).

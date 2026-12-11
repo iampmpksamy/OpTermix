@@ -135,7 +135,7 @@ fields needed to decode it and starts with its offset from the recording start.
   player for one viewer for a limited time (proposal: 15 minutes, renewed while watching); the
   player shows the viewer's name on screen. No download without export rights. The Instance
   Administrator has no access to recordings through that role; only audited emergency access
-  (OD-9).
+  (OD-9), under the Q12 conditions (owner, 2026-12-11): scoped, time-limited, read-only, reason-bound, MFA-protected, audited, and approved by the Organization Owner by default for independent client organizations.
 - **Retention.** 90 days by default, configurable per policy (OD-7). The storage lifecycle of
   DATA-PLANE section 7 applies (hot, warm, cold archive, export, authorized deletion, quota
   monitoring, retention warnings). Legal hold stops deletion and is a security event; deletion

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Milestone 11: export the design artifacts from the repository (canonical) to the share folder (export copy).
-# usage: scripts/m11-export.sh [export-dir]   (default: the owner's private export folder)
+# usage: scripts/m11-export.sh <export-dir>   (or set M11_EXPORT_DIR; the owner's export folder, outside the repository)
 #
 # Non-destructive rules:
 #  - It writes only the files listed below, plus EXPORT-MANIFEST.md / .json.
@@ -10,7 +10,7 @@
 #  - After copying, every exported file is hashed again and compared with its repository original.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-OUT=${1:?usage: scripts/m11-export.sh <export-dir>}
+OUT=${1:-${M11_EXPORT_DIR:?usage: scripts/m11-export.sh <export-dir> (or set M11_EXPORT_DIR)}}
 cd "$REPO"
 
 # source path | export name | artifact version | validation status
@@ -34,13 +34,19 @@ docs/milestones/M11/MILESTONE-11-ACCEPTANCE.md|reports/MILESTONE-11-ACCEPTANCE.m
 docs/milestones/M11/MILESTONE-11-HANDOVER.md|reports/MILESTONE-11-HANDOVER.md|M11|report
 docs/milestones/M11/OWNER-DECISIONS-PENDING.md|reports/OWNER-DECISIONS-PENDING.md|M11|decisions for the owner
 docs/milestones/M11/M12-SCOPE.md|reports/M12-SCOPE.md|M12 proposal|prepared, not started
-docs/milestones/M11/PR-DESCRIPTION-DRAFT.md|reports/PR-DESCRIPTION-DRAFT.md|M11|draft, not posted
+docs/milestones/M11/PR-DESCRIPTION-DRAFT.md|reports/PR-DESCRIPTION-DRAFT.md|M11|pull request text
+docs/milestones/M11/PRE-PUSH-REVIEW.md|reports/PRE-PUSH-REVIEW.md|M11|pre-push review and result
+docs/milestones/M11/GITHUB-OC3-PROPOSAL.md|reports/GITHUB-OC3-PROPOSAL.md|M11|proposal, not applied
+docs/milestones/M11/upstream-issue-drafts/README.md|reports/upstream-issue-drafts/README.md|M11|draft, not filed
+docs/milestones/M11/upstream-issue-drafts/R6-resume-opt-out.md|reports/upstream-issue-drafts/R6-resume-opt-out.md|M11|draft, not filed
+docs/milestones/M11/upstream-issue-drafts/R7-executable-resolution.md|reports/upstream-issue-drafts/R7-executable-resolution.md|M11|draft, not filed
+docs/milestones/M11/evidence/final-storage/STORAGE-PLAN.md|reports/STORAGE-PLAN.md|M11|plan, nothing removed
 EOF
 )
 
 if ! git diff --quiet || ! git diff --cached --quiet; then echo "uncommitted changes: commit first" >&2; exit 1; fi
 COMMIT=$(git rev-parse HEAD); BRANCH=$(git branch --show-current); NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-mkdir -p "$OUT/reports"
+mkdir -p "$OUT/reports/upstream-issue-drafts"
 PREV="$OUT/EXPORT-MANIFEST.json"
 owned() { [ -f "$PREV" ] && python3 -c "import json,sys;sys.exit(0 if sys.argv[2] in [e['export'] for e in json.load(open(sys.argv[1]))['files']] else 1)" "$PREV" "$1"; }
 legacy_ok() { # files written by the first, manual export of 2026-12-11 (before this script existed)

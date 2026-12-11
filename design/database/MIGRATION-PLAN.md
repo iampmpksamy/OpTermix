@@ -273,3 +273,8 @@ tenant keys (F1; every migrated row is in `ORG`, so they hold by construction) a
 - The importer runs as `optermix_migrator`; the application role never sees the staging schema.
 - `op_log` answers may contain relative file paths ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):97);
   they expire 24 h after cutover in the new store as they do today.
+
+## Later migrations (owner, 2026-12-11)
+
+The security-preserving rollback rules RS1-RS5 and gates RG-1 to RG-8 apply to this migration and to
+every later database or schema migration, not only M13: [ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) section 9.

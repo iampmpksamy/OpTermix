@@ -140,9 +140,9 @@ organization role from TO-BE section 10; **Dev** = device class must allow it.
 | `/hub` | public | — | identity and discovery only |
 | `/auth/*`, `/sessions` | S | CSRF; password change Step | own sessions only (M13) |
 | `/settings/ecosystem`, `/instance/*` | S + Instance Administrator | Step | OD-9; no client content |
-| emergency access | Owner, Auditor of the organization; the Instance Administrator its own records | Instance Administrator, Step, reason and expiry | OD-9; audited, visible to the organization |
+| emergency access | Owner, Auditor of the organization; the Instance Administrator its own records | Instance Administrator, Step with MFA, reason and expiry; Organization Owner approval by default for independent client organizations (Q12) | OD-9; Q12 (owner, 2026-12-11): scoped, time-limited, read-only, reason-bound, MFA-protected, audited; the approval route is not yet in openapi.yaml (design note, POSTGRESQL-SCHEMA.md section 17.1) |
 | workspace history authorization | Owner, Admin | Owner, Admin (own personal workspace: its owner), Step | OD-1; turns on command and AI prompt history, not output recording |
-| pairing windows, approve, deny | S + Owner or Admin | Step for open and approve (today) | approvers see the fingerprint (AR-4); target at least 128 bits with full key pinning (OD-10; 64 bits today) |
+| pairing windows, approve, deny | S + Owner or Admin | Step for open and approve (today) | approvers see the fingerprint (AR-4); target at least 128 bits with full key pinning (OD-10; 64 bits today); **decided for device pairing from M14 (Q11, owner 2026-12-11)**, shown as grouped hexadecimal; verification is of the full key, never of the displayed fingerprint (Q14) |
 | `/devices` | own devices; Owner/Admin all | Step | |
 | `/machines` registry | Role, filtered to granted machines | Owner/Admin, Step for add, forget, merge, rebind, import (today the same ten step-up routes: SGA:36) | |
 | workspace, terminals, leases, attach | Grant(view) | Grant(control), Grant(start), Grant(end), Grant(layout_edit) | lease rules unchanged (ADR-16) |
@@ -156,7 +156,7 @@ organization role from TO-BE section 10; **Dev** = device class must allow it.
 | activity | Role (Operator: granted machines; Viewer: own) | ingestion: machine link only | |
 | audit | Owner, Admin, Auditor | — (append-only) | |
 | recordings | Policy and Role | export Step | every read audited |
-| NAS | Grant(view) | Grant(nas_admin) proposed, default none | collectors read-only by default |
+| NAS | Grant(view) | Grant(nas_admin) (decided, Q13, owner 2026-12-11), default none; plus step-up and scoped approval for each administrative operation | collectors read-only by default; without an approval control in M20, administrative operations stay disabled (Q13) |
 | knowledge | Role, audience-filtered | service identity scopes | read-only for service identities |
 | updates | instance admin | instance admin, Step | lock-verified artifacts only |
 

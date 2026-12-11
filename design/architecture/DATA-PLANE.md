@@ -154,7 +154,7 @@ Defaults are the owner's (OD-7); every one is configurable.
 
 | Kind | Default | Who may change |
 |---|---|---|
-| Security audit | 3 years; an instance floor no organization can lower | Instance Administrator raises or lowers the floor; Owner raises it |
+| Security audit | 3 years (OD-7); an instance floor no organization can lower; **the floor is configurable down to a minimum of 1 year, and stricter client and legal requirements win (Q8, owner decision 2026-12-11)** | Instance Administrator raises or lowers the floor, never below 1 year; Owner raises it |
 | Structured command history | 5 years | Owner, per organization, client or workspace |
 | AI prompt history | 5 years | Owner, per organization, client or workspace |
 | AI task and workflow history | 5 years | Owner |
@@ -162,9 +162,9 @@ Defaults are the owner's (OD-7); every one is configurable.
 | Full terminal recordings | 90 days, and only where a recording policy exists (OD-1) | Owner, per policy |
 | Infrastructure metrics | 180 days | Owner |
 | Technical knowledge entries and daily journals | no automatic expiry | Owner; authorized deletion still applies |
-| Other operational activity (terminal lifecycle, file and Git operations, sync conflicts) | not named in OD-7; proposal 5 years with the command history it explains, owner to confirm | Owner |
-| Task artifacts | not named in OD-7; proposal: life of the project plus 90 days, owner to confirm | Owner |
-| Diagnostic logs | container log rotation, 14 days (not activity; proposal) | Instance Administrator |
+| Other operational activity (terminal lifecycle, file and Git operations, sync conflicts) | **5 years by default (Q8, owner decision 2026-12-11)**, with the command history it explains | Owner |
+| Task artifacts | **project lifetime plus 90 days (Q8, owner decision 2026-12-11)** | Owner |
+| Diagnostic logs | container log rotation, **14 days by default (Q8, owner decision 2026-12-11)**; not activity | Instance Administrator |
 
 **Keep Forever.** An authorized person may move their own personal history (structured
 commands, AI prompts, operational activity of the personal workspace, OD-1) into a Keep Forever
@@ -240,9 +240,9 @@ flowchart LR
 - The recording format and the redaction rules (D4, D5; M19), and the capture coverage matrix
   (master prompt section 16): designed in `../activity/` (`ACTIVITY-INTELLIGENCE.md`,
   `COMMAND-AUDITING.md`, `SESSION-RECORDING.md`) by another stage D agent.
-- Retention defaults and backup targets: decided (OD-7, OD-10). Open: the retention of the two
-  kinds OD-7 does not name (other operational activity, task artifacts) and the day boundaries of
-  the hot, warm and cold stages.
+- Retention defaults and backup targets: decided (OD-7, OD-10); the two kinds OD-7 does not name
+  and diagnostic logs decided by Q8 (2026-12-11, section 13). Open: the day boundaries of the hot
+  and warm stages, which are measured in M13 and reviewed before M18 (Q8).
 - Whether the activity store needs its own database role per organization for very large tenants.
 
 ## 11. Acceptance criteria (M13 audit, outbox and backup; M18 ingestion and activity; M19 recordings)
@@ -268,3 +268,24 @@ flowchart LR
   own activity, which is why the security audit is written by the Hub, not by machines.
 - Backups hold everything; they are encrypted and their keys are separate.
 - Diagnostic logs must not become a side channel: no payloads, prompts or paths at `info`.
+
+## 13. Owner decisions of 2026-12-11 (Q8, Q9)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+They fill the retention gaps of section 7 and do not change OD-7.
+
+- **Q8 (owner, 2026-12-11), approved with conditions.** Operational activity: 5 years by default.
+  Task artifacts: project lifetime plus 90 days. Diagnostic logs: 14 days by default. Security
+  audit: 3 years by default (the same as OD-7), configurable minimum 1 year (new), subject to
+  stricter client and legal requirements. Hot and warm boundaries are **measured in M13** (from
+  real partition sizes) and **reviewed before M18**. Deletion propagates to authorized derivative
+  stores, indexes, recordings and embeddings (section 7; OD-7).
+- **Q9 (owner, 2026-12-11), approved.** Authorized cross-organization personal history is
+  assembled at query time. Independent client data is never copied automatically into personal
+  storage. Keep Forever for client data requires explicit authorization from that client (section
+  7, "Keep Forever"; [KNOWLEDGE-PLANE.md](KNOWLEDGE-PLANE.md) section 9).
+- Proposed acceptance additions (design; they test the decisions above and add no new rule). M13: the retention policy refuses a security-audit `floor_days` below 365
+  and refuses a `keep_days` below a stricter floor that a client or legal policy sets. M18: removing a person from an independent client organization removes that client's
+  content from the person's personal history at once, and no row of that client exists outside its
+  tenant.

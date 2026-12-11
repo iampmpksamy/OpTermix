@@ -1,6 +1,6 @@
 # Milestone 11: acceptance
 
-**Current result: section "Final validation (2026-12-11)" at the end of this file (30 MET, 3 PARTIALLY MET; status PARTIALLY COMPLETE).** Written in stage G. The checks named "re-run" below ran at 2026-12-10T20:08Z (UTC; 2026-12-11 local
+**Current result: section "Closure (2026-12-11, owner decisions)" at the end of this file (31 MET, 2 PARTIALLY MET; status PARTIALLY COMPLETE, accepted by the owner).** Written in stage G. The checks named "re-run" below ran at 2026-12-10T20:08Z (UTC; 2026-12-11 local
 date) on branch `milestone/m11-architecture` at `3bbe0369`. Their exact output is in
 [MILESTONE-11-TEST-REPORT.md](MILESTONE-11-TEST-REPORT.md) section 2.
 
@@ -178,3 +178,39 @@ Non-blocked Milestone 12 activities that could proceed **after a separate owner 
 Must wait: adopting or shipping 0.1.23 (B1, B2), compatibility runs that execute a candidate on a
 hosted runner (OC-8), the R2 program renames (after R1), any live Hub or CasaOS change, filing
 upstream issues (OC-18), the herdr-app sync (OC-17) and the GitHub apply (OC-2).
+
+## Closure (2026-12-11, owner decisions)
+
+The owner reviewed the export at `3246d9c1` and decided on 2026-12-11
+([OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5): OC-5 (accept M11 as PARTIALLY
+COMPLETE), OC-6 (new backend branding compatibility proofs SKIPPED for M11, run in M12), OC-19
+(ROADMAP-v2 is the development baseline, with corrections), OC-4 (one push and one pull request
+after the pre-push checks). No test was re-run for this section; the gate evidence is the final
+validation above.
+
+### Gates that change
+
+| # | Gate | Final validation | Closure | Why |
+|---|---|---|---|---|
+| 31 | Isolated compatibility proofs executed or reported blocked | PARTIALLY MET | **MET** | The only part that was neither executed nor reported blocked was the designed proofs of the new backend names (E2E-25, BRAND-MIGRATION-PLAN.md section 3). The owner accepted them as **SKIPPED for M11** (OC-6); they run in M12. B1 (0.1.23 execution, including protocol compatibility with 0.1.23) and B2 (reproducible build) stay **BLOCKED** inside this gate, which the gate's wording allows ("or reported blocked"). Other SKIPPED parts with reasons stay as recorded (F5 API negative tests, event-envelope samples) |
+| 24 | Complete UI/UX v2 generated | PARTIALLY MET | **PARTIALLY MET** (unchanged) | The undrawn screens are now mandatory artifact-first design gates in the milestone that implements each screen ([../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md), item 11 of the 2026-12-11 corrections). Nothing was drawn in the closure |
+| 4 | Herdr Core 0.1.22 versus 0.1.23 comparison completed | PARTIALLY MET | **PARTIALLY MET** (unchanged) | isolated testing of 0.1.23 stays BLOCKED (B1); B1 and B2 are M12-S4 release gates |
+| 28 | Revised roadmap | MET (proposal) | **MET (accepted baseline)** | OC-19; the twelve corrections and OC-16 applied |
+| 23 | System Map v2 generated | MET | **MET** | B3 CLOSED for the 39 rendered diagrams; the PDF is rebuilt in the closure commit so that its links point at the repository instead of the build machine's files (PRE-PUSH-REVIEW.md section 6) |
+
+### Counts (closure)
+
+| Result | Gates |
+|---|---|
+| MET | **31** (1-3, 5-23, 25-33) |
+| PARTIALLY MET | **2** (4, 24) |
+| NOT MET | 0 |
+| BLOCKED | 0 as whole gates; **B1 and B2 stay BLOCKED** inside gates 4 and 31 and carry forward as M12-S4 release gates |
+| SKIPPED | 0 as whole gates; owner-accepted SKIPPED parts inside gate 31 (new-name branding proofs, OC-6) and the SKIPPED parts with reasons recorded above |
+
+### Milestone status (closure)
+
+**Milestone 11 status: PARTIALLY COMPLETE, accepted by the owner on 2026-12-11 (OC-5).** It is
+not COMPLETE AND VERIFIED: B1 and B2 are BLOCKED and gates 4 and 24 are partly met. M11 is closed
+when its pull request is merged after the owner's separate merge approval. M12 is PREPARED, NOT
+STARTED ([M12-SCOPE.md](M12-SCOPE.md)).

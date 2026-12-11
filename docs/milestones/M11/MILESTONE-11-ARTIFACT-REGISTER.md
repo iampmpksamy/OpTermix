@@ -1,6 +1,6 @@
 # Milestone 11: artifact register
 
-**Sections 1-5 are the stage G register (at `3bbe0369`); files added or changed by the final validation are in section 6.** Every file Milestone 11 added or changed, with its kind, size and validation status. Source:
+**Sections 1-5 are the stage G register (at `3bbe0369`); files added or changed by the final validation are in section 6, by the closure in section 7.** Every file Milestone 11 added or changed, with its kind, size and validation status. Source:
 `git diff --name-status main..HEAD` at `3bbe0369` (203 files: 201 added, 2 modified, 0 deleted),
 plus the ten stage G files, which are not yet committed. Lines are `wc -l` (text files); bytes are
 the file size in the working tree when this register was generated (stage G).
@@ -17,7 +17,7 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 
 | Kind | Files | Validation |
 |---|---|---|
-| Design and audit documents (`design/**/*.md`) | 52 (one modified: `design/README.md`) | links PASS, name check PASS; 39 Mermaid blocks in 20 files not rendered (B3) |
+| Design and audit documents (`design/**/*.md`) | 52 (one modified: `design/README.md`) | links PASS, name check PASS; 39 Mermaid blocks in 20 files rendered (B3 closed 2026-12-11) |
 | Milestone documents and evidence records (`docs/milestones/M11/**/*.md`), committed | 6 | links PASS, name check PASS |
 | Stage G reports (uncommitted) | 8 new + 2 updated (section 4) | links and name check after writing (handover section 7) |
 | OpenAPI contract | 1 | parses (G5) |
@@ -26,7 +26,7 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 | FigCraft file | 1 | built, reopened, info (E2, E3, G2) |
 | FigCraft pipeline and its score | 6 (5 tooling + `score.json`) | ran (E2-E4) |
 | PDFs | 2 | page counts (G3, G4); searchable (E5) |
-| System Map v2 HTML source, Mermaid source | 2 | rendered to PDF; Mermaid BLOCKED (B3) |
+| System Map v2 HTML source, Mermaid source | 2 | rendered to PDF; Mermaid rendered (B3 closed 2026-12-11) |
 | PostgreSQL prototype SQL and scripts | 23 + 9 | executed, P1-P15 PASS |
 | GitHub manifest | 1 | JSON PASS (G6); duplicate and dependency check PASS (G-3) |
 | Name-check allow-list (modified) | 1 | used by G1 PASS |
@@ -55,22 +55,22 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 | `design/PRODUCT-VISION.md` | document | 165 | 13,213 | links PASS (G7); name check PASS (G1) |
 | `design/README.md` | document (modified) | 26 | 3,408 | links PASS (G7); name check PASS (G1) |
 | `design/ROADMAP-v2.md` | document | 865 | 67,313 | links PASS (G7); name check PASS (G1) |
-| `design/activity/ACTIVITY-INTELLIGENCE.md` | document | 304 | 27,792 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/activity/COMMAND-AUDITING.md` | document | 204 | 16,963 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/activity/SESSION-RECORDING.md` | document | 262 | 19,522 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
+| `design/activity/ACTIVITY-INTELLIGENCE.md` | document | 304 | 27,792 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/activity/COMMAND-AUDITING.md` | document | 204 | 16,963 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/activity/SESSION-RECORDING.md` | document | 262 | 19,522 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/api-contracts/API-OVERVIEW.md` | document | 297 | 23,897 | links PASS (G7); name check PASS (G1) |
-| `design/api-contracts/WEBSOCKET-CONTRACTS.md` | document | 267 | 19,948 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
+| `design/api-contracts/WEBSOCKET-CONTRACTS.md` | document | 267 | 19,948 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
 | `design/api-contracts/openapi.yaml` | OpenAPI contract (design) | 6593 | 261,791 | YAML parse PASS (G5); OAS 3.1 check recorded by stage D agent, not re-run |
-| `design/architecture/CONTROL-PLANE.md` | document | 366 | 28,041 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
-| `design/architecture/DATA-PLANE.md` | document | 270 | 19,395 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
-| `design/architecture/EXECUTION-PLANE.md` | document | 285 | 20,948 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/architecture/KNOWLEDGE-PLANE.md` | document | 204 | 12,935 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/architecture/MACHINE-REGISTRY.md` | document | 258 | 18,636 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
+| `design/architecture/CONTROL-PLANE.md` | document | 366 | 28,041 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
+| `design/architecture/DATA-PLANE.md` | document | 270 | 19,395 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
+| `design/architecture/EXECUTION-PLANE.md` | document | 285 | 20,948 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/architecture/KNOWLEDGE-PLANE.md` | document | 204 | 12,935 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/architecture/MACHINE-REGISTRY.md` | document | 258 | 18,636 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
 | `design/architecture/NAS-MANAGER.md` | document | 193 | 14,423 | links PASS (G7); name check PASS (G1) |
-| `design/architecture/ORCHESTRATION-PLANE.md` | document | 301 | 20,808 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
-| `design/architecture/REMOTE-AGENT.md` | document | 215 | 15,290 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/architecture/SSH-VAULT.md` | document | 271 | 20,066 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
-| `design/architecture/SYNC-ENGINE.md` | document | 308 | 20,169 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
+| `design/architecture/ORCHESTRATION-PLANE.md` | document | 301 | 20,808 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
+| `design/architecture/REMOTE-AGENT.md` | document | 215 | 15,290 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/architecture/SSH-VAULT.md` | document | 271 | 20,066 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
+| `design/architecture/SYNC-ENGINE.md` | document | 308 | 20,169 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/audit/CODEBASE-AUDIT.md` | document | 494 | 62,282 | links PASS (G7); name check PASS (G1) |
 | `design/audit/DEPENDENCY-INVENTORY.md` | document | 390 | 30,280 | links PASS (G7); name check PASS (G1) |
 | `design/audit/FEATURE-EVIDENCE-MATRIX.md` | document | 337 | 76,759 | links PASS (G7); name check PASS (G1) |
@@ -81,13 +81,13 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 | `design/branding/BRAND-MIGRATION-PLAN.md` | document | 221 | 23,069 | links PASS (G7); name check PASS (G1) |
 | `design/branding/BRAND-NAMESPACE-INVENTORY.md` | document | 351 | 33,558 | links PASS (G7); name check PASS (G1) |
 | `design/branding/LICENSE-ATTRIBUTION.md` | document | 152 | 16,220 | links PASS (G7); name check PASS (G1) |
-| `design/database/ER-DIAGRAM.md` | document | 493 | 16,228 | links PASS (G7); name check PASS (G1); 8 Mermaid blocks: not rendered (B3) |
+| `design/database/ER-DIAGRAM.md` | document | 493 | 16,228 | links PASS (G7); name check PASS (G1); 8 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/database/EVENT-SCHEMA.md` | document | 447 | 30,561 | links PASS (G7); name check PASS (G1) |
 | `design/database/MIGRATION-PLAN.md` | document | 255 | 25,145 | links PASS (G7); name check PASS (G1) |
 | `design/database/POSTGRESQL-SCHEMA.md` | document | 729 | 66,124 | links PASS (G7); name check PASS (G1) |
 | `design/database/ROLLBACK-PLAN.md` | document | 205 | 15,441 | links PASS (G7); name check PASS (G1) |
 | `design/database/VECTOR-SEARCH.md` | document | 301 | 22,080 | links PASS (G7); name check PASS (G1) |
-| `design/deployment/DEPLOYMENT-ARCHITECTURE.md` | document | 309 | 21,818 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
+| `design/deployment/DEPLOYMENT-ARCHITECTURE.md` | document | 309 | 21,818 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
 | `design/figcraft-uiux-v2/.gitignore` | FigCraft build pipeline (M11 tooling) | 4 | 38 | n/a |
 | `design/figcraft-uiux-v2/build.sh` | FigCraft build pipeline (M11 tooling) | 16 | 1,048 | ran in E2-E4 PASS |
 | `design/figcraft-uiux-v2/emit.py` | FigCraft build pipeline (M11 tooling) | 206 | 10,409 | ran in E2-E4 PASS |
@@ -95,18 +95,18 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 | `design/figcraft-uiux-v2/score.json` | validation output | 369 | 6,874 | output of E4 (92 boards, mean 2.83 %) |
 | `design/figcraft-uiux-v2/score.py` | FigCraft build pipeline (M11 tooling) | 18 | 1,061 | ran in E2-E4 PASS |
 | `design/knowledge/MCP-SERVER.md` | document | 341 | 21,139 | links PASS (G7); name check PASS (G1) |
-| `design/knowledge/SECOND-BRAIN-INTEGRATION.md` | document | 231 | 14,916 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
+| `design/knowledge/SECOND-BRAIN-INTEGRATION.md` | document | 231 | 14,916 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/orchestration/EXISTING-AGENT-CAPABILITY-AUDIT.md` | document | 410 | 35,998 | links PASS (G7); name check PASS (G1) |
-| `design/orchestration/ORCHESTRATOR-DESIGN.md` | document | 458 | 28,873 | links PASS (G7); name check PASS (G1); 3 Mermaid blocks: not rendered (B3) |
+| `design/orchestration/ORCHESTRATOR-DESIGN.md` | document | 458 | 28,873 | links PASS (G7); name check PASS (G1); 3 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/references/DOCUMENT-TRACEABILITY.md` | document | 266 | 37,483 | links PASS (G7); name check PASS (G1) |
 | `design/references/SOURCE-REGISTER.md` | document | 147 | 12,773 | links PASS (G7); name check PASS (G1) |
-| `design/security/THREAT-MODEL.md` | document | 399 | 30,080 | links PASS (G7); name check PASS (G1); 1 Mermaid block: not rendered (B3) |
-| `design/system-map/AS-IS.md` | document | 393 | 37,819 | links PASS (G7); name check PASS (G1); 3 Mermaid blocks: not rendered (B3) |
+| `design/security/THREAT-MODEL.md` | document | 399 | 30,080 | links PASS (G7); name check PASS (G1); 1 Mermaid block: rendered (B3 closed 2026-12-11) |
+| `design/system-map/AS-IS.md` | document | 393 | 37,819 | links PASS (G7); name check PASS (G1); 3 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/system-map/GAP-ANALYSIS.md` | document | 174 | 22,961 | links PASS (G7); name check PASS (G1) |
-| `design/system-map/SYSTEM-MAP-v2.pdf` | PDF, searchable | binary | 669,933 | 79 pages (G3); text search PASS (E5); Mermaid as source only (B3 BLOCKED) |
-| `design/system-map/TO-BE.md` | document | 391 | 30,747 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: not rendered (B3) |
+| `design/system-map/SYSTEM-MAP-v2.pdf` | PDF, searchable | binary | 669,933 | 79 pages at stage G; 125 pages with all 39 diagrams rendered since `036f573e` (B3 closed 2026-12-11) |
+| `design/system-map/TO-BE.md` | document | 391 | 30,747 | links PASS (G7); name check PASS (G1); 2 Mermaid blocks: rendered (B3 closed 2026-12-11) |
 | `design/system-map/system-map-v2.html` | System Map v2 source (HTML compiled from design docs) | 4898 | 256,232 | rendered to the PDF (E5) |
-| `design/system-map/system-map.mmd` | Mermaid source | 53 | 2,344 | structure check PASS (C1); rendering BLOCKED (B3) |
+| `design/system-map/system-map.mmd` | Mermaid source | 53 | 2,344 | structure check PASS (C1); not rendered itself, a more detailed variant of rendered diagram 35 (B3 closed for the 39 blocks) |
 | `design/ui-ux/v2/README.md` | document | 147 | 11,720 | links PASS (G7); name check PASS (G1) |
 | `design/ui-ux/v2/UI-UX-v2-boards.pdf` | PDF, searchable | binary | 14,528,863 | 93 pages (G4); board titles found by `pdftotext` (E5) |
 | `design/ui-ux/v2/parts/admin.json` | canvas part of one design group | 171 | 4,466 | merged into canvas.json (E1) |
@@ -527,3 +527,24 @@ evidence (TEST-REPORT F.2), not re-run here. **Nothing here is product code or a
 | FigCraft GUI test copies and driver | scratchpad | the repository file was never opened by the app |
 | Export copy | the owner's share folder `design/M11-v2/` | **stale**: first manual copy (old FigCraft file 1,631,715 bytes, System Map PDF 669,933 bytes, stage G reports), no `EXPORT-MANIFEST`; `scripts/m11-export.sh` not run yet |
 | The owner's final-validation prompt | outside the repository | OD-5, like the master prompt |
+
+## 7. Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+New: `GITHUB-OC3-PROPOSAL.md`, `upstream-issue-drafts/README.md`, `R6-resume-opt-out.md`,
+`R7-executable-resolution.md`, `evidence/final-storage/STORAGE-PLAN.md`. Changed: the ten reports,
+`OWNER-DECISIONS-PENDING.md`, `M12-SCOPE.md`, `PRE-PUSH-REVIEW.md`, `PR-DESCRIPTION-DRAFT.md`,
+`BUILD-ACTIVITY-LOG.md`, `GITHUB-PLAN.md`, `GITHUB-DRY-RUN.md`, `github-issue-manifest.json`,
+`evidence/final-storage/STORAGE-AUDIT.md` (public summary), one regression log (host name),
+`design/ROADMAP-v2.md`, `design/ARCHITECTURE-DECISIONS.md` and 19 other design files,
+`design/references/SOURCE-REGISTER.md`, `design/system-map/system-map-v2.html` and
+`SYSTEM-MAP-v2.pdf` (rebuilt, 127 pages), `design/system-map/build/build_sysmap.py`,
+`scripts/m11-export.sh`, `evidence/final-regression/scripts/trim.py`. Exact list:
+`git show --stat` of the closure commit.

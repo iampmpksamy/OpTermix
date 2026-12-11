@@ -190,7 +190,7 @@ CREATE TABLE identity.roles (code text PRIMARY KEY CHECK (code IN ('owner','admi
 CREATE TABLE identity.emergency_access (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
   user_id uuid NOT NULL REFERENCES identity.users, reason text NOT NULL, scope jsonb NOT NULL,   -- read-only, named resources
   started_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, ended_at timestamptz, audit_event_id uuid NOT NULL);
-  -- OD-9: explicit, audited emergency access of an Instance Administrator; visible to the organization's Owner and Auditors
+  -- OD-9: explicit, audited emergency access of an Instance Administrator; visible to the organization's Owner and Auditors; Q12 (2026-12-11): MFA marker and owner-approval state not yet in the schema, design note in section 17
 CREATE TABLE identity.role_permissions (role_code text REFERENCES identity.roles, permission text NOT NULL,
   PRIMARY KEY (role_code, permission));       -- seeded from TO-BE section 10; read-only to the app
 CREATE TABLE identity.memberships (id uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES identity.organizations,
@@ -279,7 +279,7 @@ CREATE TABLE infrastructure.machine_sightings (id uuid PRIMARY KEY, organization
   linked_machine_id uuid REFERENCES infrastructure.machines, UNIQUE (seen_by, alias));
 CREATE TABLE infrastructure.space_layout_cache (machine_id uuid PRIMARY KEY REFERENCES infrastructure.machines,
   organization_id uuid NOT NULL, core_id text NOT NULL, version bigint NOT NULL, value jsonb NOT NULL,
-  sha256 text NOT NULL, fetched_at timestamptz NOT NULL);     -- today's workspace_cache; "space" per SC-4
+  sha256 text NOT NULL, fetched_at timestamptz NOT NULL);     -- today's workspace_cache; "space" per SC-4 (decided, Q7a 2026-12-11)
 CREATE TABLE infrastructure.machine_groups (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
   name text NOT NULL, created_at timestamptz NOT NULL, rev bigint NOT NULL DEFAULT 1, deleted_at timestamptz,
   UNIQUE (id, organization_id));                                     -- F1
@@ -299,7 +299,7 @@ CREATE TABLE infrastructure.machine_grants (id uuid PRIMARY KEY, organization_id
 CREATE INDEX grants_lookup ON infrastructure.machine_grants (organization_id, grantee_user_id, machine_id) WHERE revoked_at IS NULL;
 CREATE TABLE infrastructure.machine_links (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL REFERENCES infrastructure.machines,
   link_kind text NOT NULL CHECK (link_kind IN ('hub-core','hub-ssh','connector','agent')),
-  device_id uuid REFERENCES identity.devices,       -- a paired desktop keeps its device key for both roles (SC-6)
+  device_id uuid REFERENCES identity.devices,       -- a paired desktop keeps its device key for both roles (SC-6, decided Q7c 2026-12-11)
   machine_public_key bytea, machine_key_fpr text, agent_version text, last_heartbeat_at timestamptz, created_at timestamptz NOT NULL, revoked_at timestamptz);
 CREATE TABLE infrastructure.enrollment_requests (id uuid PRIMARY KEY, organization_id uuid NOT NULL, client_id uuid,
   token_hash text NOT NULL UNIQUE, created_by uuid NOT NULL, created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
@@ -320,7 +320,7 @@ CREATE TABLE infrastructure.nas_connections (id uuid PRIMARY KEY, organization_i
 
 | Table | Used by | Milestone (GAP-ANALYSIS) | Note |
 |---|---|---|---|
-| clients, workspaces, projects | C2 | M17 (schema M13) | "workspace" is the tenancy level, never a terminal space (SC-4) |
+| clients, workspaces, projects | C2 | M17 (schema M13) | "workspace" is the tenancy level, never a terminal space (SC-4; decided by Q7a, owner 2026-12-11) |
 | machines, machine_cores, machine_sightings, space_layout_cache | C5, E2 | M13 (migrated rows) | today's columns kept; `client_id`, `owner_user_id` new ([../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):95, C2) |
 | machine_groups, machine_group_members, machine_grants | C3, C5 | M14 | grants are the step 4 of the authorization chain (TO-BE section 9) |
 | machine_links, enrollment_requests | C6, E4 | M16 | |
@@ -559,7 +559,7 @@ CREATE TABLE platform.retention_policies (id uuid PRIMARY KEY, organization_id u
   version int NOT NULL, created_by uuid, created_at timestamptz NOT NULL,
   superseded_at timestamptz, CHECK (keep_days IS NULL OR keep_days >= floor_days));
   -- seeded defaults (OD-7): security_audit 1095; command_history, ai_prompt_history, ai_task_history, nas_maintenance 1825;
-  -- terminal_recording 90; infrastructure_metrics 180; knowledge_entry, daily_journal NULL
+  -- terminal_recording 90; infrastructure_metrics 180; knowledge_entry, daily_journal NULL; Q8 (2026-12-11): operational_activity 1825, security_audit floor_days >= 365, task artifacts project lifetime + 90 (section 17)
 CREATE TABLE platform.storage_quotas (organization_id uuid NOT NULL, store text NOT NULL, limit_bytes bigint NOT NULL,
   warn_at_percent int NOT NULL DEFAULT 80, used_bytes bigint NOT NULL DEFAULT 0, measured_at timestamptz,
   PRIMARY KEY (organization_id, store));                         -- quota monitoring and warnings (OD-7)
@@ -714,7 +714,7 @@ belong to M13/M14 and were not run here: the Hub does not use PostgreSQL yet.
   than the longest keep period of every organization is detached (`DETACH PARTITION …
   CONCURRENTLY`, PostgreSQL 18 partitioning docs), exported, then dropped. Organizations with a
   shorter period are purged by batched `DELETE` inside live partitions.
-- Security audit has a floor (`floor_days`; default retention 3 years, OD-7) that no policy goes
+- Security audit has a floor (`floor_days`; default retention 3 years, OD-7; the floor is configurable with a minimum of 1 year and stricter client and legal requirements win, Q8 2026-12-11) that no policy goes
   below. A purge writes a `retention.purged` audit event carrying the last purged `row_hash`, so
   the chain stays verifiable from that point.
 - Archival: a detached partition is exported with `COPY … TO STDOUT`, compressed, encrypted with
@@ -790,10 +790,10 @@ minor release; 18 is supported four more years). Fixed in M13 after a re-check; 
 ## 13. Left open
 
 Answered by the owner (OD-1, OD-3, OD-4, OD-7, OD-9): roles, recording defaults, client models,
-retention defaults. Still open: SC-4 to SC-6 (not named by any OD); the audit floor below the
-3-year default; checkpoint signing key; an Admin revoking a device also used in another
+retention defaults. Decided by the owner on 2026-12-11: SC-4 to SC-6 (Q7a to Q7c) and the audit floor (Q8: configurable, minimum 1 year); see section 17. Still open:
+checkpoint signing key; an Admin revoking a device also used in another
 organization; the vault store (vault design); partition sizes; day boundaries of the hot and warm
-stages. From stage F: the GIN-under-RLS pattern (F2, section 6.4; M13/M18; narrowed by the final
+stages (measured in M13, reviewed before M18, Q8). From stage F: the GIN-under-RLS pattern (F2, section 6.4; M13/M18; narrowed by the final
 validation measurements); ~~whether `event_id` joins `organization_id` in the receipt key~~ decided
 by the final validation: it does (section 6.4); the review of references from person-level tables
 to tenant rows (section 5); whether `is_id` refuses NEW ids above 128 bits (F4; existing ones are
@@ -1153,3 +1153,63 @@ CREATE TABLE orchestration.task_knowledge_refs (organization_id uuid NOT NULL, t
 5. `approvals_one_open` refuses a second open request for the same task and action digest; an
    invalidated row keeps its binding and points to its successor.
 6. A `tasks` row without a declared or effective class gets `effectful`.
+
+## 17. Owner decisions of 2026-12-11: schema consequences (design notes, no code)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+This section is design only. No SQL was changed or run for it; the tested files of the final
+validation (`docs/milestones/M11/evidence/final-postgres/sql/`) are unchanged.
+
+### 17.1 Q12 emergency access: consistency check against the tested schema
+
+Q12 (approved with conditions): emergency access must be scoped, time-limited, read-only,
+reason-bound, MFA-protected and audited; independent client organizations require
+organization-owner approval by default; the Instance Administrator must never automatically
+inherit access to client data. Checked against section 7.3 and the final validation SQL
+(`02-schema.sql:46-53`, `03-rls-grants.sql:32-58`, tests F5.00 to F5.47):
+
+| Condition | Tested schema | Result | Design note for M13 |
+|---|---|---|---|
+| Scoped | `scope text[]`, a non-empty subset of the data classes (schema names) of one organization; `read_org(data_class)` opens only those | consistent at data-class level | CONTROL-PLANE.md section 3 says "named resources"; the schema scopes by data class, not by machine, client or project. M13 decides whether data-class scope is enough or a resource list is added |
+| Time-limited | `expires_at`, `CHECK (expires_at <= started_at + 8 hours)`, `ended_at`; expired or ended grants open nothing (tested) | consistent | none |
+| Read-only | `write_org()` is `member_org()` only; a live grant cannot write (tested) | consistent | none |
+| Reason-bound | `reason text NOT NULL CHECK (length(reason) >= 10)`; the reason is stored with the grant and its audit event | consistent | none |
+| MFA-protected | no column records a second factor; `grant_emergency_access(org, reason, minutes, scope)` takes no factor evidence | **gap** | add an MFA marker, for example `mfa_verified_at timestamptz NOT NULL` and `mfa_method text NOT NULL`, set by the Hub from the step-up record; `grant_emergency_access` refuses a call without it, and a `CHECK` bounds the age of the factor at `started_at`. The database can only record what the Hub asserts: the factor itself is checked by the Hub (CONTROL-PLANE.md section 3.1) |
+| Audited | composite foreign key `(audit_event_id, audit_received_at, organization_id)` to the organization's security audit events; the grant event is written in the same transaction (tested, check A.6) | consistent for the grant | the approval decision and the end also need audit events (`emergency_access.requested`, `.approved`, `.denied`, `.ended`); [EVENT-SCHEMA.md](EVENT-SCHEMA.md):364 lists `.started` and `.ended` only |
+| Organization-owner approval for independent client organizations by default | none: a grant is live from `started_at`; the Instance Administrator creates it alone | **gap** | add an approval state, for example `approval_state text NOT NULL CHECK (approval_state IN ('requested','approved','denied','expired','not_required'))`, `approved_by_user_id`, `approved_at`, `approval_audit_event_id`; for an organization of `kind = 'client'` the default policy needs approval; `read_org()` opens a grant only in `approved` or (where the organization's policy allows) `not_required`; the approver must be an active Organization Owner of that organization and not the requester; the time limit starts at approval |
+| No automatic inheritance | `member_org()` needs an active membership; `read_org()` needs a live grant; an Instance Administrator without either reads 0 rows (tested F5) | consistent | none |
+
+Other places that will need the same change when M13 designs it: the `emergency_access` entity
+of [ER-DIAGRAM.md](ER-DIAGRAM.md) (no approval or MFA fields), and the `startEmergencyAccess`
+route of [../api-contracts/openapi.yaml](../api-contracts/openapi.yaml) (no approval route; its
+description names step-up, not MFA). Neither file was changed here.
+
+### 17.2 Q8 retention: seed values and rules
+
+- Seeds added to `platform.retention_policies`: `operational_activity` 1825 days (5 years);
+  `security_audit` keeps 1095 days (OD-7) with `floor_days` configurable and never below 365.
+- Diagnostic logs (14 days by default) are container log rotation, not a table row.
+- Task artifacts are kept for the project lifetime plus 90 days. A fixed `keep_days` cannot express
+  this: M13 needs a rule form that counts from the project's end (for example
+  `keep_after_project_end_days = 90`). Design note; not built.
+- Stricter client and legal requirements win: the effective floor of a scope is the highest floor
+  of instance, organization, client and any legal hold. Design note; the resolution rule is fixed
+  in M13.
+- Hot and warm day boundaries (`hot_days`, `warm_days`) are measured in M13 from real partition
+  sizes and reviewed before M18.
+- Deletion propagates to authorized derivative stores, indexes, recordings and embeddings
+  (section 8; [VECTOR-SEARCH.md](VECTOR-SEARCH.md) section 7).
+
+### 17.3 Q7a and Q7c
+
+Q7a: the table names already keep `workspaces` (tenancy) apart from `space_layout_cache` (terminal
+layout); no change. Q7c: `identity.devices` and `infrastructure.machine_links` carry separate keys
+for devices and machines; an existing paired desktop keeps its device key and pairing (section
+6, `machine_links.device_id`); no change.
+
+### 17.4 Every future migration
+
+Tenant isolation (section 7), revocation and the security-preserving rollback of
+[ROLLBACK-SECURITY.md](ROLLBACK-SECURITY.md) apply to every future database migration, not only
+to M13 (owner, 2026-12-11; ROLLBACK-SECURITY.md section 9).

@@ -34,7 +34,7 @@ Tables (`ssh_connections`, `credential_references`, master prompt section 14) be
 |---|---|---|
 | No vault. Keys for Hub-SSH machines are whatever was placed in the container's `home` volume | [../audit/FEATURE-EVIDENCE-MATRIX.md](../audit/FEATURE-EVIDENCE-MATRIX.md):118; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):125 | NOT IMPLEMENTED; how keys arrive: NOT CONFIRMED |
 | The Hub core dials with the system OpenSSH and its config, keys and `known_hosts` | `gateway/src/hostkey.rs:4-6` | IMPLEMENTED AND VERIFIED (FEM:117) |
-| Host key shown and confirmed before an add; a changed key is refused | `gateway/src/hostkey.rs:8-22` | same |
+| Host key shown and confirmed before an add; a changed key is refused | `gateway/src/hostkey.rs:8-22` | same; display kept by Q14 (owner, 2026-12-11): OpenSSH SHA256 fingerprint with a visual verification grid (section 15) |
 | The image sets no explicit `StrictHostKeyChecking yes` | [../audit/FEATURE-EVIDENCE-MATRIX.md](../audit/FEATURE-EVIDENCE-MATRIX.md):117 | open issue |
 | `backup.sh` copies the database and `hub.key` together, in clear | `deployment/self-host/backup.sh:3-9`; [../audit/TECHNICAL-DEBT.md](../audit/TECHNICAL-DEBT.md):124 | must change before a vault exists |
 | The Hub identity seed never leaves its file and process; no API returns it | `gateway/src/hubkey.rs:1-6` | pattern to reuse |
@@ -240,7 +240,7 @@ key from the vault.
 ## 12. Left open
 
 KEK unlock mode beyond a file; who may approve imports on a one-person organization; whether
-connectors may use their own credentials; Hub identity key rotation; memory locking; the exact
+connectors may use their own credentials (Q7b of 2026-12-11 forbids only raw vault keys on the connector); Hub identity key rotation; memory locking; the exact
 `authorized_keys` options per target OS.
 
 ## 13. Acceptance criteria (M15)
@@ -269,3 +269,24 @@ Summarised from sections 10 and 11: the vault concentrates access; the KEK must 
 database volume and out of database backups; every use is audited; nothing ever returns key
 material; recovery without the kit means re-provisioning, and the owner must know that before
 enabling the vault.
+
+## 15. Owner decisions of 2026-12-11 (Q7b, Q14, vault gate)
+
+Source: owner decision, 2026-12-11, recorded in
+[../ARCHITECTURE-DECISIONS.md](../ARCHITECTURE-DECISIONS.md) "Owner decisions of 2026-12-11".
+
+- **Q14 (approved).** SSH host keys keep the OpenSSH SHA256 fingerprint with a visual
+  verification grid (today's form, `gateway/src/hostkey.rs:10-14`), because the target's
+  administrator can print the same form with standard tools. OpTermix-native device and machine
+  keys use grouped hexadecimal fingerprints. Cryptographic identity verification is never
+  truncated to the displayed fingerprint: the Hub pins and compares the full host key (the
+  generated `UserKnownHostsFile`, section 5) and the full device or machine public key. Display
+  only: M14 (machine registry screens) and M15 (vault onboarding).
+- **Q7b (approved).** In Mode B the connector relays encrypted bytes only; raw vault keys are never
+  transferred to the connector; the connector's own policy independently authorizes each target
+  (section 6; [EXECUTION-PLANE.md](EXECUTION-PLANE.md) section 14).
+- **Vault gate (owner, 2026-12-11, section 3).** Real credentials are not enabled in the central SSH
+  vault until its security gates pass: the acceptance criteria of section 13, the AR-3 review with
+  test evidence ([../security/THREAT-MODEL.md](../security/THREAT-MODEL.md) sections 7 and 13), and
+  the second factor before a real key (THREAT-MODEL.md lines 29-31). The 2026-12-11 architecture
+  approval does not accept AR-3.

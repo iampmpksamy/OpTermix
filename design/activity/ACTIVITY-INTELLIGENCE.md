@@ -216,23 +216,23 @@ event, gap count) so a reader never takes an empty list for "nothing happened".
 
 | Class or object | Default (OD-7, configurable) | Who changes it | Deletion |
 |---|---|---|---|
-| Security audit | 3 years, an instance floor no organization can lower (DATA-PLANE section 7) | Instance Administrator sets the floor; Owner may raise it | only by its retention job; each run writes `deletion.executed` with counts and the chain head before and after |
+| Security audit | 3 years, an instance floor no organization can lower (DATA-PLANE section 7); floor configurable to a minimum of 1 year, stricter client and legal requirements win (Q8, owner decision 2026-12-11) | Instance Administrator sets the floor (never below 1 year); Owner may raise it | only by its retention job; each run writes `deletion.executed` with counts and the chain head before and after |
 | Structured command history | 5 years | Owner, per organization, client or workspace | retention job by partition; authorized deletion of a scope (client, machine, project, date range) by Owner with step-up |
 | AI prompt history (prompt and response text, tool calls) | 5 years, text stored as encrypted objects referenced by the event | per client policy; can be "metadata only" | same as activity; deleting the text keeps the event with `payload.prompt_ref: null, redacted: true` |
 | AI task and workflow history | 5 years | Owner | as activity |
 | NAS maintenance history | 5 years | Owner | as activity |
 | Infrastructure metrics | 180 days | Owner | retention job |
-| Other operational activity | not named in OD-7; proposal 5 years, owner to confirm (DATA-PLANE section 7) | Owner | as activity |
+| Other operational activity | 5 years by default (Q8, owner decision 2026-12-11; DATA-PLANE section 7) | Owner | as activity |
 | Full terminal recordings | 90 days, only where a recording policy exists (SESSION-RECORDING section 5) | Owner, per policy | sealed key and objects deleted |
 | Technical knowledge entries, daily journals | no automatic expiry | Owner | authorized deletion only |
-| Diagnostics | 14 days (proposal; not activity) | Instance Administrator | rotation |
+| Diagnostics | 14 days by default (Q8, owner decision 2026-12-11; not activity) | Instance Administrator | rotation |
 
 Personal history may be moved into a **Keep Forever** archive by an authorized person (OD-7);
-client information is never kept indefinitely without the client's authorization. The storage
+client information is never kept indefinitely without the client's authorization (Q9, owner decision 2026-12-11: Keep Forever for client data requires explicit authorization from that client; task artifacts are kept for the project lifetime plus 90 days, Q8). The storage
 lifecycle (hot, warm, cold archive, manual export, authorized deletion, retention enforcement,
 backup lifecycle, quota monitoring, retention warnings) is DATA-PLANE section 7.
 
-Rules: deletion and retention propagate to recordings, embeddings, search indexes, generated
+Rules: deletion and retention propagate to recordings, embeddings, search indexes, authorized derivative stores (Q8), generated
 summaries, cached journals and authorized exports (OD-7) where OpTermix can reach them (SECOND-BRAIN-INTEGRATION section 7); a
 legal hold flag on a scope stops deletion and is itself a security event; old audit rows from
 `gateway/src/db.rs:235-241` migrate as `legacy.audit` events with their text as opaque detail.

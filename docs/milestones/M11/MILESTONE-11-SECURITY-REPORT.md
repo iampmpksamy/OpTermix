@@ -166,3 +166,24 @@ most of the evidence debt S7 for the 0.12.0 tree; a CI design for the suites is 
    audit's detail in a public repository (owner decides before the push).
 8. Still NOT CONFIRMED from the audit: the live Hub's settings and proxy, access control in front
    of the tunnel, GitHub branch protection and secret scanning.
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+Security changes in the closure: the owner's architecture approval is **not** residual-risk
+acceptance; AR-1, AR-2, AR-3, AR-4, AR-6, AR-7 and AR-8 to AR-11 keep their individual gates and
+are reviewed with test evidence in their milestones ([../../../design/security/THREAT-MODEL.md](../../../design/security/THREAT-MODEL.md)
+section 13). No real credentials in the central SSH vault until its security gates pass.
+Security-preserving rollback (RS1-RS5, RG-1 to RG-8) now applies to every future database or schema
+migration ([../../../design/database/ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md)
+section 9). Q12 emergency access and Q13 `nas_admin` conditions are in the design; schema gaps for
+Q12 (MFA marker, approval state, approval audit events) are listed for M13. Pre-push: the public
+tree is free of host names, home paths and the storage audit's host details after the closure
+commit; the earlier commits are not (PRE-PUSH-REVIEW.md section 6).

@@ -6,8 +6,8 @@ edited, renamed or closed.** GitHub is changed only after the owner's go-ahead (
 [../../../design/ARCHITECTURE-DECISIONS.md](../../../design/ARCHITECTURE-DECISIONS.md):83-85).
 
 The roadmap this plan carries out is [../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md).
-The importable manifest is [github-issue-manifest.json](github-issue-manifest.json) (174 issues,
-19 milestones, 21 labels, 12 updates of existing issues).
+The importable manifest is [github-issue-manifest.json](github-issue-manifest.json) (179 issues since the owner's OC-1 option A of 2026-12-11, section 11;
+19 milestones, 21 labels, 12 updates of existing issues). Apply only after the M11 pull request is merged and the owner's separate apply authorization (OC-2).
 
 ## 1. What exists on GitHub now
 
@@ -73,7 +73,7 @@ Nineteen new milestone objects, in the form of the existing one ("M08 Unified ec
 |---|---|---|---|---|---|---|---|
 | M12 | Upstream runtime, backend rebranding and compatibility migration | 1 | [M12] | 10 | 3 | 1 | 45 |
 | M13 | PostgreSQL, identity and tenant data foundation | 1 | [M13] | 10 | 0 | 5 | 52 |
-| M14 | Authorization engine, machine registry and authorization-aware sync | 2 | [M14] | 8 | 4 | 2 | 49 |
+| M14 | Authorization engine, machine registry and authorization-aware sync | 2 | [M14] | 8 | 4 | 3 | 50 |
 | M15 | SSH credential vault and passwordless access | 2 | [M15] | 5 | 1 | 1 | 28 |
 | M16 | Connector relay, headless enrollment and event envelope | 2 | [M16] | 6 | 1 | 2 | 37 |
 | M17 | Multi-user management, invitations and client workspaces | 2 | [M17] | 6 | 1 | 1 | 27 |
@@ -81,18 +81,18 @@ Nineteen new milestone objects, in the form of the existing one ("M08 Unified ec
 | M19 | Command auditing and terminal session recording | 3 | [M19] | 6 | 4 | 0 | 34 |
 | M20 | NAS management and infrastructure observability | 3 | [M20] | 4 | 1 | 0 | 18 |
 | M21 | Provider adapters, AI prompt history and usage capture | 4 | [M21] | 5 | 2 | 0 | 32 |
-| M22 | Distributed tasks, delegation, workflow DAG and approval core | 4 | [M22] | 8 | 2 | 0 | 40 |
-| M23 | Human approvals, recovery, templates and analytics | 4 | [M23] | 5 | 2 | 0 | 22 |
+| M22 | Distributed tasks, delegation, workflow DAG and approval core | 4 | [M22] | 10 | 2 | 0 | 46 |
+| M23 | Human approvals, recovery, templates and analytics | 4 | [M23] | 6 | 2 | 0 | 25 |
 | M24 | Angular web and Rust desktop integration | 5 | [M24] | 4 | 3 | 0 | 33 |
 | M25 | Android, iOS, macOS and tablet feature completion | 5 | [M25] | 5 | 0 | 0 | 28 |
-| M26 | OpTermix memory, semantic search, Second Brain and MCP | 5 | [M26] | 6 | 1 | 1 | 27 |
+| M26 | OpTermix memory, semantic search, Second Brain and MCP | 5 | [M26] | 7 | 1 | 1 | 28 |
 | M27 | Wear OS companion and agent monitoring | 5 | #32 (existing, retitled) | 3 | 0 | 0 | 11 |
 | M28 | Security hardening, performance and disaster recovery | 6 | [M28] | 5 | 1 | 0 | 25 |
 | M29 | Complete ecosystem integration and acceptance testing | 6 | [M29] | 3 | 2 | 0 | 23 |
 | M30 | Signed production distribution and release | 6 | [M30] | 5 | 0 | 0 | 22 |
 
 Not in a milestone object: `[M11]` (the M11 milestone issue, In progress) and `[OWN-04]` (the
-go-ahead for this plan). **Total: 174 new issues, estimate 590** (P0 47, P1 86, P2 41).
+go-ahead for this plan). **Total: 179 new issues, estimate 601** (P0 48, P1 89, P2 42; was 174, estimate 590, before OC-1 option A and OWN-19, section 11).
 
 ## 4. Proposed issues per milestone
 
@@ -133,7 +133,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | E2E-23 | Upgrade the Core runtime without destructive configuration changes | e2e | P0 | S | — |
 | E2E-24 | Roll back a failed upstream integration | e2e | P0 | S | — |
 | E2E-25 | Upgrade legacy pre-0.9.0 installations to branded OpTermix | e2e | P0 | S | — |
-| OWN-05 | Provide a disposable VM or staging machine for herdr-core 0.1.23 tests (B1, B2) | owner-action | P1 | S | — |
+| OWN-05 | Provide dedicated disposable Linux and Windows staging for herdr-core 0.1.23 tests (B1, B2) | owner-action | P1 | S | — |
 | #27 (existing) | [TEST-05] Uninstall, DPI scaling and reboot checks | existing | — | — | — |
 
 #### M13 PostgreSQL, identity and tenant data foundation
@@ -150,7 +150,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M13-S7 | Scheduled encrypted backups with separate keys | slice | P0 | L | M13-S1 |
 | M13-S8 | TOTP and recovery codes | slice | P1 | M | M13-S3 |
 | M13-S9 | Knowledge schema fields and the GIN-under-RLS pattern (F2) | slice | P2 | S | M13-S2 |
-| M13-S10 | Decide how people sharing the Hub OS user are separated | slice | P1 | S | — |
+| M13-S10 | One client per Hub-owned execution machine (OC-16): record and data rule | slice | P1 | S | — |
 | OWN-06 | Allow a pinned Mermaid renderer for the design diagrams (B3) | owner-action | P2 | XS | — |
 | OWN-07 | Decide Q7: workspace vs space (SC-4), Mode B relay form (SC-5), one library two modes (SC-6) | owner-action | P1 | XS | — |
 | OWN-08 | Decide Q8: retention not named by OD-7 and the audit floor | owner-action | P1 | XS | — |
@@ -166,7 +166,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M14-S2 | Machine grants and capabilities | slice | P0 | L | M14-S1, OWN-13 |
 | M14-S3 | Audience filtering for sync events, counts and snapshots | slice | P0 | L | M14-S1 |
 | M14-S4 | Durable sync: event log, cursors, snapshot recovery, offline-queue rules | slice | P0 | L | M14-S3 |
-| M14-S5 | Machine registry v2 with add-machine on desktop and Android | slice | P1 | L | M14-S2 |
+| M14-S5 | Machine registry v2 with add-machine on desktop and Android | slice | P1 | L | M14-S2, OWN-19 |
 | M14-S6 | Revocation propagation within 5 s (30 s maximum) | slice | P0 | M | M14-S1, OWN-11 |
 | M14-S7 | Close the v1 machine routes | slice | P0 | S | M14-S1 |
 | M14-S8 | Grant checks on terminal streams and Files/Git | slice | P0 | M | M14-S2 |
@@ -176,6 +176,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | E2E-21 | Verify reconnect does not replay commands or prompts | e2e | P0 | S | — |
 | OWN-11 | Decide Q11: 128-bit fingerprints for device pairing, and from which release | owner-action | P1 | XS | — |
 | OWN-13 | Decide Q13: the nas_admin grant | owner-action | P2 | XS | — |
+| OWN-19 | Confirm the Q14 fingerprint display in boards and screens (SHA256 host keys, grouped hex device keys) | owner-action | P1 | XS | — |
 | #26 (existing) | [TEST-04] Live disconnect / reconnect test | existing | — | — | — |
 
 #### M15 SSH credential vault and passwordless access
@@ -185,7 +186,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M15 | SSH credential vault and passwordless access | milestone | P1 | L | — |
 | M15-S1 | Vault process, KEK and recovery kit | slice | P0 | L | OWN-15 |
 | M15-S2 | Key generation, explicit-selection import and SSH config import | slice | P1 | L | M15-S1 |
-| M15-S3 | Password onboarding, host keys, rotation, revocation, jump hosts | slice | P1 | L | M15-S1 |
+| M15-S3 | Password onboarding, host keys, rotation, revocation, jump hosts | slice | P1 | L | M15-S1, OWN-19 |
 | M15-S4 | Mode A with a lent credential and scoped SSH agent socket | slice | P1 | M | M15-S3 |
 | M15-S5 | Vault use screens on web, desktop and Android | slice | P2 | M | M15-S4 |
 | E2E-04 | Configure passwordless SSH once and reuse it across authorized devices | e2e | P1 | S | — |
@@ -198,7 +199,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M16 | Connector relay, headless enrollment and event envelope | milestone | P1 | XL | — |
 | M16-S1 | Enrollment requests, single-use tokens and Admin approval | slice | P1 | L | — |
 | M16-S2 | optermix-agent headless mode with its own machine key | slice | P1 | L | M16-S1, OWN-07 |
-| M16-S3 | 128-bit fingerprints with full public-key pinning | slice | P1 | M | M16-S1 |
+| M16-S3 | 128-bit fingerprints with full public-key pinning | slice | P1 | M | M16-S1, OWN-19 |
 | M16-S4 | Mode B connector relay to allow-listed targets | slice | P1 | L | M16-S2 |
 | M16-S5 | Event envelope v1 and idempotent ingestion endpoint | slice | P1 | L | OWN-18 |
 | M16-S6 | Bounded leases and fail-closed behaviour | slice | P1 | M | M16-S2 |
@@ -288,6 +289,8 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M22-S5 | Approval service core: scope, expiry, deny by default | slice | P0 | M | M22-S1 |
 | M22-S6 | Worktree isolation for coding tasks | slice | P1 | M | M22-S1 |
 | M22-S7 | Workflow launch from web and Android | slice | P1 | M | M22-S3 |
+| M22-S8 | Effective step classes and the verified machine sandbox capability | slice | P0 | M | M22-S4 |
+| M22-S9 | Content-addressed artifact transfer between dependent tasks | slice | P1 | M | M22-S3 |
 | SEC-14 | Containment of repository content and prompt injection in automated tasks | security | P0 | M | OWN-18 |
 | E2E-08 | Launch a multi-agent workflow from a mobile device | e2e | P1 | S | — |
 | E2E-09 | Run dependent tasks across multiple execution machines | e2e | P1 | S | — |
@@ -303,6 +306,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M23-S3 | Workflow templates | slice | P2 | M | — |
 | M23-S4 | Workflow analytics and history | slice | P2 | M | — |
 | M23-S5 | Failure and retry management screens | slice | P2 | S | M23-S1 |
+| M23-S6 | Scheduled workflows with time zone, overlap and authority rules | slice | P1 | M | M23-S3 |
 | E2E-10 | Verify agent approval authorization and expiration | e2e | P1 | S | — |
 | E2E-11 | Recover task state after Hub restart | e2e | P1 | S | — |
 
@@ -345,6 +349,7 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | M26-S4 | Knowledge API, webhooks and exports | slice | P2 | M | M26-S2 |
 | M26-S5 | Read-only MCP server | slice | P2 | M | M26-S2 |
 | M26-S6 | Optional local model runtime | slice | P2 | S | — |
+| M26-S7 | Workflow step `knowledge_retrieve` with source references | slice | P2 | S | M26-S2 |
 | E2E-17 | Verify Second Brain retrieves source-linked technical knowledge | e2e | P2 | S | — |
 | OWN-10 | Decide Q10: index personal-workspace AI prompt text by default? | owner-action | P2 | XS | — |
 
@@ -393,14 +398,10 @@ dependency was checked to be in the same or an earlier milestone (section 7).
 | #21 (existing) | [M30-S5] Launch / commercial: store listings, pricing, licensing review | existing | — | — | — |
 | #29 (existing) | [REL-02] Code signing for the Windows installer | existing | — | — | — |
 
-
 ## 5. Workflow
 
-Master prompt section 28 asks for BACKLOG → READY → IN PROGRESS → REVIEW → TESTING → BLOCKED or
-VERIFIED → DONE. Project 8's Status field has only Backlog, Ready, In progress, In review and Done.
-**Proposal: add a new single-select field `Workflow`** with the eight states and leave Status as it
-is, because whether rewriting Status's options through the API keeps the values of the 59
-existing cards is NOT CONFIRMED. Status stays as the board's column and mirrors Workflow.
+Master prompt section 28 asks for BACKLOG → READY → IN PROGRESS → REVIEW → TESTING → BLOCKED or VERIFIED → DONE. Project 8's Status field has only Backlog, Ready, In progress, In review and Done.
+**Proposal: add a new single-select field `Workflow`** with the eight states and leave Status as it is, because whether rewriting Status's options through the API keeps the values of the 59 existing cards is NOT CONFIRMED. Status stays as the board's column and mirrors Workflow.
 
 | Workflow | Enter when | Leave when | Status mirror |
 |---|---|---|---|
@@ -413,14 +414,13 @@ existing cards is NOT CONFIRMED. Status stays as the board's column and mirrors 
 | Verified | every acceptance item has recorded evidence (run id or evidence path) on the release tree | merged and, where it applies, released with the owner's go-ahead | In review |
 | Done | merged or released; issue closed | — | Done |
 
-Rules: an issue or milestone is never closed without its acceptance criteria passing (master
-prompt section 28); a blocked mandatory test stays Blocked, never Done (section 31); a milestone
+Rules: an issue or milestone is never closed without its acceptance criteria passing (master prompt section 28); a blocked mandatory test stays Blocked, never Done (section 31); a milestone
 object is closed only when every issue in it is Done and its milestone issue lists the evidence;
 `owner-action` issues are closed by the owner's recorded decision.
 
 ## 6. Commands that would apply the plan (NOT RUN)
 
-Run from the repository root, only after OWN-04 (the owner's go-ahead). Each step is idempotent:
+Run from the repository root, only after the M11 pull request is merged and the owner's separate apply authorization (OC-2, 2026-12-11; OWN-04). Each step is idempotent:
 it skips what already exists. Requires `gh` (with the `project` scope) and `jq`.
 
 ```bash
@@ -505,7 +505,7 @@ jq -r '.items[] | select(.status != null) | [.id, .status] | @tsv' "$W/items-bef
   setsel "$item" Workflow "$wf"
 done
 
-# 7. Verify: 233 issues (59 + 174), 20 milestone objects, 233 Project 8 items, no draft items
+# 7. Verify: 238 issues (59 + 179), 20 milestone objects, 238 Project 8 items, no draft items
 gh issue list -R "$R" --state all -L 1000 --json number -q length
 gh api "repos/$R/milestones?state=all&per_page=100" -q length
 gh project item-list "$P" --owner "$OWNER" --format json -L 1000 -q '[.items[] | select(.content.type != "Issue")] | length'
@@ -571,6 +571,75 @@ GitHub was changed.
 | Section 6: the work folder is printed and step 5 logs ID, issue URL and card id to `$W/created.tsv` | an undo needs the numbers of the created issues and cards |
 | Section 1 says 21 labels; GitHub shows 20 now | no label list was saved at the plan, so whether one was removed or the count was a miscount is NOT CONFIRMED; the plan creates 21 new labels either way, none of which exists |
 
-Open for the owner (not applied, would change the count of 174): four corrections have a
-milestone-issue acceptance line but no slice card: OR-13 and OR-17 (M22), OR-18 (M23), OR-26 (M26).
-GITHUB-DRY-RUN.md section 5 lists the two options.
+Resolved on 2026-12-11 (owner decision OC-1, option A; section 11): the four corrections without a
+slice card, OR-13 and OR-17 (M22), OR-18 (M23), OR-26 (M26), now have their own slices M22-S8,
+M22-S9, M23-S6 and M26-S7.
+
+## 11. Revision after the owner's decisions of 2026-12-11 (OC-1 option A, OC-2)
+
+Source: owner decisions of 2026-12-11 (OC-1, OC-2, Q7a to Q14, OC-16, OC-6 to OC-8, OC-17, OC-18;
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5) and the accepted
+[../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md) (sections 3, 4, 5, 6 rows 50 to 64,
+10.1 to 10.5). Only the repository files changed. **Nothing on GitHub was created, edited, labelled,
+commented or closed.** Fresh dry run: [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md).
+
+### 11.1 What changed in the manifest
+
+| Change | Detail |
+|---|---|
+| Five issues added | M22-S8, M22-S9, M23-S6, M26-S7 (text of ROADMAP-v2 section 10.4; OC-1 option A) and OWN-19 "Confirm the Q14 fingerprint display in boards and screens" (M14, P1, XS, estimate 1). OWN-19 is an owner-action card: Q14 is decided, and the card checks that board `V2-Web-Add-Machine` (which conflicts with Q14) and the M14 to M16 screens follow it (OWNER-DECISIONS-PENDING.md section 5.6) |
+| Dependencies added | OWN-19 to M14-S5, M15-S3 and M16-S3 (ROADMAP-v2 section 4 row "Q11, Q14": Q14 before the M14 registry and pairing screens, M15 vault onboarding and M16 enrollment) |
+| Titles corrected before creation | OWN-05 (B1 needs dedicated disposable Linux and Windows staging, OC-7; B2 may run in ephemeral, secret-free CI, OC-8); M13-S10 (the shared-OS-user question is decided, OC-16). No existing GitHub issue is retitled beyond section 2 |
+| Bodies of 73 manifest issues | Q7a to Q14 written as decided with the date and "owner decision"; OWN-06 records B3 CLOSED; OWN-14 to OWN-18 say each accepted risk keeps its own gate and is reviewed with test evidence. M12: provenance and SBOM acceptance, OC-6 proofs (E2E-25) run in M12, B1 and B2 as M12-S4 release gates with the staging rules, optional herdr-app 0.1.21 work on an isolated branch (OC-17), R6 and R7 drafts not filed automatically (OC-18). M13: a real backup restoration drill, Q8 boundary measurement, Q12, RG-1 to RG-8. M14: SSH fixtures for M15, Q11, Q14, OC-16. M15: depends on the M14 fixtures; no real credential before the vault gates pass. M16: Q7b, Q7c, Q14, verified device attribution. M17: Q12 owner approval, OC-16. M18: the knowledge-node contract. M20: `nas_admin`, a minimal approval control or administrative operations disabled (Q13), capability extensions gated. M21, M24, M27: provider-reported usage only. M26: retrieval on the M18 contract, Q10. The rollback gate RG-1 to RG-8 on M13 to M19, M22, M23 and M26 and on their migrating slices; M28 for migrating fixes. The undrawn screens of ROADMAP-v2 section 10.3 as artifact-first acceptance lines in M14, M15, M16, M17, M22, M24 and M25 and their slices (no extra issues). The list is in the manifest's `revisions` entry |
+| Existing-issue updates (section 2) | unchanged, except that the #32 comment text (not yet posted) gains the provider-reported usage rule for M27 |
+| Not changed | labels (21), milestone objects (19), the Workflow field, the apply order, every priority, size and estimate of the 174 earlier issues, the E2E register |
+
+### 11.2 Counts after the revision (counted from the manifest, not from the forecast)
+
+| By kind | Issues | Estimate |
+|---|---|---|
+| milestone | 19 | 122 |
+| slice | 109 | 420 |
+| security | 4 | 10 |
+| release | 1 | 3 |
+| e2e | 30 | 30 |
+| owner-action | 16 | 16 |
+| **Total** | **179** (was 174) | **601** (was 590) |
+
+By priority: P0 48, P1 89, P2 42 (was P0 47, P1 86, P2 41). Per milestone: section 3 (changed rows
+M14, M22, M23, M26). GitHub milestone objects to create: 19 (M12 to M30; M27's milestone issue is
+the existing #32). The forecast of 2026-12-11 (178 issues, estimate 600, then one more for OWN-19)
+matches the count.
+
+After an apply: 59 + 179 = **238 issues and 238 Project 8 cards**, 20 milestone objects, 0 drafts
+(section 6, step 7; was 233).
+
+### 11.3 Dependency check (re-run on the revised manifest)
+
+| Check | Result |
+|---|---|
+| `depends_on` edges | 91 |
+| Naming an unknown ID | **0** |
+| Pointing to a later milestone | **0** (the conditional OSC 7577 resume of ROADMAP-v2 section 6 row 29 is a gate, not an issue dependency) |
+| `Depends on` line of each body equals its `depends_on` list | yes |
+| Duplicates (exact, [ID], inside the manifest) | **0**; near-duplicates unchanged: 2 known distinct pairs ([GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) section 3) |
+| Corrections OR-12 to OR-26 owned by no slice or test card | **none** (was OR-13, OR-17, OR-18, OR-26) |
+
+### 11.4 Apply preconditions (owner decision OC-2, 2026-12-11)
+
+1. The M11 pull request is merged (the bodies cite files on the M11 branch).
+2. The owner gives a **separate** apply authorization (OWN-04).
+3. `python3 scripts/m11-github-dry-run.py` is run again on the day and ends with "all checks
+   passed" and no new issue numbers.
+
+Existing issues, comments, milestones, history and Project 8 cards are preserved: section 6 closes,
+deletes and reopens nothing and writes no Status value. The OC-3 proposal (M08 milestone object and
+#19) is separate and not part of the apply: [GITHUB-OC3-PROPOSAL.md](GITHUB-OC3-PROPOSAL.md).
+
+### 11.5 NOT CONFIRMED
+
+- Whether the Q14 boards `V2-Eco-SSH-Onboarding` and `V2-Eco-Add-Machine-Once` draw a visual grid
+  (OWN-19 carries the check).
+- The estimates of the four new slices are the roadmap's (section 10.4); OWN-19's XS is this
+  revision's choice under OC-1.
+- No apply command was run; the GitHub read of this revision is in GITHUB-DRY-RUN.md.

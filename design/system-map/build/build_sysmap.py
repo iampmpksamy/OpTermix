@@ -3,7 +3,7 @@
 usage: build_sysmap.py <repo> <rendered-dir>   (rendered-dir: output of extract.py + render.mjs)
 Each mermaid block is replaced by its rendered SVG (inline, so its text stays searchable in the PDF).
 An appendix shows all diagrams, one per page, with the source file and line."""
-import markdown, pathlib, re, html, sys, json
+import markdown, pathlib, posixpath, re, html, sys, json
 RD = pathlib.Path(sys.argv[2])
 IDX = json.loads((RD / "index.json").read_text())
 SVG = {(RD / (d["name"] + ".mmd")).read_text(): d for d in IDX}
@@ -26,13 +26,26 @@ parts = [("Product vision", "PRODUCT-VISION.md", True), ("AS-IS architecture (0.
 summ = [f for g in ["architecture", "database", "activity", "knowledge", "orchestration", "security", "api-contracts", "deployment"]
         for f in sorted((D / g).glob("*.md")) if f.name != "EXISTING-AGENT-CAPABILITY-AUDIT.md"]
 md = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists"])
-def conv(t):
+GH = "https://github.com/iampmpksamy/OpTermix/blob/main/"
+def links(h, src):
+    """Relative links of a design file become repository links on GitHub (main), so the PDF never holds a
+    local file:// path of the build machine; anchors and absolute URLs are kept; links leaving the repository are dropped."""
+    base = posixpath.dirname(src)
+    def fix(m):
+        q, url = m.group(1), m.group(2)
+        if url.startswith(("#", "http://", "https://", "mailto:")): return m.group(0)
+        path, _, frag = url.partition("#")
+        rel = posixpath.normpath(posixpath.join(base, path)) if path else src
+        if rel.startswith(".."): return "data-dropped-link=" + q + q
+        return f"href={q}{GH}{rel}{'#' + frag if frag else ''}{q}"
+    return re.sub(r"""href=(["'])(.*?)\1""", fix, h)
+def conv(t, src):
     md.reset()
     def rep(m):
         d, s = svg_for(m.group(1))
         return f"\n<figure class='mmd'>{s}<figcaption>Diagram {d['n']} · {html.escape(d['source'])}:{d['line']} (Mermaid 12.4.1)</figcaption></figure>\n"
     t = re.sub(r"```mermaid\n([\s\S]*?)```", rep, t)
-    return md.convert(t)
+    return links(md.convert(t), src)
 def summary(p):
     t = p.read_text(); secs = re.split(r"(?m)^(?=## )", t)
     head = secs[0]; first = secs[1] if len(secs) > 1 else ""
@@ -41,10 +54,10 @@ def summary(p):
 body = []; toc = []
 for i, (title, rel, full) in enumerate(parts, 1):
     toc.append(f"<li><a href='#s{i}'>{html.escape(title)}</a></li>")
-    body.append(f"<section id='s{i}'><div class='part'>Part {i} · <code>design/{rel}</code></div>{conv((D/rel).read_text())}</section>")
+    body.append(f"<section id='s{i}'><div class='part'>Part {i} · <code>design/{rel}</code></div>{conv((D/rel).read_text(), 'design/' + rel)}</section>")
 n = len(parts) + 1
 toc.append(f"<li><a href='#s{n}'>Design summaries (first section and acceptance criteria of each file)</a></li>")
-sb = "".join(f"<article><div class='part'>Summary · <code>{html.escape(str(p.relative_to(R)))}</code></div>{conv(summary(p))}</article>" for p in summ)
+sb = "".join(f"<article><div class='part'>Summary · <code>{html.escape(str(p.relative_to(R)))}</code></div>{conv(summary(p), str(p.relative_to(R)))}</article>" for p in summ)
 body.append(f"<section id='s{n}'><h1>Design summaries</h1>{sb}</section>")
 n += 1
 toc.append(f"<li><a href='#s{n}'>Appendix: all {len(IDX)} diagrams</a></li>")

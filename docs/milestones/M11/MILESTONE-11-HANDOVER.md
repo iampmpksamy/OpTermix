@@ -3,10 +3,10 @@
 For the owner and for whoever starts Milestone 12. Times are UTC.
 
 **Milestone 11 status: PARTIALLY COMPLETE** (re-evaluated in the final validation, 2026-12-11: see
-section "Final validation (2026-12-11)" at the end). The audit, the designs, UI/UX v2 with its
+sections "Final validation (2026-12-11)" and "Closure (2026-12-11)" at the end). The audit, the designs, UI/UX v2 with its
 FigCraft file, System Map v2 with rendered diagrams, the PostgreSQL prototypes, the roadmap and the
 GitHub plan exist and passed their checks; B1 (herdr-core 0.1.23 execution tests) and B2 (reproducible
-build) stay BLOCKED, B3 is closed; 30 of 33 gates MET, 3 PARTIALLY MET ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)).
+build) stay BLOCKED, B3 is closed; 31 of 33 gates MET, 2 PARTIALLY MET after the owner's closure decisions ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)).
 Nothing in M11 is a built feature. Sections 1-7 below are the stage G hand-over, corrected in place where stale.
 
 ## 1. State of the branch
@@ -296,3 +296,29 @@ Run after this report set was written, from the repository root, at 2026-12-11T0
 | `node scripts/name-check.mjs` | `name-check: 1352 files scanned, 0 text and 59 comment findings, 473 allowed, 89 in history; PASS` (exit 0). It scans tracked files; the two new untracked files were checked with its old-name pattern (`scripts/name-check.mjs:30`) by `grep -P`: 0 matches | PASS |
 | Relative-link check (`linkcheck.py` of the M11 scratchpad, every Markdown link outside code fences that is not a URL or anchor must exist) over `design/**/*.md` | `broken 0` (57 files, 500 relative links) | PASS |
 | Same check over `docs/milestones/M11/**/*.md` | `broken 0` (30 files, 447 relative links) | PASS |
+
+## Closure (2026-12-11)
+
+Owner decisions of 2026-12-11, given after reviewing the export at `3246d9c1`, are recorded in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5. M11 is accepted as **PARTIALLY
+COMPLETE** (OC-5), not COMPLETE AND VERIFIED. Gates: **31 MET, 2 PARTIALLY MET** (4, 24), after the
+owner accepted the new-name branding proofs as SKIPPED for M11 (OC-6;
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Closure"). B1 and B2 stay
+BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams. No product code
+changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
+
+What the next person needs:
+
+1. Decisions: [OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 5 (register, still-open
+   items in 5.5, follow-ups in 5.6).
+2. Roadmap: [../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md) is the accepted
+   development baseline (OC-19) with the twelve corrections and OC-16 (section 8 lists them; section
+   10 holds the decided inputs, the undrawn-screen table and the four new slices).
+3. M12: [M12-SCOPE.md](M12-SCOPE.md) section 1.1 is the starting checklist. M12 starts only after the
+   M11 pull request is merged and the owner separately authorizes M12; herdr-core 0.1.22 stays pinned.
+4. GitHub: updated manifest and fresh dry run ([GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md)); not applied
+   until after the merge and a separate apply authorization (OC-2). OC-3 proposal:
+   [GITHUB-OC3-PROPOSAL.md](GITHUB-OC3-PROPOSAL.md).
+5. Storage: [evidence/final-storage/STORAGE-PLAN.md](evidence/final-storage/STORAGE-PLAN.md)
+   (nothing removed; recheck free space on the root filesystem before M12 heavy builds).
+6. Push and pull request: [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) section 6.

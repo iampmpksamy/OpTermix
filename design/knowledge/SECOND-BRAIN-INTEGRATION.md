@@ -138,7 +138,7 @@ Read-only tools for an AI assistant on the Second Brain side: [MCP-SERVER.md](MC
 - Changing the embedding model creates a new index generation; both are kept until the new one
   is complete, then the old one is dropped. Results always state the model version used.
 - What is indexed by default: redacted command events, task and workflow events, journals and
-  records. Off by default for **indexing**: prompt and response text (per client policy). This
+  records. Off by default for **indexing**: prompt and response text (per client policy; Q10, owner decision 2026-12-11: personal AI prompt indexing stays disabled until explicitly enabled, and independent client prompt indexing is off by default). This
   is about the knowledge index only: AI prompt history itself is captured after the workspace
   setup authorization (OD-1) and stays searchable through the structured activity API under its
   own retention (5 years, OD-7). Recordings: only their

@@ -31,7 +31,7 @@ other stage D agents.
 | Source | Indexed | Condition |
 |---|---|---|
 | Command events (command line, exit code, folder, duration, machine) | yes | `redaction_applied`, and the organization's or client's indexing policy allows commands |
-| AI prompts, responses, tool-call summaries | yes | same, with a separate policy switch (prompts may hold secrets) |
+| AI prompts, responses, tool-call summaries | yes | same, with a separate policy switch (prompts may hold secrets); **off until explicitly enabled in the personal workspace, and off by default for independent client organizations (Q10, owner decision 2026-12-11)** |
 | Task and workflow results, approval outcomes (not the decision record itself) | yes | policy |
 | File and Git events (path, operation, commit message, diff statistics) | yes | policy; paths only |
 | Terminal recordings | only their searchable command markers | a recording policy exists (OD-1; output-only, OD-6) and indexing of markers is allowed |
@@ -145,8 +145,8 @@ confirm.
 - The personal workspace (OD-1) offers long-term history across all machines the person is
   authorized for. Its search is assembled at query time from each organization the person
   currently belongs to, under that organization's audience rules; no chunk is copied across a
-  tenant boundary. Whether a personal Keep Forever archive (OD-7) may hold content of a client
-  organization needs that organization's authorization (OD-7: client information is not kept
+  tenant boundary (Q9, owner decision 2026-12-11: assembled at query time; independent client data is never copied automatically into personal storage). A personal Keep Forever archive (OD-7) may hold content of a client
+  organization only with that client's explicit authorization (Q9; OD-7: client information is not kept
   indefinitely without it).
 - Service identities for Second Brain or MCP are scoped to one organization and optionally a
   client list, read-only, with expiry (CONTROL-PLANE section 3).

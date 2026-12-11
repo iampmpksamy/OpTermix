@@ -1,6 +1,6 @@
-# Milestone 11: owner decisions still pending
+# Milestone 11: owner decisions (asked 2026-12-11, decided 2026-12-11: register in Part 5)
 
-Written 2026-12-11 (local date; 2026-12-10T23:46Z UTC) for sections 2 and 14 of the owner's M11
+**The owner decided these items on 2026-12-11; the decisions are recorded in Part 5, which supersedes the "Recommended" lines of Parts 1-4.** Written 2026-12-11 (local date; 2026-12-10T23:46Z UTC) for sections 2 and 14 of the owner's M11
 final-validation prompt. Branch `milestone/m11-architecture`, read at `75924e2f`. **Nothing in this
 file is approved. Every "Recommended" line is a recommendation only; the owner decides.** No test
 was run for this file. Results cited from other files keep their recorded date and source.
@@ -172,7 +172,7 @@ milestones and can be answered separately.
 
 | Field | Content |
 |---|---|
-| Decision ID | Q14; **no GitHub card exists** (0 matches in [github-issue-manifest.json](github-issue-manifest.json) and [GITHUB-PLAN.md](GITHUB-PLAN.md)); the handover asks for one ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md):102) |
+| Decision ID | Q14; **no GitHub card existed** (card OWN-19 added on 2026-12-11, Part 5.4) (0 matches in [github-issue-manifest.json](github-issue-manifest.json) and [GITHUB-PLAN.md](GITHUB-PLAN.md)); the handover asks for one ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md):102) |
 | Exact question | How is a Mode A (Hub SSH) host key shown for comparison: the 128-bit grouped hex of OD-10, the OpenSSH `SHA256:` base64 form people know, or both side by side (as the v2 boards draw it)? (BLOCKERS.md:82) |
 | Existing assumption | None decided. Today the web shows `SHA256:…` plus a 4×4 grid ([gateway/src/hostkey.rs](../../../gateway/src/hostkey.rs):10-14). Raised in stage E ([BUILD-ACTIVITY-LOG.md](BUILD-ACTIVITY-LOG.md):41) |
 | Alternatives | (A) OpenSSH `SHA256:` only. (B) grouped hex of 128 bits only. (C) both side by side. (D) `SHA256:` as the comparison value, the grid as a visual aid (today), and grouped hex only for OpTermix's own machine and device keys |
@@ -302,8 +302,8 @@ OWN-18). Each is a first decision, needed only when the milestone that makes it 
 
 | Id | Choice | Source | Options | Recommended | Blocks M11 closure |
 |---|---|---|---|---|---|
-| OC-1 | Four orchestrator corrections (OR-13, OR-17, OR-18, OR-26) have no slice card | [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md):592-611 | **A**: add 4 issues M22-S8, M22-S9, M23-S6, M26-S7 (178 issues, estimate 600; GITHUB-PLAN counts 233 → 237). **B**: fold the acceptance lines into M22-S4, M22-S3, M23-S3 (retitled "Workflow templates, versions and schedules") and M26-S2 (174 issues kept) | **A.** OR-13 (earned step classes and the sandbox capability) is a P0 security control behind threat T17; a card of its own makes it visible on Project 8 and keeps it from being closed as a side line of retry safety. The cost is four cards and a small count change | No (gates the GitHub apply) |
-| OC-2 | Go-ahead to apply the GitHub plan (OWN-04) | GITHUB-DRY-RUN.md:644-682; [GITHUB-PLAN.md](GITHUB-PLAN.md) section 6 | apply now (after M11 merge); apply before merge; do not apply | **Apply after the M11 pull request is merged**, because the issue bodies cite files on the M11 branch (GITHUB-DRY-RUN.md:665-666). Before applying: re-run `python3 scripts/m11-github-dry-run.py` on the day; add a Q14 owner-action card (OWN-19, proposed); choose OC-1 | No |
+| OC-1 | Four orchestrator corrections (OR-13, OR-17, OR-18, OR-26) have no slice card | the 2026-12-11 dry run at `3246d9c1` (GITHUB-DRY-RUN.md, superseded; now its section 6) | **A**: add 4 issues M22-S8, M22-S9, M23-S6, M26-S7 (178 issues, estimate 600; GITHUB-PLAN counts 233 → 237). **B**: fold the acceptance lines into M22-S4, M22-S3, M23-S3 (retitled "Workflow templates, versions and schedules") and M26-S2 (174 issues kept) | **A.** OR-13 (earned step classes and the sandbox capability) is a P0 security control behind threat T17; a card of its own makes it visible on Project 8 and keeps it from being closed as a side line of retry safety. The cost is four cards and a small count change | No (gates the GitHub apply) |
+| OC-2 | Go-ahead to apply the GitHub plan (OWN-04) | [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) section 5; [GITHUB-PLAN.md](GITHUB-PLAN.md) section 6 | apply now (after M11 merge); apply before merge; do not apply | **Apply after the M11 pull request is merged**, because the issue bodies cite files on the M11 branch (GITHUB-DRY-RUN.md section 5). Before applying: re-run `python3 scripts/m11-github-dry-run.py` on the day; add a Q14 owner-action card (OWN-19, proposed); choose OC-1 | No |
 | OC-3 | Separate GitHub items outside the automatic apply | GITHUB-PLAN.md:540-547 | close the M08 milestone object; close #19 [M10]; add a wiki "Roadmap" page; add a pointer line in `docs/MASTER-ROADMAP.md` | **Close the M08 object and #19** (both released; M10 published 2026-12-10, ROADMAP-v2.md:35); **wiki: read its current pages first**, as the plan says; the MASTER-ROADMAP pointer in a later milestone | No |
 | OC-4 | Go-ahead to push the branch and open one pull request to `main` | [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md):134-142 | push now; push after the final-validation commits; no push | **One push after all final-validation commits** (each push starts every CI workflow), one pull request, merge commit to keep the stage commits traceable; no release and no live Hub change from M11 | **Yes**: M11 closure needs the merge (ROADMAP-v2.md:111) |
 | OC-5 | Acceptance of the M11 reports and status PARTIALLY COMPLETE | ROADMAP-v2.md:111; [MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md):65-76 | accept as PARTIALLY COMPLETE with B1 and B2 carried into M12; or keep M11 open until a staging machine exists | **Accept as PARTIALLY COMPLETE and carry B1, B2 as M12-S4 gates.** M12 can ship on 0.1.22 without them (ROADMAP-v2.md:113) | **Yes** (this is the closure decision itself) |
@@ -372,3 +372,112 @@ Every other item gates M12 or a later milestone.
 - The AR-6 finding is a reading of the 0.1.23 source as recorded in HERDR-CORE-COMPARISON.md:117-118
   and BLOCKERS.md:19; no test ran. THREAT-MODEL.md:333 says AR-6 is unchanged; the two disagree.
 - No test was run for this file; every recommendation is a proposal.
+
+---
+
+## Part 5. Owner decisions of 2026-12-11 (register)
+
+Source: the owner's "Milestone 11 owner decisions, final acceptance and controlled closure"
+instructions of 2026-12-11, given after reviewing the export at `3246d9c1`. The decisions are
+recorded as worded by the owner. They do not change OD-1 to OD-12. The architecture decisions are
+also recorded, with where they are applied, in
+[../../../design/ARCHITECTURE-DECISIONS.md](../../../design/ARCHITECTURE-DECISIONS.md) section
+"Owner decisions of 2026-12-11 (M11 closure)".
+
+### 5.1 M11 acceptance
+
+| Id | Decision (owner, 2026-12-11) | State after this commit |
+|---|---|---|
+| OC-5 | M11 accepted as **PARTIALLY COMPLETE**, with all limitations kept. Not COMPLETE AND VERIFIED | applied in all ten reports |
+| OC-6 | New backend branding compatibility proofs accepted as **SKIPPED for M11**; they run in M12 | gate 31 recounted ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md), section "Closure (2026-12-11)"); M12 work item in [M12-SCOPE.md](M12-SCOPE.md) |
+| OC-19 | ROADMAP-v2 accepted as the **development baseline**, with the corrections of the owner's section 7 | applied in [../../../design/ROADMAP-v2.md](../../../design/ROADMAP-v2.md) |
+| OC-4 | **One controlled push and one pull request** to `main`, only after all pre-push checks pass. No automatic merge; merge needs a separate approval | see the pre-push result in [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) section 6 |
+| B1, B2 | stay **BLOCKED**; carried forward as **M12-S4 release gates** | unchanged |
+| B3 | **CLOSED** for the 39 rendered Mermaid diagrams | reconciled across the reports and the roadmap |
+| Gate 24 | stays PARTIALLY MET; every undrawn UI screen is a mandatory artifact-first task in the milestone that implements it | roadmap item 11; issue bodies of those milestones |
+
+### 5.2 Architecture decisions
+
+| Id | Decision (owner, 2026-12-11) |
+|---|---|
+| Q7a | **Approved.** Workspace is the tenancy and project grouping concept. Space is the terminal layout concept. Kept separate in APIs, schema and UI |
+| Q7b | **Approved.** Mode B uses an allow-listed encrypted byte relay. SSH stays end to end from the Hub. Connector policy independently authorizes targets. Raw vault keys are never transferred to the connector |
+| Q7c | **Approved.** One shared Rust library with separate connector and headless-agent run modes. Separate machine and device identities. Existing desktop identities and pairings are preserved |
+| Q8 | **Approved with conditions.** Operational activity 5 years by default; task artifacts project lifetime plus 90 days; diagnostic logs 14 days by default; security audit 3 years by default, configurable minimum 1 year, subject to stricter client and legal requirements. Hot and warm boundaries are measured in M13 and reviewed before M18. Deletion propagates to authorized derivative stores, indexes, recordings and embeddings |
+| Q9 | **Approved.** Authorized cross-organization personal history is assembled at query time. Independent client data is never copied automatically into personal storage. Keep Forever for client data needs that client's explicit authorization |
+| Q10 | **Approved.** Personal AI prompt indexing stays disabled until explicitly enabled. Independent client prompt indexing is off by default |
+| Q11 | **Approved.** At least 128-bit human-verifiable fingerprints for device pairing from M14, with complete cryptographic key verification and pinning |
+| Q12 | **Approved with conditions.** Emergency access is scoped, time-limited, read-only, reason-bound, MFA-protected and audited. Independent client organizations need organization-owner approval by default. The Instance Administrator never automatically inherits access to client data |
+| Q13 | **Approved.** A dedicated `nas_admin` grant. Administrative operations need authorization, step-up authentication and scoped approval. If the shared approval service is not available in M20, M20 implements the minimal approval control or keeps administrative operations disabled |
+| Q14 | **Approved.** OpenSSH `SHA256:` fingerprints for SSH host keys, with a visual verification grid; grouped hexadecimal fingerprints for OpTermix-native device and machine keys. Identity verification is never truncated to the displayed fingerprint |
+
+### 5.3 Risks: not accepted by the architecture approval
+
+The owner: architecture approval is **not** blanket residual-risk acceptance.
+
+| Id | State | Reviewed with test evidence in |
+|---|---|---|
+| AR-1 | gate retained; not re-accepted | M16 (before its merge) |
+| AR-2 | gate retained; not re-accepted; OC-16 below is decided | M13 (before its merge) |
+| AR-3 | gate retained; not re-accepted; re-acceptance only after the three closing tests pass | before M15 stores a real key |
+| AR-4 | gate retained; not re-accepted | M17 (with Q11 in place from M14) |
+| AR-5 | unchanged (basis unchanged; no renewal needed) | — |
+| AR-6 | gate retained; not re-accepted; basis changes under core 0.1.23 | M12-S4 (with test T1) |
+| AR-7 | gate retained; not re-accepted | M13 (before its merge) |
+| AR-8 to AR-11 | proposed, **not accepted**; each keeps its condition | AR-11 before M16 ingestion; AR-8, AR-9 before M19; AR-10 before M22 |
+| R6 residual | not accepted; R6 resume safety is a mandatory M12-S4 gate | M12-S4 (with T4) |
+
+Further owner rules: no real credentials in the central SSH vault until its security gates pass;
+tenant isolation, revocation and security-preserving rollback
+([../../../design/database/ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md))
+are kept across every future database migration.
+
+### 5.4 Upstream, GitHub, storage, roadmap
+
+| Id | Decision (owner, 2026-12-11) | State after this commit |
+|---|---|---|
+| — | herdr-core **0.1.22** stays the shipped runtime baseline; 0.1.23 is not adopted and not executed on the production homelab | unchanged |
+| OC-7, OC-8 | B1 execution tests need **dedicated disposable Linux and Windows staging environments**. **Ephemeral, secret-free CI** may do B2 source build and provenance verification. A normal hosted runner is **not** approved staging for executing the candidate. B2 provenance is not waived. R6 resume safety and R7 executable resolution stay mandatory gates | in ROADMAP-v2 M12 and M12-SCOPE |
+| OC-17 | herdr-app 0.1.21 integration is **optional M12 work on an isolated branch**, after verifying the actual upstream version and establishing the upstream lock; OpTermix updater restrictions kept | in M12-SCOPE |
+| OC-18 | R6 and R7 upstream issue drafts **prepared for review, not published** | [upstream-issue-drafts/](upstream-issue-drafts/README.md) |
+| OC-1 | **Option A**: dedicated issues M22-S8, M22-S9, M23-S6, M26-S7, and **OWN-19** for Q14 | manifest, plan and fresh dry run updated ([GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md)) |
+| OC-2 | updated manifest and fresh dry run prepared; **not applied** before the M11 pull request is merged **and** a separate apply authorization | nothing applied |
+| OC-3 | proposed closure of the M08 milestone and of issue #19 [M10], after checking their evidence; wiki read first | [GITHUB-OC3-PROPOSAL.md](GITHUB-OC3-PROPOSAL.md); nothing applied |
+| OC-9 | **planning** of an ext4 filesystem on the developer SSD for build outputs; no format, repartition or change of the share without separate approval | [evidence/final-storage/STORAGE-PLAN.md](evidence/final-storage/STORAGE-PLAN.md) |
+| OC-10 | identify the old BuildKit state and verify references before proposing removal | same file; nothing removed |
+| OC-11 | prepare a selective `_npx` cleanup | same file; nothing removed |
+| OC-12 | production system journal evidence **preserved** | no vacuum |
+| OC-13 | **all Hub images preserved** until rollback dependencies are independently verified | nothing removed |
+| OC-14 | desktop trash **not emptied** automatically | nothing removed |
+| OC-15 | identify completed agent scratch sessions and propose archive or selective cleanup; never active sessions | same file; nothing removed |
+| — | no destructive cleanup command; root disk usage rechecked before M12 heavy builds | M12 starting condition |
+| OC-16 | **One client per Hub-owned execution machine** until verified per-person operating-system isolation is implemented | ROADMAP-v2 (M13, M17) |
+| Section 7 | twelve roadmap reconciliation items | ROADMAP-v2 section 8 lists each |
+| M12 | **PREPARED, NOT STARTED.** [M12-SCOPE.md](M12-SCOPE.md) is the initial specification after the M11 merge and a separate M12 authorization | unchanged |
+
+### 5.5 Still open after 2026-12-11
+
+| Item | Needed by |
+|---|---|
+| Merge approval of the M11 pull request, and the merge method (merge commit or squash; PRE-PUSH-REVIEW.md P-6) | M11 closure |
+| GitHub apply authorization (OC-2), the OC-3 actions, filing the OC-18 drafts | after the merge |
+| Storage actions OC-9 to OC-15 (each needs its own approval) | any time; before M12 heavy builds for free space |
+| A dedicated staging environment (Linux and Windows) for B1 | M12-S4 |
+| M12 authorization | after the merge |
+| OC-20 later items (`REA_*` removal, CasaOS app id, trademark searches, vendor NAS API keys, `ssh-e2e`) | their milestones |
+| F2 search under row-level security: the reviewed `SECURITY DEFINER` search function (proposal, [MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md) N5) | M13 |
+| Wear OS density assumption (boards checked at 1 unit = 1 dp; [evidence/final-figcraft/WEAR-SAFE-AREA.md](evidence/final-figcraft/WEAR-SAFE-AREA.md)) | M27 |
+| Invented sample names on about 20 boards: keep or replace | before any public use of the boards |
+
+### 5.6 Follow-ups the decisions create (recorded, not done in M11)
+
+Found while applying Q12 and Q14 to the design files; the boards were not redrawn in the closure
+(no board, boards PDF or FigCraft change after the owner's review of `3246d9c1`). Each is an
+artifact-first task of the milestone named.
+
+| Item | What to change | Milestone |
+|---|---|---|
+| Q14 board `V2-Web-Add-Machine` | shows the Mode A host key mainly as grouped hex with `SHA256:` second; Q14 needs `SHA256:` plus a visual grid for SSH host keys | M14/M15 (before the add-machine screen is built) |
+| Q14 boards `V2-Eco-SSH-Onboarding`, `V2-Eco-Add-Machine-Once` | show `SHA256:` only; whether a visual grid is drawn is NOT CONFIRMED | M15 |
+| Q12 boards `V2-Admin-User-Detail`, `V2-Admin-Audit` (and possibly `V2-Admin-Security`) | emergency access for a client organization without an organization-owner approval step or MFA wording | M13/M17 |
+| Q12 contracts | `openapi.yaml` `startEmergencyAccess` has no approval route and says step-up, not MFA; `design/database/ER-DIAGRAM.md` `emergency_access` has no approval or MFA fields; gaps listed in [../../../design/database/POSTGRESQL-SCHEMA.md](../../../design/database/POSTGRESQL-SCHEMA.md) section 17.1 | M13 |
