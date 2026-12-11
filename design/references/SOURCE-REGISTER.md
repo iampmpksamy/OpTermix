@@ -80,7 +80,7 @@ Notes on these sources:
 
 | Item | Value |
 |---|---|
-| File | the owner's private master prompt file (outside the repository, not tracked in git) |
+| File | the owner's private master prompt, kept outside the repository and not tracked in git (OD-5) |
 | Title | "OpTermix: Milestone 11 master development prompt" |
 | Date | 2026-12-10 (file date) |
 | Size | 2,063 lines, 57,166 bytes, 35 numbered sections |

@@ -1,6 +1,6 @@
 # Milestone 11: architecture reconciliation, upstream audit and artifact-first design
 
-Status: **PARTIALLY COMPLETE**: stages A-G done (2026-12-10, UTC); B1, B2, B3 BLOCKED; 28 of 33 acceptance gates MET, 5 PARTIALLY MET;
+Status: **PARTIALLY COMPLETE**: stages A-G done (2026-12-10, UTC) and the final validation done (2026-12-11, section "Final validation (2026-12-11)" below); B1, B2 BLOCKED, B3 closed; 30 of 33 acceptance gates MET, 3 PARTIALLY MET;
 awaiting the owner's review ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md), [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md)). This file is the plan; results are in the reports beside it.
 
 Milestone 11 is an audit, design and compatibility-validation milestone. It does not migrate
@@ -62,3 +62,29 @@ PostgreSQL with pgvector as the central database direction; authorized command a
 terminal session recording; a central SSH credential vault, with import of existing keys;
 organizations, clients, projects and roles; a full backend namespace (`optermix-*`,
 `OPTERMIX_*`, `opx`) with the wire protocol names unchanged; the roadmap M11 to M30.
+
+## Final validation (2026-12-11)
+
+The owner reviewed the stage G result and asked for a final validation, correction and closure
+pass (the "M11 final validation" prompt of 2026-12-11, kept outside the repository like the master
+prompt, OD-5). It approved the architectural direction, gave a conditional approval for a pinned
+Mermaid renderer, and said not to start Milestone 12 automatically. The stage table above is the
+stage A-G record; the final validation added the steps below (times UTC; commits on this branch).
+
+| Step (prompt section) | Output | State |
+|---|---|---|
+| Owner decisions pending (2) | [OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md): Q7-Q14, AR-3 and the other accepted risks, OC-1 to OC-20 | written (`87eb49b4`); nothing approved |
+| Mermaid rendering (3) | [design/system-map/build/](../../../design/system-map/build/README.md), `SYSTEM-MAP-v2.pdf` 125 pages | done (`f8796dd6`, `036f573e`): 39 of 39 rendered; **B3 closed** |
+| FigCraft validation (4) | [evidence/final-figcraft/](evidence/final-figcraft/FIGCRAFT-VALIDATION.md) | done (`75924e2f`): native GUI test PASS, 61 components, Wear safe areas |
+| Orchestrator corrections (5) | `design/orchestration/ORCHESTRATOR-DESIGN.md` section 20, `BOARD-CORRECTIONS.md`, contracts, threat model, 30 boards | done (`f8796dd6`, `75924e2f`); design only |
+| PostgreSQL F1-F5 and rollback security (6, 7) | [evidence/final-postgres/RESULTS.md](evidence/final-postgres/RESULTS.md), `design/database/ROLLBACK-SECURITY.md` | done (`f381dd72`): F1, F3, F4, F5 (database) PASS; F2 measured; rollback 22/22; M13 gate RG-1 to RG-8 |
+| Herdr Core validation (8) | `CORE-0.1.23-VERIFICATION.md` "Final validation", [staging-package/](staging-package/README.md) | done (`e870beb2`): Authenticode offline PASS, R6/R7 resolutions designed; **B1, B2 BLOCKED** (no staging machine) |
+| Baseline regression (9) | [evidence/final-regression/](evidence/final-regression/REGRESSION-RESULTS.md) | done (`e9e2501d`): 34 of 37 runs PASS, 3 FAIL not product defects, CI plan for the security suites |
+| Storage safety (10) | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) | done (`f8796dd6`): read-only; proposals not applied |
+| Artifact export (11) | `scripts/m11-export.sh` | script written (`f8796dd6`); **not yet run** (it needs a committed tree); the export folder still holds the first manual copy |
+| Pre-push review and draft pull request (12) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md), [PR-DESCRIPTION-DRAFT.md](PR-DESCRIPTION-DRAFT.md), [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) | done (dry run `f7509f5d`); nothing pushed, nothing applied on GitHub |
+| Acceptance (13) | the ten reports, "Final validation (2026-12-11)" sections | done: 30 MET, 3 PARTIALLY MET; status **PARTIALLY COMPLETE** |
+| Milestone 12 scope (14) | [M12-SCOPE.md](M12-SCOPE.md) | prepared (`87eb49b4`), **not started** |
+
+Still open for closure: the owner's acceptance of the reports and status (OC-5), the push and one
+pull request (OC-4), then the export run.

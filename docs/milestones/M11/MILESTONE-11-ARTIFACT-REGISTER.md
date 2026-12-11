@@ -1,6 +1,6 @@
 # Milestone 11: artifact register
 
-Every file Milestone 11 added or changed, with its kind, size and validation status. Source:
+**Sections 1-5 are the stage G register (at `3bbe0369`); files added or changed by the final validation are in section 6.** Every file Milestone 11 added or changed, with its kind, size and validation status. Source:
 `git diff --name-status main..HEAD` at `3bbe0369` (203 files: 201 added, 2 modified, 0 deleted),
 plus the ten stage G files, which are not yet committed. Lines are `wc -l` (text files); bytes are
 the file size in the working tree when this register was generated (stage G).
@@ -277,3 +277,253 @@ right; content review is the owner's ([MILESTONE-11-HANDOVER.md](MILESTONE-11-HA
 | Master prompt | outside the repository | OD-5 |
 | Stage B upstream raw answers, stage F downloads, extracted archives, source tarball, generated SQLite fixtures and prototype outputs, `gh` raw answers of stage G | the M11 scratchpad folder | scratch; may be cleared; the evidence files record hashes and commands so they can be reproduced |
 | herdr-core archives | not copied into the repository | CORE-0.1.23-VERIFICATION.md:13-15 |
+
+## 6. Final validation (2026-12-11)
+
+Files added or changed by the nine final-validation commits (`git diff --name-status abfbe691..HEAD`
+at `87eb49b4`: 189 files, 127 added, 62 changed), plus this report set (section 6.3). Lines are
+`wc -l` for text files; bytes are the working-tree size on 2026-12-11T00:10Z UTC (for files this
+report set edited, the size after the edit). Validation ids V1-V12 are the checks of
+[MILESTONE-11-TEST-REPORT.md](MILESTONE-11-TEST-REPORT.md) section "Final validation (2026-12-11)",
+F.1; "cited" means the check was executed by a final-validation agent and recorded in the named
+evidence (TEST-REPORT F.2), not re-run here. **Nothing here is product code or a built feature.**
+
+### 6.1 Summary
+
+| Kind | Added | Changed | Validation |
+|---|---|---|---|
+| Design documents (`design/**/*.md`) | 3 (`ROLLBACK-SECURITY.md`, `BOARD-CORRECTIONS.md`, `system-map/build/README.md`) | 19 (including `design/ui-ux/v2/README.md`) | links and name check (V11, V12) |
+| UI/UX v2 boards | 0 | 30 | regenerated, render check clean, FigCraft rebuild 92 of 92 (cited) |
+| FigCraft file and pipeline | 0 | 4 (`.figcraft`, `emit.py`, `score.py`, `score.json`) | info 24,385 nodes (V7), sha256 (V8), round trips and GUI test (cited) |
+| PDFs and System Map HTML | 0 | 3 | 125 and 93 pages (V3); rendered diagrams (V4-V6) |
+| System Map build | 5 scripts | 0 | ran in the B3 build (cited) |
+| OpenAPI contract | 0 | 1 | YAML parse (V9) |
+| Milestone documents | 3 (`GITHUB-DRY-RUN.md`, `M12-SCOPE.md`, `OWNER-DECISIONS-PENDING.md`) | 3 (`GITHUB-PLAN.md`, `MILESTONE-11-BLOCKERS.md`, `github-issue-manifest.json`) | links, name check, JSON parse (V9) |
+| Evidence: Mermaid, FigCraft, PostgreSQL, regression, storage | 98 | 1 (`CORE-0.1.23-VERIFICATION.md`, appended) | records of executed checks (cited) |
+| Staging package | 16 | 0 | never run; scripts `bash -n` only |
+| Scripts | 2 (`m11-export.sh`, `m11-github-dry-run.py`) | 1 (`name-check.allow.json`) | dry run ran (cited); export not run yet |
+| **Total** | **127** | **62** | 189 files |
+
+### 6.2 Every file of the final-validation commits
+
+| Path | Change | Kind | Lines | Bytes | Validation |
+|---|---|---|---|---|---|
+| `design/OpTermix-Master-v2.figcraft` | changed | FigCraft document (rebuilt) | binary | 1,501,251 | info 24,385 nodes (V7); sha256 1dfa57b9… (V8); round trips and GUI test PASS |
+| `design/ROADMAP-v2.md` | changed | document | 927 | 73,403 | links (V12) and name check (V11) |
+| `design/api-contracts/API-OVERVIEW.md` | changed | document | 378 | 31,321 | links (V12) and name check (V11) |
+| `design/api-contracts/WEBSOCKET-CONTRACTS.md` | changed | document | 315 | 25,392 | links (V12) and name check (V11) |
+| `design/api-contracts/openapi.yaml` | changed | OpenAPI contract | 8092 | 329,557 | YAML parse PASS (V9) |
+| `design/architecture/DATA-PLANE.md` | changed | document | 270 | 19,407 | links (V12) and name check (V11) |
+| `design/architecture/EXECUTION-PLANE.md` | changed | document | 293 | 23,231 | links (V12) and name check (V11) |
+| `design/architecture/ORCHESTRATION-PLANE.md` | changed | document | 301 | 22,067 | links (V12) and name check (V11) |
+| `design/database/ER-DIAGRAM.md` | changed | document | 536 | 20,536 | links (V12) and name check (V11) |
+| `design/database/EVENT-SCHEMA.md` | changed | document | 507 | 36,479 | links (V12) and name check (V11) |
+| `design/database/MIGRATION-PLAN.md` | changed | document | 275 | 26,886 | links (V12) and name check (V11) |
+| `design/database/POSTGRESQL-SCHEMA.md` | changed | document | 1155 | 101,717 | links (V12) and name check (V11) |
+| `design/database/ROLLBACK-PLAN.md` | changed | document | 214 | 16,387 | links (V12) and name check (V11) |
+| `design/database/ROLLBACK-SECURITY.md` | added | document | 178 | 15,521 | links (V12) and name check (V11) |
+| `design/database/VECTOR-SEARCH.md` | changed | document | 316 | 23,654 | links (V12) and name check (V11) |
+| `design/figcraft-uiux-v2/emit.py` | changed | FigCraft pipeline | 294 | 14,289 | ran in the rebuild 2026-12-10T22:45Z (mean 1.73 %) |
+| `design/figcraft-uiux-v2/score.json` | changed | FigCraft pipeline | 369 | 6,869 | ran in the rebuild 2026-12-10T22:45Z (mean 1.73 %) |
+| `design/figcraft-uiux-v2/score.py` | changed | FigCraft pipeline | 22 | 1,379 | ran in the rebuild 2026-12-10T22:45Z (mean 1.73 %) |
+| `design/orchestration/BOARD-CORRECTIONS.md` | added | document | 185 | 23,195 | links (V12) and name check (V11) |
+| `design/orchestration/ORCHESTRATOR-DESIGN.md` | changed | document | 904 | 70,873 | links (V12) and name check (V11) |
+| `design/security/THREAT-MODEL.md` | changed | document | 419 | 35,432 | links (V12) and name check (V11) |
+| `design/system-map/SYSTEM-MAP-v2.pdf` | changed | PDF, rendered diagrams | binary | 3,354,821 | 125 pages (V3); 39 diagrams, no Mermaid source text (V4, V5) |
+| `design/system-map/TO-BE.md` | changed | document | 396 | 30,859 | links (V12) and name check (V11) |
+| `design/system-map/build/README.md` | added | System Map build script (M11 tooling) | 36 | 2,765 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/build/build.sh` | added | System Map build script (M11 tooling) | 22 | 1,642 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/build/build_sysmap.py` | added | System Map build script (M11 tooling) | 65 | 5,816 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/build/extract.py` | added | System Map build script (M11 tooling) | 16 | 873 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/build/render.mjs` | added | System Map build script (M11 tooling) | 33 | 3,531 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/build/topdf.mjs` | added | System Map build script (M11 tooling) | 9 | 946 | ran in the B3 build: 39 of 39 rendered (build/README.md) |
+| `design/system-map/system-map-v2.html` | changed | System Map v2 source (generated) | 4936 | 2,613,327 | built by build_sysmap.py; printed to the PDF |
+| `design/ui-ux/v2/README.md` | changed | document | 192 | 15,193 | links (V12) and name check (V11) |
+| `design/ui-ux/v2/UI-UX-v2-boards.pdf` | changed | PDF, boards (rebuilt) | binary | 15,049,166 | 93 pages (V3) |
+| `design/ui-ux/v2/project/V2-Android-Agents.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 12,912 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Android-Task-Detail.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 13,195 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Eco-Workflow-Phone-Watch.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 62 | 29,490 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Linux-Workspace.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 35 | 37,024 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Mac-Command-Palette.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 36 | 48,642 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Mac-MenuBar-Approvals.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 14,792 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Mac-Workspace.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 36 | 36,113 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Agent-Dashboard.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 81 | 43,738 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Approval-Inbox.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 106 | 34,868 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Failures.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 90 | 30,468 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-History-Templates.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 90 | 56,726 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Providers.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 71 | 87,538 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Task-Detail.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 95 | 40,455 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Task-Queue.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 71 | 44,761 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Usage.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 81 | 32,305 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Workflow-Builder.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 108 | 61,377 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Orch-Workflow-Run.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 92 | 52,929 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Tablet-Approvals.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 20,334 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Tablet-DAG-Run.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 24,790 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Tablet-Workspace.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 25,709 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Wear-Agent-Tile.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 3,728 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Wear-Approval.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 4,092 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Wear-Needs-You.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 3,383 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Wear-Offline.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 2,743 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Wear-Usage.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 22 | 3,848 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Win-Add-Machine-Import-Key.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 45 | 56,179 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Win-Orchestrator-Panel.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 28 | 44,866 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Win-Settings-Ecosystem.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 45 | 67,582 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Win-Settings-Updates.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 45 | 60,429 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/ui-ux/v2/project/V2-Win-Workspace.dc.html` | changed | UI/UX v2 board (regenerated, design only) | 45 | 39,037 | render check clean; FigCraft rebuild 92 of 92 (FIGCRAFT-VALIDATION.md sections 2-4) |
+| `design/upstream/HERDR-CORE-COMPARISON.md` | changed | document | 254 | 24,139 | links (V12) and name check (V11) |
+| `design/upstream/UPSTREAM-INTEGRATION-PLAN.md` | changed | document | 308 | 21,606 | links (V12) and name check (V11) |
+| `design/upstream/UPSTREAM-SECURITY-REVIEW.md` | changed | document | 129 | 16,452 | links (V12) and name check (V11) |
+| `docs/milestones/M11/GITHUB-DRY-RUN.md` | added | document | 696 | 56,755 | links (V12) and name check (V11) |
+| `docs/milestones/M11/GITHUB-PLAN.md` | changed | document | 576 | 41,119 | links (V12) and name check (V11) |
+| `docs/milestones/M11/M12-SCOPE.md` | added | document | 404 | 34,593 | links (V12) and name check (V11) |
+| `docs/milestones/M11/MILESTONE-11-BLOCKERS.md` | changed | document | 152 | 21,241 | links (V12) and name check (V11) |
+| `docs/milestones/M11/OWNER-DECISIONS-PENDING.md` | added | document | 374 | 48,784 | links (V12) and name check (V11) |
+| `docs/milestones/M11/evidence/final-figcraft/FIGCRAFT-VALIDATION.md` | added | validation record | 275 | 27,707 | record of executed checks (cited, TEST-REPORT F.2) |
+| `docs/milestones/M11/evidence/final-figcraft/WEAR-SAFE-AREA.md` | added | validation record | 81 | 5,878 | record of executed checks (cited, TEST-REPORT F.2) |
+| `docs/milestones/M11/evidence/final-figcraft/board-workflow-builder-after.png` | added | screenshot (PNG) | binary | 120,648 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-figcraft/board-workflow-phone-watch-after.png` | added | screenshot (PNG) | binary | 86,220 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-figcraft/gui-01-opened-xvfb.png` | added | screenshot (PNG) | binary | 38,301 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-figcraft/gui-03-after-edit-xvfb.png` | added | screenshot (PNG) | binary | 45,694 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-figcraft/score-diff-ios-terminal.png` | added | screenshot (PNG) | binary | 97,931 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-figcraft/wear-safe-area-before-after.png` | added | screenshot (PNG) | binary | 112,662 | evidence image of FIGCRAFT-VALIDATION.md |
+| `docs/milestones/M11/evidence/final-mermaid/diagram-index.json` | added | render record (JSON) | 274 | 5,443 | output of render.mjs; JSON parse PASS (V9); 39 ok, 0 issues (V6) |
+| `docs/milestones/M11/evidence/final-mermaid/render-result.json` | added | render record (JSON) | 473 | 8,682 | output of render.mjs; JSON parse PASS (V9); 39 ok, 0 issues (V6) |
+| `docs/milestones/M11/evidence/final-postgres/RESULTS.md` | added | results record | 370 | 30,207 | F1-F5 and rollback results (cited, TEST-REPORT F.2) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/check_rollback_target.py` | added | prototype script | 70 | 5,639 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/inject_legacy_ids.py` | added | prototype script | 83 | 6,141 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/make-db.sh` | added | prototype script | 17 | 1,026 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/migrate.py` | added | prototype script | 495 | 41,687 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/pg.sh` | added | prototype script | 6 | 368 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/rollback_secure.py` | added | prototype script | 277 | 19,143 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/run-f4-rollback.sh` | added | prototype script | 12 | 938 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/run-fixture-suite.sh` | added | prototype script | 15 | 1,191 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/run-perf.sh` | added | prototype script | 16 | 1,193 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/run-sql.sh` | added | prototype script | 7 | 371 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/start.sh` | added | prototype script | 35 | 2,297 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/t-f3-concurrent.sh` | added | prototype script | 56 | 4,617 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/scripts/t-rollback.sh` | added | prototype script | 44 | 4,105 | executed through scripts/heavy.sh (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/00-cluster-roles.sql` | added | prototype SQL | 15 | 1,319 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/01-database.sql` | added | prototype SQL | 65 | 4,494 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/02-schema.sql` | added | prototype SQL | 329 | 32,220 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/03-rls-grants.sql` | added | prototype SQL | 222 | 19,573 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/04-assert-catalog.sql` | added | prototype SQL | 42 | 4,903 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/05-audit-partitions.sql` | added | prototype SQL | 9 | 622 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/06-ingest.sql` | added | prototype SQL | 42 | 3,566 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/10-fixtures.sql` | added | prototype SQL | 99 | 11,607 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/13-import-functions.sql` | added | prototype SQL | 33 | 2,932 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/13-migrate-map.sql` | added | prototype SQL | 144 | 15,451 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/20-helpers.sql` | added | prototype SQL | 45 | 3,499 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/30-perf-generate.sql` | added | prototype SQL | 92 | 9,441 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/31-perf-search.sql` | added | prototype SQL | 83 | 6,968 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/32-perf-indexes.sql` | added | prototype SQL | 27 | 2,274 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/t-f1-composite-keys.sql` | added | prototype SQL | 102 | 14,437 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/t-f2-perf.sql` | added | prototype SQL | 170 | 16,400 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/t-f3-dedup.sql` | added | prototype SQL | 49 | 4,489 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/t-f5-instance-admin.sql` | added | prototype SQL | 124 | 14,496 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-postgres/sql/t-rollback-post-t0.sql` | added | prototype SQL | 56 | 6,387 | executed in the throwaway container; final runs PASS (RESULTS.md section 10) |
+| `docs/milestones/M11/evidence/final-regression/REGRESSION-RESULTS.md` | added | results record | 332 | 37,135 | regression results and CI plan (cited, TEST-REPORT F.2) |
+| `docs/milestones/M11/evidence/final-regression/SECURITY-SUITES-CI-PLAN.md` | added | results record | 163 | 13,035 | regression results and CI plan (cited, TEST-REPORT F.2) |
+| `docs/milestones/M11/evidence/final-regression/logs/AN1-android-unit.log` | added | trimmed test log | 3 | 362 | log of run AN1 (REGRESSION-RESULTS.md section 3); see PRE-PUSH-REVIEW P-1, P-5 |
+| `docs/milestones/M11/evidence/final-regression/logs/AN1b-android-unit-rerun.log` | added | trimmed test log | 3 | 384 | log of run AN1b (REGRESSION-RESULTS.md section 3); see PRE-PUSH-REVIEW P-1, P-5 |
+| `docs/milestones/M11/evidence/final-regression/logs/B1-bun-script-tests.log` | added | trimmed test log | 7 | 814 | log of run B1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/BR1-m09-sandbox-isolation.log` | added | trimmed test log | 2 | 378 | log of run BR1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/BR1b-m09-sandbox-isolation.log` | added | trimmed test log | 9 | 1,266 | log of run BR1b (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/BR2-m09-home-move.log` | added | trimmed test log | 2 | 382 | log of run BR2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/BR2b-m09-home-move.log` | added | trimmed test log | 13 | 2,107 | log of run BR2b (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/C1-connector-tests.log` | added | trimmed test log | 117 | 6,798 | log of run C1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/C1b-connector-files-rerun.log` | added | trimmed test log | 14 | 939 | log of run C1b (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/C2-connector-build-debug.log` | added | trimmed test log | 2 | 177 | log of run C2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/CH-connector-harness.log` | added | trimmed test log | 39 | 5,753 | log of run CH (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/CP-connector-gateway-pairing.log` | added | trimmed test log | 21 | 3,388 | log of run CP (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/D1-desktop-headless.log` | added | trimmed test log | 2 | 165 | log of run D1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/D1b-desktop-headless.log` | added | trimmed test log | 122 | 7,345 | log of run D1b (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/D2-herdr-shell-crate.log` | added | trimmed test log | 47 | 3,661 | log of run D2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/E2E-ci-e2e-mjs.log` | added | trimmed test log | 56 | 3,594 | log of run E2E (REGRESSION-RESULTS.md section 3); see PRE-PUSH-REVIEW P-1, P-5 |
+| `docs/milestones/M11/evidence/final-regression/logs/G1-gateway-unit.log` | added | trimmed test log | 26 | 1,974 | log of run G1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/G2-gateway-build-debug.log` | added | trimmed test log | 3 | 214 | log of run G2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/M1-optermix-migrate.log` | added | trimmed test log | 19 | 884 | log of run M1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/M1b-optermix-migrate-rerun.log` | added | trimmed test log | 6 | 461 | log of run M1b (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/N1-cutproxy-test.log` | added | trimmed test log | 19 | 1,048 | log of run N1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/NC1-name-check-tests.log` | added | trimmed test log | 24 | 1,226 | log of run NC1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/NC2-name-check.log` | added | trimmed test log | 3 | 250 | log of run NC2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/P1-protocol-default.log` | added | trimmed test log | 21 | 1,281 | log of run P1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/P2-protocol-all-features.log` | added | trimmed test log | 22 | 1,459 | log of run P2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/P3-protocol-hc-core-sandbox.log` | added | trimmed test log | 4 | 287 | log of run P3 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/PY1-test-distribution.log` | added | trimmed test log | 4 | 233 | log of run PY1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/PY2-test-bench.log` | added | trimmed test log | 4 | 222 | log of run PY2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SB0-sandbox-selftest.log` | added | trimmed test log | 29 | 1,617 | log of run SB0 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-lifetime-e2e.log` | added | trimmed test log | 13 | 861 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-connector.log` | added | trimmed test log | 57 | 7,839 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-files.log` | added | trimmed test log | 43 | 8,100 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-machines.log` | added | trimmed test log | 43 | 8,660 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-migrate.log` | added | trimmed test log | 17 | 2,084 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-pairing.log` | added | trimmed test log | 75 | 9,999 | log of run SEC (REGRESSION-RESULTS.md section 3); see PRE-PUSH-REVIEW P-1, P-5 |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-security.log` | added | trimmed test log | 40 | 8,296 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m08-sync.log` | added | trimmed test log | 50 | 7,489 | log of run SEC (REGRESSION-RESULTS.md section 3); see PRE-PUSH-REVIEW P-1, P-5 |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m10-migrate.log` | added | trimmed test log | 11 | 1,678 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/SEC-m10-mobile.log` | added | trimmed test log | 31 | 5,900 | log of run SEC (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/W1-web-unit.log` | added | trimmed test log | 5 | 291 | log of run W1 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/W2-web-build.log` | added | trimmed test log | 2 | 139 | log of run W2 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/W3-web-e2e-chrome.log` | added | trimmed test log | 5 | 230 | log of run W3 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/W4-web-e2e-firefox.log` | added | trimmed test log | 5 | 233 | log of run W4 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/logs/W5-web-e2e-webkit.log` | added | trimmed test log | 5 | 230 | log of run W5 (REGRESSION-RESULTS.md section 3) |
+| `docs/milestones/M11/evidence/final-regression/scripts/desktop.sh` | added | wrapper copy (placeholders) | 23 | 1,504 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/e2e-ci.sh` | added | wrapper copy (placeholders) | 7 | 471 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/hc-core.sh` | added | wrapper copy (placeholders) | 7 | 454 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/iso.sh` | added | wrapper copy (placeholders) | 16 | 1,155 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/lifetime.sh` | added | wrapper copy (placeholders) | 6 | 381 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/run.sh` | added | wrapper copy (placeholders) | 15 | 669 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/trim.py` | added | wrapper copy (placeholders) | 22 | 1,709 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-regression/scripts/web-e2e.sh` | added | wrapper copy (placeholders) | 15 | 966 | copy of the wrapper used in the run; not run from the repository |
+| `docs/milestones/M11/evidence/final-storage/STORAGE-AUDIT.md` | added | audit record | 57 | 4,740 | read-only storage audit; see PRE-PUSH-REVIEW P-4 |
+| `docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md` | changed | verification record (appended) | 671 | 57,820 | "Final validation" section F0-F5 appended; stage F part unchanged |
+| `docs/milestones/M11/github-issue-manifest.json` | changed | GitHub manifest (not applied) | 3725 | 278,648 | JSON parse PASS (V9); dry-run checks PASS |
+| `docs/milestones/M11/staging-package/FIXTURES.md` | added | staging package document | 102 | 7,487 | written; nothing in it has run |
+| `docs/milestones/M11/staging-package/INTEGRITY.md` | added | staging package document | 105 | 8,747 | written; nothing in it has run |
+| `docs/milestones/M11/staging-package/README.md` | added | staging package document | 79 | 6,347 | written; nothing in it has run |
+| `docs/milestones/M11/staging-package/ROLLBACK-TESTS.md` | added | staging package document | 90 | 5,637 | written; nothing in it has run |
+| `docs/milestones/M11/staging-package/TEST-PLAN.md` | added | staging package document | 333 | 22,253 | written; nothing in it has run |
+| `docs/milestones/M11/staging-package/scripts/00-preflight.sh` | added | staging script (guarded) | 30 | 1,323 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/10-verify-integrity.sh` | added | staging script (guarded) | 86 | 5,111 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/20-verify-authenticode.sh` | added | staging script (guarded) | 101 | 5,904 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/30-t1-path-order.sh` | added | staging script (guarded) | 86 | 4,360 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/40-t4-resume.sh` | added | staging script (guarded) | 104 | 5,041 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/60-repro-compare.sh` | added | staging script (guarded) | 52 | 2,524 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/70-rollback.sh` | added | staging script (guarded) | 76 | 3,373 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/authenticode_check.py` | added | staging script (guarded) | 197 | 8,309 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/guard.sh` | added | staging script (guarded) | 100 | 3,941 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/osc7577-report.sh` | added | staging script (guarded) | 32 | 1,476 | never run; `bash -n` only (staging-package/README.md) |
+| `docs/milestones/M11/staging-package/scripts/snapshot-state.sh` | added | staging script (guarded) | 27 | 1,711 | never run; `bash -n` only (staging-package/README.md) |
+| `scripts/m11-export.sh` | added | export script | 83 | 6,227 | not run yet; PRE-PUSH-REVIEW P-3 |
+| `scripts/m11-github-dry-run.py` | added | dry-run script (read-only gh) | 573 | 28,488 | ran 2026-12-10T22:06:21Z, exit 0; refusal tests PASS (GITHUB-DRY-RUN.md section 5) |
+| `scripts/name-check.allow.json` | changed | name-check allow-list (+22 lines) | 359 | 14,415 | used by the name check (V11) |
+
+### 6.3 This report set (uncommitted when written)
+
+| Path | Change | Lines | Bytes | Validation |
+|---|---|---|---|---|
+| `docs/milestones/M11/MILESTONE-11-PLAN.md` | status line (same line) and appended section "Final validation (2026-12-11)" | 90 | 9,005 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-AUDIT-REPORT.md` | appended section 9 | 137 | 12,529 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-IMPLEMENTATION-REPORT.md` | appended section 7; one stale line reference corrected in place | 177 | 13,892 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-TEST-REPORT.md` | two header lines (same lines) and the appended final section (F.1-F.4) | 370 | 31,440 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-SECURITY-REPORT.md` | one header line (same line) and appended section 7 | 168 | 18,337 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-UPSTREAM-REPORT.md` | two intro lines (same lines) and appended section 10 | 188 | 13,239 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-ARTIFACT-REGISTER.md` | one header line (same line) and this section 6 (size before this table was filled in) | 516 | 72,099 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-BLOCKERS.md` | status pointer on line 3 (same line) and appended final section; table line numbers unchanged | 152 | 21,241 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-ACCEPTANCE.md` | four header lines (same lines), one stale line reference, appended final gates, counts and status | 180 | 28,416 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/MILESTONE-11-HANDOVER.md` | status paragraph, branch table and push steps corrected in place (same line count up to line 186) and appended section 8 | 298 | 21,319 | links PASS (V12); name check PASS (V11) |
+| `docs/milestones/M11/PRE-PUSH-REVIEW.md` | new: pre-push review (prompt section 12) | 265 | 19,146 | links PASS (V12); name check PASS (V11, pattern applied by grep because untracked) |
+| `docs/milestones/M11/PR-DESCRIPTION-DRAFT.md` | new: draft pull request text, not posted | 122 | 8,760 | links PASS (V12); name check PASS (V11, pattern applied by grep because untracked) |
+
+### 6.4 Artifacts outside the repository (final validation)
+
+| What | Where | State |
+|---|---|---|
+| Mermaid 12.4.1 tarball and the throw-away signature-check project | M11 scratchpad (`m11/final/mermaid/`, about 240 MB) | temporary; to be removed at the end of the final validation (STORAGE-AUDIT.md section 3) |
+| Authenticode venv, downloaded 0.1.22 Windows archive, Microsoft roots and CRLs, tool outputs | M11 scratchpad `m11/final/core/` | scratch; hashes and commands recorded in CORE-0.1.23-VERIFICATION.md F1 |
+| Full regression logs, throwaway homes (removed), sandbox roots (removed) | scratchpad; `/tmp/m11fr/` removed | trimmed copies committed (`evidence/final-regression/logs/`) |
+| PostgreSQL container, volume and image | removed by exact name at 23:43:59-23:44:02Z | fixtures and raw outputs in the scratchpad (`m11/final/postgres/`) |
+| GitHub raw answers of the dry run | scratchpad `m11/final/github-dryrun/` | read-only snapshot |
+| FigCraft GUI test copies and driver | scratchpad | the repository file was never opened by the app |
+| Export copy | the owner's share folder `design/M11-v2/` | **stale**: first manual copy (old FigCraft file 1,631,715 bytes, System Map PDF 669,933 bytes, stage G reports), no `EXPORT-MANIFEST`; `scripts/m11-export.sh` not run yet |
+| The owner's final-validation prompt | outside the repository | OD-5, like the master prompt |

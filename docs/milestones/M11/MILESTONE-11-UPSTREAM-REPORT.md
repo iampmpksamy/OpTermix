@@ -2,8 +2,8 @@
 
 Herdr upstream against OpTermix 0.12.0: installed versions, repository pins, latest candidates,
 compatibility, and the integration decision. Upstream was read on 2026-12-10 (stage B) and
-re-checked from 2026-12-10T19:17Z (stage F). **No upstream binary was executed and no
-compatibility test ran in M11.** Detail: the five files in
+re-checked from 2026-12-10T19:17Z (stage F). **No 0.1.23 binary was executed; the pinned 0.1.22
+core ran only inside the repository's own sandboxed tests (section 10).** Detail: the five files in
 [design/upstream/](../../../design/upstream/) and
 [evidence/stageF-core/CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md).
 
@@ -127,3 +127,62 @@ attribution obligations for renamed binaries and the About screens are in
 - Which OpTermix measure keeps resume off by default.
 - The PATH the Hub container's login shell gives its user, so whether `hc` in Hub terminals
   still resolves to the bundled core under 0.1.23 (CORE-0.1.23-VERIFICATION.md:361-374).
+
+## 10. Final validation (2026-12-11)
+
+Appended 2026-12-11 (local date; work 2026-12-10T21:33Z-22:26Z UTC) at branch HEAD `87eb49b4`.
+**herdr-core 0.1.22 stays the baseline; 0.1.23 is not adopted.** No 0.1.23 binary was executed.
+Sources: [CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) section
+"Final validation" (F0-F5), [staging-package/](staging-package/README.md),
+[evidence/final-regression/REGRESSION-RESULTS.md](evidence/final-regression/REGRESSION-RESULTS.md).
+
+### 10.1 What changed in the upstream picture
+
+| Item | Before | Now |
+|---|---|---|
+| Authenticode of 0.1.23 `herdr-core.exe`, `conpty.dll`, `OpenConsole.exe` | present, validity NOT CONFIRMED | **valid**, checked offline three ways (signify, a standard-library script, OpenSSL): digest, signer signature, chain to the Microsoft Identity Verification root, timestamp, CRLs; signer `CN=herdr` |
+| 0.1.22 Windows archive and exe | not downloaded | equal to the repository pins; the exe is signed by the same validated identity |
+| Origin | hashes only | Windows files: a verified signing identity (that it is the upstream GitHub organization: NOT CONFIRMED); Linux files: still hashes only; reproducible build still **BLOCKED** (B2), procedure written |
+| R6 (resume cannot be disabled) | no switch | still no switch in 0.1.23; resolution designed: the supported `shell` configuration plus a downstream adapter that keeps the resume token empty, without weaker directory permissions and without root; upstream patch description and issue draft written, **not filed** (owner choice OC-18); untested (T4) |
+| R7 (PATH order) | explicit start proposed | confirmed as the resolution, with no SSH login variable in the start environment on Linux; untested (T1) |
+| Unverified install, update and WSL paths | listed | nine paths re-read with exact lines and the check M12 must add to each (F4), including the Windows Authenticode check and ignoring `HERDR_RELEASES_URL` in release builds |
+| Staging validation | plan only | portable package: test plan (T1-T6, W1, R6, R7, R1, Authenticode, rollback to 0.1.22), fixtures, integrity values, rollback tests, scripts guarded against the production host; never run |
+
+### 10.2 Compatibility evidence for the pinned 0.1.22 (newly executed 2026-12-10, sandboxes)
+
+The matrix of section 6 rested on recorded results. The final validation re-ran the
+repository's own suites on the 0.12.0 code with the pinned 0.1.22 core:
+
+| Component | Runs (REGRESSION-RESULTS.md section 3) | Result |
+|---|---|---|
+| Shared protocol against a real sandbox core 0.1.22 | P1, P2, P3 | PASS |
+| Hub with its core | G1, E2E (53), S1-S10, S9 `lifetime-e2e` (gateway and core restarts) | PASS |
+| Connector | C1 (one intermittent test FAIL, passes alone and in CI), CP, CH | PASS except C1 as recorded |
+| Desktop Linux (vendored core first on PATH) | D1b (5 allow-listed failures), D2 | PASS (known) |
+| Web | W1-W5 | PASS |
+| Android | AN1b (JVM) | PASS; device tests not run |
+| Desktop Windows | not run here (Linux host) | recorded CI result only |
+
+So the "core 0.1.22 (pinned)" row of section 6 is now backed by results executed on 2026-12-10 for
+Hub, connector, desktop Linux, web and Android JVM; the Windows column stays a recorded CI result.
+The 0.1.23 row stays UNTESTED (execution BLOCKED, B1).
+
+### 10.3 Decision
+
+Unchanged from section 7: keep 0.1.22; build the lock, pinned paths and workflows first; adopt
+0.1.23 only after B1 is closed and T1, T4 and W1 pass with the R6 and R7 measures, and ship it only
+after B2 or the owner's written acceptance. The prepared M12 scope is
+[M12-SCOPE.md](M12-SCOPE.md) (not started); the owner choices on staging (OC-7, OC-8), upstream
+issues (OC-18) and the herdr-app 0.1.21 sync (OC-17) are in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 3.
+
+### 10.4 NOT CONFIRMED (updated)
+
+- Every runtime behaviour of 0.1.23 (B1); Windows-native W1.
+- Whether a rebuild of `v0.1.23` reproduces the published binaries (B2).
+- OCSP status of the signer certificates; the ConPTY leaf CRL.
+- That the validated "herdr" signing identity is the upstream GitHub organization.
+- That the R6 adapter and the R7 explicit start behave as read from source; Windows coverage of R6.
+- Whether `hc update` inside a terminal can replace the bundled core (F4 row 9).
+- Resolved since section 9: the Authenticode signatures are valid (offline), and the 0.1.22
+  Windows exe is signed.

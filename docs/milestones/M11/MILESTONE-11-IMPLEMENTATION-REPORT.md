@@ -103,8 +103,75 @@ validation status per file is [MILESTONE-11-ARTIFACT-REGISTER.md](MILESTONE-11-A
 - B1, B2, B3 stay BLOCKED ([MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md)).
 - Two stage F proofs were not executed: existing runtime behaviour and branding compatibility
   ([MILESTONE-11-TEST-REPORT.md](MILESTONE-11-TEST-REPORT.md) section 4.3).
-- UI/UX v2 lists what is not drawn ([../../../design/ui-ux/v2/README.md](../../../design/ui-ux/v2/README.md):42-52).
+- UI/UX v2 lists what is not drawn ([../../../design/ui-ux/v2/README.md](../../../design/ui-ux/v2/README.md):87-95).
 - Master prompt section 23 names `design/ui-ux/<platform>/`, `design/acceptance-tests/` and
   `design/reports/` folders. The boards are in one folder `design/ui-ux/v2/project/` grouped by
   file prefix and canvas page; the acceptance tests are in `ROADMAP-v2.md` section 7 and the
   manifest (`E2E-nn`); the reports are in `docs/milestones/M11/`. No such folders were created.
+
+## 7. Final validation (2026-12-11)
+
+Appended 2026-12-11 (local date) at branch HEAD `87eb49b4`. **The final validation, like stages
+A-G, changed no product code and built no feature.** It produced corrections to the designs, new
+evidence from isolated runs, a staging package, two scripts, and owner-facing documents.
+
+### 7.1 Proof that no product code changed (re-run 2026-12-10T23:59Z UTC)
+
+```
+$ git diff --stat main..HEAD -- src crates gateway connector web/src android protocol .github deployment packaging distribution web Cargo.toml Cargo.lock | wc -l
+0
+$ git diff --shortstat main..HEAD
+ 338 files changed, 55119 insertions(+)
+$ git diff --name-status main..HEAD | cut -f1 | sort | uniq -c
+    336 A
+      2 M
+```
+
+The two modified files are still additive: `design/README.md` (+5) and
+`scripts/name-check.allow.json` (+94; the final validation added 22 lines with reasons, for the
+staging guard, the export script and the regression evidence folder). Inside the branch, the final validation
+changed 62 of M11's own files (631 lines replaced) and added 127; none of them existed on `main`.
+
+### 7.2 Commits of the final validation
+
+| SHA | Time (UTC) | Subject |
+|---|---|---|
+| `f8796dd6` | 2026-12-10T21:55:49Z | orchestrator corrections, Mermaid build pipeline, storage audit, export script |
+| `e870beb2` | 2026-12-10T21:56:56Z | herdr-core staging package, Authenticode check, R6/R7 resolutions |
+| `a32bd4a6` | 2026-12-10T21:57:11Z | name-check: allow the production names the staging guard and the export script must name |
+| `f7509f5d` | 2026-12-10T22:09:30Z | GitHub dry run (nothing applied) |
+| `e9e2501d` | 2026-12-10T22:32:43Z | baseline regression run on the 0.12.0 code (34 of 37 runs pass) |
+| `f381dd72` | 2026-12-10T23:46:24Z | PostgreSQL F1-F5 regression tests and security-preserving rollback |
+| `75924e2f` | 2026-12-10T23:46:34Z | board corrections, Wear safe areas, FigCraft components and native GUI test |
+| `036f573e` | 2026-12-10T23:47:11Z | System Map v2 PDF with all 39 Mermaid diagrams rendered (B3 closed) |
+| `87eb49b4` | 2026-12-10T23:54:14Z | pending owner decisions and the prepared M12 scope |
+
+`abfbe691` (2026-12-10T20:18:29Z) committed the stage G report set; with it the branch has 26
+commits on `main`. This report set's final-validation edits are not committed yet.
+
+### 7.3 What the final validation produced
+
+| Output | What it is | What it is not |
+|---|---|---|
+| Orchestrator corrections (`ORCHESTRATOR-DESIGN.md` section 20, `BOARD-CORRECTIONS.md`, schema, events, `openapi.yaml` +1,581 lines, WebSocket contracts, threat model T17-T23, roadmap M21-M23 and M26) | design | the orchestrator is NOT IMPLEMENTED |
+| 30 regenerated boards, Wear OS safe areas, FigCraft file with components, boards PDF | design artifacts, validated (GUI test) | no app screen changed |
+| System Map v2 build (`design/system-map/build/`) and the rendered PDF | build tooling for documents; Mermaid not vendored | not part of any shipped package |
+| Revised PostgreSQL schema prototype (46 tables in 7 schemas), F1-F5 tests, journal-replay rollback tool (`evidence/final-postgres/`) | prototype SQL and scripts, run on generated fixtures | not the Rust Hub, not the owner's database, not production volume |
+| `design/database/ROLLBACK-SECURITY.md` | design and the M13 gate RG-1 to RG-8 | no migration or rollback ran against any real database |
+| `staging-package/` (plan, fixtures, integrity, rollback tests, guarded scripts) | a package for a future staging machine | never run; only `bash -n` checked |
+| Regression evidence (`evidence/final-regression/`: results, CI plan, trimmed logs, wrapper copies) | executed results of the existing code | no test code or product code changed |
+| `scripts/m11-export.sh` | export with checksum manifest, never deletes | not run yet |
+| `scripts/m11-github-dry-run.py`, `GITHUB-DRY-RUN.md` | read-only dry run, refuses writes | nothing applied on GitHub |
+| `OWNER-DECISIONS-PENDING.md`, `M12-SCOPE.md`, `PRE-PUSH-REVIEW.md`, `PR-DESCRIPTION-DRAFT.md`, storage audit | owner-facing documents | no decision is taken by them; M12 not started |
+
+### 7.4 Limitations, updated
+
+- B1 and B2 stay BLOCKED; B3 is closed ([MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md), final section).
+- The two stage F proofs of section 6 were executed: existing runtime behaviour and the shipped
+  branding migration paths (REGRESSION-RESULTS.md section 5). The designed proofs of the new
+  backend names wait for M12 (owner choice OC-6).
+- UI/UX v2 still lists what is not drawn ([../../../design/ui-ux/v2/README.md](../../../design/ui-ux/v2/README.md):87-95).
+- The FigCraft file was opened and edited in the FigCraft GUI on a virtual display on Linux; not on
+  Windows or macOS.
+- The regression run re-linked the ignored release binary in `target/linux` with test features:
+  run `scripts/build-linux.sh` before packaging from that folder (REGRESSION-RESULTS.md section 4.3).

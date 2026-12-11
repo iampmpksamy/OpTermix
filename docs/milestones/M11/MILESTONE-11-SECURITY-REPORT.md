@@ -1,7 +1,7 @@
 # Milestone 11: security report
 
 Security findings of Milestone 11: the state of v0.12.0, the target threat model, what the stage F
-proofs exposed, and how M11 itself was run. **No security test of the product was run in M11.**
+proofs exposed, and how M11 itself was run. **No security test of the product was run in stages A-G; the final validation ran ten Hub security suites (section 7).**
 Results of earlier milestones are cited with their date and source. Branch
 `milestone/m11-architecture` at `3bbe0369`.
 
@@ -101,3 +101,68 @@ public, so this discloses nothing new; it is noted because the reports avoid per
    front of the tunnel is set up, GitHub branch protection and secret scanning, Android at-rest
    handling of a half-typed input line, the integrity checks of third-party CI tools
    (SECURITY-GAP-ANALYSIS.md:386-408).
+
+## 7. Final validation (2026-12-11)
+
+Appended 2026-12-11 (local date; UTC 2026-12-10T21:33Z to 2026-12-11T00:30Z) at branch HEAD
+`87eb49b4`. Results executed by the final-validation agents are cited from their evidence files;
+the pre-push scan was run by this report's author. Nothing here is a production result.
+
+### 7.1 Security tests newly executed on the 0.12.0 code
+
+Ten of the twelve Hub suites CI does not run were executed in sandboxes on loopback on
+2026-12-10 21:52Z-22:12Z: `m08-pairing` 72, `m08-sync` 47, `m08-connector` 54, `m08-security` 35 PASS
+plus TM-30 OBSERVED (the documented accepted risk AR-2: `hc send` on the owning machine still
+types while a web client holds control), `m08-files` 40, `m08-machines` 40, `m08-migrate` 14,
+`m10-migrate` 8, `m10-mobile` 28, `lifetime-e2e` 10; 0 FAIL. `ssh-e2e` and `agents-e2e` SKIPPED
+with reasons ([evidence/final-regression/REGRESSION-RESULTS.md](evidence/final-regression/REGRESSION-RESULTS.md)
+sections 3.2 and 6). The Hub unit tests (219, including CSRF on every declared mutation) and the
+browser security specs (TM-16 clipboard and escape sequences in Chrome) also passed. This closes
+most of the evidence debt S7 for the 0.12.0 tree; a CI design for the suites is in
+[SECURITY-SUITES-CI-PLAN.md](evidence/final-regression/SECURITY-SUITES-CI-PLAN.md) (M12-S8).
+
+### 7.2 Findings and their state after the final validation
+
+| # | Finding | State on 2026-12-11 | Evidence |
+|---|---|---|---|
+| S2 | upstream origin unproven | partly improved: the Windows files of 0.1.23 and 0.1.22 carry a **valid** Authenticode signature (offline check: digest, signer signature, chain to the Microsoft Identity Verification root, timestamp, CRLs), signer `CN=herdr` via a Microsoft identity-verified CA; Linux archives have no signature; that the validated identity is the upstream GitHub organization is NOT CONFIRMED; reproducible build still BLOCKED (B2) | [CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) F1, F3 |
+| S1 | unpinned install and update paths | unchanged in code; the exact check M12 must add per path is written (9 paths, including WSL and `HERDR_RELEASES_URL`) | same, F4 |
+| S7 | evidence debt | mostly closed for 0.12.0 (7.1); the CI integration is M12 | REGRESSION-RESULTS.md |
+| F1 | cross-tenant foreign references | **PASS** on the revised schema (43/43); one more leak of the same kind found (a unique key without `organization_id` answers "exists") and fixed in schema and design | [final-postgres/RESULTS.md](evidence/final-postgres/RESULTS.md) section 4 |
+| F2 | RLS and search indexes | isolation **PASS**; performance MEASURED (forced RLS 471 ms; a reviewed `SECURITY DEFINER` function with a composite index 0.45 ms, 0 rows to an administrator without membership); vector search 0 foreign rows; pattern not adopted (owner decision before M13/M18); tenant isolation was not weakened for speed | same, section 8 |
+| F3 | cross-tenant event suppression | **PASS** 13/13 and 10/10 concurrent; a deadlock found and fixed | same, section 4 |
+| F4 | legacy ids | **PASS** on fixtures with a lossless UUID v8 mapping that keeps the wire id | same, section 5 |
+| F5 | instance administrator isolation | **PASS at the database** (40/40: direct SQL, keyword, JSONB, trigram, vector and hybrid search all return 0 rows without membership or a live audited grant); API negative tests DESIGN ONLY / NOT RUN | same, section 6 |
+| N1 (new) | a plain restore after cutover re-enabled 5 revoked credentials | designed fix: security journal replayed onto the restored copy, refusing a naive restore; prototype 22/22 PASS; **RG-1 to RG-8 are a mandatory M13 acceptance gate** | [ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md) sections 1, 7, 8 |
+| R6 | resume cannot be turned off in 0.1.23 | resolution designed without weaker permissions or root (supported `shell` configuration plus a downstream adapter); untested (T4, B1); residual risk for the owner (Windows not covered) | CORE-0.1.23-VERIFICATION.md F2; [OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 2 |
+| R7 | PATH order on implicit start | resolution designed: explicit core start without SSH login variables on Linux; untested (T1, B1) | same, F2 |
+| T17-T23 (new, design) | orchestrator threats: effectful steps marked read-only, code substitution, approval reuse or context swap, history turned into execution, schedules outliving authority, cross-tenant artifacts, resource exhaustion | controls designed: `read_only` must be earned by machine-verified isolation; approvals bind action, repository, branch, commit SHA, task, machine, workflow version and actor and are invalidated when any of them changes; replay is view-only | [THREAT-MODEL.md](../../../design/security/THREAT-MODEL.md) section 12; [ORCHESTRATOR-DESIGN.md](../../../design/orchestration/ORCHESTRATOR-DESIGN.md) sections 20.2, 20.12, 20.13 |
+
+### 7.3 How the final validation itself was run
+
+| Control | Result | Evidence |
+|---|---|---|
+| No upstream binary executed on the production host (OD-12) | held: Authenticode and hashes read from bytes; staging scripts only `bash -n` checked; they refuse the production host | CORE-0.1.23-VERIFICATION.md "Final validation"; [staging-package/scripts/guard.sh](staging-package/scripts/guard.sh) |
+| PostgreSQL run isolated | held: image by digest, `NetworkMode=none`, no port, no bind mount, `CapDrop=[ALL]` plus 3, `no-new-privileges`, limits; password generated and never written; container, volume and image removed by exact name; no prune | final-postgres RESULTS.md sections 2, 12 |
+| Regression runs isolated | held: throwaway `HOME` and XDG folders, `HISTFILE=` empty, display, D-Bus, SSH agent and keyring variables removed, loopback ports only, the repository's sandbox; live Hub not touched; `~/.bash_history` time unchanged | REGRESSION-RESULTS.md sections 2, 7 |
+| FigCraft GUI test isolated | held: Xvfb with `-nolisten tcp`, no Wayland or D-Bus session, scratch `HOME`, a copy of the file, control port on loopback | FIGCRAFT-VALIDATION.md section 7 |
+| Mermaid renderer | held: pinned 12.4.1, `sha512` and `sha1` match, registry signatures and SLSA provenance verified, origin-less page with every non-file request aborted (0 blocked), `securityLevel: 'strict'`, no HTML labels; not installed globally, not vendored | [design/system-map/build/README.md](../../../design/system-map/build/README.md) |
+| GitHub | read-only; the dry-run script refuses write calls; nothing applied | [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) section 5 |
+| Storage | read-only audit; nothing deleted or pruned | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) |
+| Secrets, keys, tokens in the branch (338 files, all 26 commits) | none; internal host details found (P-1 to P-5) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) |
+
+### 7.4 Unresolved security risks (current list)
+
+1. B1: no runtime evidence for 0.1.23 (PATH, resume, lifecycle, protocol, rollback, Windows-native
+   signature check). 0.1.23 must not ship before T1, T4 and W1 pass.
+2. B2: no reproducible build; origin of the Linux binaries unproven.
+3. R6 residual (adapter gaps, Windows) and the AR-6 basis change (OWNER-DECISIONS-PENDING.md
+   Part 2; THREAT-MODEL.md:333 still says unchanged: the two disagree).
+4. F2 pattern decision; F5 Hub-side checks and API tests (M13/M14); the worker role still trusts
+   the raw organization setting (M14).
+5. RG-1 to RG-8 rollback gate before any M13 cutover.
+6. Q11, Q12, Q14 and the AR re-acceptances (AR-1 to AR-4, AR-7; new AR-8 to AR-11).
+7. Pre-push findings P-1 to P-5: homelab host name, user name, internal paths and the storage
+   audit's detail in a public repository (owner decides before the push).
+8. Still NOT CONFIRMED from the audit: the live Hub's settings and proxy, access control in front
+   of the tunnel, GitHub branch protection and secret scanning.

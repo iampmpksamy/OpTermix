@@ -84,7 +84,7 @@ flowchart LR
   GHO -.->|"zig build libopt-vt.so"| AND
 ```
 
-The same diagram as plain Mermaid source: [system-map.mmd](system-map.mmd).
+A related overview kept as a separate Mermaid source file: [system-map.mmd](system-map.mmd) (not identical to the diagram above; not rendered).
 
 ## 2. Where each part runs
 
@@ -389,5 +389,5 @@ These points are wrong, incomplete or dated against the code:
 - What upstream's installer and `hc update` verify, and whether upstream artifacts are signed
   (USR; CA §11).
 - Whether any client outside the repository still uses `rea-terminal.v1`.
-- The Mermaid diagrams here and in `system-map.mmd` were not rendered by a tool (no Mermaid
-  renderer was available without installing one).
+- The Mermaid diagrams here are rendered in the System Map v2 PDF (final validation 2026-12-11,
+  pinned Mermaid 12.4.1, `build/README.md`); `system-map.mmd` is a separate source file, not rendered.

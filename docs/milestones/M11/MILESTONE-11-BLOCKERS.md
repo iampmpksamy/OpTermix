@@ -1,6 +1,6 @@
 # Milestone 11: blockers, risks and open questions
 
-**Status (stage G, 2026-12-10T20:17Z UTC): B1, B2 and B3 remain BLOCKED; Q7-Q13 open; Milestone 11 is PARTIALLY COMPLETE ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)); Q14 and two stage F proofs not executed are in [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md) section 4.** A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
+**Current status: section "Final validation (2026-12-11)" at the end of this file (B3 CLOSED; B1, B2 BLOCKED).** **Status (stage G, 2026-12-10T20:17Z UTC): B1, B2 and B3 remain BLOCKED; Q7-Q13 open; Milestone 11 is PARTIALLY COMPLETE ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)); Q14 and two stage F proofs not executed are in [MILESTONE-11-HANDOVER.md](MILESTONE-11-HANDOVER.md) section 4.** A mandatory artifact or test that cannot be produced is listed here as BLOCKED and stays that way
 until it is produced. Risks and questions are listed so that nothing is decided silently.
 
 ## Blocked
@@ -80,3 +80,73 @@ The status of each defect is at the end of its row.
 | # | Question | Today |
 |---|---|---|
 | Q14 | How is a Mode A (Hub SSH) host key shown for comparison: the 128-bit grouped hex of OD-10, the OpenSSH `SHA256:` base64 form people know, or both side by side (as the v2 boards draw it)? | today the web shows `SHA256:` plus a 4x4 grid (`gateway/src/hostkey.rs:12-14`) |
+
+## Final validation (2026-12-11)
+
+Appended 2026-12-11 (local date; 2026-12-11T00:00Z UTC) at branch HEAD `87eb49b4`. The tables
+above keep their line numbers, because other files cite them; each item's current status is set
+here. Sources: the evidence of commits `f8796dd6` to `87eb49b4` and
+[MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md) section "Final validation (2026-12-11)".
+
+### Status of B1, B2, B3
+
+**B3 status (2026-12-11): CLOSED.** The owner gave a conditional approval (final-validation prompt
+section 3). The 39 Mermaid blocks were rendered offline with the pinned, integrity- and
+provenance-checked Mermaid 12.4.1 (0 network requests, `securityLevel: 'strict'`), 39 of 39 `ok`
+with 0 issues ([evidence/final-mermaid/render-result.json](evidence/final-mermaid/render-result.json);
+[../../../design/system-map/build/README.md](../../../design/system-map/build/README.md)), and
+`SYSTEM-MAP-v2.pdf` (125 pages) shows them as searchable SVG (commit `036f573e`). Residuals
+(documentation, not blocking): the standalone file `design/system-map/system-map.mmd`, named in
+the B3 row, was not rendered itself (it is a more detailed variant of the rendered AS-IS diagram),
+and `design/system-map/AS-IS.md:392-393` still says the diagrams were not
+rendered ([PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) P-7, P-8).
+
+**B1 status (2026-12-11): BLOCKED.** No staging machine exists. Added: offline Authenticode PASS
+for the 0.1.23 and 0.1.22 Windows files (W1 on Windows itself stays blocked), and a portable
+staging package with test plan, fixtures, integrity values, rollback tests and guarded scripts
+that refuse the production host ([staging-package/README.md](staging-package/README.md)); never
+run. No herdr-core binary was executed.
+
+**B2 status (2026-12-11): BLOCKED.** The exact rebuild procedure and the Windows comparison method
+are written (staging-package TEST-PLAN.md R1;
+[CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) F3). The owner can
+choose a CI build job without secrets for B2 (OWNER-DECISIONS-PENDING.md OC-7 option (b)).
+
+### Status of R1 to R7
+
+| # | Status (2026-12-11) |
+|---|---|
+| R1 (FigCraft artifact) | closed: native GUI test on a virtual display PASS; 61 components, 172 instances ([FIGCRAFT-VALIDATION.md](evidence/final-figcraft/FIGCRAFT-VALIDATION.md) section 7) |
+| R2 (complete UI/UX v2) | open: the "What is not drawn" list is unchanged; gate 24 PARTIALLY MET |
+| R3 (core comparison with tests) | open, same as B1 |
+| R4 (prototypes on the homelab) | held: final PostgreSQL run in one isolated container (no network, no port, cap-drop ALL), removed by exact name; regression runs in sandboxes on loopback |
+| R5 (GitHub changes) | held: dry run only ([GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md)); nothing applied |
+| R6 (resume cannot be turned off) | resolution designed, not tested: the supported `shell` configuration plus a downstream adapter, without weaker permissions and without root (CORE-0.1.23-VERIFICATION.md F2); proof is T4 on the staging machine (B1). Residual risk recorded in OWNER-DECISIONS-PENDING.md Part 2 (no 0.1.23 on Windows until covered) |
+| R7 (PATH order) | resolution designed, not tested: explicit core start, with no SSH login variable in the start environment on Linux (F2); proof is T1 (B1) |
+
+### Open questions
+
+Q7 to Q14 are still open. Each now has a recommendation, options, security and implementation
+consequences, and whether it blocks M11 closure (none does) in
+[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md) Part 1. Accepted risks AR-1 to AR-11 and
+the R6 residual are in Part 2; other open owner choices OC-1 to OC-20 in Part 3.
+
+### New items found in the final validation
+
+| # | Item | Evidence | State |
+|---|---|---|---|
+| N1 | A plain restore of the pre-cutover copy after cutover re-enabled 5 revoked credentials | [evidence/final-postgres/RESULTS.md](evidence/final-postgres/RESULTS.md) section 7; [ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md) section 1 | designed fix (security journal replay) PASS 22/22 on fixtures; RG-1 to RG-8 made a mandatory M13 acceptance gate |
+| N2 | One connector test is timing-sensitive (`files_and_git_off_are_capability_disabled_and_a_commit_is_never_replayed`) | [REGRESSION-RESULTS.md](evidence/final-regression/REGRESSION-RESULTS.md) section 4.2 | FAIL once, 3 of 3 PASS alone, green in CI; test fix proposed for M12 |
+| N3 | `scripts/api-lock.test.ts` needs the root dev dependency `typescript`; no checkout here has it | same, section 4.4 | not run; M12 test fix |
+| N4 | `scripts/m07-gateway-run.sh stop` leaves programs of sandbox terminals running | same, section 7 | observation; tests only |
+| N5 | F2: under forced RLS a rare keyword search in a 1,001,379-row organization took 471 ms; a reviewed `SECURITY DEFINER` function with a composite GIN index took 0.45 ms | final-postgres RESULTS.md section 8 | pattern proposed, owner decision before M13/M18 |
+| N6 | AR-6 (implicit core start) changes basis under 0.1.23, while THREAT-MODEL.md:333 says unchanged | OWNER-DECISIONS-PENDING.md Part 2 and NOT CONFIRMED | owner to re-accept with "no implicit start relied on; T1 proves it" |
+| N7 | Pre-push review findings P-1 to P-9 (host and user name in three test logs, internal paths, storage audit detail, PDF history size, stale documentation, activity log without final-validation lines) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) | owner decides before the push |
+| N8 | The export folder still holds the first manual copy (old FigCraft file and the 79-page System Map PDF) and no `EXPORT-MANIFEST`; `scripts/m11-export.sh` refuses to run with uncommitted changes | read-only listing of the export folder, about 2026-12-11T00:00Z UTC | run the export after the final commit (prompt section 11) |
+| N9 | Root disk at 95 % with 24 GB free | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) | proposals S1-S7 not applied (OC-9 to OC-15); one heavy job at a time stays the rule |
+
+### Summary of state
+
+B1 and B2 BLOCKED; B3 CLOSED; Q7-Q14 open (none blocks M11 closure); F1, F3, F4 PASS on fixtures,
+F2 measured (pattern decision open), F5 PASS at the database (API side DESIGN ONLY); Milestone 11 is
+**PARTIALLY COMPLETE**.

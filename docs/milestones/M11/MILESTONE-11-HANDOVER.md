@@ -2,12 +2,12 @@
 
 For the owner and for whoever starts Milestone 12. Times are UTC.
 
-**Milestone 11 status: PARTIALLY COMPLETE.** The audit, the designs, UI/UX v2 with its FigCraft
-file, System Map v2, the PostgreSQL prototype, the roadmap and the GitHub plan exist and passed
-their checks, but B1 (herdr-core 0.1.23 execution tests, including protocol compatibility), B2
-(reproducible build) and B3 (Mermaid rendering) are BLOCKED and stay BLOCKED; 28 of 33 acceptance
-gates are MET and 5 PARTIALLY MET ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)).
-Nothing in M11 is a built feature.
+**Milestone 11 status: PARTIALLY COMPLETE** (re-evaluated in the final validation, 2026-12-11: see
+section "Final validation (2026-12-11)" at the end). The audit, the designs, UI/UX v2 with its
+FigCraft file, System Map v2 with rendered diagrams, the PostgreSQL prototypes, the roadmap and the
+GitHub plan exist and passed their checks; B1 (herdr-core 0.1.23 execution tests) and B2 (reproducible
+build) stay BLOCKED, B3 is closed; 30 of 33 gates MET, 3 PARTIALLY MET ([MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md)).
+Nothing in M11 is a built feature. Sections 1-7 below are the stage G hand-over, corrected in place where stale.
 
 ## 1. State of the branch
 
@@ -15,10 +15,10 @@ Nothing in M11 is a built feature.
 |---|---|
 | Branch | `milestone/m11-architecture`, local only, **not pushed** |
 | Base | `main` at `01311af7` (release v0.12.0, 2026-12-10) |
-| HEAD | `3bbe0369` (2026-12-10T20:04:48Z), 16 commits on the base |
-| Change | 203 files, +40,172 lines, 0 deletions; no product code ([MILESTONE-11-IMPLEMENTATION-REPORT.md](MILESTONE-11-IMPLEMENTATION-REPORT.md) section 1) |
-| Uncommitted | the stage G report set: eight new files in `docs/milestones/M11/` and the updated stage table of `MILESTONE-11-PLAN.md` and status line of `MILESTONE-11-BLOCKERS.md` |
-| Activity log | has no line for writing this report set yet; add one when committing it (this stage was limited to the files named in its task) |
+| HEAD | `87eb49b4` (2026-12-10T23:54:14Z), 26 commits on the base (stage G had `3bbe0369`, 16 commits); full list in the final section |
+| Change | 338 files, +55,119 lines, 0 deletions against `main`; no product code ([MILESTONE-11-IMPLEMENTATION-REPORT.md](MILESTONE-11-IMPLEMENTATION-REPORT.md) sections 1 and 7) |
+| Uncommitted | the stage G report set was committed in `abfbe691`; now uncommitted: the final-validation edits of the ten reports and the new `PRE-PUSH-REVIEW.md` and `PR-DESCRIPTION-DRAFT.md` |
+| Activity log | its last line is stage G (2026-12-10T20:18Z); no line for the final validation yet: add them when committing this report set (PRE-PUSH-REVIEW.md P-9) |
 | GitHub | unchanged: no issue, milestone, label, project field or card created or edited; no pull request |
 | Live Hub | untouched (0.12.0, SQLite schema 3) |
 
@@ -135,10 +135,10 @@ page after its current content has been read. The go-ahead is card OWN-04.
 
 Proposed order, each step only with the owner's word:
 
-1. Commit this report set and the activity-log line on the milestone branch.
+1. Commit this report set and the activity-log lines on the milestone branch (stage G set: done in `abfbe691`; final-validation set: pending).
 2. Push the branch once (every push starts all CI workflows) and open one pull request to `main`.
 3. The owner reviews and merges; the merge method is the owner's choice (a merge commit keeps the
-   sixteen stage commits traceable).
+   26 commits traceable; see PRE-PUSH-REVIEW.md P-6 on history size).
 4. No release and no live Hub change come from M11.
 
 ## 5. Evidence-based scope of Milestone 12
@@ -183,3 +183,116 @@ Run at 2026-12-10T20:17Z, after the ten files were written, from the repository 
 | The script's old-name pattern (`scripts/name-check.mjs:30`) applied to the ten report files with `grep -P` | 0 files match | PASS |
 
 Run the name check again after the reports are committed.
+
+## 8. Final validation (2026-12-11)
+
+Written 2026-12-11 (local date; 2026-12-11T00:00Z-00:30Z UTC) for section 13 of the owner's M11
+final-validation prompt. **Milestone 11 status: PARTIALLY COMPLETE.** Milestone 12 is **not
+started**.
+
+### 8.1 Branch and commits
+
+| Item | State |
+|---|---|
+| Branch | `milestone/m11-architecture`, local only, **not pushed**; no pull request |
+| Base | `main` at `01311af7` (release v0.12.0) |
+| HEAD | **`87eb49b4`** (2026-12-10T23:54:14Z), 26 commits on the base |
+| Change against `main` | 338 files (336 added, 2 modified additively), +55,119 lines, 0 deletions; no product code |
+| Uncommitted | this report set's final-validation edits (the ten reports) and two new files, `PRE-PUSH-REVIEW.md` and `PR-DESCRIPTION-DRAFT.md` |
+| GitHub | unchanged (read-only calls only) |
+| Live Hub | untouched (0.12.0, SQLite schema 3) |
+| Export folder | still the first manual copy of 2026-12-11 (old FigCraft file, 79-page System Map PDF, stage G reports), no `EXPORT-MANIFEST`; run `scripts/m11-export.sh` after the final commit |
+
+Commits after the sixteen of section 1 (author time in UTC):
+
+| SHA | Time | What |
+|---|---|---|
+| `abfbe691` | 2026-12-10T20:18:29Z | stage G: the ten milestone reports, status PARTIALLY COMPLETE |
+| `f8796dd6` | 2026-12-10T21:55:49Z | final: orchestrator corrections, Mermaid build pipeline, storage audit, export script |
+| `e870beb2` | 2026-12-10T21:56:56Z | final: herdr-core staging package, Authenticode check, R6/R7 resolutions |
+| `a32bd4a6` | 2026-12-10T21:57:11Z | name-check allow-list for the staging guard and the export script |
+| `f7509f5d` | 2026-12-10T22:09:30Z | final: GitHub dry run (nothing applied) |
+| `e9e2501d` | 2026-12-10T22:32:43Z | final: baseline regression run (34 of 37 runs pass) |
+| `f381dd72` | 2026-12-10T23:46:24Z | final: PostgreSQL F1-F5 regression tests and security-preserving rollback |
+| `75924e2f` | 2026-12-10T23:46:34Z | final: board corrections, Wear safe areas, FigCraft components, native GUI test |
+| `036f573e` | 2026-12-10T23:47:11Z | final: System Map v2 PDF with all 39 Mermaid diagrams rendered (B3 closed) |
+| `87eb49b4` | 2026-12-10T23:54:14Z | final: pending owner decisions and the prepared M12 scope |
+
+### 8.2 What the final validation established
+
+| Area | Result | Evidence |
+|---|---|---|
+| Acceptance gates | 30 MET, 3 PARTIALLY MET (4, 24, 31), 0 NOT MET; no whole gate BLOCKED or SKIPPED | [MILESTONE-11-ACCEPTANCE.md](MILESTONE-11-ACCEPTANCE.md), final section |
+| Blockers | B1, B2 BLOCKED (no staging machine); B3 CLOSED | [MILESTONE-11-BLOCKERS.md](MILESTONE-11-BLOCKERS.md), final section |
+| Regression on 0.12.0 | 34 of 37 runs PASS; 3 FAIL, none a product defect; 10 of 12 non-CI Hub suites PASS | [evidence/final-regression/REGRESSION-RESULTS.md](evidence/final-regression/REGRESSION-RESULTS.md) |
+| PostgreSQL | F1, F3, F4 PASS; F5 PASS at the database; F2 measured; rollback security 22/22; M13 gate RG-1 to RG-8 | [evidence/final-postgres/RESULTS.md](evidence/final-postgres/RESULTS.md) |
+| herdr-core | 0.1.22 stays; 0.1.23 Authenticode valid offline; R6/R7 resolutions designed, untested; staging package ready, never run | [MILESTONE-11-UPSTREAM-REPORT.md](MILESTONE-11-UPSTREAM-REPORT.md) section 10 |
+| Artifacts | System Map PDF 125 pages with 39 rendered diagrams; FigCraft GUI test PASS; 30 boards corrected | [MILESTONE-11-ARTIFACT-REGISTER.md](MILESTONE-11-ARTIFACT-REGISTER.md) section 6 |
+| Pre-push review | no credentials, keys or tokens; findings P-1 to P-9 | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) |
+| Draft pull request | written, not posted | [PR-DESCRIPTION-DRAFT.md](PR-DESCRIPTION-DRAFT.md) |
+
+### 8.3 What the owner must decide
+
+The full list, with options, recommendations, security and implementation consequences, and
+whether each blocks M11 closure: **[OWNER-DECISIONS-PENDING.md](OWNER-DECISIONS-PENDING.md)**
+(Part 4 is a one-page summary). In short:
+
+1. **To close M11:** OC-4 (one push and one pull request; merge commit or squash merge, see
+   PRE-PUSH-REVIEW.md P-6) and OC-5 (accept M11 as PARTIALLY COMPLETE with B1 and B2 carried into
+   M12), with OC-6 (the designed proofs of the new backend names accepted as SKIPPED until M12;
+   this also completes gate 31) and OC-19 (roadmap v2).
+2. **Before the push:** fix or accept the pre-push findings P-1 to P-9 (host and user name in
+   three logs, internal paths, the storage audit's detail, documentation fixes).
+3. **For M12 and later:** Q7 to Q14; AR-3 and the other accepted risks (AR-1, AR-2, AR-4, AR-6,
+   AR-7; new AR-8 to AR-11; the R6 residual); OC-1 to OC-3 (GitHub apply after the merge, with a Q14
+   card); OC-7 and OC-8 (a dedicated staging machine for B1, a CI build job for B2); OC-9 to OC-15
+   (storage proposals); OC-16 to OC-18, OC-20.
+
+### 8.4 Milestone 12 readiness
+
+M12 is **prepared, not started**: [M12-SCOPE.md](M12-SCOPE.md) ("Runtime Supply Chain Security,
+Upstream Integration & Backend Namespace Migration", nine priorities). Its starting conditions
+(M12-SCOPE.md section 1): M11 accepted and merged (open: OC-4, OC-5) and the owner's word to start
+M12 (not given). M12 can start and ship on herdr-core 0.1.22; only adopting 0.1.23 waits for B1
+and B2.
+
+Non-blocked M12 activities that could proceed **after a separate owner approval** (M12-SCOPE.md
+section 5): the upstream lock file and `scripts/upstream-pins` (priority 2); pinned install,
+update, WSL and packaging paths for 0.1.22 with the Authenticode check (priority 1); read-only
+monitor, release validation, checksum steps, dependency scans, image digests (priority 3); SBOMs,
+OpTermix provenance attestations and the 0.1.22 provenance record (priority 4); `OPTERMIX_*`
+reading with `REA_*` fallback in release R1 (priority 5); R1 texts, notices, About screens,
+name-check extension, internal renames (priority 6); harness extensions and E2E-25 in sandboxes
+(priority 7); the R6 adapter layers A and C and the R7 explicit start regression-tested on 0.1.22
+(priority 8); release validation pinned to 0.1.22 (priority 9); M12-S7, M12-S8 (Hub suites into
+CI), SEC-13, issue #27 and the two test fixes. **Must wait:** adopting or shipping 0.1.23,
+executing a candidate on a hosted runner, the R2 renames, any live Hub change, upstream issues,
+the herdr-app sync, the GitHub apply.
+
+### 8.5 Suggested order from here (each step only with the owner's word)
+
+1. Decide P-1 to P-9; if fixing, one small commit (no history rewrite).
+2. Add the final-validation lines to `BUILD-ACTIVITY-LOG.md` and commit this report set.
+3. Run `scripts/m11-export.sh` (it refuses uncommitted changes) and check its manifest.
+4. Push once; open one pull request with [PR-DESCRIPTION-DRAFT.md](PR-DESCRIPTION-DRAFT.md),
+   updated to the final HEAD.
+5. The owner reviews, decides OC-5, and merges. No release and no live Hub change come from M11.
+6. M12 only on the owner's separate word.
+
+### 8.6 Risks carried into M12 (updated)
+
+R6 and R7 (designed resolutions, untested); upstream origin unproven for Linux files (B2); the
+desktop's unpinned install and update paths until M12 priority 1 lands; F2 pattern choice and the
+F5 Hub-side checks before M13; the rollback gate RG-1 to RG-8 before any M13 cutover; renames that
+cannot be transparent (section 6); one intermittent connector test and one test file that needs
+a dev dependency (test fixes for M12); the homelab root disk at 95 %.
+
+### 8.7 Post-write checks (final validation)
+
+Run after this report set was written, from the repository root, at 2026-12-11T00:10:48Z UTC and again at the end (same result):
+
+| Check | Output | Result |
+|---|---|---|
+| `node scripts/name-check.mjs` | `name-check: 1352 files scanned, 0 text and 59 comment findings, 473 allowed, 89 in history; PASS` (exit 0). It scans tracked files; the two new untracked files were checked with its old-name pattern (`scripts/name-check.mjs:30`) by `grep -P`: 0 matches | PASS |
+| Relative-link check (`linkcheck.py` of the M11 scratchpad, every Markdown link outside code fences that is not a URL or anchor must exist) over `design/**/*.md` | `broken 0` (57 files, 500 relative links) | PASS |
+| Same check over `docs/milestones/M11/**/*.md` | `broken 0` (30 files, 447 relative links) | PASS |
