@@ -204,15 +204,19 @@ if ($s.SignerCertificate) {
   if ($c.ChainElements.Count -gt 0) { $root = $c.ChainElements[$c.ChainElements.Count - 1].Certificate.Subject }
 }
 [pscustomobject]@{ status = [string]$s.Status; subject = [string]$s.SignerCertificate.Subject; root = [string]$root; timestamped = [bool]$s.TimeStamperCertificate } | ConvertTo-Json -Compress"#;
+    // Windows PowerShell 5.1 with PowerShell 7's PSModulePath (an app or test started from pwsh)
+    // loads the wrong Security module and has no Get-AuthenticodeSignature: use its own default.
     let out = crate::spawn::command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
         .env("OPTERMIX_SIGNED_FILE", bin)
+        .env_remove("PSModulePath")
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("cannot check the herdr-core signature: {e}"))?;
     let text = String::from_utf8_lossy(&out.stdout);
-    let found: serde_json::Value = serde_json::from_str(text.trim()).map_err(|_| format!("cannot read the herdr-core signature: {}", String::from_utf8_lossy(&out.stderr).trim()))?;
-    signature_ok(&found)
+    let errors = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+    let found: serde_json::Value = serde_json::from_str(text.trim()).map_err(|_| format!("cannot read the herdr-core signature: {errors}"))?;
+    signature_ok(&found).map_err(|e| if errors.is_empty() { e } else { format!("{e} ({errors})") })
 }
 
 #[cfg(not(windows))]

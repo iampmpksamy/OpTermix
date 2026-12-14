@@ -63,6 +63,14 @@ there is one, the macOS bundle completion (path 7). New pin rules: the seven val
 | `ci.yml` parses (PyYAML) | yes |
 | TM-26 secret scan of the added lines (token, key and password patterns, private hosts and addresses) | 0 hits |
 
+CI, first run (`edbdffb4`, 2026-12-14): 13 of 14 jobs green. The MSI build (Windows upgrade job,
+`build-msi.ps1` under pwsh) checked the real 0.1.22 exe's SHA-256, signer (exactly the five
+pinned parts), timestamp and root, and built the MSI: the signer format is confirmed on Windows.
+desktop-windows failed only the new Windows-native test: the app's `powershell` (5.1) child
+inherited PowerShell 7's `PSModulePath` from the CI step and could not load
+`Get-AuthenticodeSignature` (status empty). Fixed: the child runs without `PSModulePath` (5.1 then
+uses its own default), and its error output is now part of the message.
+
 Not run here: the Windows build and the MSI script (no Windows machine on this host; the
 desktop-windows, Windows upgrade and release jobs run them), and a clean-VM install (acceptance 1,
 "install on a clean VM uses the pinned hash"): the host has no VM; the unit tests install from a
