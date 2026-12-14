@@ -55,7 +55,10 @@ and both logs are kept (`<suite>.first.log`). Any other failure is never re-run.
 
 ## Acceptance of #103
 
-"Each suite has a CI job id with a green run on the M12 tree": after this push (run id recorded then).
+"Each suite has a CI job id with a green run on the M12 tree": **met** on `54616c2d`, job
+https://github.com/iampmpksamy/OpTermix/actions/runs/49356917291/job/151893268666: all 12 suites PASS on the first try (selftest, gateway-pairing, pairing, sync,
+connector, mobile, files, security, lifetime, migrate-08, migrate-10, machines); the whole CI run
+16 / 16 green.
 
 ## Threat review (what this slice adds)
 

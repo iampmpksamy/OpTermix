@@ -79,3 +79,6 @@ release that changes a name, each live change and each GitHub write needs the ow
   (`GET /api/v2/runtime`), Android "Hub runtime" row; Check reads only OpTermix's repository.
 - 2026-12-14: M12-S8 (#103): `hub-suites` CI job and `scripts/ci/hub-suites.sh` (12 suites); 11 pass
   locally, the machine-registry suite runs in CI only.
+- 2026-12-15: `hub-suites` 12 / 12 PASS in CI on `54616c2d` (whole run 16 / 16), after three fixes
+  found by its first runs (self-test on a runner without a person's core, lifetime typing before the
+  shell reads, one timing re-run rule).
