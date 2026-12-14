@@ -24,8 +24,8 @@ it, which failed `third_party_notices_are_current_and_complete` in CI run `15760
 
 | Item | Why / when |
 |---|---|
-| The rest of `defaults/AGENTS.md` (62 lines say "Herdr"; many are the kept layout names "Herdr" and "Herdr 98") | needs a line-by-line pass with the layout names kept; next part |
-| TypeScript declarations for `import … from "optermix"` | the mod API files in `api/` are locked; adding a module needs `just api-update` and review |
+| ~~The rest of `defaults/AGENTS.md`~~ | **done in part 2** (below) |
+| ~~TypeScript declarations for `"optermix"`~~ | **not needed**: each mod's generated typings emit one `declare module` per registered module, so `"optermix"` is typed like `"herdr"`; the locked `api/` files are unchanged |
 | G4 drill: `scripts/m10-upgrade-drill.sh` with a `.env` of only `REA_*`, only `OPTERMIX_*`, both | needs a docker image build (heavy); next part |
 | G2 proof in the upgrade harnesses (`upgrade.sh` device w, `upgrade.ps1`) | the CI upgrade jobs run them on this pull request |
 | E2E-25 (#234) | its own card |
@@ -59,3 +59,11 @@ it, which failed `third_party_notices_are_current_and_complete` in CI run `15760
 ## Rollback
 
 Revert the commit. Old names keep working throughout, so a reverted Hub reads the same `.env`.
+
+## Part 2 (2026-12-14)
+
+`defaults/AGENTS.md` (52 lines) and `src/SKILL.md` (8 lines, plus `optermix feedback`): "Herdr" meaning
+this app now says OpTermix; "every Herdr client" says herdr-core client. Kept on purpose: the layout
+names "Herdr" (main) and "Herdr 98", "upstream Herdr", the two "as in Herdr" comparisons with upstream,
+and the upstream credits in the frame screens. Tests: `--test skill`, `--test commands` and the
+desktop `rea::`, `mods::`, `commands` tests pass (110).
