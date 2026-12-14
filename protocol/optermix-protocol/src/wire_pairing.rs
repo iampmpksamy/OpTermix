@@ -37,6 +37,10 @@ pub struct HubIdentity {
     pub mobile_enabled: bool,
     pub pairing_open: bool,
     pub server_time_ms: u64,
+    /// M12-S7 (#102): the herdr-core this Hub release is built and tested with (read-only in the
+    /// apps' Runtime & Dependencies). Older Hubs do not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned_core: Option<String>,
 }
 
 impl HubIdentity {

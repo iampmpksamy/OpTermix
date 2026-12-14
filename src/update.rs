@@ -142,7 +142,53 @@ pub fn status() -> serde_json::Value {
         "checked": *CHECKED.lock().unwrap(),
         "checks": RUNNING.load(Ordering::Relaxed),
         "checking": CHECKING.load(Ordering::Relaxed),
+        "runtime": runtime(),
     })
+}
+
+/// HERDR REA M12-S7 (#102): the binary SHA-256 of the core in use, measured once per start
+/// (`update::start`); None until measured, or inside WSL (the file is the distribution's).
+static CORE_BINARY_SHA256: Mutex<Option<String>> = Mutex::new(None);
+
+fn measure_core_binary() {
+    if crate::wsl::active().is_some() {
+        return;
+    }
+    let path = crate::core_bin::path();
+    let path = if path.is_absolute() { Some(path) } else { crate::core_bin::find(None).ok().flatten() };
+    if let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) {
+        *CORE_BINARY_SHA256.lock().unwrap() = Some(sha256(&bytes));
+    }
+}
+
+/// HERDR REA M12-S7 (#102): Settings > Updates > Runtime & Dependencies. Every value from this
+/// build or the running core; nothing here asks a server.
+fn runtime() -> serde_json::Value {
+    let running = core().version;
+    let binary = CORE_BINARY_SHA256.lock().unwrap().clone();
+    let pin = crate::core_pin::host().ok();
+    let matches = runtime_match(running.as_deref(), binary.as_deref(), pin.as_ref().map(|p| p.binary_sha256.as_str()));
+    serde_json::json!({
+        "pinned": crate::core_pin::VERSION,
+        "pinned_binary_sha256": pin.as_ref().map(|p| p.binary_sha256.clone()),
+        "upstream_checked": crate::core_pin::LAST_CHECKED,
+        "running": running,
+        "running_binary_sha256": binary,
+        "matches": matches,
+    })
+}
+
+/// "yes", "other version", "other binary" or "unknown" (no core yet, or a hash not measured).
+fn runtime_match(running: Option<&str>, binary: Option<&str>, pinned_binary: Option<&str>) -> &'static str {
+    match running {
+        None => "unknown",
+        Some(v) if v.trim_start_matches("hc ") != crate::core_pin::VERSION => "other version",
+        Some(_) => match (binary, pinned_binary) {
+            (Some(b), Some(p)) if b != p => "other binary",
+            (Some(_), Some(_)) => "yes",
+            _ => "unknown",
+        },
+    }
 }
 
 pub fn check_now() {
@@ -161,6 +207,8 @@ fn sleep(d: Duration) {
 
 /// Starts checking in the background: the app if it's an installed release, the core too.
 pub fn start() {
+    // HERDR REA M12-S7 (#102): the core's binary hash for Runtime & Dependencies, in every build.
+    std::thread::spawn(measure_core_binary);
     let app = checks_app();
     let core = checks_core();
     if app.is_none() && !core {
@@ -883,6 +931,20 @@ mod tests {
         assert!(!newer("1.0.0-rc.1", "1.0.0"));
         assert!(!newer("0.1.0", "0.1.0"));
         assert!(!newer("0.0.9", "0.1.0"));
+    }
+
+    #[test]
+    fn the_runtime_row_says_whether_the_core_in_use_is_the_pin() {
+        let pin = crate::core_pin::VERSION;
+        assert_eq!(runtime_match(None, None, Some("a")), "unknown");
+        assert_eq!(runtime_match(Some("0.0.1"), Some("a"), Some("a")), "other version");
+        assert_eq!(runtime_match(Some(pin), Some("b"), Some("a")), "other binary");
+        assert_eq!(runtime_match(Some(pin), Some("a"), Some("a")), "yes");
+        assert_eq!(runtime_match(Some(&format!("hc {pin}")), Some("a"), Some("a")), "yes");
+        assert_eq!(runtime_match(Some(pin), None, Some("a")), "unknown", "not measured yet");
+        let r = runtime();
+        assert_eq!(r["pinned"], pin);
+        assert_eq!(r["upstream_checked"], crate::core_pin::LAST_CHECKED);
     }
 
     #[test]

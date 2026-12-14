@@ -262,6 +262,11 @@ export class HubApi {
     return this.api.v2<any>('GET', '/settings/ecosystem');
   }
 
+  /** M12-S7 (#102): Runtime & Dependencies of the Hub and every machine (the Hub's own records). */
+  runtime() {
+    return this.api.v2<any>('GET', '/runtime');
+  }
+
   putEcosystem(body: { connectors_enabled?: boolean; mobile_enabled?: boolean; hub_name?: string }) {
     const reason = body.mobile_enabled === undefined ? 'Changing how desktops connect needs your password' : 'Changing whether phones and tablets may connect needs your password';
     return this.api.v2<any>('PUT', '/settings/ecosystem', body, { reason });

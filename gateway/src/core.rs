@@ -36,6 +36,9 @@ pub const USES: [&str; 16] = [
 /// The oldest core the Hub runs against: documents (`doc.get`/`doc.set`) and the event
 /// subscription the M08 Hub relies on were verified on 0.1.22 (S1 spike).
 pub const MIN_CORE_VERSION: &str = optermix_protocol::wire_connector::MIN_CORE_VERSION;
+/// M12-S7 (#102): the herdr-core this Hub release is built and tested with (upstream/upstream-lock.toml;
+/// `scripts/upstream-pins` checks it), shown in Runtime & Dependencies.
+pub const PINNED_CORE: &str = "0.1.22";
 
 /// The Hub's requirements. Only the production container session `herdr-rea-web` is allowed of
 /// the reserved names; `default` (the person's own core) and `herdr-rea` (the desktop's) never.

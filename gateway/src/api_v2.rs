@@ -48,6 +48,7 @@ pub fn routes() -> Router<AppState> {
         .route("/hub", get(hub))
         .route("/auth/reauth", post(reauth))
         .route("/settings/ecosystem", get(settings).put(put_settings))
+        .route("/runtime", get(runtime))
         .route("/pairing/windows", post(open_window))
         .route("/pairing/windows/current", delete(close_window))
         .route("/pairing/requests", get(pending).post(submit).layer(device_limit()))
@@ -268,6 +269,7 @@ pub fn identity(st: &AppState) -> R<HubIdentity> {
         mobile_enabled: crate::mobile::active(st),
         pairing_open,
         server_time_ms: db::now_ms(),
+        pinned_core: Some(crate::core::PINNED_CORE.to_owned()),
     })
 }
 
@@ -334,6 +336,38 @@ async fn settings(State(st): State<AppState>, headers: HeaderMap) -> Response {
         Ok(_) => Json(settings_view(&st)).into_response(),
         Err(r) => r,
     }
+}
+
+/// M12-S7 (#102): "yes" when a machine's core is the pinned version, else what is known.
+pub(crate) fn core_matches(version: Option<&str>) -> &'static str {
+    match version.map(|v| v.trim().trim_start_matches("hc ")) {
+        None | Some("") => "unknown",
+        Some(v) if v == crate::core::PINNED_CORE => "yes",
+        Some(_) => "other version",
+    }
+}
+
+/// `GET /api/v2/runtime` (owner): Runtime & Dependencies for the Hub and every machine, from the
+/// Hub's own records. Nothing is asked of any server.
+async fn runtime(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(r) = owner(&st, &headers) {
+        return r;
+    }
+    let rows = match crate::machines::list(&st.db.lock()) {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let machines: Vec<Value> = rows.iter().filter(|m| m.deleted.is_none()).map(|m| json!({
+        "id": m.id, "name": m.display_name, "role": m.role, "state": m.state,
+        "core_version": m.core_version, "app_version": m.app_version,
+        "matches": core_matches(m.core_version.as_deref()),
+    })).collect();
+    Json(json!({
+        "hub_version": env!("CARGO_PKG_VERSION"),
+        "pinned_core": crate::core::PINNED_CORE,
+        "min_core": crate::core::MIN_CORE_VERSION,
+        "machines": machines,
+    })).into_response()
 }
 
 #[derive(Deserialize)]
@@ -1416,6 +1450,26 @@ pub(crate) mod tests {
         for (m, p) in [(Method::POST, "/auth/reauth"), (Method::PUT, "/settings/ecosystem"), (Method::DELETE, "/pairing/windows/current"), (Method::PATCH, "/devices/{id}"), (Method::POST, "/pairing/requests"), (Method::POST, "/mobile/pairing/requests"), (Method::POST, "/mobile/hello"), (Method::POST, "/mobile/reauth")] {
             assert!(routes.iter().any(|(rm, rp)| *rm == m && rp == p), "{m} {p}");
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// M12-S7 (#102): Runtime & Dependencies needs the owner and reports the pin and each machine.
+    #[tokio::test]
+    async fn runtime_shows_the_pin_and_each_machines_core_to_the_owner_only() {
+        let dir = crate::db::tests::temp("v2-runtime");
+        let st = crate::State::for_tests(&dir, true);
+        let (status, _) = call(&st, Method::GET, "/api/v2/runtime", &[], Body::empty()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let cookie = owner_cookie(&st);
+        let (status, v) = call(&st, Method::GET, "/api/v2/runtime", &[("cookie", &cookie)], Body::empty()).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        assert_eq!(v["pinned_core"], crate::core::PINNED_CORE);
+        assert_eq!(v["hub_version"], env!("CARGO_PKG_VERSION"));
+        assert!(v["machines"].is_array(), "{v}");
+        assert_eq!(super::core_matches(Some(crate::core::PINNED_CORE)), "yes");
+        assert_eq!(super::core_matches(Some(&format!("hc {}", crate::core::PINNED_CORE))), "yes");
+        assert_eq!(super::core_matches(Some("0.1.11")), "other version");
+        assert_eq!(super::core_matches(None), "unknown");
         let _ = std::fs::remove_dir_all(dir);
     }
 

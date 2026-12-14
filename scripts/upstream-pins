@@ -38,6 +38,7 @@ def lock_values(root):
     lin, win = core["artifact"]["linux-x86_64"], core["artifact"]["windows-x86_64"]
     return {
         "core.version": core["version"],
+        "core.last_checked": str(core["last_checked"]),
         "core.min_supported": core["min_supported"],
         "core.desktop_min_supported": core["desktop_min_supported"],
         "core.source_reference": core["source_reference"],
@@ -87,6 +88,8 @@ RULES = [
     (MSI, r"^\$coreExeSha = '([^']*)'", "core.windows.binary_sha256", 1, "eq"),
     # the desktop's pinned install and update (M12-S2, #97)
     (PIN, r'^pub const VERSION: &str = "([^"]*)";', "core.version", 1, "eq"),
+    (PIN, r'^pub const LAST_CHECKED: &str = "([^"]*)";', "core.last_checked", 1, "eq"),
+    ("gateway/src/core.rs", r'^pub const PINNED_CORE: &str = "([^"]*)";', "core.version", 1, "eq"),
     (PIN, r'^const LINUX_X86_64_URL: &str = "([^"]*)";', "core.linux.url", 1, "eq"),
     (PIN, r'^const LINUX_X86_64_SHA256: &str = "([^"]*)";', "core.linux.sha256", 1, "eq"),
     (PIN, r'^const LINUX_X86_64_BINARY_SHA256: &str = "([^"]*)";', "core.linux.binary_sha256", 1, "eq"),

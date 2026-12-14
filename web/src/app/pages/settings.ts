@@ -79,6 +79,8 @@ export class SettingsPage implements OnDestroy {
   protected pwMsg = signal('');
   // server
   protected eco = signal<any>(null);
+  /** M12-S7 (#102): Runtime & Dependencies. */
+  protected runtime = signal<any>(null);
   protected ecoError = signal('');
   protected hubName = '';
   // devices
@@ -141,6 +143,9 @@ export class SettingsPage implements OnDestroy {
           this.sessions.set(await this.hub.sessions());
           break;
         case 'server':
+          this.runtime.set(await this.hub.runtime().catch(() => null));
+          await this.loadEco();
+          break;
         case 'security':
           await this.loadEco();
           break;

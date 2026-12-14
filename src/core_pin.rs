@@ -15,6 +15,8 @@ use std::process::Stdio;
 
 /// The herdr-core version this build installs (the lock's `herdr-core` version).
 pub const VERSION: &str = "0.1.22";
+/// When OpTermix last checked upstream for this pin (the lock's `last_checked`; M12-S7 shows it).
+pub const LAST_CHECKED: &str = "2026-12-14";
 const LINUX_X86_64_URL: &str = "https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz";
 const LINUX_X86_64_SHA256: &str = "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df";
 const LINUX_X86_64_BINARY_SHA256: &str = "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f";

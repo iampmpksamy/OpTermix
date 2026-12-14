@@ -29,7 +29,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **partly implemented 2026-12-14** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions approved by the owner |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | **part 1 implemented 2026-12-14** ([M12-S5-R1-PART1.md](M12-S5-R1-PART1.md)); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
-| M12-S7 Settings > Updates > Runtime & Dependencies | #102 | after S1 (reads the lock) |
+| M12-S7 Settings > Updates > Runtime & Dependencies | #102 | **implemented 2026-12-14** ([M12-S7-RUNTIME-SETTINGS.md](M12-S7-RUNTIME-SETTINGS.md)) |
 | M12-S8 Hand-run Hub and desktop suites in CI | #103 | yes; `ssh-e2e`, `agents-e2e` wait for OC-20 |
 | SEC-13 Decide open item 27(h) | #105 | owner decision |
 | #27 Uninstall, DPI and reboot checks | #27 | with R1/R2 renames |
@@ -75,3 +75,5 @@ release that changes a name, each live change and each GitHub write needs the ow
   the plain-name check. Open: the rest of AGENTS.md, the mod typings, the G4 Hub drill, E2E-25.
 - 2026-12-14: S5 part 2 (agent guide and skill text) and the connector test fix (no git
   auto-maintenance in fixture repos): CI on `7ae7604b` **15/15 green**.
+- 2026-12-14: M12-S7 (#102) implemented: desktop Runtime & Dependencies group, web card
+  (`GET /api/v2/runtime`), Android "Hub runtime" row; Check reads only OpTermix's repository.
