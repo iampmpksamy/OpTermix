@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Release validation (M12-S3, #98; UPSTREAM-INTEGRATION-PLAN.md section 4.4; SEC-12 priority 4).
+
+    scripts/release-validate --dir DIR [--repo OWNER/NAME | --no-attestation] [--lock LOCK] [--root ROOT]
+
+DIR holds a release's files (as `gh release download` leaves them). Fails (exit 1, naming each
+problem) unless:
+  1. every bundled herdr-core in every deb, tar.gz and ZIP has the lock's binary SHA-256 for its
+     target (an MSI is not unpacked here: the ZIP of the same build carries the same core, and the
+     MSI's own SBOM and attestation are checked);
+  2. every artifact (MSI, ZIP, deb, tar.gz) has `<file>.cdx.json` that passes `scripts/sbom check`
+     (its SHA-256, every desktop and connector lockfile package, the lock's core);
+  3. every artifact has a build-provenance attestation of --repo (`gh attestation verify`), unless
+     --no-attestation (local runs and tests only);
+  4. `build-manifest.json` (Windows) and `*.manifest.json` (Linux), when present, name the lock's
+     core version and hashes and the lock's herdr-app commit;
+  5. `scripts/upstream-pins check` passes on ROOT: every pin equals the lock and no floating core
+     source is in code that ships.
+Python 3.11+ standard library, plus `gh` for step 3.
+"""
+import argparse
+import glob
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import tomllib
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+ARTIFACTS = ("*.msi", "*.zip", "*.deb", "*.tar.gz")
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def ar_members(data):
+    """The members of an `ar` archive (a .deb), as name -> bytes."""
+    if not data.startswith(b"!<arch>\n"):
+        raise ValueError("not an ar archive")
+    out, i = {}, 8
+    while i + 60 <= len(data):
+        head = data[i:i + 60]
+        name = head[:16].decode().strip().rstrip("/")
+        size = int(head[48:58].decode().strip())
+        out[name] = data[i + 60:i + 60 + size]
+        i += 60 + size + (size % 2)
+    return out
+
+
+def tar_cores(tf, names):
+    found = {}
+    for m in tf.getmembers():
+        n = m.name.lstrip("./")
+        if m.isfile() and any(n.endswith(x) for x in names):
+            found[n] = sha(tf.extractfile(m).read())
+    return found
+
+
+def cores_in(path):
+    """(target, {member: sha256}) of the herdr-core copies inside an artifact."""
+    linux = ("core/herdr-core", "core/hc")
+    if path.endswith(".tar.gz"):
+        with tarfile.open(path, "r:gz") as tf:
+            return "linux-x86_64", tar_cores(tf, linux)
+    if path.endswith(".deb"):
+        with open(path, "rb") as f:
+            members = ar_members(f.read())
+        data = next((v for k, v in members.items() if k.startswith("data.tar")), None)
+        if data is None:
+            raise ValueError("no data.tar in the deb")
+        try:
+            tf = tarfile.open(fileobj=io.BytesIO(data))
+        except tarfile.ReadError:
+            out = subprocess.run(["dpkg-deb", "--fsys-tarfile", path], capture_output=True, check=True).stdout
+            tf = tarfile.open(fileobj=io.BytesIO(out))
+        with tf:
+            return "linux-x86_64", tar_cores(tf, linux)
+    if path.endswith(".zip"):
+        found = {}
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                n = info.filename.replace("\\", "/")
+                if n.endswith(("core/herdr-core.exe", "core/hc.exe")):
+                    found[n] = sha(z.read(info))
+        return "windows-x86_64", found
+    return "windows-x86_64", None  # MSI
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/release-validate")
+    p.add_argument("--dir", required=True)
+    p.add_argument("--repo")
+    p.add_argument("--no-attestation", action="store_true")
+    p.add_argument("--lock", default=os.path.join(ROOT, "upstream", "upstream-lock.toml"))
+    p.add_argument("--root", default=ROOT)
+    a = p.parse_args(argv[1:])
+    if not a.no_attestation and not a.repo:
+        p.error("give --repo OWNER/NAME (or --no-attestation for a local run)")
+    with open(a.lock, "rb") as f:
+        lock = tomllib.load(f)
+    comps = {c["name"]: c for c in lock["component"]}
+    core = comps["herdr-core"]
+    bad = []
+    files = sorted({f for pat in ARTIFACTS for f in glob.glob(os.path.join(a.dir, pat))})
+    if not files:
+        bad.append(f"{a.dir}: no MSI, ZIP, deb or tar.gz to validate")
+    for f in files:
+        name = os.path.basename(f)
+        try:
+            target, cores = cores_in(f)
+        except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
+            bad.append(f"{name}: cannot read: {e}")
+            continue
+        want = core["artifact"][target]["binary_sha256"]
+        if cores is not None:
+            if not cores:
+                bad.append(f"{name}: no bundled herdr-core found")
+            for member, h in cores.items():
+                if h != want:
+                    bad.append(f"{name}: {member} is {h[:12]}…, the lock's {target} core is {want[:12]}…")
+        sbom = f + ".cdx.json"
+        if not os.path.isfile(sbom):
+            bad.append(f"{name}: no SBOM ({name}.cdx.json)")
+        else:
+            r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "sbom"), "check", sbom, "--artifact", f,
+                                "--cargo", os.path.join(a.root, "Cargo.lock"), "--cargo", os.path.join(a.root, "connector", "Cargo.lock"),
+                                "--core", target, "--lock", a.lock], capture_output=True, text=True)
+            if r.returncode != 0:
+                bad.append(f"{name}: SBOM check failed: {r.stdout.strip().splitlines()[0] if r.stdout.strip() else r.stderr.strip()}")
+        if not a.no_attestation:
+            r = subprocess.run(["gh", "attestation", "verify", f, "--repo", a.repo], capture_output=True, text=True)
+            if r.returncode != 0:
+                bad.append(f"{name}: no valid build-provenance attestation of {a.repo}")
+    for m in glob.glob(os.path.join(a.dir, "build-manifest.json")):
+        with open(m, encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+        bc = d.get("bundled_core") or {}
+        win = core["artifact"]["windows-x86_64"]
+        if bc.get("version") != core["version"] or bc.get("sha256") != win["sha256"] or bc.get("url") != win["url"]:
+            bad.append(f"build-manifest.json: bundled_core {bc} is not the lock's {core['version']}")
+        if (d.get("upstream") or {}).get("herdr-app") != comps["herdr-app"]["commit"]:
+            bad.append("build-manifest.json: herdr-app commit is not the lock's")
+    for m in glob.glob(os.path.join(a.dir, "*.manifest.json")):
+        with open(m, encoding="utf-8") as fh:
+            d = json.load(fh)
+        if d.get("core_version_declared") != core["version"] or d.get("core_sha256") != core["artifact"]["linux-x86_64"]["binary_sha256"]:
+            bad.append(f"{os.path.basename(m)}: core {d.get('core_version_declared')} / {str(d.get('core_sha256'))[:12]}… is not the lock's")
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "upstream-pins"), "check", "--root", a.root], capture_output=True, text=True)
+    if r.returncode != 0:
+        bad += [line for line in r.stdout.splitlines() if line.startswith("upstream-pins:")]
+    for b in bad:
+        print("release-validate:", b)
+    print(f"release-validate: {len(files)} artifact(s), {'PASS' if not bad else f'FAIL ({len(bad)})'}")
+    return 0 if not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

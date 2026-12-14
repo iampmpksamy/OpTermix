@@ -25,7 +25,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | Milestone | #78 | — |
 | M12-S1 Upstream lock file and pin check (priority 2) | #96 | **implemented 2026-12-14** ([M12-S1-UPSTREAM-LOCK.md](M12-S1-UPSTREAM-LOCK.md)); CI green on PR #257 (`0a31bea4`) |
 | M12-S2 Pinned core install and update paths (priority 1) | #97 | **implemented 2026-12-14** ([M12-S2-PINNED-CORE.md](M12-S2-PINNED-CORE.md)); local checks pass, Windows-native check pending CI |
-| M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | read-only parts yes; executing a candidate only in approved staging (OC-8) |
+| M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | **implemented 2026-12-14** ([M12-S3-UPSTREAM-WORKFLOWS.md](M12-S3-UPSTREAM-WORKFLOWS.md)); first dispatch after merge; a candidate never runs on hosted runners (OC-8) |
 | SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **partly implemented 2026-12-14** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions approved by the owner |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | yes (code and tests); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
@@ -67,4 +67,8 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-14: SEC-12 (#104) partly implemented ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)):
   blocking OSV scan with fixtures, SBOMs for deb, tar.gz, MSI, ZIP and the Hub image, release
   provenance attestation. Open: Android lockfile and APK SBOM, Hub image OS scan, base-image digests.
-- Next: M12-S3 (#98) workflows.
+- 2026-12-14: M12-S2 CI green (14/14, `a4e4b3a2`), Windows-native signature test included.
+- 2026-12-14: M12-S3 (#98) implemented: upstream-monitor, upstream-compatibility (environment
+  `upstream-compatibility` created), core-integration-tests, release-validation; scripts tested
+  offline in CI.
+- Next: M12-S5 R1 (#100) with E2E-25, or M12-S7/S8, as the owner decides.

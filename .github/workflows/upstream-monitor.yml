@@ -1,0 +1,57 @@
+# OpTermix M12-S3 (#98): daily upstream monitor (design/upstream/UPSTREAM-INTEGRATION-PLAN.md 4.1).
+# Read-only: compares upstream/upstream-lock.toml with what upstream publishes and, on a finding or
+# an alarm, opens or updates ONE issue. It never writes the lock, opens a branch or installs anything;
+# a new version goes through upstream-compatibility.yml, which the owner dispatches.
+name: upstream-monitor
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+# issues: write for the one issue only (owner approved 2026-12-14); everything else read-only.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Monitor tests (offline fixtures)
+        run: python3 -I scripts/upstream-monitor.test.py
+      - name: Compare the lock with upstream
+        id: monitor
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          python3 -I scripts/upstream-monitor --out "$RUNNER_TEMP/monitor" --fail-on finding
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/monitor/report.md" >> "$GITHUB_STEP_SUMMARY"
+          [ "$rc" -le 2 ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: upstream-monitor-report
+          path: ${{ runner.temp }}/monitor/
+          retention-days: 30
+      - name: Open or update the monitor issue
+        if: steps.monitor.outputs.rc == '2'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: "[UPSTREAM] Upstream monitor findings"
+        run: |
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+            -q ".[] | select(.title == env.TITLE) | .number" | head -1)
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/monitor/report.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/monitor/report.md"
+          fi
+      - name: An alarm fails the run
+        run: python3 -I -c "import json,sys; sys.exit(any(f['level']=='alarm' for f in json.load(open('$RUNNER_TEMP/monitor/report.json'))['findings']))"

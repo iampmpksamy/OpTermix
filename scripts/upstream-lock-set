@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Set the pinned herdr-core in upstream/upstream-lock.toml (M12-S3, #98; used by
+upstream-compatibility.yml on its own branch, never on main).
+
+    scripts/upstream-lock-set --version V --commit SHA --checked YYYY-MM-DD
+        --linux-sha256 H --linux-binary-sha256 H --windows-sha256 H --windows-binary-sha256 H
+        [--windows-authenticode TEXT] [--lock FILE]
+
+Rewrites only the first `[[component]]` named herdr-core: version, tag, tag commit, manifest URL,
+both archive URLs and hashes, both binary hashes, the Authenticode note and last_checked. Everything
+else (candidates, other components, comments) stays as written. Then run `scripts/upstream-pins write`
+to carry the new values into every shipping pin. Exit 1 when a field is not found.
+"""
+import argparse
+import re
+import sys
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+H64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/upstream-lock-set")
+    p.add_argument("--version", required=True)
+    p.add_argument("--commit", required=True)
+    p.add_argument("--checked", required=True)
+    for t in ("linux", "windows"):
+        p.add_argument(f"--{t}-sha256", required=True)
+        p.add_argument(f"--{t}-binary-sha256", required=True)
+    p.add_argument("--windows-authenticode")
+    p.add_argument("--lock", default=os.path.join(ROOT, "upstream", "upstream-lock.toml"))
+    a = p.parse_args(argv[1:])
+    if not re.fullmatch(r"\d+\.\d+\.\d+", a.version) or not re.fullmatch(r"[0-9a-f]{40}", a.commit) \
+            or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.checked):
+        p.error("version x.y.z, a 40-hex commit and a YYYY-MM-DD date")
+    for h in (a.linux_sha256, a.linux_binary_sha256, a.windows_sha256, a.windows_binary_sha256):
+        if not H64.match(h):
+            p.error(f"not a lower-case SHA-256: {h}")
+    text = open(a.lock, encoding="utf-8").read()
+    start = text.find('[[component]]\nname = "herdr-core"')
+    if start < 0:
+        print("upstream-lock-set: no herdr-core component", file=sys.stderr)
+        return 1
+    end = text.find("\n[[", start + 10)
+    end = len(text) if end < 0 else end
+    block = text[start:end]
+    old = re.search(r'^version = "([^"]+)"', block, re.M).group(1)
+    sections = re.split(r"(?=^  \[component\.artifact\.)", block, flags=re.M)
+    head, arts = sections[0], sections[1:]
+    subs = [
+        (r'^version = "[^"]*"', f'version = "{a.version}"'),
+        (r'^tag = "[^"]*"', f'tag = "v{a.version}"'),
+        (r'^commit = "[0-9a-f]{40}"', f'commit = "{a.commit}"'),
+        (r'^manifest = "[^"]*"', f'manifest = "https://releases.herdr.dev/core/{a.version}/manifest.json"'),
+        (r"^last_checked = \S+", f"last_checked = {a.checked}"),
+    ]
+    for pat, new in subs:
+        head, n = re.subn(pat, new, head, count=1, flags=re.M)
+        if n != 1:
+            print(f"upstream-lock-set: field not found: {pat}", file=sys.stderr)
+            return 1
+    out = []
+    for art in arts:
+        t = "linux" if "linux-x86_64" in art.splitlines()[0] else "windows" if "windows-x86_64" in art.splitlines()[0] else None
+        if t:
+            art = art.replace(f"/core/{old}/", f"/core/{a.version}/")
+            art, n1 = re.subn(r'^(  sha256 = ")[0-9a-f]{64}(")', lambda m: m.group(1) + getattr(a, f"{t}_sha256") + m.group(2), art, count=1, flags=re.M)
+            art, n2 = re.subn(r'^(  binary_sha256 = ")[0-9a-f]{64}(")', lambda m: m.group(1) + getattr(a, f"{t}_binary_sha256") + m.group(2), art, count=1, flags=re.M)
+            if n1 != 1 or n2 != 1:
+                print(f"upstream-lock-set: {t} hashes not found", file=sys.stderr)
+                return 1
+            if t == "windows" and a.windows_authenticode:
+                art = re.sub(r'^(  authenticode = ").*?(")', lambda m: m.group(1) + a.windows_authenticode.replace('"', "'") + m.group(2), art, count=1, flags=re.M)
+        out.append(art)
+    text = text[:start] + head + "".join(out) + text[end:]
+    with open(a.lock, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    print(f"upstream-lock-set: herdr-core {old} -> {a.version}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

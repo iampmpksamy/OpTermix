@@ -113,6 +113,12 @@ jobs:
             out/*.msi
             out/*.zip
             out/*.cdx.json
+      # M12-S3 (#98): release validation before the draft exists: the ZIP's core is the lock's exe,
+      # each installer has its SBOM and attestation, build-manifest.json names the lock, pins hold.
+      - name: Release validation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -I src/scripts/release-validate --dir out --repo "$GITHUB_REPOSITORY" --root src
       - name: Create a draft release (a person publishes it)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -63,8 +63,8 @@ def npm_packages(path):
     return out
 
 
-def core_pin(target):
-    with open(LOCK, "rb") as f:
+def core_pin(target, lock=None):
+    with open(lock or LOCK, "rb") as f:
         d = tomllib.load(f)
     core = next(c for c in d["component"] if c["name"] == "herdr-core")
     art = core["artifact"].get(target)
@@ -101,7 +101,7 @@ def make(args):
             "properties": [{"name": "optermix:lockfile", "value": s} for s in sorted(sources)],
         })
     if args.core:
-        version, art = core_pin(args.core)
+        version, art = core_pin(args.core, args.lock)
         purl = f"pkg:generic/herdr-core@{version}?download_url={urllib.parse.quote(art['url'], safe='')}"
         components.append({
             "type": "application", "bom-ref": purl, "name": "herdr-core", "version": version, "purl": purl,
@@ -150,7 +150,7 @@ def check(args):
     if missing:
         bad.append(f"{len(missing)} lockfile package(s) missing, e.g. {', '.join(missing[:5])}")
     if args.core:
-        version, art = core_pin(args.core)
+        version, art = core_pin(args.core, args.lock)
         cores = [c for c in bom.get("components", []) if c.get("name") == "herdr-core"]
         ok = any(c.get("version") == version and {"alg": "SHA-256", "content": art["binary_sha256"]} in c.get("hashes", [])
                  for c in cores)
@@ -178,6 +178,7 @@ def main(argv):
         s.add_argument("--cargo", action="append")
         s.add_argument("--npm", action="append")
         s.add_argument("--core", choices=("linux-x86_64", "windows-x86_64"))
+        s.add_argument("--lock", help="the upstream lock (default upstream/upstream-lock.toml; tests)")
     args = p.parse_args(argv[1:])
     return make(args) if args.cmd == "make" else check(args)
 

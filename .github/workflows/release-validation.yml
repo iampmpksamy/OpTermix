@@ -1,0 +1,49 @@
+# OpTermix M12-S3 (#98): release validation (design/upstream/UPSTREAM-INTEGRATION-PLAN.md 4.4).
+# Validates a release's files with scripts/release-validate: the bundled herdr-core in every deb,
+# tar.gz and ZIP is the lock's binary, every artifact has a CycloneDX SBOM that passes its content
+# check and a build-provenance attestation of this repository, the manifests name the lock, and no
+# pin differs and no floating core source ships. release-windows.yml runs the same check before it
+# creates a draft; this workflow re-checks a published release (on publish, or by hand for a tag).
+name: release-validation
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to validate, e.g. v0.12.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Which tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag=${INPUT_TAG:-$EVENT_TAG}
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must be vX.Y.Z"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - name: Release validation tests
+        run: python3 -I scripts/release-validate.test.py
+      - name: Download the release's files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release"
+      - name: Validate (core hashes, SBOMs, attestations, manifests, pins, floating sources)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -I scripts/release-validate --dir "$RUNNER_TEMP/release" --repo "$GITHUB_REPOSITORY"

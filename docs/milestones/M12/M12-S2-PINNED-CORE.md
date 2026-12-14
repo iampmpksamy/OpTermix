@@ -71,6 +71,11 @@ inherited PowerShell 7's `PSModulePath` from the CI step and could not load
 `Get-AuthenticodeSignature` (status empty). Fixed: the child runs without `PSModulePath` (5.1 then
 uses its own default), and its error output is now part of the message.
 
+CI, second run (`a4e4b3a2`): **14 of 14 jobs green**. desktop-windows ran
+`core_pin::tests::the_pinned_windows_core_installs_and_other_signatures_are_refused`: the real
+0.1.22 zip installed through every check on a fresh Windows runner, and an unsigned exe and an
+exe of another signer were refused (acceptance 2 and 3 on Windows).
+
 Not run here: the Windows build and the MSI script (no Windows machine on this host; the
 desktop-windows, Windows upgrade and release jobs run them), and a clean-VM install (acceptance 1,
 "install on a clean VM uses the pinned hash"): the host has no VM; the unit tests install from a

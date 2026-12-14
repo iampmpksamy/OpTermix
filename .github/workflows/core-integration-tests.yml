@@ -1,0 +1,109 @@
+# OpTermix M12-S3 (#98): reusable core verification (design/upstream/UPSTREAM-INTEGRATION-PLAN.md 4.3).
+# One result file per matrix cell. Owner decision OC-8 (2026-12-11): a GitHub-hosted runner is not
+# approved staging, so a CANDIDATE core is only downloaded, hashed and (Windows) signature-checked
+# here, never run; its run-time cells stay UNTESTED until the staging suites (M12-S4, B1/B2). The
+# PINNED core's run-time cells are the ci.yml suites of the same commit.
+name: core-integration-tests
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      linux_url:
+        type: string
+        required: true
+      linux_sha256:
+        type: string
+        required: true
+      windows_url:
+        type: string
+        required: true
+      windows_sha256:
+        type: string
+        required: true
+      pinned:
+        description: "true when version is the lock's pinned version"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ inputs.version }}
+      URL: ${{ inputs.linux_url }}
+      SHA: ${{ inputs.linux_sha256 }}
+      PINNED: ${{ inputs.pinned }}
+    steps:
+      - name: Download, hash and unpack (the archive is checked before it is unpacked)
+        run: |
+          set -euo pipefail
+          [[ "$URL" == https://releases.herdr.dev/core/"$VERSION"/* ]] || { echo "::error::unexpected URL $URL"; exit 1; }
+          d="$RUNNER_TEMP/core"; mkdir -p "$d/x"
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$d/core.tar.gz" "$URL"
+          echo "$SHA  $d/core.tar.gz" | sha256sum -c
+          tar -xzf "$d/core.tar.gz" -C "$d/x" --no-same-owner
+          bin=$(sha256sum "$d/x/herdr-core" | cut -d' ' -f1)
+          run=UNTESTED
+          if [ "$PINNED" = true ]; then
+            v=$("$d/x/herdr-core" --version); [ "$v" = "hc $VERSION" ] && run=PASS || run=FAIL
+          fi
+          mkdir -p cell
+          python3 -I -c 'import json,os,sys; json.dump({"cell":"linux-x86_64","version":os.environ["VERSION"],"archive_sha256":os.environ["SHA"],"archive":"PASS","binary_sha256":sys.argv[1],"signature":"none published (Linux)","version_probe":sys.argv[2],"run_id":os.environ["GITHUB_RUN_ID"]}, open("cell/linux-x86_64.json","w"), indent=1)' "$bin" "$run"
+          cat cell/linux-x86_64.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cell-linux-x86_64
+          path: cell/
+
+  verify-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+      URL: ${{ inputs.windows_url }}
+      SHA: ${{ inputs.windows_sha256 }}
+    steps:
+      - name: Download, hash, unpack and check the Authenticode signature (never run)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:URL.StartsWith("https://releases.herdr.dev/core/$($env:VERSION)/")) { throw "unexpected URL $($env:URL)" }
+          $d = Join-Path $env:RUNNER_TEMP 'core'; New-Item -ItemType Directory -Force "$d\x" | Out-Null
+          Invoke-WebRequest $env:URL -OutFile "$d\core.zip"
+          if ((Get-FileHash "$d\core.zip" -Algorithm SHA256).Hash.ToLower() -ne $env:SHA) { throw 'archive checksum mismatch' }
+          tar -xf "$d\core.zip" -C "$d\x"
+          $exe = "$d\x\herdr-core.exe"
+          $bin = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          # The same rule as src/core_pin.rs and build-msi.ps1: valid, the pinned signer exactly,
+          # timestamped, chaining to the Microsoft Identity Verification root.
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          $rdn = @{}
+          foreach ($part in ("$($sig.SignerCertificate.Subject)" -split ',\s*')) { $k, $v = $part -split '=', 2; $k = "$k".Trim(); if ($k -eq 'S') { $k = 'ST' }; if ($k) { $rdn[$k] = "$v".Trim() } }
+          $signer = @{ CN = 'herdr'; O = 'herdr'; L = 'Wilmington'; ST = 'Delaware'; C = 'US' }
+          $signerOk = $rdn.Count -eq $signer.Count -and @($signer.Keys | Where-Object { $rdn[$_] -cne $signer[$_] }).Count -eq 0
+          $root = ''
+          if ($sig.SignerCertificate) {
+            $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+            [void]$chain.Build($sig.SignerCertificate)
+            $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Subject
+          }
+          $rootOk = $root -match '(^|,\s*)CN=Microsoft Identity Verification Root Certificate Authority 2020(,|$)'
+          $ok = ($sig.Status -eq 'Valid') -and $signerOk -and $rootOk -and [bool]$sig.TimeStamperCertificate
+          New-Item -ItemType Directory -Force cell | Out-Null
+          [ordered]@{
+            cell = 'windows-x86_64'; version = $env:VERSION; archive_sha256 = $env:SHA; archive = 'PASS'; binary_sha256 = $bin
+            signature = $(if ($ok) { 'PASS' } else { 'FAIL' }); signature_detail = "status $($sig.Status); signer $($sig.SignerCertificate.Subject); root $root; timestamped $([bool]$sig.TimeStamperCertificate)"
+            version_probe = 'UNTESTED'; run_id = $env:GITHUB_RUN_ID
+          } | ConvertTo-Json | Set-Content cell\windows-x86_64.json -Encoding utf8
+          Get-Content cell\windows-x86_64.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cell-windows-x86_64
+          path: cell/
