@@ -146,7 +146,7 @@ telemetry; terminal input is never queued or replayed offline.
   builds and unit tests.
 - **Two key types in the Hub.** Desktops sign with Ed25519 and phones with P-256 (decision 7).
   The verifier picks the algorithm from the device's stored kind, never from the request.
-- **Disk.** `/DATA/Storage/Developer-FastSSD` is an NTFS (fuseblk) volume: Zig's build cache
+- **Disk.** The developer SSD is an NTFS (fuseblk) volume: Zig's build cache
   fails there (rename with `RENAME_NOREPLACE` returns EINVAL). The SDK and NDK (read-only) live on
   /DATA; build caches (Zig, Gradle) and the Android project build stay on the ext4 root disk.
 

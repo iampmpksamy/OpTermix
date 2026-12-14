@@ -346,14 +346,6 @@
         "docs/milestones/M11/staging-package/scripts/guard.sh"
       ],
       "why": "the staging guard refuses to run where the production settings folder or the live Hub container (kept CasaOS app id) exist; it must name them exactly"
-    },
-    {
-      "re": "Developer-FastSSD/Herdr-REA\\b|herdr-rea-linux/app",
-      "caseSensitive": true,
-      "files": [
-        "scripts/m11-export.sh"
-      ],
-      "why": "the owner-named export folder and the canonical checkout path on the homelab host (owner prompt M11 final section 11)"
     }
   ]
 }
