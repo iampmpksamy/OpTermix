@@ -26,7 +26,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S1 Upstream lock file and pin check (priority 2) | #96 | **implemented 2026-12-14** ([M12-S1-UPSTREAM-LOCK.md](M12-S1-UPSTREAM-LOCK.md)); CI green on PR #257 (`0a31bea4`) |
 | M12-S2 Pinned core install and update paths (priority 1) | #97 | **implemented 2026-12-14** ([M12-S2-PINNED-CORE.md](M12-S2-PINNED-CORE.md)); local checks pass, Windows-native check pending CI |
 | M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | **implemented 2026-12-14** ([M12-S3-UPSTREAM-WORKFLOWS.md](M12-S3-UPSTREAM-WORKFLOWS.md)); first dispatch after merge; a candidate never runs on hosted runners (OC-8) |
-| SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **partly implemented 2026-12-14** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions approved by the owner |
+| SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **implemented 2026-12-14/15** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions and policies approved by the owner |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | **part 1 implemented 2026-12-14** ([M12-S5-R1-PART1.md](M12-S5-R1-PART1.md)); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | **implemented 2026-12-14** ([M12-S7-RUNTIME-SETTINGS.md](M12-S7-RUNTIME-SETTINGS.md)) |
@@ -82,3 +82,6 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: `hub-suites` 12 / 12 PASS in CI on `54616c2d` (whole run 16 / 16), after three fixes
   found by its first runs (self-test on a runner without a person's core, lifetime typing before the
   shell reads, one timing re-run rule).
+- 2026-12-15: SEC-12 part 2: Android lockfile, checksums, scan and APK SBOM; Hub image OS scan
+  (bookworm-fixable blocks, owner decision) with `apt-get upgrade`; base images by digest, watched by
+  the monitor. Live Hub image: 73 bookworm-fixable findings, to be fixed by the next Hub upgrade.

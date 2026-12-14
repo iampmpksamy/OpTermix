@@ -80,7 +80,19 @@ android {
 
 tasks.named("preBuild") { dependsOn(buildVt) }
 
+
+// SEC-12 (#104): every resolved configuration is pinned in app/gradle.lockfile, and every
+// downloaded artifact is checked against gradle/verification-metadata.xml (SHA-256). To change a
+// dependency: ./gradlew --write-locks --write-verification-metadata sha256 <the CI tasks>, then review.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
+    // SEC-12 (#104): guava in the APK at a fixed release (GHSA-xxph-c9ww-hj94; 33.3.1-android before).
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") { because("GHSA-xxph-c9ww-hj94") }
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

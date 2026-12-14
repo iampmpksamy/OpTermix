@@ -50,6 +50,20 @@ class Fetch:
             return json.load(r)
 
 
+    def digest(self, name, tag):
+        """The registry's digest for an official Docker Hub image tag (read only)."""
+        repo = name if "/" in name else f"library/{name}"
+        url = f"https://registry-1.docker.io/v2/{repo}/manifests/{tag}"
+        if self.fixtures:
+            return self.json(url + ".json")["digest"]
+        tok = self.json(f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull")["token"]
+        accept = ", ".join(["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
+                            "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"])
+        req = urllib.request.Request(url, method="HEAD", headers={"Authorization": f"Bearer {tok}", "Accept": accept, "User-Agent": "optermix-upstream-monitor"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.headers.get("Docker-Content-Digest")
+
+
 def semver(v):
     m = STABLE.match(v)
     return tuple(int(x) for x in m.groups()) if m else None
@@ -126,6 +140,15 @@ def run(fetch, lock):
                     add("finding", name, f"security advisory {a.get('ghsa_id')}: {a.get('summary', '')}", a.get("html_url", ""))
         except (OSError, ValueError, urllib.error.URLError) as e:
             errors.append(f"{name} advisories: {e}")
+    # 4. Base images (SEC-12): a new digest for a pinned tag is a rebuilt image (OS updates).
+    for b in lock.get("base_image", []):
+        img = f"{b['name']}:{b['tag']}"
+        try:
+            now = fetch.digest(b["name"], b["tag"])
+            if now and now != b["digest"]:
+                add("finding", f"image {img}", f"the registry has a new digest {now[:19]}… (pinned {b['digest'][:19]}…)", b.get("used_in", ""))
+        except (OSError, ValueError, KeyError, urllib.error.URLError) as e:
+            errors.append(f"image {img}: {e}")
     return findings, errors
 
 

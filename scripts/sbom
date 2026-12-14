@@ -3,7 +3,7 @@
 format choice of 2026-12-14.
 
     scripts/sbom make  --name N --version V (--artifact FILE | --artifact-sha256 HEX)
-                       [--cargo LOCK]... [--npm LOCK]... [--core TARGET] -o OUT.cdx.json
+                       [--cargo LOCK]... [--npm LOCK]... [--gradle LOCK]... [--core TARGET] -o OUT.cdx.json
     scripts/sbom check OUT.cdx.json (--artifact FILE | --artifact-sha256 HEX)
                        [--cargo LOCK]... [--npm LOCK]... [--core TARGET]
 
@@ -63,6 +63,25 @@ def npm_packages(path):
     return out
 
 
+def gradle_packages(path, config="releaseRuntimeClasspath"):
+    """`group:artifact:version=conf1,conf2` lines of a gradle.lockfile; only what `config` resolves
+    (for an APK: releaseRuntimeClasspath, the libraries packaged into it)."""
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            coord, confs = line.split("=", 1)
+            parts = coord.split(":")
+            if len(parts) != 3 or config not in confs.split(","):
+                continue
+            g, a, v = parts
+            purl = f"pkg:maven/{urllib.parse.quote(g, safe='.')}/{urllib.parse.quote(a, safe='.')}@{urllib.parse.quote(v, safe='.')}"
+            out[purl] = (f"{g}:{a}", v)
+    return out
+
+
 def core_pin(target, lock=None):
     with open(lock or LOCK, "rb") as f:
         d = tomllib.load(f)
@@ -80,6 +99,9 @@ def lock_components(args):
             comps.setdefault(purl, (n, v, set()))[2].add(path)
     for path in args.npm or []:
         for purl, (n, v) in npm_packages(path).items():
+            comps.setdefault(purl, (n, v, set()))[2].add(path)
+    for path in args.gradle or []:
+        for purl, (n, v) in gradle_packages(path).items():
             comps.setdefault(purl, (n, v, set()))[2].add(path)
     return comps
 
@@ -177,6 +199,7 @@ def main(argv):
         s.add_argument("--artifact-sha256")
         s.add_argument("--cargo", action="append")
         s.add_argument("--npm", action="append")
+        s.add_argument("--gradle", action="append", help="gradle.lockfile; its releaseRuntimeClasspath entries (APK)")
         s.add_argument("--core", choices=("linux-x86_64", "windows-x86_64"))
         s.add_argument("--lock", help="the upstream lock (default upstream/upstream-lock.toml; tests)")
     args = p.parse_args(argv[1:])

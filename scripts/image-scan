@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Hub image OS-package scan (SEC-12, #104), with the owner's policy of 2026-12-15.
+
+    scripts/image-scan --osv OSV_SCANNER --image IMAGE --out DIR
+    scripts/image-scan --from-json OSV_JSON --out DIR          (evaluate a saved scan; tests)
+
+Runs `osv-scanner scan image` with security/osv-scanner.toml and sorts every finding:
+  * BLOCKING: a Debian 12 (bookworm) package whose fixed version is itself a bookworm build
+    (`+deb12uN`): a security update exists for the base the Hub is built on, so a rebuild from a
+    current base digest (upstream/upstream-lock.toml [[base_image]]) removes it; and any fixable
+    finding in a non-Debian package inside the image;
+  * REPORTED: everything else (fixed only in a later Debian release, or not fixed at all).
+Writes DIR/image-osv.json (the raw scan) and DIR/image-report.md. Exit 1 when anything blocks,
+2 when the scan itself fails. Python 3.11+ standard library.
+"""
+import argparse
+import collections
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def fixed_versions(v):
+    return [e["fixed"] for a in v.get("affected", []) for r in a.get("ranges", []) for e in r.get("events", []) if "fixed" in e]
+
+
+def classify(scan):
+    blocking, reported = [], []
+    for res in scan.get("results", []):
+        for p in res.get("packages", []):
+            pkg = p.get("package", {})
+            eco = pkg.get("ecosystem", "")
+            for v in p.get("vulnerabilities", []):
+                fixed = fixed_versions(v)
+                row = {"id": v.get("id"), "package": pkg.get("name"), "version": pkg.get("version"), "ecosystem": eco, "fixed": fixed[:3]}
+                if eco.startswith("Debian"):
+                    block = any("deb12" in f for f in fixed)
+                else:
+                    block = bool(fixed)
+                (blocking if block else reported).append(row)
+    return blocking, reported
+
+
+def report(blocking, reported, image):
+    lines = [f"# Hub image OS scan{f': {image}' if image else ''}", "",
+             f"{len(blocking)} blocking (a fix exists for this base), {len(reported)} reported (no fix for this base).", ""]
+    if blocking:
+        lines += ["## Blocking", "", "| Package | Version | Advisory | Fixed in |", "|---|---|---|---|"]
+        lines += [f"| {r['package']} | {r['version']} | {r['id']} | {', '.join(r['fixed'])} |" for r in sorted(blocking, key=lambda r: (r["package"], r["id"]))]
+        lines += ["", "Rebuild from a current base digest (`upstream/upstream-lock.toml` [[base_image]], reported by the upstream monitor)."]
+    by_pkg = collections.Counter(r["package"] for r in reported)
+    lines += ["", "## Reported (not blocking)", "", "| Package | Findings |", "|---|---|"]
+    lines += [f"| {p} | {n} |" for p, n in by_pkg.most_common(40)]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/image-scan")
+    p.add_argument("--osv")
+    p.add_argument("--image")
+    p.add_argument("--from-json")
+    p.add_argument("--out", required=True)
+    a = p.parse_args(argv[1:])
+    os.makedirs(a.out, exist_ok=True)
+    raw = os.path.join(a.out, "image-osv.json")
+    if a.from_json:
+        with open(a.from_json, encoding="utf-8") as f:
+            scan = json.load(f)
+    else:
+        if not (a.osv and a.image):
+            p.error("give --osv and --image, or --from-json")
+        r = subprocess.run([a.osv, "scan", "image", "--config", os.path.join(ROOT, "security", "osv-scanner.toml"), "--format", "json", a.image],
+                           capture_output=True, text=True)
+        if r.returncode not in (0, 1) or not r.stdout.strip():
+            print(f"image-scan: osv-scanner failed (exit {r.returncode}): {r.stderr.strip()[-400:]}", file=sys.stderr)
+            return 2
+        scan = json.loads(r.stdout)
+    with open(raw, "w", encoding="utf-8") as f:
+        json.dump(scan, f)
+    blocking, reported = classify(scan)
+    text = report(blocking, reported, a.image)
+    with open(os.path.join(a.out, "image-report.md"), "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"image-scan: {len(blocking)} blocking, {len(reported)} reported{'; FAIL' if blocking else '; PASS'}")
+    return 1 if blocking else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

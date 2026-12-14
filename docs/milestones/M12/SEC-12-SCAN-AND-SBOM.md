@@ -1,6 +1,6 @@
 # SEC-12 (#104): blocking dependency scanning and an SBOM for every shipped artifact
 
-**Status: PARTLY IMPLEMENTED on branch `milestone/m12-supply-chain`, 2026-12-14. Not merged.**
+**Status: IMPLEMENTED on branch `milestone/m12-supply-chain` (part 1 2026-12-14, part 2 2026-12-15). Not merged.**
 Done: blocking scan of every shipped lockfile, known-vulnerable fixtures, SBOMs for the deb,
 tar.gz, MSI, ZIP and Hub image with a content check, build-provenance attestation in the Windows
 release. Not done (below): Android Gradle lockfile, scan and SBOM of the APK; scan of the built
@@ -84,3 +84,24 @@ validation of M12-S3 (#98) is where a missing SBOM or attestation fails a releas
 
 Revert the commit: the scan job, SBOM steps and attestation go away; `p521` and `css-what` return to
 their old versions (both advisories open again).
+
+## Part 2 (2026-12-15): Android, the Hub image, base images
+
+Owner decisions of 2026-12-15: the Hub image's OS packages block only when a **Debian 12 (bookworm)
+fix exists**; Android Lint's build-time tool libraries go to the exception list (2027-06-14).
+
+| Item | What |
+|---|---|
+| Android lockfile | `dependencyLocking { lockAllConfigurations() }`; `android/app/gradle.lockfile` (284 entries, 152 in `releaseRuntimeClasspath`) and `android/settings-gradle.lockfile`, written by the CI tasks with `--write-locks` |
+| Android checksums | `android/gradle/verification-metadata.xml` (SHA-256 of every artifact Gradle downloads, 425+ components); the CI build then fails on any artifact that differs or is unknown. A full rebuild with verification on passed (135 tasks) |
+| Android scan | `android/app/gradle.lockfile` joins `scripts/dependency-scan` (8 lockfiles); a Gradle fixture (log4j-core 2.14.1) must fail. Shipped fix: guava 33.3.1-android → **33.7.2-android** (GHSA-xxph-c9ww-hj94), forced by a constraint. Exceptions (owner approved): GHSA-xxph-c9ww-hj94 (guava-jre), GHSA-j288-q9x7-2f5v (commons-lang3), GHSA-7r82-7xv7-xcpj (httpclient), GHSA-wg6q-6289-32hp (bcpkix), GHSA-9pwp-9qqc-pr26 and GHSA-qp49-qgx5-5m26 (bcprov): all only in `androidLintTool`, never in the APK |
+| APK SBOM | `scripts/sbom --gradle` lists the `releaseRuntimeClasspath` libraries (`pkg:maven`); CI android job makes and checks it for `app-release-unsigned.apk` (152 components locally) |
+| Hub image OS scan | `scripts/image-scan` (OSV-Scanner `scan image`), CI self-host-image job: blocking = a bookworm-fixed finding (fixed version `+deb12uN`) or a fixable non-Debian package; the rest reported (summary + 14-day artifact). Measured: live Hub 0.12.0 image 726 findings, 73 blocking; today's pinned `debian:bookworm-slim` base 258, 63 blocking. So the runtime stage now runs `apt-get -y upgrade` (bookworm's security updates over the pinned base) |
+| Base images by digest | `node`, `rust`, `debian` (2 stages) in the Hub Dockerfile and `caddy` in `compose.yaml` pinned `tag@sha256:…`; recorded as `[[base_image]]` in `upstream/upstream-lock.toml`; 4 new `upstream-pins` rules (55 in all); `upstream-monitor` reports a new registry digest for a pinned tag (live check 2026-12-15: none) |
+
+Tests: `sbom.test.py` 3, `image-scan.test.py` 3, `upstream-monitor.test.py` 5 (new: digest change is a
+finding), `upstream-pins` check and tests, `dependency-scan` (4 fixtures). The image scan's first
+real run on a fresh image is CI's self-host-image job (no image is built on this host).
+
+Not done here: the live Hub still runs the 0.12.0 image (73 bookworm-fixable findings); updating it
+is an owner step after the next release.

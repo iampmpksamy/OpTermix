@@ -29,6 +29,9 @@ class Monitor(unittest.TestCase):
         for repo, version in (("herdrdev/herdr-core", CORE["version"]), ("herdrdev/herdr-app", "0.1.20"), ("herdrdev/herdr", "0.9.5")):
             self.put(f"https://api.github.com/repos/{repo}/tags", [{"name": f"v{version}"}, {"name": "v0.0.1"}, {"name": "nightly"}])
             self.put(f"https://api.github.com/repos/{repo}/security-advisories", [])
+        for b in LOCK.get("base_image", []):
+            repo = b["name"] if "/" in b["name"] else f"library/{b['name']}"
+            self.put(f"https://registry-1.docker.io/v2/{repo}/manifests/{b['tag']}.json", {"digest": b["digest"]})
 
     def tearDown(self):
         shutil.rmtree(self.d)
@@ -75,6 +78,16 @@ class Monitor(unittest.TestCase):
         code, rep, out = self.run_monitor()
         self.assertEqual(code, 0, out)
         self.assertTrue(any("GHSA-test-0000-0000" in f["what"] for f in rep["findings"]), rep)
+
+
+class Images(Monitor):
+    def test_a_new_base_image_digest_is_a_finding(self):
+        b = LOCK["base_image"][0]
+        repo = b["name"] if "/" in b["name"] else f"library/{b['name']}"
+        self.put(f"https://registry-1.docker.io/v2/{repo}/manifests/{b['tag']}.json", {"digest": "sha256:" + "f" * 64})
+        code, rep, out = self.run_monitor()
+        self.assertEqual(code, 0, out)
+        self.assertTrue(any(f["component"] == f"image {b['name']}:{b['tag']}" and "new digest" in f["what"] for f in rep["findings"]), rep)
 
 
 if __name__ == "__main__":

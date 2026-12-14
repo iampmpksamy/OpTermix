@@ -101,5 +101,30 @@ class Sbom(unittest.TestCase):
         self.assertIn("the BOM describes", out)
 
 
+class Gradle(unittest.TestCase):
+    def test_an_apk_sbom_lists_only_what_the_release_runtime_resolves(self):
+        d = tempfile.mkdtemp(prefix="sbom-gradle-")
+        try:
+            lock = os.path.join(d, "gradle.lockfile")
+            with open(lock, "w") as f:
+                f.write("# Gradle lockfile\n"
+                        "androidx.core:core-ktx:1.16.0=debugRuntimeClasspath,releaseRuntimeClasspath\n"
+                        "junit:junit:4.13.2=debugUnitTestRuntimeClasspath\n"
+                        "empty=annotationProcessor\n")
+            apk = os.path.join(d, "app.apk")
+            with open(apk, "wb") as f:
+                f.write(b"apk")
+            out = os.path.join(d, "app.cdx.json")
+            code, msg = run("make", "--name", "optermix.apk", "--version", "1.0.0", "--artifact", apk, "--gradle", lock, "-o", out)
+            self.assertEqual(code, 0, msg)
+            with open(out) as f:
+                purls = {c["purl"] for c in json.load(f)["components"]}
+            self.assertEqual(purls, {"pkg:maven/androidx.core/core-ktx@1.16.0"}, "test-only libraries are not in the APK")
+            code, msg = run("check", out, "--artifact", apk, "--gradle", lock)
+            self.assertEqual(code, 0, msg)
+        finally:
+            shutil.rmtree(d)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

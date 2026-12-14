@@ -433,6 +433,29 @@ jobs:
       - name: Build the image
         # Tagged as compose.yaml names it (optermix-hub:<REA_VERSION>-uid<REA_UID>), with REA_VERSION=ci below.
         run: docker build -f deployment/self-host/Dockerfile -t optermix-hub:ci-uid10001 .
+      # SEC-12 (#104): the Hub image's OS packages. Owner policy 2026-12-15: a finding with a bookworm
+      # fix fails the job (the Dockerfile applies bookworm's updates); the rest is reported.
+      - name: Image scan (OSV-Scanner 2.7.1; bookworm-fixable findings block)
+        env:
+          OSV_SCANNER_URL: https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/osv-scanner" "$OSV_SCANNER_URL"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          python3 -I scripts/image-scan.test.py
+          set +e
+          python3 -I scripts/image-scan --osv "$RUNNER_TEMP/osv-scanner" --image optermix-hub:ci-uid10001 --out "$RUNNER_TEMP/image-scan"
+          rc=$?
+          cat "$RUNNER_TEMP/image-scan/image-report.md" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: hub-image-scan
+          path: ${{ runner.temp }}/image-scan/
+          retention-days: 14
       # SEC-12 (#104): the Hub image's SBOM (subject: the image id), content checked.
       - name: SBOM for the Hub image (CycloneDX, content checked)
         run: |
@@ -1108,6 +1131,15 @@ jobs:
         run: |
           ./gradlew --no-daemon -q :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-deps.txt"
           python3 ../scripts/android-notices.py "$RUNNER_TEMP/android-deps.txt" --check
+      # SEC-12 (#104): the APK's CycloneDX SBOM (the libraries releaseRuntimeClasspath packages,
+      # from app/gradle.lockfile), content checked; every Gradle download was checked against
+      # gradle/verification-metadata.xml in the build above.
+      - name: APK SBOM (CycloneDX, content checked)
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          python3 -I scripts/sbom make --name optermix-android.apk --version "$version" --artifact "$apk" --gradle android/app/gradle.lockfile -o "$apk.cdx.json"
+          python3 -I scripts/sbom check "$apk.cdx.json" --artifact "$apk" --gradle android/app/gradle.lockfile
       - name: Lint and test reports (on failure)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

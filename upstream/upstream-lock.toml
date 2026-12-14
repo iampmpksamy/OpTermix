@@ -96,3 +96,35 @@ recorded = "e8d7d9705a7a2c89cef4dd42079379f05685af87"
 latest_stable = { tag = "v0.9.5", commit = "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01", date = 2026-10-14 }
 license = "Apache-2.0"
 last_checked = 2026-12-10
+
+# SEC-12 (#104): base images by digest (the tag says what it is, the digest what is used).
+# scripts/upstream-pins checks every FROM and image line; upstream-monitor reports a new digest
+# for a tag (a rebuilt image, usually OS security updates): update it here, then `upstream-pins write`.
+
+[[base_image]]
+name = "node"
+tag = "22.23.5-bookworm-slim"
+digest = "sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb"
+used_in = "deployment/self-host/Dockerfile (web build)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "rust"
+tag = "1.95.0-slim-bookworm"
+digest = "sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7aeb69f4b3d170c3e4082"
+used_in = "deployment/self-host/Dockerfile (Hub build)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "debian"
+tag = "bookworm-slim"
+digest = "sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+used_in = "deployment/self-host/Dockerfile (core stage, runtime)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "caddy"
+tag = "2.11.9-alpine"
+digest = "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+used_in = "deployment/self-host/compose.yaml (HTTPS profile)"
+last_checked = 2026-12-15
