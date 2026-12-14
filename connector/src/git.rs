@@ -37,11 +37,13 @@
 //! never writes a dotfile or dot-folder (`.gitattributes`, `.gitmodules`, `.git`), so a client can
 //! no longer plant what makes git run a program.
 //!
-//! What this does **not** cover (open item 27 (h)): the repository's own configured programs
-//! (hooks, filter and diff drivers, included config) run as the person configured them, and when
-//! such a program lives in the work tree (`filter.x.clean = sh tools/clean.sh`, husky's
-//! `.husky/*`), a client with Files and Git can replace it and the next stage, diff, status or
-//! commit runs it. No prompt, no editor, no pager. A commit runs only for the request that asks for it (an interactive op: the
+//! SEC-13 (#105, open item 27(h); owner decision 2026-12-15, "Git safe mode"): hooks never run
+//! (`core.hooksPath` names nothing), and a repository whose settings name a program that Files
+//! could replace (`filter.x.clean = sh tools/clean.sh`, a `core.hooksPath` folder in the work
+//! tree; [`named_programs`], [`files_could_write`]) is refused for every op. Files, for its part,
+//! never writes such a program ([`files::repo_program`]), so the desktop's own Changes panel cannot
+//! be made to run what a client wrote either. What stays: a program the person keeps under a dot
+//! name (Files never writes those) runs as they configured it. No prompt, no editor, no pager. A commit runs only for the request that asks for it (an interactive op: the
 //! op_id is deduplicated, a replay gets the first answer and never commits again). Nothing here
 //! fetches, pushes, resets, checks out over changes or deletes a branch.
 
@@ -107,11 +109,43 @@ pub fn ceiling(root: &Path) -> PathBuf {
     plain(root.parent().unwrap_or(root))
 }
 
+/// `core.hooksPath` that names no folder: hooks never run.
+const NO_HOOKS: &str = if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" };
+
+/// SEC-13 (#105, open item 27(h)): the programs the repository's git settings name (every scope
+/// and include; `git config --get-regexp` reads, it runs nothing), as paths
+/// ([`optermix_protocol::gitprog::named_programs`]).
+pub async fn named_programs(repo: &Repo) -> R<Vec<PathBuf>> {
+    let o = run_in(repo, &["config", "--null", "--get-regexp", optermix_protocol::gitprog::PROGRAM_KEYS], true).await?;
+    // Exit 1 with nothing printed: no such key.
+    if !o.ok && !o.stdout.is_empty() {
+        return Err(failure(&o));
+    }
+    let entries: Vec<(String, String)> =
+        String::from_utf8_lossy(&o.stdout).split('\0').filter_map(|r| r.split_once('\n')).map(|(k, v)| (k.to_ascii_lowercase(), v.to_owned())).collect();
+    let home = std::env::home_dir();
+    Ok(optermix_protocol::gitprog::named_programs(&entries, &repo.root, home.as_deref()))
+}
+
+/// Whether Files could write `p`: under a shared folder, and no name below that folder starts
+/// with `.` (Files never writes a dotfile, a dot-folder or anything in one; S14 narrowing).
+pub fn files_could_write(policy: &LocalPolicy, p: &Path) -> bool {
+    let Some(existing) = p.ancestors().find(|a| a.exists()) else { return false };
+    let Ok(c) = std::fs::canonicalize(existing) else { return false };
+    let planned = c.join(p.strip_prefix(existing).unwrap_or(Path::new("")));
+    policy.roots.iter().filter_map(|r| std::fs::canonicalize(&r.path).ok()).any(|r| {
+        crate::policy::within(&planned, &r)
+            && planned.strip_prefix(&r).map_or(true, |rest| !rest.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')))
+    })
+}
+
 /// The fixed part of every git command line (before the subcommand).
 pub fn base_args(root: &Path) -> Vec<std::ffi::OsString> {
     let mut v: Vec<std::ffi::OsString> = vec!["-C".into(), plain(root).into_os_string()];
     for c in [
         "core.fsmonitor=false",
+        // SEC-13 (#105, 27(h)): no hook ever runs from the Hub's git (an empty hooks folder).
+        NO_HOOKS,
         "core.pager=cat",
         "diff.external=",
         "core.quotePath=false",
@@ -482,6 +516,11 @@ pub async fn execute(op: &str, p: &GitParams, policy: &LocalPolicy, app_home: &P
         return Err(files::refused(why));
     }
     let repo = check_repo(&root, policy).await?;
+    // SEC-13 (#105, open item 27(h); owner decision 2026-12-15): no git op on a repository whose
+    // settings run a program that Files could replace.
+    if named_programs(&repo).await?.iter().any(|p| files_could_write(policy, p)) {
+        return Err(files::refused(optermix_protocol::gitprog::REFUSED));
+    }
     let paths = || -> R<Vec<String>> {
         let v = p.paths.clone().unwrap_or_default();
         if v.is_empty() || v.len() > PATHS_MAX {

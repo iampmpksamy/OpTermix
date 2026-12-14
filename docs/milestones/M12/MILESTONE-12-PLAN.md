@@ -31,7 +31,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | **implemented 2026-12-14** ([M12-S7-RUNTIME-SETTINGS.md](M12-S7-RUNTIME-SETTINGS.md)) |
 | M12-S8 Hand-run Hub and desktop suites in CI | #103 | **implemented 2026-12-14** ([M12-S8-HUB-SUITES-CI.md](M12-S8-HUB-SUITES-CI.md)); `ssh-e2e`, `agents-e2e` wait for OC-20 |
-| SEC-13 Decide open item 27(h) | #105 | owner decision |
+| SEC-13 Decide open item 27(h) | #105 | **decided and implemented 2026-12-15: Git safe mode** ([SEC-13-GIT-SAFE-MODE.md](SEC-13-GIT-SAFE-MODE.md)) |
 | #27 Uninstall, DPI and reboot checks | #27 | with R1/R2 renames |
 | E2E-23, E2E-24, E2E-25 (priority 7) | #232, #233, #234 | in sandboxes; never the live Hub |
 | M12-S4 Adopt herdr-core 0.1.23 behind T1-T6, W1 (priorities 8, 9) | #99 | **BLOCKED** by B1, B2 (OWN-05 #241) |
@@ -85,3 +85,6 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: SEC-12 part 2: Android lockfile, checksums, scan and APK SBOM; Hub image OS scan
   (bookworm-fixable blocks, owner decision) with `apt-get upgrade`; base images by digest, watched by
   the monitor. Live Hub image: 73 bookworm-fixable findings, to be fixed by the next Hub upgrade.
+- 2026-12-15: SEC-13 (#105): owner chose Git safe mode; hooks never run from the Hub's git, a
+  repository whose settings run a program Files could write is refused, and Files never writes such a
+  program (connector and Hub).

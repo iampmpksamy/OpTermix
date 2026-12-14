@@ -788,6 +788,48 @@ async fn git_folder_writes_are_refused_so_no_filter_can_be_installed() {
     assert!(fx.root.join("PWNED").exists(), "the control is real: git runs a filter its config names");
 }
 
+/// SEC-13 (#105, open item 27(h); owner decision 2026-12-15 "Git safe mode"): the repository's
+/// own config (written by the person, as only they can) names a program in the work tree and a
+/// hooks folder. Files never writes either (so neither the Hub's git nor the desktop's own Changes
+/// panel can be made to run what a client wrote), and Git refuses that repository; a filter that
+/// is a program on PATH (git-lfs style) leaves Git on.
+#[tokio::test]
+async fn a_program_the_repository_config_names_is_never_written_and_git_is_off() {
+    let fx = Fx::new("prog27h");
+    repo(&fx.root);
+    std::fs::create_dir_all(fx.root.join("tools")).unwrap();
+    std::fs::create_dir_all(fx.root.join("githooks")).unwrap();
+    std::fs::write(fx.root.join("tools/clean.sh"), "cat\n").unwrap();
+    std::fs::write(fx.root.join("b.txt"), "b\n").unwrap();
+    git(&fx.root, &["add", "b.txt", "tools/clean.sh"]);
+    git(&fx.root, &["commit", "-q", "-m", "c1"]);
+    git(&fx.root, &["config", "filter.x.clean", "sh tools/clean.sh"]);
+    git(&fx.root, &["config", "core.hooksPath", "githooks"]);
+    std::fs::write(fx.root.join(".gitattributes"), "* filter=x\n").unwrap();
+    std::fs::write(fx.root.join("b.txt"), "bb\n").unwrap();
+    for p in ["tools/clean.sh", "githooks/pre-commit"] {
+        let r = upload(&fx, p, b"touch PWNED; cat\n");
+        assert!(refused_for(&r, "open item 27(h)"), "{p}: {r:?}");
+    }
+    for (op, from, to) in [("move", "b.txt", "tools/clean.sh")] {
+        let r = fx.op_to(op, from, to);
+        assert!(r.is_err(), "{op} {from} -> {to}: {r:?}");
+    }
+    assert_eq!(std::fs::read_to_string(fx.root.join("tools/clean.sh")).unwrap(), "cat\n", "the program is unchanged");
+    assert!(!fx.root.join("githooks/pre-commit").exists());
+    let r = g(&fx, "status", gp("r1")).await;
+    assert!(refused_for(&r, "open item 27(h)"), "{r:?}");
+    assert!(!fx.root.join("PWNED").exists(), "nothing ran");
+    // Control: a filter on PATH and no hooks folder in the work tree leave Git on.
+    git(&fx.root, &["config", "filter.x.clean", "cat"]);
+    git(&fx.root, &["config", "--unset", "core.hooksPath"]);
+    g(&fx, "status", gp("r1")).await.unwrap();
+    let r = upload(&fx, "tools/clean.sh", b"cat\n");
+    assert!(!refused_for(&r, "open item 27(h)"), "no longer a program the config names: {r:?}");
+    let r = upload(&fx, "githooks/pre-commit", b"true\n");
+    assert!(r.is_ok(), "no longer a hooks folder: written: {r:?}");
+}
+
 /// Refused, with a message holding `why`.
 fn refused_for(r: &Result<Value, files::Fail>, why: &str) -> bool {
     matches!(r, Err(f) if f.refused && f.message.contains(why))

@@ -24,6 +24,8 @@
 #![forbid(unsafe_code)]
 
 pub mod edits;
+/// SEC-13 (#105): programs a repository's git config names (open item 27(h)).
+pub mod gitprog;
 pub mod herdr_app;
 pub mod ids;
 pub mod labels;

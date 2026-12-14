@@ -1001,6 +1001,34 @@ fn git_config_paths_with(git: &std::ffi::OsStr, file: &Path) -> Vec<(String, Str
     }
 }
 
+/// SEC-13 (#105, open item 27(h)): a write is refused when it would change a program the git
+/// settings of the repository around it run (`filter.x.clean = sh tools/clean.sh`, a
+/// `core.hooksPath` folder): git would run what a client wrote on the next status, diff or commit,
+/// the desktop's own Changes panel too.
+pub const REPO_PROGRAM: &str = "this file is a program this repository's git settings run (a filter, driver, hook folder or similar): it is never written from the Hub, so git cannot be made to run what was written (open item 27(h)); change it on the machine itself";
+
+/// [`REPO_PROGRAM`] when `p` (canonical, may not exist yet) is, or lies in, a program the git
+/// settings of its enclosing repository name ([`optermix_protocol::gitprog::named_programs`]).
+/// The repository is the nearest folder above `p` that holds `.git`; its settings are read with
+/// `git config --get-regexp` (every scope and include; nothing runs). No git on PATH: nothing can
+/// run those programs either, so nothing is refused.
+pub fn repo_program(p: &Path) -> Option<&'static str> {
+    let repo = p.ancestors().skip(1).take(64).find(|d| std::fs::symlink_metadata(d.join(".git")).is_ok())?;
+    let args: [&std::ffi::OsStr; 6] = ["-C".as_ref(), repo.as_os_str(), "config".as_ref(), "--null".as_ref(), "--get-regexp".as_ref(), optermix_protocol::gitprog::PROGRAM_KEYS.as_ref()];
+    let (code, out) = quiet(std::ffi::OsStr::new("git"), &args)?;
+    if code != Some(0) {
+        return None;
+    }
+    let entries: Vec<(String, String)> =
+        String::from_utf8_lossy(&out).split('\0').filter_map(|r| r.split_once('\n')).map(|(k, v)| (k.to_ascii_lowercase(), v.to_owned())).collect();
+    let home = std::env::home_dir();
+    optermix_protocol::gitprog::named_programs(&entries, repo, home.as_deref())
+        .into_iter()
+        .map(|prog| planned(&prog))
+        .any(|prog| crate::policy::within(p, &prog))
+        .then_some(REPO_PROGRAM)
+}
+
 /// Bytes of a config file [`scan_config_paths`] reads at most.
 const CONFIG_SCAN_MAX: u64 = 1024 * 1024;
 
@@ -1420,12 +1448,13 @@ impl Private {
         self.hidden.iter().any(|h| crate::policy::within(p, h))
     }
 
-    /// Why `p` (canonical) is never written, or None: it lies in a hidden or kept folder.
+    /// Why `p` (canonical) is never written, or None: it lies in a hidden or kept folder, or it
+    /// is a program its repository's git settings run (SEC-13, open item 27(h)).
     pub fn keeps(&self, p: &Path) -> Option<&'static str> {
         if self.hides(p) {
             return Some(APP_HOME);
         }
-        self.kept_all().find(|(k, _)| crate::policy::within(p, k)).map(|(_, why)| why)
+        self.kept_all().find(|(k, _)| crate::policy::within(p, k)).map(|(_, why)| why).or_else(|| repo_program(p))
     }
 
     /// Why the entry at `p` (canonical) is never moved or deleted (or, when `hidden_only`,
