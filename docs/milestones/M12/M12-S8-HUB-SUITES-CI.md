@@ -32,6 +32,13 @@ section 4, steps 1-3 and 5 (GAP-ANALYSIS risk 9).
 Still outside CI, as the plan says (3.7): `agents-e2e.mjs` (real, signed-in coding-agent CLIs) and
 `ssh-e2e.mjs` (M07 v1 routes and two sshd containers): an owner or lead decision, OC-20.
 
+First CI run (`d5c576ae`): 11 of 12 suites PASS on the hosted runner, including the machine registry
+against the sshd fixture container (128 s) and both migrations against the 0.7.0 and 0.9.1 builds made
+from their tags. The sandbox self-test failed one check, "default.sock present and compared": it
+proves that the person's own core socket was part of the comparison, and a disposable runner has no
+person's core. Fixed: where no `default.sock` exists the self-test says so as INFO; where one exists
+(the homelab host, 26 / 0 after the change) it must still be present and unchanged.
+
 ## Acceptance of #103
 
 "Each suite has a CI job id with a green run on the M12 tree": after this push (run id recorded then).
