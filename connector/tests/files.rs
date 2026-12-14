@@ -538,7 +538,10 @@ fn git(dir: &Path, args: &[&str]) -> String {
 fn repo(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
     git(dir, &["init", "-q", "-b", "main"]);
-    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+    // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
         git(dir, &["config", k, v]);
     }
 }
@@ -863,7 +866,10 @@ async fn no_write_reaches_a_git_directory_through_a_link_or_a_bare_layout() {
         }
         git(&project.join(bare), &["worktree", "add", "-q", &format!("../{wt}")]);
         let worktree = std::fs::canonicalize(project.join(wt)).unwrap();
-        for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+        // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
             git(&worktree, &["config", k, v]);
         }
         let (pid, gid) = (format!("p-{wt}"), format!("g-{wt}"));
@@ -1395,7 +1401,10 @@ async fn no_duplicate_or_move_ever_makes_a_git_directory() {
     git(&fx.root, &["clone", "-q", "--bare", "--no-local", &src.to_string_lossy(), ".bare"]);
     std::fs::write(fx.root.join(".git"), "gitdir: ./.bare\n").unwrap();
     git(&fx.root, &["config", "core.bare", "false"]);
-    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+    // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
         git(&fx.root, &["config", k, v]);
     }
     git(&fx.root, &["reset", "-q", "--hard"]);
