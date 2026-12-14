@@ -39,6 +39,13 @@ proves that the person's own core socket was part of the comparison, and a dispo
 person's core. Fixed: where no `default.sock` exists the self-test says so as INFO; where one exists
 (the homelab host, 26 / 0 after the change) it must still be present and unchanged.
 
+Second CI run (`02755df9`): the self-test passed; `lifetime` failed its last check, "the fresh shell
+works": the keys were typed before the fresh shell read its terminal and were lost (nothing, not
+even their echo, came back in 20 s; the same check passed in the first run and locally). Fixed:
+type again every 4 s, up to five times, and wait for `AFTER_RESTART_42` from
+`echo AFTER_RESTART_$((40+2))`, which only a running shell prints (the echoed keys cannot match it).
+Local: 10 / 0.
+
 ## Acceptance of #103
 
 "Each suite has a CI job id with a green run on the M12 tree": after this push (run id recorded then).

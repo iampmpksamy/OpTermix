@@ -77,8 +77,14 @@ await c.until((t) => t.control.some((x) => x.type === "hello"));
 await sleep(1500);
 const runs = readFileSync(`${ws}/runs.txt`, "utf8").trim().split("\n");
 record("nothing was re-run after the core restart", runs.length === 1 && !execFileSync("bash", ["-c", "pgrep -f '^sleep 1000$' || true"]).toString().trim(), `runs.txt lines ${runs.length}`);
-c.type("echo AFTER_RESTART_OK\r");
-record("the fresh shell works", await c.until((t) => /AFTER_RESTART_OK\r?\n/.test(t.text)));
+// M12-S8 (#103): keys typed before the fresh shell reads its terminal are lost (seen once on a
+// hosted CI runner), so type again until the shell answers; the check itself is unchanged.
+let fresh = false;
+for (let i = 0; i < 5 && !fresh; i++) {
+  c.type("echo AFTER_RESTART_$((40+2))\r");
+  fresh = await c.until((t) => /AFTER_RESTART_42\r?\n/.test(t.text), 4000);
+}
+record("the fresh shell works", fresh);
 
 const failed = results.filter((x) => x.result === "FAIL");
 console.log(`\n${results.length - failed.length} pass, ${failed.length} fail`);
