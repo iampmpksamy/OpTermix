@@ -33,10 +33,16 @@ Every run: same `hub_id`, Hub key fingerprint and `hub.key` bytes, the old sessi
 | Same `hub_id`, `hub.key` bytes, owner session valid | CI `Linux upgrade` [13] 0.8.0 Hub → this tree, the session cookie still valid; the G4 drills above (0.11 → this tree, three env styles) | PASS |
 | Paired desktop reconnects without re-pairing | CI `Linux upgrade` (93 / 0): same device_id and hub_id, the Hub device list unchanged, rollback with the same keys; CI `Windows upgrade` (27 / 0): the same | PASS |
 | `.env` with only `REA_*` | G4 drill `old` | PASS |
-| Paired phone reconnects | no harness pairs a phone across an upgrade | **OPEN**: needs a phone drill (Samsung phone, M10 setup) |
+| Paired phone reconnects | new `scripts/m12/phone-upgrade-drill.sh` with the device test `UpgradeReconnectTest` on the owner's Galaxy Tab A8 (Android 14): paired with a 0.11.0 Hub, then the image swapped on the same data to this tree, back to 0.11.0, and to this tree again; after each swap the app, started anew, is the same device with the same key, Connected with the pinned Hub key checked, listed online, no new pairing request. 15 pass, 0 fail (`docs/evidence/m12/e2e25-phone/drill.json`) | PASS |
 | Old and new program names start the same build | the program rename (`optermix-desktop`) is R2; until then there is one name | **OPEN until R2** |
 
 CI run on `2b3b591c`: job 151993314017 (`Linux upgrade`, 93 passed, 0 failed) and job
 151993314258 (`Windows upgrade`, 27 passed, 0 failed).
 
-E2E-25 is not marked done: two of its six results wait for the phone drill and for R2.
+E2E-25: five of its six results PASS on this tree. It is not marked done: the two program names
+wait for R2 (the `optermix-desktop` rename), and the card asks for a re-run on the release tree.
+
+The phone drill: the sandbox Hub on 127.0.0.1:18897, reached by the device through `adb reverse`
+(nothing on the LAN); the debug app `com.optermix.app.debug` beside the owner's own app, removed at
+the end (it was not installed before); the live container only inspected. Run it with
+`scripts/heavy.sh 3600 scripts/m12/phone-upgrade-drill.sh build`, then `... run`.

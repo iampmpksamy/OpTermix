@@ -89,5 +89,5 @@ release that changes a name, each live change and each GitHub write needs the ow
   repository whose settings run a program Files could write is refused, and Files never writes such a
   program (connector and Hub).
 - 2026-12-15: M12-S5 (#100) part 3: the G4 Hub drill with old, new and both env names (24, 24, 25
-  pass, 0 fail); E2E-25 (#234) recorded: 4 of 6 results PASS, phone reconnect and the two program
-  names open ([M12-S5-R1-PART3.md](M12-S5-R1-PART3.md)).
+  pass, 0 fail); E2E-25 (#234) recorded: 5 of 6 results PASS (the phone drill on the owner's
+  tablet: 15 pass, 0 fail); the two program names wait for R2 ([M12-S5-R1-PART3.md](M12-S5-R1-PART3.md)).
