@@ -26,7 +26,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S1 Upstream lock file and pin check (priority 2) | #96 | **implemented 2026-12-14** ([M12-S1-UPSTREAM-LOCK.md](M12-S1-UPSTREAM-LOCK.md)); CI green on PR #257 (`0a31bea4`) |
 | M12-S2 Pinned core install and update paths (priority 1) | #97 | **implemented 2026-12-14** ([M12-S2-PINNED-CORE.md](M12-S2-PINNED-CORE.md)); local checks pass, Windows-native check pending CI |
 | M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | read-only parts yes; executing a candidate only in approved staging (OC-8) |
-| SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | yes; provenance attestations need the owner's approval of the workflow permission change |
+| SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **partly implemented 2026-12-14** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions approved by the owner |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | yes (code and tests); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | after S1 (reads the lock) |
@@ -60,4 +60,11 @@ release that changes a name, each live change and each GitHub write needs the ow
   update by `hc update --from` a checked file, no `latest.json`, `HERDR_RELEASES_URL` ignored in
   release builds, exe hash and Authenticode in the MSI build, release-validation scan in
   `scripts/upstream-pins`; desktop minimum 0.1.22. Local checks pass; CI run pending.
-- Next: M12-S3 read-only parts and SEC-12 (#98, #104).
+- 2026-12-14: owner decisions for M12-S3 and SEC-12: scanner OSV-Scanner, SBOM CycloneDX,
+  `id-token`/`attestations: write` for release provenance and `issues: write` for the upstream
+  monitor approved, protected environment `upstream-compatibility` approved; 12 scan exceptions
+  approved until 2027-06-14 (`security/osv-scanner.toml`).
+- 2026-12-14: SEC-12 (#104) partly implemented ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)):
+  blocking OSV scan with fixtures, SBOMs for deb, tar.gz, MSI, ZIP and the Hub image, release
+  provenance attestation. Open: Android lockfile and APK SBOM, Hub image OS scan, base-image digests.
+- Next: M12-S3 (#98) workflows.

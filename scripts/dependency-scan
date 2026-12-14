@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# SEC-12 (#104): blocking dependency scan with OSV-Scanner (owner's choice, 2026-12-14).
+#   scripts/dependency-scan <osv-scanner binary>
+# 1. Every shipped lockfile must have no advisory outside security/osv-scanner.toml (exceptions with
+#    an expiry and the owner's approval). 2. Each known-vulnerable fixture must FAIL the same scan,
+#    so a scanner that silently finds nothing fails this script too. Exit 0 only when both hold.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+osv=${1:?usage: scripts/dependency-scan <osv-scanner binary>}
+config=security/osv-scanner.toml
+# The lockfiles of what ships: desktop, connector, Hub, protocol, migration crate, web, bun tools.
+# vendor/*/Cargo.lock belong to vendored crates' own workspaces and are not built from here.
+lockfiles=(Cargo.lock connector/Cargo.lock gateway/Cargo.lock protocol/rea-protocol/Cargo.lock
+  crates/optermix-migrate/Cargo.lock web/package-lock.json bun.lock)
+args=()
+for f in "${lockfiles[@]}"; do
+  [[ -f $f ]] || { echo "dependency-scan: $f is missing" >&2; exit 1; }
+  args+=(-L "$f")
+done
+fail=0
+echo "== shipped lockfiles (${#lockfiles[@]})"
+"$osv" scan source --config "$config" "${args[@]}"
+rc=$?
+if [[ $rc -ne 0 ]]; then echo "dependency-scan: FAIL: advisories outside $config (exit $rc)"; fail=1; fi
+echo "== known-vulnerable fixtures (each must fail)"
+for f in "Cargo.lock:security/fixtures/cargo-vulnerable.lock.fixture" \
+         "package-lock.json:security/fixtures/npm-vulnerable.package-lock.json.fixture" \
+         "bun.lock:security/fixtures/bun-vulnerable.bun.lock.fixture"; do
+  "$osv" scan source --config "$config" -L "$f" >/dev/null 2>&1
+  rc=$?
+  if [[ $rc -eq 1 ]]; then echo "ok: $f fails the scan"; else echo "dependency-scan: FAIL: $f exit $rc, expected 1 (advisories found)"; fail=1; fi
+done
+[[ $fail -eq 0 ]] && echo "dependency-scan: PASS" || echo "dependency-scan: FAIL"
+exit $fail

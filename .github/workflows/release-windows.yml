@@ -77,13 +77,42 @@ jobs:
   draft-release:
     needs: build
     runs-on: ubuntu-24.04
+    # SEC-12 (#104): id-token and attestations for the build-provenance attestation (owner approved,
+    # 2026-12-14); contents: write only for the draft release.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: optermix-${{ inputs.version }}-windows-x64
           path: out
+      # A CycloneDX SBOM per installer (MSI, ZIP), content checked: the file's SHA-256, every package
+      # of the app's and connector's lockfiles with its version, herdr-core with the lock's exe hash.
+      - name: SBOMs (CycloneDX, content checked)
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          for f in out/*.msi out/*.zip; do
+            python3 -I src/scripts/sbom make --name "$(basename "$f")" --version "$VERSION" --artifact "$f" \
+              --cargo src/Cargo.lock --cargo src/connector/Cargo.lock --core windows-x86_64 -o "$f.cdx.json"
+            python3 -I src/scripts/sbom check "$f.cdx.json" --artifact "$f" \
+              --cargo src/Cargo.lock --cargo src/connector/Cargo.lock --core windows-x86_64
+          done
+      # Build provenance: verify with
+      #   gh attestation verify <file> --repo iampmpksamy/OpTermix
+      - name: Build-provenance attestation (installers and their SBOMs)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/*.msi
+            out/*.zip
+            out/*.cdx.json
       - name: Create a draft release (a person publishes it)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -165,6 +165,17 @@ jobs:
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix-connector$'
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix$'
           rm contents.txt fields.txt
+      # SEC-12 (#104): a CycloneDX SBOM beside each Linux package (uploaded with it), then the content
+      # check: the package's SHA-256, every lockfile package with its version, herdr-core 0.1.22.
+      - name: SBOMs for the Linux packages (CycloneDX, content checked)
+        if: ${{ !cancelled() }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          for f in dist/linux/optermix_*_amd64.deb dist/linux/OpTermix-*.tar.gz; do
+            scripts/sbom make --name "$(basename "$f")" --version "$version" --artifact "$f" \
+              --cargo Cargo.lock --cargo connector/Cargo.lock --core linux-x86_64 -o "$f.cdx.json"
+            scripts/sbom check "$f.cdx.json" --artifact "$f" --cargo Cargo.lock --cargo connector/Cargo.lock --core linux-x86_64
+          done
       # Run whenever the build succeeded, also when packaging failed (the job stays red).
       - name: Headless regression tests (same 5 known upstream failures as ci-windows allow-listed)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -324,6 +335,30 @@ jobs:
         run: python3 -I scripts/upstream-pins.test.py
       - name: upstream-pins check (every shipping pin equals upstream/upstream-lock.toml)
         run: python3 -I scripts/upstream-pins check
+  # SEC-12 (#104): blocking OSV-Scanner over every shipped lockfile (owner's choice, 2026-12-14),
+  # exceptions only in security/osv-scanner.toml (each with an expiry and the owner's approval);
+  # known-vulnerable fixtures must fail. Runs on every change and on the daily schedule, so a new
+  # advisory against an unchanged lockfile fails too. The scanner binary is pinned by SHA-256.
+  dependency-scan:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OSV_SCANNER_URL: https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify OSV-Scanner 2.7.1
+        run: |
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/osv-scanner" "$OSV_SCANNER_URL"
+          echo "$OSV_SCANNER_SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: Dependency scan (shipped lockfiles blocking; vulnerable fixtures must fail)
+        run: scripts/dependency-scan "$RUNNER_TEMP/osv-scanner"
+      - name: SBOM tool tests (content check fails on a missing package, core or artifact)
+        run: python3 -I scripts/sbom.test.py
   web-gateway:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -392,6 +427,14 @@ jobs:
       - name: Build the image
         # Tagged as compose.yaml names it (optermix-hub:<REA_VERSION>-uid<REA_UID>), with REA_VERSION=ci below.
         run: docker build -f deployment/self-host/Dockerfile -t optermix-hub:ci-uid10001 .
+      # SEC-12 (#104): the Hub image's SBOM (subject: the image id), content checked.
+      - name: SBOM for the Hub image (CycloneDX, content checked)
+        run: |
+          id=$(docker image inspect --format '{{.Id}}' optermix-hub:ci-uid10001); id=${id#sha256:}
+          scripts/sbom make --name optermix-hub --version ci --artifact-sha256 "$id" \
+            --cargo gateway/Cargo.lock --npm web/package-lock.json --core linux-x86_64 -o "$RUNNER_TEMP/optermix-hub.cdx.json"
+          scripts/sbom check "$RUNNER_TEMP/optermix-hub.cdx.json" --artifact-sha256 "$id" \
+            --cargo gateway/Cargo.lock --npm web/package-lock.json --core linux-x86_64
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host

@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""SBOM per shipped artifact (SEC-12, #104; M12-SCOPE.md priority 4). CycloneDX 1.5 JSON, the owner's
+format choice of 2026-12-14.
+
+    scripts/sbom make  --name N --version V (--artifact FILE | --artifact-sha256 HEX)
+                       [--cargo LOCK]... [--npm LOCK]... [--core TARGET] -o OUT.cdx.json
+    scripts/sbom check OUT.cdx.json (--artifact FILE | --artifact-sha256 HEX)
+                       [--cargo LOCK]... [--npm LOCK]... [--core TARGET]
+
+`make` lists the artifact itself (name, version, SHA-256) as the BOM's subject, every package of the
+given Cargo.lock and package-lock.json files with its version (purl pkg:cargo / pkg:npm), and, with
+--core linux-x86_64 or windows-x86_64, the bundled herdr-core from upstream/upstream-lock.toml with
+its binary SHA-256 and its pinned archive. `check` is the content check of the acceptance: the
+subject's hash is the artifact's, every lockfile package appears with its version, and the core
+appears with the lock's version and hash; exit 1 naming what is missing. A lockfile lists packages
+for every platform, so the list may hold more than one platform's build uses, never fewer.
+Python 3.11+ standard library only; no network.
+"""
+import argparse
+import hashlib
+import json
+import os
+import sys
+import tomllib
+import urllib.parse
+import uuid
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOCK = os.path.join(ROOT, "upstream", "upstream-lock.toml")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def cargo_packages(path):
+    with open(path, "rb") as f:
+        d = tomllib.load(f)
+    out = {}
+    for p in d.get("package", []):
+        purl = f"pkg:cargo/{urllib.parse.quote(p['name'], safe='')}@{urllib.parse.quote(p['version'], safe='')}"
+        out[purl] = (p["name"], p["version"])
+    return out
+
+
+def npm_packages(path):
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    out = {}
+    for key, p in (d.get("packages") or {}).items():
+        # dev-only packages (build tools) are not in the shipped bundle
+        if not key or "version" not in p or p.get("link") or p.get("dev"):
+            continue
+        name = p.get("name") or key.rsplit("node_modules/", 1)[-1]
+        enc = "/".join(urllib.parse.quote(part, safe="") for part in name.split("/"))  # @scope -> %40scope
+        purl = f"pkg:npm/{enc}@{urllib.parse.quote(p['version'], safe='')}"
+        out[purl] = (name, p["version"])
+    return out
+
+
+def core_pin(target):
+    with open(LOCK, "rb") as f:
+        d = tomllib.load(f)
+    core = next(c for c in d["component"] if c["name"] == "herdr-core")
+    art = core["artifact"].get(target)
+    if art is None:
+        raise SystemExit(f"sbom: the lock has no herdr-core artifact for {target}")
+    return core["version"], art
+
+
+def lock_components(args):
+    comps = {}
+    for path in args.cargo or []:
+        for purl, (n, v) in cargo_packages(path).items():
+            comps.setdefault(purl, (n, v, set()))[2].add(path)
+    for path in args.npm or []:
+        for purl, (n, v) in npm_packages(path).items():
+            comps.setdefault(purl, (n, v, set()))[2].add(path)
+    return comps
+
+
+def subject_sha(args):
+    if args.artifact:
+        return sha256_file(args.artifact)
+    if args.artifact_sha256 and len(args.artifact_sha256) == 64:
+        return args.artifact_sha256.lower()
+    raise SystemExit("sbom: give --artifact FILE or --artifact-sha256 HEX (64 hex digits)")
+
+
+def make(args):
+    sha = subject_sha(args)
+    components = []
+    for purl, (n, v, sources) in sorted(lock_components(args).items()):
+        components.append({
+            "type": "library", "bom-ref": purl, "name": n, "version": v, "purl": purl,
+            "properties": [{"name": "optermix:lockfile", "value": s} for s in sorted(sources)],
+        })
+    if args.core:
+        version, art = core_pin(args.core)
+        purl = f"pkg:generic/herdr-core@{version}?download_url={urllib.parse.quote(art['url'], safe='')}"
+        components.append({
+            "type": "application", "bom-ref": purl, "name": "herdr-core", "version": version, "purl": purl,
+            "description": "herdr-core runtime bundled unmodified (upstream/upstream-lock.toml)",
+            "licenses": [{"license": {"id": "Apache-2.0"}}],
+            "hashes": [{"alg": "SHA-256", "content": art["binary_sha256"]}],
+            "externalReferences": [{"type": "distribution", "url": art["url"],
+                                    "hashes": [{"alg": "SHA-256", "content": art["sha256"]}]}],
+            "properties": [{"name": "optermix:target", "value": args.core}],
+        })
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    when = datetime.fromtimestamp(int(epoch), timezone.utc) if epoch else datetime.now(timezone.utc)
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "serialNumber": f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'optermix-sbom:' + sha)}",
+        "version": 1,
+        "metadata": {
+            "timestamp": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "tools": {"components": [{"type": "application", "name": "optermix scripts/sbom", "version": "1"}]},
+            "component": {"type": "application", "bom-ref": "artifact", "name": args.name, "version": args.version,
+                          "hashes": [{"alg": "SHA-256", "content": sha}]},
+        },
+        "components": components,
+    }
+    with open(args.output, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(bom, f, indent=1, sort_keys=False)
+        f.write("\n")
+    print(f"sbom: {args.output}: {len(components)} components for {args.name} {args.version}")
+    return 0
+
+
+def check(args):
+    with open(args.sbom, encoding="utf-8") as f:
+        bom = json.load(f)
+    bad = []
+    if bom.get("bomFormat") != "CycloneDX" or not str(bom.get("specVersion", "")).startswith("1."):
+        bad.append("not a CycloneDX BOM")
+    subject = (bom.get("metadata") or {}).get("component") or {}
+    have_sha = next((h.get("content") for h in subject.get("hashes", []) if h.get("alg") == "SHA-256"), None)
+    want_sha = subject_sha(args)
+    if have_sha != want_sha:
+        bad.append(f"the BOM describes {have_sha}, the artifact is {want_sha}")
+    present = {c.get("purl"): c for c in bom.get("components", [])}
+    missing = [purl for purl in lock_components(args) if purl not in present]
+    if missing:
+        bad.append(f"{len(missing)} lockfile package(s) missing, e.g. {', '.join(missing[:5])}")
+    if args.core:
+        version, art = core_pin(args.core)
+        cores = [c for c in bom.get("components", []) if c.get("name") == "herdr-core"]
+        ok = any(c.get("version") == version and {"alg": "SHA-256", "content": art["binary_sha256"]} in c.get("hashes", [])
+                 for c in cores)
+        if not ok:
+            bad.append(f"herdr-core {version} with binary SHA-256 {art['binary_sha256'][:12]}… is not listed")
+    for b in bad:
+        print(f"sbom: {args.sbom}: {b}")
+    print(f"sbom: {args.sbom}: {'PASS' if not bad else 'FAIL'} ({len(present)} components)")
+    return 0 if not bad else 1
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/sbom", description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for name in ("make", "check"):
+        s = sub.add_parser(name)
+        if name == "check":
+            s.add_argument("sbom")
+        else:
+            s.add_argument("--name", required=True)
+            s.add_argument("--version", required=True)
+            s.add_argument("-o", "--output", required=True)
+        s.add_argument("--artifact")
+        s.add_argument("--artifact-sha256")
+        s.add_argument("--cargo", action="append")
+        s.add_argument("--npm", action="append")
+        s.add_argument("--core", choices=("linux-x86_64", "windows-x86_64"))
+    args = p.parse_args(argv[1:])
+    return make(args) if args.cmd == "make" else check(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
