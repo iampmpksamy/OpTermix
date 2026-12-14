@@ -44,6 +44,23 @@ class ImageScan(unittest.TestCase):
         self.assertIn("0 blocking", rep)
         self.assertIn("| util-linux | 2 |", rep)
 
+    def test_a_listed_bookworm_fix_older_than_the_installed_version_does_not_block(self):
+        # zlib CVE-2023-45853 as OSV lists it: "1.1-8+deb12u1" is older than the installed 1:1.2.13...
+        code, rep = self.run_on(scan(("zlib", "1:1.2.13.dfsg-1+deb12u1", "Debian:12", [vuln("DEBIAN-CVE-2023-45853", "1.1-8+deb12u1")])))
+        self.assertEqual(code, 0, rep)
+
+    def test_dpkg_version_order(self):
+        import importlib.machinery, importlib.util
+        loader = importlib.machinery.SourceFileLoader("image_scan", os.path.join(HERE, "image-scan"))
+        spec = importlib.util.spec_from_loader("image_scan", loader)
+        m = importlib.util.module_from_spec(spec)
+        loader.exec_module(m)
+        for older, newer in [("2.36-9+deb12u14", "2.36-9+deb12u15"), ("1.1-8+deb12u1", "1:1.2.13.dfsg-1+deb12u1"),
+                             ("1.0~rc1-1", "1.0-1"), ("2.38.1-5+deb12u3", "2.38.1-5+deb12u4"), ("9.1-1", "9.10-1")]:
+            self.assertLess(m.dpkg_cmp(older, newer), 0, (older, newer))
+            self.assertGreater(m.dpkg_cmp(newer, older), 0, (newer, older))
+        self.assertEqual(m.dpkg_cmp("1:2.0-1", "1:2.0-1"), 0)
+
     def test_a_fixable_non_debian_package_blocks(self):
         code, _ = self.run_on(scan(("openssl-rs", "0.10.0", "crates.io", [vuln("RUSTSEC-1", "0.10.1")])))
         self.assertEqual(code, 1)

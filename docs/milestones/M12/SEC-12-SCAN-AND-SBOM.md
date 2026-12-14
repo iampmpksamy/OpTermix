@@ -105,3 +105,15 @@ real run on a fresh image is CI's self-host-image job (no image is built on this
 
 Not done here: the live Hub still runs the 0.12.0 image (73 bookworm-fixable findings); updating it
 is an owner step after the next release.
+
+First CI run of part 2 (`5c8f2276`): the Android build passed with checksum verification on; three
+findings, fixed in the next commit:
+- the in-app list of third-party software was out of date after the guava update, and
+  `scripts/android-notices.py` could not read the locked form `g:a:{strictly 1.2.3} -> 1.2.3`
+  (it would have written `{strictly` as a version): parser fixed, list regenerated (152 libraries;
+  guava 33.7.2-android and its updated helpers; checker-qual no longer used);
+- the fresh Hub image's scan left 1 blocking finding, zlib DEBIAN-CVE-2023-45853, whose listed
+  bookworm "fix" (`1.1-8+deb12u1`) is older than the installed `1:1.2.13.dfsg-1+deb12u1`: the
+  policy now compares versions as dpkg does and blocks only when a newer bookworm build exists
+  (that image: 0 blocking; the live 0.12.0 image: 72);
+- `hub-suites` lifetime (see M12-S8 report).

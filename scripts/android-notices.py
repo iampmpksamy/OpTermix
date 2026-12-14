@@ -37,8 +37,9 @@ INSIDE = [("libyuv, inside androidx.camera:camera-core", "Copyright 2011 The Lib
 
 def dependencies(text):
     deps = {}
-    for g, a, v, v2 in re.findall(r"[+\\]--- ([\w.\-]+):([\w.\-]+):([^\s(]+)(?: -> ([^\s(]+))?", text):
-        deps[(g, a)] = v2 or v
+    # SEC-12 (#104): with dependency locking a line reads `g:a:{strictly 1.2.3} -> 1.2.3`.
+    for g, a, v, v2 in re.findall(r"[+\\]--- ([\w.\-]+):([\w.\-]+):(\{strictly [^}]+\}|[^\s(]+)(?: -> ([^\s(]+))?", text):
+        deps[(g, a)] = v2 or v.removeprefix("{strictly ").removesuffix("}")
     for g, a, v in re.findall(r"[+\\]--- ([\w.\-]+):([\w.\-]+) -> ([^\s(]+)", text):
         deps.setdefault((g, a), v)
     if len(deps) < 20:

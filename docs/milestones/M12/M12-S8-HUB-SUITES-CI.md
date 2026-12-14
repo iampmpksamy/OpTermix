@@ -53,6 +53,11 @@ the limits stay as they are and a suite whose only failures are timing checks ("
 re-run once automatically; the summary then says "PASS (re-run; first run failed a timing check)"
 and both logs are kept (`<suite>.first.log`). Any other failure is never re-run.
 
+Fifth CI run (`5c8f2276`): lifetime failed again in all five tries: the browser stream from before
+the core restart still held the control lease, so the new stream only observed and the Hub dropped
+its keys (v1: the first viewer controls). Fixed: the test closes the old stream and attaches with
+`mode=take`, and a new check records that it controls; local 11 / 0.
+
 ## Acceptance of #103
 
 "Each suite has a CI job id with a green run on the M12 tree": **met** on `54616c2d`, job

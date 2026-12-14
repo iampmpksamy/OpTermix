@@ -17,8 +17,8 @@ async function api(method, path, body) {
     return { status: r.status, json: await r.json().catch(() => null), headers: r.headers };
   } catch { return { status: 0, json: null }; }
 }
-function attach(address) {
-  const sock = new WebSocket(base.replace(/^http/, "ws") + `/api/v1/attach/${address}?cols=100&rows=30`, { protocols: ["rea-terminal.v1"], headers: { origin, cookie } });
+function attach(address, mode = "") {
+  const sock = new WebSocket(base.replace(/^http/, "ws") + `/api/v1/attach/${address}?cols=100&rows=30${mode ? `&mode=${mode}` : ""}`, { protocols: ["rea-terminal.v1"], headers: { origin, cookie } });
   sock.binaryType = "arraybuffer";
   const t = { text: "", control: [], closed: null, sock };
   const dec = new TextDecoder();
@@ -72,8 +72,13 @@ record("core stopped: the program ended (pid gone)", !alive(sleepPid), `pid ${sl
 let back = null;
 for (let i = 0; i < 40 && !back; i++) { const l = await api("GET", "/terminals"); back = l.json?.terminals?.find((t) => t.address === addr); await sleep(500); }
 record("core back: the terminal is there again (kept, with a fresh shell)", !!back && back.foreground !== "sleep", JSON.stringify(back && { address: back.address, foreground: back.foreground, pid: back.pid }));
-const c = attach(addr);
+// M12-S8 (#103): the stream from before the restart may still hold the control lease, and then a
+// new viewer only observes and its keys are dropped (seen on a hosted CI runner): close it and take.
+b.sock.close();
+await b.until((t) => t.closed !== null, 5000);
+const c = attach(addr, "take");
 await c.until((t) => t.control.some((x) => x.type === "hello"));
+record("after the restart this browser controls the terminal", c.control.some((x) => x.type === "hello" && x.mode === "control"), JSON.stringify(c.control.find((x) => x.type === "hello")?.mode));
 await sleep(1500);
 const runs = readFileSync(`${ws}/runs.txt`, "utf8").trim().split("\n");
 record("nothing was re-run after the core restart", runs.length === 1 && !execFileSync("bash", ["-c", "pgrep -f '^sleep 1000$' || true"]).toString().trim(), `runs.txt lines ${runs.length}`);

@@ -5,10 +5,10 @@
     scripts/image-scan --from-json OSV_JSON --out DIR          (evaluate a saved scan; tests)
 
 Runs `osv-scanner scan image` with security/osv-scanner.toml and sorts every finding:
-  * BLOCKING: a Debian 12 (bookworm) package whose fixed version is itself a bookworm build
-    (`+deb12uN`): a security update exists for the base the Hub is built on, so a rebuild from a
-    current base digest (upstream/upstream-lock.toml [[base_image]]) removes it; and any fixable
-    finding in a non-Debian package inside the image;
+  * BLOCKING: a Debian 12 (bookworm) package for which a bookworm build (`+deb12uN`) newer than
+    the installed version fixes it (compared as dpkg does): a security update exists for the base
+    the Hub is built on, and the Dockerfile's `apt-get upgrade` or a current base digest removes it;
+    and any fixable finding in a non-Debian package inside the image;
   * REPORTED: everything else (fixed only in a later Debian release, or not fixed at all).
 Writes DIR/image-osv.json (the raw scan) and DIR/image-report.md. Exit 1 when anything blocks,
 2 when the scan itself fails. Python 3.11+ standard library.
@@ -21,6 +21,59 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _order(c):
+    if c == "~":
+        return -1
+    if c.isdigit():
+        return 0
+    if c.isalpha():
+        return ord(c)
+    return ord(c) + 256
+
+
+def _verrevcmp(a, b):
+    """dpkg's comparison of an upstream version or a revision."""
+    i = j = 0
+    while i < len(a) or j < len(b):
+        diff = 0
+        while (i < len(a) and not a[i].isdigit()) or (j < len(b) and not b[j].isdigit()):
+            ac = _order(a[i]) if i < len(a) else 0
+            bc = _order(b[j]) if j < len(b) else 0
+            if ac != bc:
+                return ac - bc
+            i += 1
+            j += 1
+        while i < len(a) and a[i] == "0":
+            i += 1
+        while j < len(b) and b[j] == "0":
+            j += 1
+        while i < len(a) and a[i].isdigit() and j < len(b) and b[j].isdigit():
+            if not diff:
+                diff = ord(a[i]) - ord(b[j])
+            i += 1
+            j += 1
+        if i < len(a) and a[i].isdigit():
+            return 1
+        if j < len(b) and b[j].isdigit():
+            return -1
+        if diff:
+            return diff
+    return 0
+
+
+def dpkg_cmp(a, b):
+    """<0, 0, >0 as Debian version a is older, equal, newer than b (epoch:upstream-revision)."""
+    def split(v):
+        e, _, rest = v.rpartition(":") if ":" in v else ("0", "", v)
+        up, _, rev = rest.rpartition("-") if "-" in rest else (rest, "", "0")
+        return int(e or 0), up, rev
+    ea, ua, ra = split(a)
+    eb, ub, rb = split(b)
+    if ea != eb:
+        return ea - eb
+    return _verrevcmp(ua, ub) or _verrevcmp(ra, rb)
 
 
 def fixed_versions(v):
@@ -37,7 +90,8 @@ def classify(scan):
                 fixed = fixed_versions(v)
                 row = {"id": v.get("id"), "package": pkg.get("name"), "version": pkg.get("version"), "ecosystem": eco, "fixed": fixed[:3]}
                 if eco.startswith("Debian"):
-                    block = any("deb12" in f for f in fixed)
+                    # a bookworm build newer than the installed one: an update exists to apply
+                    block = any("deb12" in f and dpkg_cmp(f, pkg.get("version", "")) > 0 for f in fixed)
                 else:
                     block = bool(fixed)
                 (blocking if block else reported).append(row)
