@@ -59,7 +59,7 @@ last_checked = 2026-12-14
 
 [[component]]
 name = "herdr-app"
-role = "desktop source, imported as files with HERDR REA changes"
+role = "desktop source, imported as files with OpTermix's own marked changes"
 repo = "https://github.com/herdrdev/herdr-app"
 version = "0.1.20"
 tag = "v0.1.20"
@@ -71,7 +71,7 @@ license = "Apache-2.0"
 compatibility = "COMPATIBLE"
 last_checked = 2026-12-10
 last_integrated = 2026-12-08             # 0.9.1, docs/UPSTREAM-SYNC.md
-downstream_patches = "HERDR REA markers; ledger docs/UPSTREAM-SYNC.md"
+downstream_patches = "marked OpTermix changes; ledger docs/UPSTREAM-SYNC.md"
 
 [[candidate]]
 name = "herdr-app"
