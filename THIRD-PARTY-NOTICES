@@ -2,7 +2,7 @@ OpTermix third-party notices
 ============================
 Regenerate with just notices. See licenses/README.md.
 
-Input-SHA256: 326babc535fe209b5913b2f92e811b4c7b1098b1767dfa76d95a227a61fb6426 Cargo.lock
+Input-SHA256: 3f860813aed77c90afd7b7f11db83abb971b33d4fc995531a296abf561211546 Cargo.lock
 Input-SHA256: 0360bdf24cc241068604cea8aae6728274dd301e634a21b43b91711613e1178b Cargo.toml
 Input-SHA256: c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 LICENSE
 Input-SHA256: e58cb0de2dde300bcda769ca993fde2737f42c0274082f038621ab22975a49e2 about.toml
@@ -11868,10 +11868,10 @@ Apache License 2.0 (Apache-2.0)
   rustversion 1.0.23 — https://github.com/dtolnay/rustversion
   ryu 1.0.23 — https://github.com/dtolnay/ryu
   semver 1.0.28 — https://github.com/dtolnay/semver
-  serde 1.0.229 — https://github.com/serde-rs/serde
+  serde 1.0.230 — https://github.com/serde-rs/serde
   serde_bytes 0.11.19 — https://github.com/serde-rs/bytes
-  serde_core 1.0.229 — https://github.com/serde-rs/serde
-  serde_derive 1.0.229 — https://github.com/serde-rs/serde
+  serde_core 1.0.230 — https://github.com/serde-rs/serde
+  serde_derive 1.0.230 — https://github.com/serde-rs/serde
   serde_derive_internals 0.30.0 — https://github.com/serde-rs/serde
   serde_json 1.0.157 — https://github.com/serde-rs/json
   serde_repr 0.1.21 — https://github.com/dtolnay/serde-repr
