@@ -157,7 +157,7 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
     # never reference binaries or arbitrary downloaded programs.
     core_version = subprocess.check_output([str(core), '--version'], text=True, timeout=10).strip()
     if not re.match(r'^(?:hc|herdr-core) ' + re.escape(CORE_VERSION) + r'(?:\s|$)', core_version):
-        raise ValueError('Bundled core must report the pinned 0.1.22 version')
+        raise ValueError(f"Bundled core must report the pinned {CORE_VERSION} version")
     app_version = subprocess.check_output([str(app), '--version'], text=True, timeout=10).strip()
     if app_version not in (f'herdr-app {version} ({p})' for p in VERSION_PRODUCTS):
         raise ValueError('Application version/identity does not match the source manifest')

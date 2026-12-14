@@ -301,6 +301,19 @@ jobs:
         run: node --test scripts/name-check.test.mjs
       - name: name-check (no old product name outside the reviewed allow-list)
         run: node scripts/name-check.mjs
+  # M12-S1 (#96): upstream/upstream-lock.toml is the only upstream pin; every shipping pin must match it.
+  upstream-pins:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: upstream-pins tests (a changed or missing pin fails, write restores it)
+        run: python3 -I scripts/upstream-pins.test.py
+      - name: upstream-pins check (every shipping pin equals upstream/upstream-lock.toml)
+        run: python3 -I scripts/upstream-pins check
   web-gateway:
     needs: changes
     if: needs.changes.outputs.web == 'true'

@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Upstream pins (M12-S1, #96): upstream/upstream-lock.toml is the only place upstream versions,
+hashes and commits are pinned. Every shipping pin in the tree must equal the lock.
+
+    scripts/upstream-pins check [--root DIR]   exit 0 when every pin matches, 1 otherwise
+    scripts/upstream-pins write [--root DIR]   rewrite every pin from the lock, then check
+    scripts/upstream-pins list  [--root DIR]   print each rule, its file and how many pins it found
+
+A rule names a file, a regular expression with one group, the lock value that group must hold
+and the least number of matches (so a deleted pin fails too). Test data and fixtures that name a
+version as data are not shipping pins and are not listed. Needs Python 3.11+ (tomllib), nothing
+else. Design: design/upstream/UPSTREAM-INTEGRATION-PLAN.md sections 2, 3 and 5.
+"""
+import os
+import re
+import subprocess
+import sys
+import tomllib
+
+LOCK = "upstream/upstream-lock.toml"
+V = r"([0-9]+\.[0-9]+\.[0-9]+)"
+H64 = r"([0-9a-f]{64})"
+H40 = r"([0-9a-f]{40})"
+
+
+def lock_values(root):
+    with open(os.path.join(root, LOCK), "rb") as f:
+        d = tomllib.load(f)
+    comp = {c["name"]: c for c in d["component"]}
+    ref = {r["name"]: r for r in d.get("reference", [])}
+    core, app = comp["herdr-core"], comp["herdr-app"]
+    lin, win = core["artifact"]["linux-x86_64"], core["artifact"]["windows-x86_64"]
+    return {
+        "core.version": core["version"],
+        "core.min_supported": core["min_supported"],
+        "core.desktop_min_supported": core["desktop_min_supported"],
+        "core.source_reference": core["source_reference"],
+        "core.linux.url": lin["url"],
+        "core.linux.sha256": lin["sha256"],
+        "core.linux.binary_sha256": lin["binary_sha256"],
+        "core.windows.url": win["url"],
+        "core.windows.sha256": win["sha256"],
+        "core.windows.binary_sha256": win["binary_sha256"],
+        "app.commit": app["commit"],
+        "app.version": app["version"],
+        "ghostty.commit": comp["ghostty"]["commit"],
+        "herdr.recorded": ref["herdr"]["recorded"],
+    }
+
+
+CI = ".github/workflows/ci.yml"
+RW = ".github/workflows/release-windows.yml"
+DOCKER = "deployment/self-host/Dockerfile"
+MSI = "packaging/windows/build-msi.ps1"
+
+# (file, pattern with exactly one group, lock key, least matches, how the value is compared)
+RULES = [
+    # every versioned release URL and every versioned vendor folder in the shipping files
+    *[(f, r"releases\.herdr\.dev/core/" + V + r"/", "core.version", n, "eq")
+      for f, n in ((DOCKER, 1), (CI, 10), (RW, 1), ("NOTICE.md", 1))],
+    *[(f, r"herdr-core " + V + r"\b", "core.version", n, "eq") for f, n in ((CI, 9), (RW, 1))],
+    *[(f, r"vendor-core(?:-linux)?[/\\]" + V + r"\b", "core.version", n, "eq") for f, n in ((CI, 6), (RW, 1))],
+    # Linux archive and binary
+    (DOCKER, r"-o /tmp/core\.tar\.gz (https://\S+)", "core.linux.url", 1, "eq"),
+    (DOCKER, H64 + r"  /tmp/core\.tar\.gz", "core.linux.sha256", 1, "eq"),
+    (DOCKER, H64 + r"  /core/herdr-core", "core.linux.binary_sha256", 1, "eq"),
+    (CI, r'-o "\$dir/core\.tar\.gz" (https://\S+)', "core.linux.url", 3, "eq"),
+    (CI, H64 + r'  \$dir/[0-9.]+/herdr-core"', "core.linux.binary_sha256", 3, "eq"),
+    (CI, r"CORE_LINUX_URL: (\S+)", "core.linux.url", 2, "eq"),
+    (CI, r"CORE_LINUX_TGZ_SHA256: (\S+)", "core.linux.sha256", 2, "eq"),
+    (CI, r"CORE_LINUX_BIN_SHA256: (\S+)", "core.linux.binary_sha256", 2, "eq"),
+    # Windows archive and binary
+    (CI, r"CORE_WINDOWS_URL: (\S+)", "core.windows.url", 2, "eq"),
+    (CI, r"CORE_WINDOWS_ZIP_SHA256: (\S+)", "core.windows.sha256", 2, "eq"),
+    (CI, r"CORE_WINDOWS_EXE_SHA256: (\S+)", "core.windows.binary_sha256", 2, "eq"),
+    *[(f, r"Invoke-WebRequest (https://\S+) -OutFile", "core.windows.url", 1, "eq") for f in (CI, RW)],
+    *[(f, r"-ne '" + H64 + r"'\) \{ throw 'herdr-core checksum mismatch' \}", "core.windows.sha256", 1, "eq") for f in (CI, RW)],
+    (MSI, r"^\$coreVersion = '([^']*)'", "core.version", 1, "eq"),
+    (MSI, r"^\$coreZipSha = '([^']*)'", "core.windows.sha256", 1, "eq"),
+    (MSI, r"'herdr-app' = '([^']*)'", "app.commit", 1, "eq"),
+    (MSI, r"'ghostty \(submodule\)' = '([^']*)'", "ghostty.commit", 1, "eq"),
+    (MSI, r"'herdr-core \(source reference\)' = '([^']*)'", "core.source_reference", 1, "eq"),
+    (MSI, r"'herdr \(TUI reference\)' = '([^']*)'", "herdr.recorded", 1, "eq"),
+    # Linux packaging, the connector and Hub minimum, the desktop minimum
+    ("scripts/package-linux.py", r'^CORE_VERSION = "([^"]*)"', "core.version", 1, "eq"),
+    ("protocol/rea-protocol/src/wire_connector.rs", r'^pub const MIN_CORE_VERSION: &str = "([^"]*)";', "core.min_supported", 1, "eq"),
+    ("distribution/core-version", r"\A([^\n]*)\n?\Z", "core.desktop_min_supported", 1, "eq"),
+    # hand-written upstream records
+    ("NOTICE.md", r"herdr-app @ `" + H40 + r"`", "app.commit", 1, "eq"),
+    ("NOTICE.md", r"ghostty @ `" + H40 + r"`", "ghostty.commit", 1, "eq"),
+    ("NOTICE.md", r"Runtime \(herdr-core " + V + r",", "core.version", 1, "eq"),
+    ("NOTICE.md", r"herdr-core-windows-x86_64\.zip \(SHA-256 `" + H64 + r"`\)", "core.windows.sha256", 1, "eq"),
+    ("docs/ARCHITECTURE.md", r"\| herdr-app \| `" + H40 + r"`", "app.commit", 1, "eq"),
+    ("docs/ARCHITECTURE.md", r"\(package version " + V + r"\)", "app.version", 1, "eq"),
+    ("docs/ARCHITECTURE.md", r"\| herdr-core runtime \(bundled\) \| " + V + r" release zip", "core.version", 1, "eq"),
+    ("docs/ARCHITECTURE.md", r"source reference `([0-9a-f]{7,40})…?`", "core.source_reference", 1, "prefix"),
+    # the newest row of the sync ledger names the current base
+    ("docs/UPSTREAM-SYNC.md", r"^\| [^|\n]+\| `([0-9a-f]{7,40})`", "app.commit", 1, "last-prefix"),
+]
+
+
+def gitlink(root, path):
+    r = subprocess.run(["git", "-C", root, "ls-tree", "HEAD", path], capture_output=True, text=True)
+    parts = r.stdout.split()
+    return parts[2] if r.returncode == 0 and len(parts) >= 3 and parts[1] == "commit" else None
+
+
+def matches(text, pattern):
+    return list(re.finditer(pattern, text, re.M))
+
+
+def ok(found, want, how):
+    return found == want if how in ("eq",) else want.startswith(found)
+
+
+def run(root, mode):
+    vals = lock_values(root)
+    bad, cache = [], {}
+    for f, pat, key, least, how in RULES:
+        path = os.path.join(root, f)
+        if f not in cache:
+            try:
+                cache[f] = open(path, encoding="utf-8", newline="").read()
+            except FileNotFoundError:
+                cache[f] = None
+        text = cache[f]
+        if text is None:
+            bad.append(f"{f}: missing (rule {key})")
+            continue
+        ms = matches(text, pat)
+        if how == "last-prefix":
+            ms = ms[-1:]
+        want = vals[key]
+        if mode == "list":
+            print(f"{len(ms):3}  {key:28} {f}")
+            continue
+        if mode == "write" and how == "eq":
+            text = re.sub(pat, lambda m: m.group(0)[: m.start(1) - m.start(0)] + want + m.group(0)[m.end(1) - m.start(0):], text, flags=re.M)
+            cache[f] = text
+            ms = matches(text, pat)
+        if len(ms) < least:
+            bad.append(f"{f}: {len(ms)} pin(s) for {key}, expected at least {least} (pattern {pat!r})")
+        for m in ms:
+            if not ok(m.group(1), want, "eq" if how == "eq" else "prefix"):
+                line = text.count("\n", 0, m.start(1)) + 1
+                bad.append(f"{f}:{line}: {key} is {m.group(1)!r}, the lock says {want!r}")
+    if mode == "write":
+        for f, text in cache.items():
+            if text is not None:
+                with open(os.path.join(root, f), "w", encoding="utf-8", newline="") as h:
+                    h.write(text)
+    if mode != "list":
+        sub = gitlink(root, "vendor/ghostty")
+        if sub is not None and sub != vals["ghostty.commit"]:
+            bad.append(f"vendor/ghostty: submodule commit {sub}, the lock says {vals['ghostty.commit']}")
+    return bad
+
+
+def main(argv):
+    args = argv[1:]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if "--root" in args:
+        i = args.index("--root")
+        root = os.path.abspath(args[i + 1])
+        del args[i:i + 2]
+    if len(args) != 1 or args[0] not in ("check", "write", "list"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    mode = args[0]
+    bad = run(root, mode)
+    if mode == "list":
+        return 0
+    if mode == "write":
+        bad = run(root, "check")
+    for b in bad:
+        print("upstream-pins:", b)
+    print(f"upstream-pins: {len(RULES)} rules, {'PASS' if not bad else f'FAIL ({len(bad)})'}")
+    return 0 if not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
