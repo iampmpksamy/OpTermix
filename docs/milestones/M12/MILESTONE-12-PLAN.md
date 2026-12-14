@@ -1,0 +1,57 @@
+# Milestone 12 plan: Runtime supply-chain security, upstream integration and backend namespace migration
+
+**Status: STARTED 2026-12-14 (planning).** The owner authorized the start of M12 on 2026-12-14
+(answer "M12 தொடங்கு", scope: plan and branch first). Branch `milestone/m12-supply-chain` from
+`main` `2a88a760` (M11 merge `3e304513` plus the OA-8 cleanup, PR #256). The full specification is [../M11/M12-SCOPE.md](../M11/M12-SCOPE.md); this file
+records the start, the checklist and the working order. No code was changed for this file.
+
+## 1. Starting checklist (M12-SCOPE.md section 1.1), checked 2026-12-14
+
+| Condition | Result | Evidence |
+|---|---|---|
+| M11 pull request merged to `main` by the owner | **met** | PR #76, merge commit `3e304513`, 2026-12-14; `main` CI green |
+| Owner authorizes the start of M12 in writing | **met** | owner answer of 2026-12-14 (start M12: plan and branch first) |
+| Root disk free space rechecked before the first heavy build | **met for planning** (171 GB free on `/`, 61 % used; developer SSD 181 GB free). Recheck again before each heavy build; heavy jobs only through `scripts/heavy.sh` | `df -h`, 2026-12-14 |
+| herdr-core **0.1.22** still the pinned baseline | **met** | `deployment/self-host/Dockerfile:26`, `.github/workflows/ci.yml` (all core fetch steps name 0.1.22), `.github/workflows/release-windows.yml:44`; no 0.1.23 reference in `deployment`, `.github`, `packaging` |
+| Nothing adopts or executes 0.1.23 on the production host | **met** | B1, B2 stay BLOCKED; they gate only M12-S4 (#99, OWN-05 #241) |
+| Existing stack, users, devices, sessions, identities, data and wire protocols kept | **rule for all of M12** | M12-SCOPE.md section 7 |
+
+GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking cards below.
+
+## 2. Slices and issues
+
+| Slice | Issue | Can start now? |
+|---|---|---|
+| Milestone | #78 | — |
+| M12-S1 Upstream lock file and pin check (priority 2) | #96 | **yes: first** |
+| M12-S2 Pinned core install and update paths (priority 1) | #97 | yes, after S1 |
+| M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | read-only parts yes; executing a candidate only in approved staging (OC-8) |
+| SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | yes; provenance attestations need the owner's approval of the workflow permission change |
+| M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | yes (code and tests); the release needs the owner's word |
+| M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
+| M12-S7 Settings > Updates > Runtime & Dependencies | #102 | after S1 (reads the lock) |
+| M12-S8 Hand-run Hub and desktop suites in CI | #103 | yes; `ssh-e2e`, `agents-e2e` wait for OC-20 |
+| SEC-13 Decide open item 27(h) | #105 | owner decision |
+| #27 Uninstall, DPI and reboot checks | #27 | with R1/R2 renames |
+| E2E-23, E2E-24, E2E-25 (priority 7) | #232, #233, #234 | in sandboxes; never the live Hub |
+| M12-S4 Adopt herdr-core 0.1.23 behind T1-T6, W1 (priorities 8, 9) | #99 | **BLOCKED** by B1, B2 (OWN-05 #241) |
+
+## 3. Working order
+
+1. **M12-S1 (#96):** the upstream lock file (herdr-core 0.1.22, herdr-app base, toolchains) with
+   archive and binary SHA-256, and a pin check script that CI runs. Nothing changes the pinned
+   versions.
+2. **M12-S2 (#97):** every install, update, WSL and packaging path reads the lock; no floating
+   "latest"; Authenticode check on the signed 0.1.22 exe.
+3. **M12-S3 read-only parts and SEC-12 (#98, #104):** monitor, checksum steps, dependency scans,
+   SBOMs.
+4. **M12-S5 R1 (#100)** with E2E-25 (#234) in sandboxes.
+5. **M12-S7, M12-S8 (#102, #103)**, then the rest as the owner decides.
+
+Rules (M12-SCOPE.md section 7): one heavy job at a time through `scripts/heavy.sh`; test shells
+with `HISTFILE=`; no unsigned upstream binary on the production host; fix first, push once; each
+release that changes a name, each live change and each GitHub write needs the owner's word.
+
+## 4. Not started
+
+No slice is implemented yet. Next step: M12-S1 (#96) on this branch.
