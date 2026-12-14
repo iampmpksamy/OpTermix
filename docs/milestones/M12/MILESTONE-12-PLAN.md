@@ -73,3 +73,5 @@ release that changes a name, each live change and each GitHub write needs the ow
   offline in CI.
 - 2026-12-14: M12-S5 (#100) part 1: G1 crate rename, G2 parsers, G4 step 1, G9 alias, G10 text and
   the plain-name check. Open: the rest of AGENTS.md, the mod typings, the G4 Hub drill, E2E-25.
+- 2026-12-14: S5 part 2 (agent guide and skill text) and the connector test fix (no git
+  auto-maintenance in fixture repos): CI on `7ae7604b` **15/15 green**.
