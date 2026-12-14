@@ -1,0 +1,4 @@
+# id=PY2-test-bench start=2026-12-10T22:04:23Z wd=<repo> cmd: python3 -m unittest discover -s scripts -p test_bench.py -v
+Ran 2 tests in 0.001s
+OK (skipped=1)
+# id=PY2-test-bench end=2026-12-10T22:04:23Z rc=0 duration_s=0

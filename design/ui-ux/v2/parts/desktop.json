@@ -1,0 +1,244 @@
+{
+ "pages": [
+  {
+   "id": "windows",
+   "name": "Windows app v2"
+  },
+  {
+   "id": "linux",
+   "name": "Linux app v2"
+  },
+  {
+   "id": "macos",
+   "name": "macOS app v2"
+  }
+ ],
+ "boards": {
+  "V2-Win-Workspace.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Workspace v2",
+   "page": "windows"
+  },
+  "V2-Win-Org-Switcher.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Organization switcher",
+   "page": "windows"
+  },
+  "V2-Win-Orchestrator-Panel.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Orchestrator panel",
+   "page": "windows"
+  },
+  "V2-Win-Add-Machine-Import-Key.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Add machine, import key",
+   "page": "windows"
+  },
+  "V2-Win-Settings-Ecosystem.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Settings, Ecosystem v2",
+   "page": "windows"
+  },
+  "V2-Win-Settings-Updates.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Windows · Settings, Updates",
+   "page": "windows"
+  },
+  "V2-Linux-Workspace.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Linux · Workspace v2",
+   "page": "linux"
+  },
+  "V2-Linux-Keyring.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Linux · Device key in the keyring",
+   "page": "linux"
+  },
+  "V2-Linux-Agent-Status.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Linux · optermix-agent status",
+   "page": "linux"
+  },
+  "V2-Linux-Hub-Offline.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Linux · Hub offline, local mode",
+   "page": "linux"
+  },
+  "V2-Mac-Workspace.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "macOS · Workspace",
+   "page": "macos"
+  },
+  "V2-Mac-Onboarding.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "macOS · Onboarding with Hub",
+   "page": "macos"
+  },
+  "V2-Mac-Command-Palette.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "macOS · Command palette",
+   "page": "macos"
+  },
+  "V2-Mac-MenuBar-Approvals.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "macOS · Approvals in the menu bar",
+   "page": "macos"
+  }
+ },
+ "notes": {
+  "n_win_1": {
+   "x": 0,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Windows app v2 (DESIGN ONLY in 0.12.0). Same app chrome as the v1 board Main.dc.html (sidebar, tab strip, panes, status bar), Windows caption buttons added. New in v2: organization switcher at the top of the sidebar (OD-4), the machine registry of the whole organization in the sidebar (design/architecture/MACHINE-REGISTRY.md sections 3, 4, 6), remote terminals opened natively inside the app through the Hub, never by a browser redirect (master prompt test 27), recording pills per OD-1 and OD-6 (design/activity/SESSION-RECORDING.md section 6), approvals without \"Always allow\" (design/orchestration/ORCHESTRATOR-DESIGN.md section 12). Sample data only."
+  },
+  "n_win_2": {
+   "x": 1520,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Organization switcher (OD-4; design/system-map/TO-BE.md section 8). Shown with the client organization Acme Ltd (client) open: teal outline on the switcher, a teal banner, only Acme machines in the registry. The desktop itself (win-desk-01) is a machine of Personal only: a machine belongs to one organization (MACHINE-REGISTRY.md section 6). The client policy requires recording on acme-app-01, so the pane shows Recording and Recording required and has no private mode (SESSION-RECORDING.md section 7). Invented here: the shortcut Ctrl+Alt+O and the rule that panes of the other organization are put away, not closed."
+  },
+  "n_win_3": {
+   "x": 3040,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Orchestrator side panel (OD-11; design/orchestration/ORCHESTRATOR-DESIGN.md sections 4 and 12). Needs you: approvals in amber with Approve, Deny, Open terminal; a decision covers that request only, an expired one is never approved, no \"Always allow\". Claude Code has no verified adapter, so its item says answer in the terminal. Running: task states from section 4 (WAITING_APPROVAL, RUNNING, UNKNOWN with Reconcile, WAITING_DEPENDENCY), each with execution machine and initiating device. The full orchestrator opens inside the app (web boards on the orchestrator page). Invented here: the shortcut Ctrl+Shift+O."
+  },
+  "n_win_4": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Add machine with an imported SSH key (OD-2; design/architecture/SSH-VAULT.md sections 3 and 3.1, MACHINE-REGISTRY.md section 5). The person picks one key file; nothing else in the folder is read. The key is sealed on the computer to a one-time vault public key, only ciphertext is sent, and it stays unusable until a separate Owner approval. Generate in the vault and one-time password onboarding are the other two choices. SSH config import proposes records only; command options are skipped; no key file is read. Invented here: the exact step list on the left and the copy. The host-key step reuses the 128-bit fingerprint grid of the design system board."
+  },
+  "n_win_5": {
+   "x": 1520,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Settings > Ecosystem v2. Follows the v1 board Win-Ecosystem.dc.html (settings dialog over the workspace). What this computer allows: today's desktop policy switch names (view, arrange, control, start, end, files, git, commit, agent_answer; TO-BE section 10, SC-3) plus files_write and the machine switch record (SESSION-RECORDING.md section 7), the remote-access switch and the 2 s kill switch (REMOTE-AGENT.md section 6). Enrolled as machine: desktop link of kind desktop, private until grants are given (TO-BE section 8), 128-bit fingerprint (OD-10). The key reuse follows SC-6, which is still pending the owner. Organizations list per OD-4."
+  },
+  "n_win_6": {
+   "x": 3040,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "windows",
+   "text": "Settings > Updates > Runtime & Dependencies, every field of design/upstream/UPSTREAM-INTEGRATION-PLAN.md section 6 (master prompt section 9): installed OpTermix and core, pinned core with the lock hash, upstream candidate, last checked, compatibility per platform, release notes, update and rollback availability, staging status. Values follow design/upstream/UPSTREAM-COMPATIBILITY-MATRIX.md (0.1.22 pinned, 0.1.23 UNTESTED, risks R1 PATH and R2 OSC 7577). The restart warning follows EXECUTION-PLANE.md section 4. Isolation of upstream tests per OD-12. Sample values; \"0.11.0 can be reinstalled\" is sample data."
+  },
+  "n_lin_1": {
+   "x": 0,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "linux",
+   "text": "Linux app v2 (DESIGN ONLY in 0.12.0). Window frame of the v1 board Linux-Workspace.dc.html (GTK-style header bar, round caption buttons, Wayland in the status bar). Same app as Windows: organization switcher, the organization's machine registry in the sidebar, a Mode C agent machine (nas-01) opened natively through the Hub, an observed terminal with Take control (typing is never queued), and a private local session (SESSION-RECORDING.md section 7). Sample data only."
+  },
+  "n_lin_2": {
+   "x": 1520,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "linux",
+   "text": "Device key on Linux, as built today: Secret Service item labelled \"OpTermix device key\" with the kept attribute application=herdr-rea-connector and slots current, next, pending (connector/src/keystore/mod.rs:1-12, :35; the fourth slot cf-access is not drawn); a locked collection is unlocked on request (connector/src/keystore/secret_service.rs:33-34); a 0600 file only with --key-store file (connector/src/keystore/file.rs:1-4). New in v2: the 128-bit fingerprint (OD-10) and the machine record of kind desktop (SC-6, pending the owner). Invented here: the copy of the three state cards and the \"Pair again with a key file\" path."
+  },
+  "n_lin_3": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "linux",
+   "text": "Headless agent on a server (Mode C), terminal only. Follows design/architecture/REMOTE-AGENT.md sections 3 to 8: outbound TLS, no inbound port, heartbeat 15 s, machine key 0600 in /var/lib/optermix-agent, rotation every 30 days, two systemd units, root-owned policy.json the Hub never writes, collectors that need both a Hub authorization and the local switch, revocation that stops the agent for good, enrollment with a single-use token and a 128-bit fingerprint (OD-10). optermix-agent is NOT IMPLEMENTED; the output format, the machine id and every value are invented sample text."
+  },
+  "n_lin_4": {
+   "x": 1520,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "linux",
+   "text": "Hub offline. Terminals on the laptop and machines reached by the laptop's own SSH keep working (local mode, MACHINE-REGISTRY.md section 7); machines reached through the Hub show Disconnected and are never reattached by themselves. The sync queue holds metadata only (layout changes), never input, prompts or approvals (TO-BE section 7, C8). Approvals wait on the Hub; an expired one is never approved (ORCHESTRATOR-DESIGN.md section 12). Captured history waits in the local outbox (EXECUTION-PLANE.md section 8). Bounded leases fail closed (OD-10); the 10:41 time is sample data."
+  },
+  "n_mac_1": {
+   "x": 0,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "macos",
+   "text": "macOS app v2: NOT BUILT, DESIGN ONLY (TO-BE X2 \"macOS later\"; REMOTE-AGENT.md section 7 lists a launchd daemon as later). Same app as Windows and Linux; macOS conventions: menu bar with the app menus and a menu-bar extra, traffic lights in a unified sidebar, ⌘ shortcuts. Registry, organization switcher, recording pills and native remote terminals as on Windows. Invented here: all ⌘ shortcuts and the menu titles."
+  },
+  "n_mac_2": {
+   "x": 1520,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "macos",
+   "text": "Onboarding: pairing as today (Hub URL, 10-character single-use code, fingerprints compared on both screens, the owner approves; v1 Win-Pair.dc.html) with the 128-bit fingerprint (OD-10). The right column is the new disclosure that SESSION-RECORDING.md section 0 requires before any history or recording can be turned on (OD-1, OD-6). Enrolling the Mac as a machine is separate from pairing and off by default (TO-BE section 5). The Keychain step is design only: no macOS key store exists."
+  },
+  "n_mac_3": {
+   "x": 0,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "macos",
+   "text": "Command palette (⌘K), following v1 Desktop-Palette.dc.html: one search over machines, spaces, orchestrator and actions, in the current organization only (OD-4: no result of another organization). Import an SSH key opens the explicit key selection of the Windows board (OD-2). Invented here: the shortcuts and the grouping order."
+  },
+  "n_mac_4": {
+   "x": 1520,
+   "y": 1960,
+   "w": 1440,
+   "kind": "note",
+   "page": "macos",
+   "text": "Approvals in the menu-bar extra: amber cards, Approve and Deny for one request, no \"Always allow\", expired shown as TIMED_OUT and never approved, Claude Code without a verified adapter answered in the terminal (ORCHESTRATOR-DESIGN.md section 12). The recording count follows SESSION-RECORDING.md section 6. Other organizations are not counted here (OD-4). Invented: step-up by Touch ID (the step-up form is open in MACHINE-REGISTRY.md section 10)."
+  }
+ }
+}

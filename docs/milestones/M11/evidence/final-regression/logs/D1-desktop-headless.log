@@ -1,0 +1,2 @@
+# id=D1-desktop-headless start=2026-12-10T22:04:26Z wd=<repo> cmd: bash <scratch>/desktop.sh all
+# id=D1-desktop-headless end=2026-12-10T22:04:26Z rc=1 duration_s=0

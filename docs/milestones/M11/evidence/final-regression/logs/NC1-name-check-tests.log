@@ -1,0 +1,24 @@
+# id=NC1-name-check-tests start=2026-12-10T21:40:06Z wd=<repo> cmd: node --test scripts/name-check.test.mjs
+ok 1 - every spelling of the 0.8.0 name is found, and nothing else
+ok 2 - globs: ** any depth, * one segment
+ok 3 - comment lines are told apart per file kind
+ok 4 - visible text fails; comments are reported but do not fail
+ok 5 - an inline keep mark allows the whole line, only with a reason
+ok 6 - dotenv files: '\#' lines are comments
+ok 7 - a token allows only the occurrences it covers
+ok 8 - tokens can be limited to files or kept out of files
+ok 9 - upstream-sync markers are allowed only as comments, in the exact spelling
+ok 10 - CHANGELOG: released entries are history, the new entry is checked
+ok 11 - the reviewed allow-list keeps the owner's compat ids and flags renamed names
+# Subtest: an allow-list entry without a reason, or a token without an old name, is refused
+ok 12 - an allow-list entry without a reason, or a token without an old name, is refused
+ok 13 - the command line: exit codes, report mode, JSON and a bad allow-list
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 476.114136
+# id=NC1-name-check-tests end=2026-12-10T21:40:07Z rc=0 duration_s=1

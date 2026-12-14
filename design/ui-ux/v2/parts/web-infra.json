@@ -1,0 +1,148 @@
+{
+  "pages": [
+    {
+      "id": "web",
+      "name": "Web app v2"
+    }
+  ],
+  "boards": {
+    "V2-Web-Machine-Registry.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Machine registry",
+      "page": "web"
+    },
+    "V2-Web-Machine-Detail.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Machine detail",
+      "page": "web"
+    },
+    "V2-Web-Add-Machine.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Add machine",
+      "page": "web"
+    },
+    "V2-Web-Enroll-Machine.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Enroll a machine",
+      "page": "web"
+    },
+    "V2-Web-SSH-Vault.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · SSH vault",
+      "page": "web"
+    },
+    "V2-Web-Import-SSH-Key.dc.html": {
+      "x": 1520,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Import SSH key and config",
+      "page": "web"
+    },
+    "V2-Web-Activity-Timeline.dc.html": {
+      "x": 3040,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Activity timeline",
+      "page": "web"
+    },
+    "V2-Web-Command-History.dc.html": {
+      "x": 4560,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Command history",
+      "page": "web"
+    },
+    "V2-Web-Terminal-Replay.dc.html": {
+      "x": 0,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Terminal replay",
+      "page": "web"
+    },
+    "V2-Web-NAS-Dashboard.dc.html": {
+      "x": 1520,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · NAS dashboard",
+      "page": "web"
+    },
+    "V2-Web-File-Manager.dc.html": {
+      "x": 3040,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · File manager",
+      "page": "web"
+    },
+    "V2-Web-Infra-Health.dc.html": {
+      "x": 4560,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Infrastructure health",
+      "page": "web"
+    },
+    "V2-Web-Infra-States.dc.html": {
+      "x": 0,
+      "y": 3060,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · States",
+      "page": "web"
+    }
+  },
+  "notes": {
+    "n_web_1": {
+      "x": -680,
+      "y": 0,
+      "w": 600,
+      "kind": "note",
+      "page": "web",
+      "text": "Web app v2 · infrastructure and activity. Same chrome as the v1 web boards (Web.dc.html, Web-Workspace.dc.html) plus the organization switcher at the top left (OD-4: switching shows one organization only, no counts of another). Row 1: machine registry (MACHINE-REGISTRY.md), detail and diagnostics, add machine with Mode A/B/C, password-once onboarding and the 128-bit host-key grid (SSH-VAULT.md 3, OD-2, OD-10), agent enrollment (REMOTE-AGENT.md 4-5). All of it is DESIGN ONLY: nothing on these boards exists in v0.12.0."
+    },
+    "n_web_3": {
+      "x": -680,
+      "y": 2040,
+      "w": 600,
+      "kind": "note",
+      "page": "web",
+      "text": "Row 3: terminal replay (SESSION-RECORDING.md 3, 5, 8: output only, markers are ids, per-view audit, no route back to a terminal; OD-6), NAS dashboard and NAS file manager (NAS-MANAGER.md 3-8: read-only by default, typed admin actions with nas_admin + approval + step-up, never the Docker socket or a root shell, file operations audited without content), infrastructure health overview with the organization switcher open (OD-4)."
+    },
+    "n_web_4": {
+      "x": -680,
+      "y": 3060,
+      "w": 600,
+      "kind": "note",
+      "page": "web",
+      "text": "Row 4: states on one board: Hub unreachable (cached view, nothing queued), machine offline (Mode B relay), expired enrollment token (REMOTE-AGENT.md 5), revoked machine with a key still installed on the target (SSH-VAULT.md 3, revoke). Loading and empty states are drawn on the shared state boards of the ecosystem group."
+    },
+    "n_web_2": {
+      "x": -680,
+      "y": 1020,
+      "w": 600,
+      "kind": "note",
+      "page": "web",
+      "text": "Row 2: SSH vault (SSH-VAULT.md 3, 9-11: references, public keys and fingerprints only, never a private key), key and SSH config import (SSH-VAULT.md 3 and 3.1, OD-2: one explicitly chosen key, sealed on the device, separate Owner approval), activity timeline and command history (ACTIVITY-INTELLIGENCE.md 3-5, COMMAND-AUDITING.md; OD-1 indicator, OD-6 fields)."
+    }
+  }
+}

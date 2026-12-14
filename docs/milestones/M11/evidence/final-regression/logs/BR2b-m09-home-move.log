@@ -1,0 +1,13 @@
+# id=BR2b-m09-home-move start=2026-12-10T22:26:37Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m09/s2 M08_SCOPE=0 node scripts/m09-s2-home-move.mjs 18973 <repo>/.tools/m09/s2/ref/conn080 <repo>/connector/target/debug/optermix-connector <repo>/gateway/target/debug/optermix-hub <scratch>/out/m09-home-move.json
+PASS sandbox Hub up: owner, step-up, desktop connections on (200 200 200 200)
+PASS 1. the 0.8.0-layout connector pairs under $XDG_CONFIG_HOME/herdr-rea with the Secret Service and goes online ({"exit":0,"pair_ok":true,"approve":200,"state":"online","key_store":"secret-service","items":1,"slots":["current"]})
+PASS 1. its key-store items carry the canonical old home's tag (1 items)
+PASS 2. the 0.8.0 home holds settings, keys, a layout, a mod, the lost-programs record and the pairing (19 entries)
+PASS 3. the first command of the new connector moves the default home: optermix exists, herdr-rea is gone, nothing else is left beside it but the move lock file (kept on purpose, review S2 finding 1) ([".","..","optermix",".optermix-migrate.lock"])
+PASS 3. migrated-from.json: by the connector, rename, the old tag pinned; one home_migrated audit line ({"method":"rename","by":"optermix-connector","pinned":true})
+PASS 3. settings, keys, layout, mod, lost-programs record and device.json are byte-identical (permissions too)
+PASS 4. the new connector authenticates to the Hub as the same device: online, same device_id and key, no new pairing, no rotation ({"exit":0,"state":"online","devices_before":1,"devices_after":1,"same_device_id":true,"online_on_hub":true,"fpr_same":true,"key_rotated":null,"last_seen_advanced":true})
+PASS 4. the key-store items are unchanged (count, attributes, label, created and modified times): no secret copied or rewritten ({"phase1":1,"phase2_before":1,"phase2_after":1,"unchanged_across_move":true,"tags":1})
+PASS cleanup: everything started is stopped, the run destroyed; the person's core, keyrings, home folder and shell history unchanged ({"left":false,"same":true})
+10 passed, 0 failed
+# id=BR2b-m09-home-move end=2026-12-10T22:26:45Z rc=0 duration_s=8

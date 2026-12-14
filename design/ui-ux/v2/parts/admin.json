@@ -1,0 +1,172 @@
+{
+ "pages": [
+  {
+   "id": "admin",
+   "name": "Administration v2"
+  }
+ ],
+ "boards": {
+  "V2-Admin-First-Run.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 First-run setup",
+   "page": "admin"
+  },
+  "V2-Admin-Connect-Hub.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Connect an app to the Hub",
+   "page": "admin"
+  },
+  "V2-Admin-Sign-In.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Sign in: passkey, password + code",
+   "page": "admin"
+  },
+  "V2-Admin-Organizations.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Organizations and client groups",
+   "page": "admin"
+  },
+  "V2-Admin-Org-Switcher.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Organization switcher open",
+   "page": "admin"
+  },
+  "V2-Admin-Users-Roles.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Users and roles",
+   "page": "admin"
+  },
+  "V2-Admin-User-Detail.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 User detail",
+   "page": "admin"
+  },
+  "V2-Admin-Security.dc.html": {
+   "x": 4560,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Security settings",
+   "page": "admin"
+  },
+  "V2-Admin-Recording-Policy.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Recording policies",
+   "page": "admin"
+  },
+  "V2-Admin-Storage-Retention.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Storage and retention",
+   "page": "admin"
+  },
+  "V2-Admin-Backup.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Security and backup",
+   "page": "admin"
+  },
+  "V2-Admin-Memory.dc.html": {
+   "x": 4560,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 OpTermix Memory search",
+   "page": "admin"
+  },
+  "V2-Admin-Knowledge.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Knowledge and daily journals",
+   "page": "admin"
+  },
+  "V2-Admin-Second-Brain.dc.html": {
+   "x": 1520,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Second Brain connection",
+   "page": "admin"
+  },
+  "V2-Admin-Updates.dc.html": {
+   "x": 3040,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Updates: runtime and dependencies",
+   "page": "admin"
+  },
+  "V2-Admin-About.dc.html": {
+   "x": 4560,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 About and licences",
+   "page": "admin"
+  },
+  "V2-Admin-Audit.dc.html": {
+   "x": 0,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Audit log v2",
+   "page": "admin"
+  },
+  "V2-Admin-Denied-Auditor.dc.html": {
+   "x": 1520,
+   "y": 4080,
+   "w": 1440,
+   "h": 900,
+   "title": "Admin \u00b7 Permission denied (Auditor)",
+   "page": "admin"
+  }
+ },
+ "notes": {
+  "n_admin_1": {
+   "x": 0,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "admin",
+   "text": "Administration v2 extends the v1 Admin boards (same 248 px side menu, cards, pills, colours). New in v2: an organization switcher under the logo (OD-4), the seven roles and identity types of OD-9, recording policies (OD-1, OD-6), retention defaults and storage lifecycle (OD-7), backup targets RPO 15 min / RTO 60 min (OD-10), OpTermix Memory, knowledge, Second Brain, Settings > Updates > Runtime & Dependencies and About. The Instance section is shown only to an Instance Administrator; it gives no access to client content. Everything here is DESIGN ONLY: nothing is implemented (milestones M13 to M26)."
+  },
+  "n_admin_2": {
+   "x": 1520,
+   "y": -260,
+   "w": 1440,
+   "kind": "note",
+   "page": "admin",
+   "text": "Sources: design/architecture/CONTROL-PLANE.md, DATA-PLANE.md, KNOWLEDGE-PLANE.md; design/activity/SESSION-RECORDING.md, COMMAND-AUDITING.md; design/knowledge/SECOND-BRAIN-INTEGRATION.md, MCP-SERVER.md; design/upstream/UPSTREAM-INTEGRATION-PLAN.md section 6; design/branding/LICENSE-ATTRIBUTION.md; owner decisions OD-1, OD-3, OD-4, OD-6, OD-7, OD-9, OD-10 in design/ARCHITECTURE-DECISIONS.md. Recording indicator: red \"REC\" pill; structured history: teal \"Command history on\" pill. Approvals and warnings use amber. Nothing typed is ever replayed; history offers Copy, never Run."
+  }
+ }
+}

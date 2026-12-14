@@ -1,0 +1,3 @@
+# id=G2-gateway-build-debug start=2026-12-10T21:42:46Z wd=<repo>/gateway cmd: cargo build --locked
+heavy.sh: waiting (load 6.78, mem 11098MB)
+# id=G2-gateway-build-debug end=2026-12-10T21:43:17Z rc=0 duration_s=31

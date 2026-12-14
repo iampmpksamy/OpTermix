@@ -1,0 +1,5 @@
+# id=W5-web-e2e-webkit start=2026-12-10T22:15:10Z wd=<repo> cmd: bash <scratch>/web-e2e.sh webkit
+Running 30 tests using 1 worker
+  11 skipped
+  19 passed (2.7m)
+# id=W5-web-e2e-webkit end=2026-12-10T22:18:01Z rc=0 duration_s=171

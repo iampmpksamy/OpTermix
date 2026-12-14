@@ -1,0 +1,132 @@
+{
+  "pages": [
+    {
+      "id": "orchestrator",
+      "name": "Orchestrator (web)"
+    }
+  ],
+  "boards": {
+    "V2-Orch-Agent-Dashboard.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Agent dashboard",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Providers.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Provider registry",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Workflow-Builder.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Workflow builder",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Workflow-Run.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Workflow run",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Task-Queue.dc.html": {
+      "x": 0,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Task queue",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Task-Detail.dc.html": {
+      "x": 1520,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Task detail and timeline",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Approval-Inbox.dc.html": {
+      "x": 3040,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Approval inbox",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Failures.dc.html": {
+      "x": 4560,
+      "y": 1020,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Failure and retry",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Prompt-History.dc.html": {
+      "x": 0,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Prompt history",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Usage.dc.html": {
+      "x": 1520,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Usage and rate limits",
+      "page": "orchestrator"
+    },
+    "V2-Orch-History-Templates.dc.html": {
+      "x": 3040,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Workflow history and templates",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Empty-No-Providers.dc.html": {
+      "x": 4560,
+      "y": 2040,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Empty: no providers",
+      "page": "orchestrator"
+    },
+    "V2-Orch-Denied-Viewer.dc.html": {
+      "x": 0,
+      "y": 3060,
+      "w": 1440,
+      "h": 900,
+      "title": "Web · Denied: Viewer",
+      "page": "orchestrator"
+    }
+  },
+  "notes": {
+    "n_orch_1": {
+      "x": 0,
+      "y": -260,
+      "w": 1440,
+      "kind": "note",
+      "page": "orchestrator",
+      "text": "Orchestrator (web), UI/UX v2, M11 stage E. Follows design/orchestration/ORCHESTRATOR-DESIGN.md, design/architecture/ORCHESTRATION-PLANE.md, the capability audit and OD-11. Status: DESIGN ONLY, nothing built (adapters M21; tasks, DAG, leases M22; approvals inbox, recovery, templates M23). Task states are the names of the design state diagram. Every number, host and person is sample data."
+    },
+    "n_orch_2": {
+      "x": 1520,
+      "y": -260,
+      "w": 1440,
+      "kind": "note",
+      "page": "orchestrator",
+      "text": "Sample world shared by all boards: machines build-01, dev-laptop, win-desk-01, nas-01 (online) and gpu-02 (offline); runs #40 docs-sync, #41 nas-maintenance (one UNKNOWN deploy), #42 fix-and-review (DAG of the builder). Usage is shown only for Gemini CLI, marked experimental (documented, not verified); every other provider says \"not reported by provider\". Approvals are one decision per action digest, deny on expiry, never \"Always\". Prompt and task history is a record and is never replayed. Last row: empty state (no providers) and permission denied (Viewer in a client organization)."
+    }
+  }
+}

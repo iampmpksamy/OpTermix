@@ -1,0 +1,29 @@
+# id=SB0-sandbox-selftest start=2026-12-10T21:51:06Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m08/fst M08_SCOPE=0 bash scripts/m08-sandbox.sh self-test st
+PASS  refuses: HC_SESSION=''
+PASS  refuses: HC_SESSION='default'
+PASS  refuses: HC_SESSION='herdr-rea'
+PASS  refuses: HC_SESSION='herdr-rea-web'
+PASS  refuses: HC_SESSION='rea-m07-x'
+PASS  refuses: sandbox root outside .tools/m08
+PASS  no folder created for a refused sandbox root
+PASS  refuses: core outside the checkout (~/.local/bin/herdr-core)
+PASS  refuses: names over the 107-byte socket budget
+PASS  refuses: bad device name
+PASS  refuses: device/runtime folder symlinked out of the sandbox
+PASS  refuses: core socket folder symlinked out of the device
+PASS  refuses: config.toml socket outside the device
+PASS  inherited HC_SESSION/HC_SOCKET/HC_INSTALL_DIR/DBUS/CLAUDECODE replaced (got rea-m08-st-d1|unset|unset|unset|unset|<repo>/.tools/m08/fst/st/d1/bin/hc)
+PASS  env --json gives the device runtime folder
+PASS  core-start (sockets confined)
+PASS  a terminal runs in the sandbox core
+PASS  verify: every listening socket inside the device
+PASS  main and holder sockets both listen inside the device
+PASS  core-stop (no core process left)
+PASS  no process of the run's devices left (terminal included)
+PASS  no socket file left in the device runtime folder
+PASS  unchanged: strict
+PASS  unchanged: person_core_runtime
+PASS  unchanged: person_core_state
+PASS  default.sock present and compared
+self-test: 26 passed, 0 failed; evidence <repo>/.tools/m08/fst/st/selftest.json
+# id=SB0-sandbox-selftest end=2026-12-10T21:51:08Z rc=0 duration_s=2

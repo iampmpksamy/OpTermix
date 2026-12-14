@@ -1,0 +1,4 @@
+# id=P3-protocol-hc-core-sandbox start=2026-12-10T22:26:14Z wd=<repo> cmd: bash <scratch>/hc-core.sh
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+# id=P3-protocol-hc-core-sandbox end=2026-12-10T22:26:24Z rc=0 duration_s=10

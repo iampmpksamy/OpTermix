@@ -1,0 +1,47 @@
+# id=D2-herdr-shell-crate start=2026-12-10T22:18:01Z wd=<repo> cmd: bash <scratch>/desktop.sh shell
+warning: unused variable: `diagnostic_key`
+running 747 tests
+test assets::tests::an_oversized_asset_is_refused_before_it_is_buffered ... ok
+test assets::tests::an_asset_behind_a_symlink_is_refused ... ok
+test assets::tests::traversal_is_refused ... ok
+test capability::symlink_tests::a_symlink_planted_after_the_check_is_still_refused ... ok
+test dependencies::tests::a_cached_mirror_with_the_wrong_origin_is_refused ... ok
+test engine::quickjs::overlay::tests::a_misspelled_option_is_refused ... ok
+test engine::quickjs::overlay::tests::overlays_are_refused_during_a_render ... ok
+test engine::quickjs::scheduler::tests::a_negative_delay_is_refused ... ok
+test engine::quickjs::scheduler::tests::an_unknown_owner_is_refused ... ok
+test host::tests::an_incompatible_local_manifest_is_refused_before_loading_script ... ok
+test host_modules::tests::a_reserved_name_is_refused_and_says_who_owns_it ... ok
+test plugin::tests::a_contribution_declared_in_the_manifest_is_refused ... ok
+test plugin::tests::a_typo_in_capabilities_is_refused_rather_than_granting_nothing ... ok
+test plugin::tests::a_typo_inside_the_capabilities_block_is_refused_too ... ok
+test plugin::tests::an_entry_outside_the_plugin_directory_is_refused ... ok
+test plugin::tests::an_id_that_could_leave_its_data_directory_is_refused ... ok
+test plugin::tests::the_same_id_in_two_directories_is_reported_once_and_refused_once ... ok
+test runtime::identity_tests::an_identity_that_could_escape_the_data_directory_is_refused ... ok
+test tests::benchmark::every_size_pays_the_script_only_when_it_changes ... ignored, walks panel sizes up to 8403 nodes; run explicitly in release
+test tests::dock::changing_the_layout_from_render_is_refused ... ok
+test tests::fs::an_oversized_read_is_refused_by_name ... ok
+test tests::fs::an_oversized_write_is_refused_before_reaching_disk ... ok
+test tests::render::a_logarithmic_slider_that_reaches_zero_is_refused_rather_than_asserted ... ok
+test tests::render::a_popup_with_an_unknown_anchor_is_refused_at_the_call_site ... ok
+test tests::render::a_popup_without_a_trigger_is_refused_at_the_call_site ... ok
+test tests::render::a_resizable_panel_outside_a_group_is_refused_at_the_call_site ... ok
+test tests::render::a_table_index_below_one_is_refused_at_the_call_site ... ok
+test tests::render::a_type_scale_of_zero_is_refused ... ok
+test tests::render::a_tooltip_that_is_not_a_string_is_refused_at_the_call_site ... ok
+test tests::render::an_otp_length_outside_the_usable_range_is_refused ... ok
+test tests::render::item_sizes_that_disagree_with_the_item_count_are_refused ... ok
+test tests::render::oversized_entry_and_imported_modules_are_refused ... ok
+test tests::template::a_slot_in_a_position_a_template_cannot_fill_is_refused ... ok
+test tests::template::a_parameter_that_fills_nothing_is_refused ... ok
+test tests::template::calling_a_template_with_the_wrong_number_of_arguments_is_refused ... ok
+test watch::tests::an_oversized_source_tree_is_refused_instead_of_partially_watched ... ok
+test result: ok. 746 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.29s
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 6 tests
+test crates/herdr-shell/src/engine/quickjs/sandbox.rs - engine::quickjs::sandbox (line 35) ... ignored
+test crates/herdr-shell/src/lib.rs - set_bundle_id (line 218) ... ignored
+test result: ok. 4 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+# id=D2-herdr-shell-crate end=2026-12-10T22:25:43Z rc=0 duration_s=462

@@ -1,0 +1,275 @@
+[
+ {
+  "n": 1,
+  "name": "01-activity-activity-intelligence-1",
+  "source": "design/activity/ACTIVITY-INTELLIGENCE.md",
+  "line": 246,
+  "block": 1
+ },
+ {
+  "n": 2,
+  "name": "02-activity-command-auditing-1",
+  "source": "design/activity/COMMAND-AUDITING.md",
+  "line": 89,
+  "block": 1
+ },
+ {
+  "n": 3,
+  "name": "03-activity-session-recording-1",
+  "source": "design/activity/SESSION-RECORDING.md",
+  "line": 65,
+  "block": 1
+ },
+ {
+  "n": 4,
+  "name": "04-activity-session-recording-2",
+  "source": "design/activity/SESSION-RECORDING.md",
+  "line": 217,
+  "block": 2
+ },
+ {
+  "n": 5,
+  "name": "05-api-contracts-websocket-contracts-1",
+  "source": "design/api-contracts/WEBSOCKET-CONTRACTS.md",
+  "line": 225,
+  "block": 1
+ },
+ {
+  "n": 6,
+  "name": "06-architecture-control-plane-1",
+  "source": "design/architecture/CONTROL-PLANE.md",
+  "line": 95,
+  "block": 1
+ },
+ {
+  "n": 7,
+  "name": "07-architecture-control-plane-2",
+  "source": "design/architecture/CONTROL-PLANE.md",
+  "line": 197,
+  "block": 2
+ },
+ {
+  "n": 8,
+  "name": "08-architecture-data-plane-1",
+  "source": "design/architecture/DATA-PLANE.md",
+  "line": 69,
+  "block": 1
+ },
+ {
+  "n": 9,
+  "name": "09-architecture-data-plane-2",
+  "source": "design/architecture/DATA-PLANE.md",
+  "line": 216,
+  "block": 2
+ },
+ {
+  "n": 10,
+  "name": "10-architecture-execution-plane-1",
+  "source": "design/architecture/EXECUTION-PLANE.md",
+  "line": 145,
+  "block": 1
+ },
+ {
+  "n": 11,
+  "name": "11-architecture-knowledge-plane-1",
+  "source": "design/architecture/KNOWLEDGE-PLANE.md",
+  "line": 47,
+  "block": 1
+ },
+ {
+  "n": 12,
+  "name": "12-architecture-machine-registry-1",
+  "source": "design/architecture/MACHINE-REGISTRY.md",
+  "line": 166,
+  "block": 1
+ },
+ {
+  "n": 13,
+  "name": "13-architecture-orchestration-plane-1",
+  "source": "design/architecture/ORCHESTRATION-PLANE.md",
+  "line": 92,
+  "block": 1
+ },
+ {
+  "n": 14,
+  "name": "14-architecture-orchestration-plane-2",
+  "source": "design/architecture/ORCHESTRATION-PLANE.md",
+  "line": 174,
+  "block": 2
+ },
+ {
+  "n": 15,
+  "name": "15-architecture-remote-agent-1",
+  "source": "design/architecture/REMOTE-AGENT.md",
+  "line": 62,
+  "block": 1
+ },
+ {
+  "n": 16,
+  "name": "16-architecture-ssh-vault-1",
+  "source": "design/architecture/SSH-VAULT.md",
+  "line": 48,
+  "block": 1
+ },
+ {
+  "n": 17,
+  "name": "17-architecture-ssh-vault-2",
+  "source": "design/architecture/SSH-VAULT.md",
+  "line": 144,
+  "block": 2
+ },
+ {
+  "n": 18,
+  "name": "18-architecture-sync-engine-1",
+  "source": "design/architecture/SYNC-ENGINE.md",
+  "line": 109,
+  "block": 1
+ },
+ {
+  "n": 19,
+  "name": "19-architecture-sync-engine-2",
+  "source": "design/architecture/SYNC-ENGINE.md",
+  "line": 153,
+  "block": 2
+ },
+ {
+  "n": 20,
+  "name": "20-database-er-diagram-1",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 36,
+  "block": 1
+ },
+ {
+  "n": 21,
+  "name": "21-database-er-diagram-2",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 77,
+  "block": 2
+ },
+ {
+  "n": 22,
+  "name": "22-database-er-diagram-3",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 152,
+  "block": 3
+ },
+ {
+  "n": 23,
+  "name": "23-database-er-diagram-4",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 223,
+  "block": 4
+ },
+ {
+  "n": 24,
+  "name": "24-database-er-diagram-5",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 262,
+  "block": 5
+ },
+ {
+  "n": 25,
+  "name": "25-database-er-diagram-6",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 328,
+  "block": 6
+ },
+ {
+  "n": 26,
+  "name": "26-database-er-diagram-7",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 380,
+  "block": 7
+ },
+ {
+  "n": 27,
+  "name": "27-database-er-diagram-8",
+  "source": "design/database/ER-DIAGRAM.md",
+  "line": 426,
+  "block": 8
+ },
+ {
+  "n": 28,
+  "name": "28-deployment-deployment-architecture-1",
+  "source": "design/deployment/DEPLOYMENT-ARCHITECTURE.md",
+  "line": 61,
+  "block": 1
+ },
+ {
+  "n": 29,
+  "name": "29-knowledge-second-brain-integration-1",
+  "source": "design/knowledge/SECOND-BRAIN-INTEGRATION.md",
+  "line": 39,
+  "block": 1
+ },
+ {
+  "n": 30,
+  "name": "30-knowledge-second-brain-integration-2",
+  "source": "design/knowledge/SECOND-BRAIN-INTEGRATION.md",
+  "line": 170,
+  "block": 2
+ },
+ {
+  "n": 31,
+  "name": "31-orchestration-orchestrator-design-1",
+  "source": "design/orchestration/ORCHESTRATOR-DESIGN.md",
+  "line": 165,
+  "block": 1
+ },
+ {
+  "n": 32,
+  "name": "32-orchestration-orchestrator-design-2",
+  "source": "design/orchestration/ORCHESTRATOR-DESIGN.md",
+  "line": 279,
+  "block": 2
+ },
+ {
+  "n": 33,
+  "name": "33-orchestration-orchestrator-design-3",
+  "source": "design/orchestration/ORCHESTRATOR-DESIGN.md",
+  "line": 337,
+  "block": 3
+ },
+ {
+  "n": 34,
+  "name": "34-security-threat-model-1",
+  "source": "design/security/THREAT-MODEL.md",
+  "line": 97,
+  "block": 1
+ },
+ {
+  "n": 35,
+  "name": "35-system-map-as-is-1",
+  "source": "design/system-map/AS-IS.md",
+  "line": 41,
+  "block": 1
+ },
+ {
+  "n": 36,
+  "name": "36-system-map-as-is-2",
+  "source": "design/system-map/AS-IS.md",
+  "line": 125,
+  "block": 2
+ },
+ {
+  "n": 37,
+  "name": "37-system-map-as-is-3",
+  "source": "design/system-map/AS-IS.md",
+  "line": 253,
+  "block": 3
+ },
+ {
+  "n": 38,
+  "name": "38-system-map-to-be-1",
+  "source": "design/system-map/TO-BE.md",
+  "line": 34,
+  "block": 1
+ },
+ {
+  "n": 39,
+  "name": "39-system-map-to-be-2",
+  "source": "design/system-map/TO-BE.md",
+  "line": 201,
+  "block": 2
+ }
+]

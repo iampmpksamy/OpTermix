@@ -1,0 +1,21 @@
+# id=CP-connector-gateway-pairing start=2026-12-10T21:52:17Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m08/fgp M08_SCOPE=0 node connector/tests/gateway_pairing.mjs 18952 <scratch>/out/gateway_pairing.json
+PASS  owner setup, step-up, connectors on, a pairing window open (real S4 Hub): 200 200 200 200 201
+PASS  probe: the Hub's id, key fingerprint and protocols, compatible, pairing open: {"ok":true,"hub":{"hub_id":"hb_7xgjp4skhmhp1aw1wnp5scrmkr","name":"S6 Sandbox Hub","version":"0.12.0","hub_fpr":"1F4A-2E29-BBFF-F2CD","protocols":["rea-connector.v1","rea-sync.v1","rea-terminal.v2","r
+PASS  pair: the signed request is accepted (201): request id, key fingerprint, the daemon started: {"ok":true,"request_id":"pr_3ejwzmrejjsz9rkew05pmajzfh","fingerprint":"AD24-3710-CAE3-94F5","expires_at":1796940142518,"key_store":"file","daemon_running":true}
+PASS  the owner's page lists it: same fingerprint, name, key store, the device core's id: {"request_id":"pr_3ejwzmrejjsz9rkew05pmajzfh","name":"S6 Sandbox PC","kind":"desktop","os":"linux","arch":"x86_64","app_version":"0.12.0","connector_version":"0.12.0","key_store":"file","core_id":"a04
+PASS  status while pending: pairing_pending with the fingerprint and the Hub's fpr: pairing_pending AD24-3710-CAE3-94F5
+PASS  pairing.json pins the Hub key from GET /api/v2/hub
+PASS  the owner approves (fingerprint confirmed, step-up): {"request_id":"pr_3ejwzmrejjsz9rkew05pmajzfh","state":"approved","device_id":"dv_2tmnnw1p26fgd22mp8kwzhvq66","machine_id":"mc_5v7c65mkycvect1g6tdbfmbja5"}
+PASS  the daemon's signed poll collects the approval: device.json within 15 s (polls every 3 s): 3017 ms {"v":1,"hub_url":"http://127.0.0.1:18952","hub_id":"hb_7xgjp4skhmhp1aw1wnp5scrmkr","hub_pubkey":"<b64u-key>","hub_name":"S6 Sandbox Hub","device_id":"dv_2tmnnw1p26fgd22mp8kwzhvq66","machine_id
+PASS  pairing.json removed; the default policy written (remote access, view, layout_edit on; the rest off)
+PASS  the device key is in the 0600 file store, slot current only
+PASS  GET /api/v2/devices lists it with the connector's key fingerprint: {"device_id":"dv_2tmnnw1p26fgd22mp8kwzhvq66","kind":"desktop","name":"S6 Sandbox PC","os":"linux","arch":"x86_64","app_version":"0.12.0","connector_version":"0.12.0","key_store":"file","pubkey_fpr":"A
+PASS  after approval the daemon dials the link (S7) and goes online: running, paired, its machine: online null
+PASS  the Hub lists the device online: true
+PASS  forget: daemon stopped, the Hub accepts the signed self-revoke (200), keys and device.json deleted: {"ok":true,"daemon_stopped":true,"hub":{"revoked":true,"status":200},"keys_deleted":true,"key_error":null}
+PASS  the Hub shows the device revoked: {"device_id":"dv_2tmnnw1p26fgd22mp8kwzhvq66","kind":"desktop","name":"S6 Sandbox PC","os":"linux","arch":"x86_64","app_version":"0.12.0","connector_version":"0.12.0","key_store":"file","pubkey_fpr":"A
+PASS  status after forget: local, not paired, not running: local
+PASS  the pairing code is in none of the connector's files (status, audit, log, policy)
+PASS  every connector command answered within the 15 s CLI budget: [{"cmd":"probe","ms":39},{"cmd":"pair","ms":109},{"cmd":"status","ms":40},{"cmd":"status","ms":38},{"cmd":"status","ms":28},{"cmd":"forget","ms":368},{"cmd":"status","ms":25}]
+18 passed, 0 failed
+# id=CP-connector-gateway-pairing end=2026-12-10T21:52:27Z rc=0 duration_s=10

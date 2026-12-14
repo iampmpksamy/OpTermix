@@ -1,0 +1,122 @@
+# id=D1b-desktop-headless start=2026-12-10T22:05:09Z wd=<repo> cmd: bash <scratch>/desktop.sh all
+heavy.sh: waiting (load 7.11, mem 9377MB)
+heavy.sh: waiting (load 6.58, mem 10940MB)
+=== node --test scripts/delegate-plan.test.mjs
+ok 1 - a helper of an agent is its sub-agent, read-only enforced by Claude Code itself
+ok 2 - codex: sandbox switch for each access; never a bypass switch
+ok 3 - an agent without known switches: limits are only asked, and nothing claims enforcement
+ok 4 - the task goes after the agent's own prompt switch when it has one
+ok 5 - a remote parent: the helper runs on that machine with the parent's local address
+ok 6 - no parent: a new tab with the task as its first message, no hc run
+# Subtest: missing or unsafe input is refused before anything runs
+ok 7 - missing or unsafe input is refused before anything runs
+ok 8 - helper names are valid hc names
+ok 9 - the shown command quotes what needs quoting and hides --json
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 100.063231
+=== test_linux_files.py
+test_symlink_parent_escape_refused_and_copy_preserves_link (test_linux_files.LinuxFileTests.test_symlink_parent_escape_refused_and_copy_preserves_link) ... ok
+test_traversal_prefix_and_workspace_root_refused (test_linux_files.LinuxFileTests.test_traversal_prefix_and_workspace_root_refused) ... ok
+Ran 9 tests in 0.214s
+OK
+=== test_linux_packaging.py
+test_non_elf_and_wrong_architecture_refused (test_linux_packaging.LinuxPackagingTests.test_non_elf_and_wrong_architecture_refused) ... ok
+Ran 10 tests in 0.010s
+OK (skipped=1)
+=== cargo test --release
+warning: unused variable: `diagnostic_key`
+running 741 tests
+test files::tests::backend_rescan_invalidates_root_and_refreshes_watches ... ok
+test files::tests::files_the_runtime_or_an_editor_writes_into_a_mod_do_not_reload_it ... ok
+test files::tests::native_notifications_reach_a_waiting_test_receiver ... ok
+test files::tests::only_what_people_edit_counts ... ok
+test files::tests::a_wait_ends_with_an_error_when_its_watcher_stops ... ok
+test files::tests::pending_paths_deduplicate_and_overflow_to_a_root_invalidation ... ok
+test files::tests::reclaiming_idle_folders_keeps_live_waiters_and_stops_idle_workers ... ok
+test files::tests::git_ignored_directories_are_pruned_but_tracked_files_and_refs_stay_watched ... ok
+test files::tests::abandoned_waiters_do_not_leave_an_unbounded_queue ... ok
+test files::tests::rescan_keeps_real_edits_without_reloading_other_mods ... ok
+test files::tests::retired_folder_workers_cannot_touch_replacements ... ok
+test files::tests::revision_provider_does_not_keep_receiver_alive_and_recovers_poison ... ok
+test files::tests::separate_git_metadata_is_watched_without_its_object_tree ... ok
+test files::tests::source_revisions_survive_closed_copies_and_rescan_invalidates_all ... ok
+test files::tests::unattributed_events_revalidate_code_without_reloading_mods ... ok
+test hc::tests::two_app_viewers_answer_queries_without_idle_size_theft ... ignored, requires an isolated HC_SESSION=test-* and a running hc on PATH
+test files::tests::oversized_trees_reject_instead_of_silently_missing_nested_changes ... ok
+test files::tests::a_watched_folder_reports_changes_and_misses_none_between_waits ... ok
+test files::tests::replaced_directory_and_descendants_keep_reporting_changes ... ok
+test files::tests::exact_cap_counts_each_git_directory_once ... ok
+test files::tests::renamed_directory_and_descendants_keep_reporting_changes ... ok
+test files::tests::cancelled_waits_release_quiet_folders_without_stopping_other_callers ... ok
+test files::tests::new_directories_and_changed_ignore_rules_update_live_watches ... ok
+test terminal::drag_paths::tests::folder_uploads_are_refused_one_by_one ... ok
+test terminal::tests::each_terminal_keeps_its_find_bar_inside_its_own_pane ... FAILED
+test terminal::tests::find_bar_chevrons_step_older_up_and_newer_down ... FAILED
+test terminal::tests::shipped_find_binding_opens_search_but_ctrl_f_reaches_the_program ... FAILED
+test vt::tests::select_all_large_scrollback ... ignored, manual 64 MiB scrollback performance check
+test window::tests::fitted_popups_use_their_rendered_size_at_the_window_edge ... FAILED
+test window::tests::popup_at_right_edge_snaps_inside ... FAILED
+failures:
+---- terminal::tests::each_terminal_keeps_its_find_bar_inside_its_own_pane stdout ----
+
+thread 'terminal::tests::each_terminal_keeps_its_find_bar_inside_its_own_pane' (2096410) panicked at src/terminal.rs:4285:9:
+assertion failed: cx.debug_bounds("find-bar").is_some()
+
+---- terminal::tests::find_bar_chevrons_step_older_up_and_newer_down stdout ----
+
+thread 'terminal::tests::find_bar_chevrons_step_older_up_and_newer_down' (2096417) panicked at src/terminal.rs:4719:66:
+find-up is laid out
+
+---- terminal::tests::shipped_find_binding_opens_search_but_ctrl_f_reaches_the_program stdout ----
+
+thread 'terminal::tests::shipped_find_binding_opens_search_but_ctrl_f_reaches_the_program' (2096534) panicked at src/terminal.rs:4894:9:
+assertion failed: cx.debug_bounds("find-bar").is_some()
+
+---- window::tests::fitted_popups_use_their_rendered_size_at_the_window_edge stdout ----
+
+thread 'window::tests::fitted_popups_use_their_rendered_size_at_the_window_edge' (2097067) panicked at src/window.rs:7145:51:
+called `Option::unwrap()` on a `None` value
+
+---- window::tests::popup_at_right_edge_snaps_inside stdout ----
+
+thread 'window::tests::popup_at_right_edge_snaps_inside' (2097412) panicked at src/window.rs:10290:51:
+the popup body never laid out
+
+
+failures:
+    terminal::tests::each_terminal_keeps_its_find_bar_inside_its_own_pane
+    terminal::tests::find_bar_chevrons_step_older_up_and_newer_down
+    terminal::tests::shipped_find_binding_opens_search_but_ctrl_f_reaches_the_program
+    window::tests::fitted_popups_use_their_rendered_size_at_the_window_edge
+    window::tests::popup_at_right_edge_snaps_inside
+
+test result: FAILED. 734 passed; 5 failed; 2 ignored; 0 measured; 0 filtered out; finished in 19.32s
+
+error: test failed, to rerun pass `--bin herdr-app`
+     Running tests/api_lock.rs (target/linux/x86_64-unknown-linux-gnu/release/deps/api_lock-f46e1efb1206d856)
+
+running 4 tests
+test bless_api_baseline ... ignored, writes api/released/ compatibility floor; run via `just api-bless` only with Can's OK
+[...]
+test update_api_baseline ... ignored, writes api/ baseline files; run via `just api-update`
+test result: ok. 2 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 26 tests
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+running 2 tests
+test check_keeps_shared_state_transient ... ignored, requires a native desktop; run cargo test --test commands check_keeps_shared_state_transient -- --ignored
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: 1 target failed:
+=== rc delegate=0 files=0 packaging=0 cargo=101
+# id=D1b-desktop-headless end=2026-12-10T22:09:29Z rc=0 duration_s=260

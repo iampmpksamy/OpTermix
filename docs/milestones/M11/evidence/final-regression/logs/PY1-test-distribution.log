@@ -1,0 +1,4 @@
+# id=PY1-test-distribution start=2026-12-10T22:04:13Z wd=<repo> cmd: python3 -m unittest discover -s scripts -p test_distribution.py -v
+Ran 14 tests in 0.753s
+OK
+# id=PY1-test-distribution end=2026-12-10T22:04:23Z rc=0 duration_s=10

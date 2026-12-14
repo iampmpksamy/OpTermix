@@ -1,0 +1,19 @@
+# id=N1-cutproxy-test start=2026-12-10T22:04:23Z wd=<repo> cmd: node --test scripts/m08/cutproxy.test.mjs
+ok 1 - pass-through, pause holds bytes on an open connection, resume delivers them in order
+ok 2 - a new connection while paused is accepted but hangs until resume
+ok 3 - cut rst resets every open connection; cut fin closes it cleanly
+# Subtest: down refuses new connections (ECONNREFUSED) while open ones carry on; up listens again on the same port
+ok 4 - down refuses new connections (ECONNREFUSED) while open ones carry on; up listens again on the same port
+ok 5 - delay adds latency both ways, and data queued behind a delay survives a clean upstream close
+ok 6 - control API needs the token; CLI mode pauses and resumes through it and stops on SIGTERM
+ok 7 - only loopback addresses are accepted
+ok 8 - TLS termination with the sandbox CA (ca-init), verified by the client
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2113.01077
+# id=N1-cutproxy-test end=2026-12-10T22:04:25Z rc=0 duration_s=2

@@ -1,0 +1,2 @@
+# id=BR1-m09-sandbox-isolation start=2026-12-10T22:09:39Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m09/fsi M08_SCOPE=0 node scripts/m09-sandbox-isolation.mjs 18972 <repo>/connector/target/debug/optermix-connector <repo>/gateway/target/debug/optermix-hub <scratch>/out/m09-sandbox-isolation.json
+# id=BR1-m09-sandbox-isolation end=2026-12-10T22:09:39Z rc=2 duration_s=0

@@ -1,0 +1,31 @@
+# id=SEC-m10-mobile start=2026-12-10T21:55:47Z wd=<repo> cmd: env M08_SANDBOX_ROOT=<repo>/.tools/m08/fm M08_SCOPE=0 REA_GW_BIN=<repo>/gateway/target/debug/optermix-hub node gateway/tests/m10-mobile.mjs 18958 <scratch>/out/m10-mobile.json
+PASS  setup: sandbox Hub up with REA_HUB_MOBILE=1; phones off until the owner turns them on; rea-mobile.v1 announced: {"mobile_enabled":false,"protocols":["rea-connector.v1","rea-sync.v1","rea-terminal.v2","rea-mobile.v1"]}
+PASS  G2: phones off: the mobile pairing route is 404, a signed request 403 mobile_disabled, no window opens: 404 403 mobile_disabled 409
+PASS  G2: the owner turns phones and tablets on (step-up): {"connectors_env":false,"connectors_enabled":false,"connectors_active":false,"mobile_env":true,"mobile_enabled":true,"mobile_active":true,"hub_name":"M10 Mobile Hub","hub_name_from_env":true,"hub_id":
+PASS  G3: pairing refuses a wrong code (403 bad_code), a stale ts (401), another key's signature (401), a cookie (403) and an Origin (403): 403 bad_code, 401 stale_timestamp, 401 bad_signature, 403 cookie_refused, 403 origin_refused
+PASS  G2: a signed pairing request is taken once: 201 with the key's fingerprint and the Hub's key; the same body again is 409 nonce_seen: 201 true 409 nonce_seen
+PASS  G2: the owner sees a phone: kind mobile, form, model, Android version, key store and the same fingerprint: {"request_id":"pr_6s2s6n7vn0z4vp3rwcg9c397hd","name":"Sandbox Phone","kind":"mobile","os":"android","arch":"","app_version":"0.10.0","connector_version":"","key_store":"android-tee","core_id":"","core_id_short":"","core_name":"","core_versi
+PASS  G2: before approval the poll says pending and the key opens nothing (401 unknown_device): pending 401 unknown_device
+PASS  G2: approval needs the fingerprint confirmed; then the poll is approved, signed by the Hub's Ed25519 key, with scope mobile and no machine: 422 200 approved sig true
+PASS  G7: a signed GET /machines answers what the owner's browser gets: 1 machine(s)
+PASS  G4: no cookie is ever set for a phone; no credential is 401, a bearer 401, a signature beside the owner's cookie 403, with an Origin 403: 401 unauthenticated, 401 device_credential_refused, 403 cookie_refused, 403 origin_refused
+PASS  G3: a request is taken once (409 nonce_seen); signed for another route or query 401; a stale clock 401 with the Hub's time; another key 401; /api/v1 never: 409 nonce_seen, 401 bad_signature, 401 bad_signature, 401 stale_timestamp, 401 bad_signature, 401 device_credential_refused
+PASS  G12: Mark seen is open to a phone: an item that does not exist answers 404 not_found (not 403): 404 not_found
+PASS  G4: 13 routes that are not on the list answer 403 mobile_not_allowed and change nothing (phones are still on): all 403 mobile_not_allowed
+PASS  G6: hello: the Hub signs the phone's fresh nonce with the key pinned at pairing (a recorded answer does not verify); the body is part of the signature: 200 401 bad_signature
+PASS  G11: step-up from the phone: a wrong password is 401, the right one gives 10 minutes: 401 200
+PASS  G3: the events socket opens only for a fresh signed upgrade: unsigned, with an Origin, signed for another route, and a replayed upgrade are refused: signed true; unsigned false, origin false, other route false, replay false
+PASS  G7: rea-sync.v1 for a phone: a snapshot with the Hub's machines and this phone as a mobile device, online: {"device_id":"dv_1gjjefft0d1s263zhcdr2zb3cm","kind":"mobile","name":"Sandbox Phone","os":"android 14","arch":"","app_version":"0.10.0","connector_version":"","key_store":"android-tee","pubkey_fpr":"26B9-BC9A-6760-E541","scopes":["mobile"],"
+PASS  G4: the phone's event stream (all topics asked) carries no pairing state and no device but itself, in the snapshot and afterwards: owner sees a window: true; phone snapshot devices 1, window null; devices/pairing events 0
+PASS  G7: a terminal the owner starts reaches the phone's event stream and its signed terminal list: b81ae065/t1
+PASS  G8: a phone's signed terminal socket shows the live output of a terminal the owner types into (observe): hello {"type":"hello","protocol":"rea-terminal.v2","terminal":{"core_id":"b81ae0655c98ffbfb3d9ccac91bc019b","address":"t1","machine_id":"mc_35cw166rtf0hg4g9t8hqgzrcx7
+PASS  G9: typing from the phone reaches the terminal only after Take control; the lease then names the phone: observer input dropped; took true; holder {"label":"Sandbox Phone · phone","kind":"remote","you":false}
+PASS  G9: Release gives control back (no holder)
+PASS  G3: after a Hub restart a request recorded before it is still refused (409 nonce_seen); the device and the owner's toggle are kept: 200 409 nonce_seen 200
+PASS  G5: the owner's device list shows the phone; revoking it while it holds control: its next request is 403 revoked, its sockets close (4401) within 2 s, and nothing it types afterwards reaches the terminal: typed before: true; request 403 revoked; events 4401, terminal 4401 after 9 ms; typed after revoke: dropped
+PASS  G5: the revoked phone's lease is released (no holder) once its socket is gone
+PASS  G5: a second device (a tablet) pairs and works; Forget this Hub is a signed self-revoke that only its own key can make: 201 200 200; other key 401; forget 200; then 403 revoked
+PASS  G4: gateway.db: schema 3; two mobile devices (p256, 65-byte public keys, scope mobile), no desktop device, no machine, no session for a phone: {"version":3,"mobile":[["phone","p256",65,"android-tee","[\"mobile\"]","owner"],["tablet","p256",65,"android-tee","[\"mobile\"]","self"]],"desktop_devices":0,"machines_owned":0,"sessions":2}
+PASS  G4: audit: the toggle, both requests and approvals (mobile), both revocations, the phone's step-up as device:<id>, the bad signatures; no password or pairing code in the database or the Hub log: 16 audit rows
+28 pass, 0 fail
+# id=SEC-m10-mobile end=2026-12-10T21:56:43Z rc=0 duration_s=56

@@ -18,6 +18,78 @@
       "why": "the owner's project logs (master log, phase tracker, weekly report, version control) record history under the names of their time"
     },
     {
+      "glob": "design/audit/**",
+      "why": "Milestone 11 audit documents: they quote the old names where the code, docs and history use them, with path:line evidence"
+    },
+    {
+      "glob": "design/references/**",
+      "why": "Milestone 11 register and traceability of the reference documents: they quote names as the documents show them"
+    },
+    {
+      "glob": "design/upstream/**",
+      "why": "Milestone 11 upstream audit: upstream names (Herdr, herdr-core, herdr-app) and the downstream markers it counts"
+    },
+    {
+      "glob": "design/branding/**",
+      "why": "Milestone 11 brand namespace inventory and migration plan: their subject is the old names"
+    },
+    {
+      "glob": "design/ARCHITECTURE-DECISIONS.md",
+      "why": "Milestone 11 register of superseded rules: SD-5 names the legacy identifiers it supersedes"
+    },
+    {
+      "glob": "design/ui-ux/v2/project/V2-Linux-Keyring.dc.html",
+      "why": "UI/UX v2 board showing today's Secret Service key id herdr-rea-connector, kept for compatibility (design/branding/BACKWARD-COMPATIBILITY.md)"
+    },
+    {
+      "glob": "design/ui-ux/v2/project/V2-Admin-About.dc.html",
+      "why": "UI/UX v2 About board: 'Formerly Herdr REA' is the product's history, shown on purpose"
+    },
+    {
+      "glob": "design/ui-ux/v2/parts/desktop.json",
+      "why": "canvas note describing today's Secret Service key id, kept for compatibility"
+    },
+    {
+      "glob": "design/ui-ux/v2/project/canvas.json",
+      "why": "merged canvas notes; one describes today's Secret Service key id, kept for compatibility"
+    },
+    {
+      "glob": "design/system-map/**",
+      "why": "Milestone 11 AS-IS and TO-BE maps: they name today's identifiers (core sessions, container, variables) that stay for compatibility"
+    },
+    {
+      "glob": "design/architecture/**",
+      "why": "Milestone 11 target designs: they name today's identifiers they keep or replace"
+    },
+    {
+      "glob": "design/database/**",
+      "why": "Milestone 11 database design: the migration maps today's tables and identifiers"
+    },
+    {
+      "glob": "design/security/**",
+      "why": "Milestone 11 threat model: it names today's components and identifiers"
+    },
+    {
+      "glob": "design/api-contracts/**",
+      "why": "Milestone 11 API contracts: today's protocol and route names are kept on the wire"
+    },
+    {
+      "glob": "design/deployment/**",
+      "why": "Milestone 11 deployment design: today's container, volume and project names are kept"
+    },
+    {
+      "glob": "design/activity/**",
+      "why": "Milestone 11 activity designs: they name today's files and identifiers they change"
+    },
+    {
+      "glob": "design/knowledge/**",
+      "why": "Milestone 11 knowledge designs: they name today's identifiers"
+    },
+    {
+      "glob": "design/orchestration/**",
+      "why": "Milestone 11 orchestration audit and design: they quote today's names and upstream commands"
+    },
+    {
       "glob": "docs/M09-NAME-CHECK.md",
       "why": "the name check compares the old and new names"
     },
@@ -132,6 +204,10 @@
     {
       "glob": "scripts/upstream-sync.ps1",
       "why": "searches files for the upstream-sync markers (HERDR REA, kept) and counts them; not shipped"
+    },
+    {
+      "glob": "docs/milestones/M11/evidence/final-regression/**",
+      "why": "records of the M11 final regression run (2026-12-10): test output and commands that name the kept legacy home, binaries and container; never rewritten"
     }
   ],
   "history": [
@@ -260,6 +336,24 @@
         "NOTICE.md"
       ],
       "why": "the shipped notice states the former product name and the 0.8.0 settings folder once each; it is shipped as plain text, so it carries no inline keep marks (S10 review)"
+    },
+    {
+      "re": "\\.config/herdr-rea\\b|herdr-rea-gateway",
+      "caseSensitive": true,
+      "files": [
+        "docs/milestones/M11/staging-package/FIXTURES.md",
+        "docs/milestones/M11/staging-package/README.md",
+        "docs/milestones/M11/staging-package/scripts/guard.sh"
+      ],
+      "why": "the staging guard refuses to run where the production settings folder or the live Hub container (kept CasaOS app id) exist; it must name them exactly"
+    },
+    {
+      "re": "Developer-FastSSD/Herdr-REA\\b|herdr-rea-linux/app",
+      "caseSensitive": true,
+      "files": [
+        "scripts/m11-export.sh"
+      ],
+      "why": "the owner-named export folder and the canonical checkout path on the homelab host (owner prompt M11 final section 11)"
     }
   ]
 }

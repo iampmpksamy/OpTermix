@@ -1,0 +1,5 @@
+# id=W1-web-unit start=2026-12-10T22:00:02Z wd=<repo>/web cmd: npx ng test --watch=false
+ Test Files  20 passed (20)
+      Tests  141 passed (141)
+   Duration  2.85s (environment 80%, setup 11%, tests 6%, import 2%, transform 1%)
+# id=W1-web-unit end=2026-12-10T22:01:34Z rc=0 duration_s=92

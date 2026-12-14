@@ -1,0 +1,7 @@
+# id=B1-bun-script-tests start=2026-12-10T22:04:09Z wd=<repo> cmd: <repo>/.tools/bun/bin/bun test scripts/agents.test.ts scripts/api-lock.test.ts scripts/changes.test.ts scripts/default-layout-storage.test.ts scripts/docs.test.ts scripts/ecosystem.test.ts scripts/files.test.ts scripts/machine-add.test.ts scripts/mod-storage.test.ts scripts/notes-media.test.ts scripts/palette.test.ts scripts/picker.test.ts scripts/settings.test.ts scripts/spaces.test.ts scripts/tabs.test.ts scripts/worktree.test.ts
+(pass) a refused credential offers Pair again: it asks, forgets, then shows the form for the same Hub [31.00ms]
+error: Cannot find package 'typescript' from '<repo>/scripts/api-lock.ts'
+ 245 pass
+ 1 fail
+Ran 246 tests across 16 files. [3.80s]
+# id=B1-bun-script-tests end=2026-12-10T22:04:13Z rc=1 duration_s=4

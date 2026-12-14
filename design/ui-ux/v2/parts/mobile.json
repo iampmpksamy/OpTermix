@@ -1,0 +1,224 @@
+{
+  "pages": [
+    {
+      "id": "android",
+      "name": "Android v2"
+    },
+    {
+      "id": "ios",
+      "name": "iOS v2"
+    },
+    {
+      "id": "tablet",
+      "name": "Tablet v2"
+    },
+    {
+      "id": "wear",
+      "name": "Wear OS v2"
+    }
+  ],
+  "boards": {
+    "V2-Android-Machines.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Machines",
+      "page": "android"
+    },
+    "V2-Android-Machine-Detail.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Machine detail",
+      "page": "android"
+    },
+    "V2-Android-Add-Machine.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Add machine",
+      "page": "android"
+    },
+    "V2-Android-Agents.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Agents and approvals",
+      "page": "android"
+    },
+    "V2-Android-Task-Detail.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Task detail",
+      "page": "android"
+    },
+    "V2-Android-Activity.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Activity search",
+      "page": "android"
+    },
+    "V2-Android-Settings.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Settings",
+      "page": "android"
+    },
+    "V2-iOS-Machines.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "iOS · Machines",
+      "page": "ios"
+    },
+    "V2-iOS-Agents.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "iOS · Agents and approvals",
+      "page": "ios"
+    },
+    "V2-iOS-Terminal.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "iOS · Terminal (observing)",
+      "page": "ios"
+    },
+    "V2-iOS-Settings.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "iOS · Settings",
+      "page": "ios"
+    },
+    "V2-Tablet-Workspace.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "title": "Tablet · Workspace",
+      "page": "tablet"
+    },
+    "V2-Tablet-DAG-Run.dc.html": {
+      "x": 1260,
+      "y": 0,
+      "w": 1180,
+      "h": 820,
+      "title": "Tablet · Workflow run graph",
+      "page": "tablet"
+    },
+    "V2-Tablet-Approvals.dc.html": {
+      "x": 0,
+      "y": 940,
+      "w": 1180,
+      "h": 820,
+      "title": "Tablet · Approval inbox",
+      "page": "tablet"
+    },
+    "V2-Tablet-NAS.dc.html": {
+      "x": 1260,
+      "y": 940,
+      "w": 1180,
+      "h": 820,
+      "title": "Tablet · NAS dashboard",
+      "page": "tablet"
+    },
+    "V2-Wear-Needs-You.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 384,
+      "h": 384,
+      "title": "Wear OS · Needs you",
+      "page": "wear"
+    },
+    "V2-Wear-Approval.dc.html": {
+      "x": 464,
+      "y": 0,
+      "w": 384,
+      "h": 384,
+      "title": "Wear OS · Approval",
+      "page": "wear"
+    },
+    "V2-Wear-Agent-Tile.dc.html": {
+      "x": 928,
+      "y": 0,
+      "w": 384,
+      "h": 384,
+      "title": "Wear OS · Agent status tile",
+      "page": "wear"
+    },
+    "V2-Wear-Usage.dc.html": {
+      "x": 1392,
+      "y": 0,
+      "w": 384,
+      "h": 384,
+      "title": "Wear OS · Usage counters",
+      "page": "wear"
+    },
+    "V2-Wear-Offline.dc.html": {
+      "x": 1856,
+      "y": 0,
+      "w": 384,
+      "h": 384,
+      "title": "Wear OS · Connection lost",
+      "page": "wear"
+    }
+  },
+  "notes": {
+    "n_android_1": {
+      "x": 0,
+      "y": -320,
+      "w": 3210,
+      "kind": "note",
+      "page": "android",
+      "text": "Android v2 (phone 390x844). Same look as the shipped app 0.12.0 and the v1 Mobile boards: tokens of android/app/src/main/kotlin/com/optermix/app/ui/Theme.kt, the four tabs Spaces, Agents, Machines, Settings of Home.kt, the amber Needs-you badge. New in v2, all DESIGN ONLY: organization switcher at the top of every tab (OD-4); Machines from the organization registry with mode A/B/C, state and health (design/architecture/MACHINE-REGISTRY.md 3, 4, 9); machine detail with the 128-bit pinned key (OD-10); add machine by approving an agent enrollment with the 8-group fingerprint (design/architecture/REMOTE-AGENT.md 4); Agents with scoped approvals, expiry and no \"Always allow\" (design/orchestration/ORCHESTRATOR-DESIGN.md 12; phone decisions need the M23 route); task detail and timeline; command history search (OD-6, never replayed); Settings with organization list and the recording-indicator legend (design/activity/SESSION-RECORDING.md 6, OD-1). Sample data shared with the web boards: build-01, dev-laptop, win-desk-01, nas-01, gpu-02, run #42, Priya, Ravi."
+    },
+    "n_android_2": {
+      "x": 0,
+      "y": -130,
+      "w": 3210,
+      "kind": "note",
+      "page": "android",
+      "text": "Invented on these boards (not in the design files): the QR on the agent (optermix-agent status --qr) that the phone scans to compare the enrollment fingerprint; Activity reached from Settings (the shipped app has no Activity tab); the filter chips on Machines."
+    },
+    "n_ios_1": {
+      "x": 0,
+      "y": -200,
+      "w": 1800,
+      "kind": "note",
+      "page": "ios",
+      "text": "iOS v2: NOT BUILT, DESIGN ONLY (TO-BE X3 says \"iOS later\"). Same app and palette as Android, on iOS conventions: large titles, inset grouped lists, segmented controls, pull-down menu for the organization switch, tab bar. Terminal board: observing a terminal of the client organization Acme Ltd (teal outline, OD-4) whose client policy requires recording (red Recording pill, notice accepted, SESSION-RECORDING.md 6-7); typing is off until Take control. acme-web-01 and the policy name \"client-required\" are invented sample names."
+    },
+    "n_tablet_1": {
+      "x": 0,
+      "y": -200,
+      "w": 2440,
+      "kind": "note",
+      "page": "tablet",
+      "text": "Tablet v2 (1180x820, landscape). Adapts, does not stretch the phone: the v1 Tablet nav rail (shipped NavRail in Home.kt) plus two or three panes. Workspace: machine list with terminals, live terminal (You control, Command history on), task panel with the Needs-you item that must be answered in the terminal (no verified adapter). Run graph: run #42 of fix-and-review v3 as a DAG with the agent-started child (dashed), join and approval gate; selected node shows retry of a read_only step (ORCHESTRATOR-DESIGN.md 6, 7, 9). Approval inbox two-pane mirrors the web inbox (digest, epoch, expiry, no \"Always allow\"). NAS dashboard: nas-01 read-only monitoring and a typed admin change that needs approval and step-up (design/architecture/NAS-MANAGER.md via the web NAS board). All DESIGN ONLY."
+    },
+    "n_wear_1": {
+      "x": 0,
+      "y": -200,
+      "w": 2240,
+      "kind": "note",
+      "page": "wear",
+      "text": "Wear OS v2 (384x384 round): DESIGN ONLY; scope from design/system-map/TO-BE.md X4: notifications, status, counters, scoped approvals only; never creates or edits machines; no terminal view. Approve and Deny appear only when the request lists those options and is marked glance_ok (ORCHESTRATOR-DESIGN.md 12, OD-11); otherwise the card says answer on the phone. Usage shows a number only where the provider reports it (ORCHESTRATOR-DESIGN.md 14, test OR-11); others say \"not reported\". Recording shows as a count on the status tile (SESSION-RECORDING.md 6). Offline: approvals pause, nothing is approved or queued."
+    }
+  }
+}

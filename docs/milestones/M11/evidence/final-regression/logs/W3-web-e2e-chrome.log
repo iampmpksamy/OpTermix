@@ -1,0 +1,5 @@
+# id=W3-web-e2e-chrome start=2026-12-10T22:01:45Z wd=<repo> cmd: bash <scratch>/web-e2e.sh chrome
+Running 30 tests using 1 worker
+  10 skipped
+  20 passed (2.4m)
+# id=W3-web-e2e-chrome end=2026-12-10T22:04:09Z rc=0 duration_s=144
