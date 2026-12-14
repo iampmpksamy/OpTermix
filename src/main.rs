@@ -7,6 +7,7 @@ mod commands;
 mod control;
 mod control_lease;
 mod core_bin;
+mod core_pin;
 mod files;
 mod hc;
 mod keys;

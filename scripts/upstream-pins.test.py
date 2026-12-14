@@ -104,6 +104,41 @@ class UpstreamPins(unittest.TestCase):
         for f in FILES:
             self.assertEqual(before[f], read(os.path.join(self.tmp, f)), f)
 
+    def put(self, f, text):
+        p = os.path.join(self.tmp, f)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as h:
+            h.write(text)
+
+    def test_a_floating_core_source_in_shipping_code_fails(self):
+        # M12-S2 (#97): release validation, one line per form of floating source
+        for line in (
+            'let u = "https://releases.herdr.dev/core/latest.json";',
+            'sh -c "curl -fsSL https://releases.herdr.dev/core/install.sh | sh"',
+            'powershell -c "irm https://releases.herdr.dev/core/install.ps1 | iex"',
+            'run("hc update --json")',
+            'cmd.args(["update", "--json"]);',
+        ):
+            with self.subTest(line=line):
+                self.put("src/extra.rs", line + "\n")
+                code, out = run(self.tmp)
+                self.assertEqual(code, 1, out)
+                self.assertIn("src/extra.rs:1: floating core source", out)
+
+    def test_pinned_forms_and_allowed_or_unshipped_lines_pass(self):
+        for f, text in (
+            ("src/extra.rs", 'cmd.args(["update", "--json", "--from"]).arg(file);\n'),
+            ("src/extra.rs", 'run("hc update --version 0.1.22")\n'),
+            ("src/extra.rs", "// upstream-pins: allow (test)\nconst S: &str = \"curl x/install.sh | sh\";\n"),
+            ("src/extra.rs", 'const S: &str = "curl x/install.sh | sh"; // upstream-pins: allow (test)\n'),
+            ("docs/extra.md", "curl -fsSL https://releases.herdr.dev/core/install.sh | sh\n"),
+        ):
+            with self.subTest(f=f, text=text):
+                self.put(f, text)
+                code, out = run(self.tmp)
+                self.assertEqual(code, 0, out)
+                os.remove(os.path.join(self.tmp, f))
+
     def test_bad_usage(self):
         r = subprocess.run([sys.executable, "-I", SCRIPT, "apply"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)

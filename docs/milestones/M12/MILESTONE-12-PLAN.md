@@ -23,8 +23,8 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | Slice | Issue | Can start now? |
 |---|---|---|
 | Milestone | #78 | — |
-| M12-S1 Upstream lock file and pin check (priority 2) | #96 | **implemented 2026-12-14** ([M12-S1-UPSTREAM-LOCK.md](M12-S1-UPSTREAM-LOCK.md)); CI proof pending |
-| M12-S2 Pinned core install and update paths (priority 1) | #97 | yes, after S1 |
+| M12-S1 Upstream lock file and pin check (priority 2) | #96 | **implemented 2026-12-14** ([M12-S1-UPSTREAM-LOCK.md](M12-S1-UPSTREAM-LOCK.md)); CI green on PR #257 (`0a31bea4`) |
+| M12-S2 Pinned core install and update paths (priority 1) | #97 | **implemented 2026-12-14** ([M12-S2-PINNED-CORE.md](M12-S2-PINNED-CORE.md)); local checks pass, Windows-native check pending CI |
 | M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | read-only parts yes; executing a candidate only in approved staging (OC-8) |
 | SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | yes; provenance attestations need the owner's approval of the workflow permission change |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | yes (code and tests); the release needs the owner's word |
@@ -55,4 +55,9 @@ release that changes a name, each live change and each GitHub write needs the ow
 ## 4. Progress
 
 - 2026-12-14: M12-S1 (#96) implemented on this branch; local checks pass; CI run pending.
-- Next: M12-S2 (#97), pinned core install and update paths (raises the desktop minimum to 0.1.22).
+- 2026-12-14: M12-S1 CI green on draft PR #257 (14/14 jobs, commit `0a31bea4`).
+- 2026-12-14: M12-S2 (#97) implemented on this branch: pinned install (Linux, Windows, WSL),
+  update by `hc update --from` a checked file, no `latest.json`, `HERDR_RELEASES_URL` ignored in
+  release builds, exe hash and Authenticode in the MSI build, release-validation scan in
+  `scripts/upstream-pins`; desktop minimum 0.1.22. Local checks pass; CI run pending.
+- Next: M12-S3 read-only parts and SEC-12 (#98, #104).

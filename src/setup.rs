@@ -1,9 +1,9 @@
 //! The frame's core screens, shown instead of the main window until a core
 //! that can serve this app runs:
-//! - none found (core_bin.rs): install it for me (the core's own installer),
-//!   or point at one;
-//! - too old (or missing a method the app calls): update it (`hc update`,
-//!   terminals kept);
+//! - none found (core_bin.rs): install it for me (HERDR REA M12-S2: the core
+//!   OpTermix pins, checked by SHA-256), or point at one;
+//! - too old (or missing a method the app calls): update it to the pinned core
+//!   (`hc update --from`, terminals kept);
 //! - a newer generation than this app speaks: update the app.
 //! Then the main window opens.
 
@@ -20,12 +20,10 @@ const ICON: &[u8] = include_bytes!("../assets/icons/optermix.png");
 /// HERDR REA M09 (S5): where a newer OpTermix comes from. Never the official Herdr app installer
 /// (releases.herdr.dev/app), which would install a different product.
 const APP_RELEASES: &str = "https://github.com/iampmpksamy/OpTermix/releases";
-const LINUX_CORE_INSTALL: &str = "curl -fsSL https://releases.herdr.dev/core/install.sh | sh";
-#[cfg(not(windows))]
-const CORE_INSTALL: &str = LINUX_CORE_INSTALL;
-#[cfg(windows)]
-const CORE_INSTALL: &str = "powershell -c \"irm https://releases.herdr.dev/core/install.ps1 | iex\"";
-const CORE_PLACE: &str = if cfg!(windows) { r"%LOCALAPPDATA%\Programs\herdr-core" } else { "~/.local/bin" };
+/// HERDR REA M12-S2 (#97): where "Install it for me" puts the pinned core (`core_pin::root`).
+/// The screens never suggest the core's own installer script: it installs whatever is latest.
+const CORE_PLACE: &str = if cfg!(windows) { r"%LOCALAPPDATA%\OpTermix\core" } else { "~/.local/share/optermix/core" };
+const WSL_CORE_PLACE: &str = "~/.local/share/optermix/core";
 
 /// What's missing before the main window can open.
 pub enum Need {
@@ -212,7 +210,8 @@ impl Need {
     fn words(&self) -> (String, String, String) {
         let p = crate::rea::shown_product();
         let wsl = crate::wsl::active();
-        let (place, installer) = if wsl.is_some() { ("~/.local/bin", LINUX_CORE_INSTALL) } else { (CORE_PLACE, CORE_INSTALL) };
+        let place = if wsl.is_some() { WSL_CORE_PLACE } else { CORE_PLACE };
+        let pinned = crate::core_pin::VERSION;
         match self {
             Need::Install => (
                 match wsl {
@@ -223,7 +222,7 @@ impl Need {
                     Some(d) => format!("herdr-core runs your terminals and agents, and keeps them alive when this window closes. {p} couldn't find it in WSL ({d})."),
                     None => format!("herdr-core runs your terminals and agents, and keeps them alive when this window closes. {p} couldn't find it on this computer."),
                 },
-                format!("Install it for me puts it in {place} (with hc), like its own installer: {installer}"),
+                format!("Install it for me puts herdr-core {pinned} in {place}, checked against the SHA-256 this {p} was released with."),
             ),
             Need::Connect(error) => (
                 wsl.map_or_else(|| format!("{p} can't connect to herdr-core"), |d| format!("{p} can't reach WSL ({d}) or its herdr-core")),
@@ -233,12 +232,12 @@ impl Need {
             Need::Fix(Mismatch::TooOld { have, need }) => (
                 format!("{} needs a newer herdr-core", crate::rea::shown_product()),
                 format!("Yours is {have}; this {} needs {need} or newer. Updating keeps your terminals running.", crate::rea::shown_product()),
-                "Or update it yourself: hc update".into(),
+                format!("Updating installs herdr-core {}, checked against the SHA-256 this {} was released with.", crate::core_pin::VERSION, crate::rea::shown_product()),
             ),
             Need::Fix(Mismatch::Missing(methods)) => (
                 format!("{} needs a newer herdr-core", crate::rea::shown_product()),
                 format!("Your herdr-core can't do everything this {} needs ({}). Updating keeps your terminals running.", crate::rea::shown_product(), methods.join(", ")),
-                "Or update it yourself: hc update".into(),
+                format!("Updating installs herdr-core {}, checked against the SHA-256 this {} was released with.", crate::core_pin::VERSION, crate::rea::shown_product()),
             ),
             Need::Fix(Mismatch::Newer { generation }) => (
                 format!("This {} is older than your herdr-core", crate::rea::shown_product()),

@@ -6,6 +6,12 @@ hashes and commits are pinned. Every shipping pin in the tree must equal the loc
     scripts/upstream-pins write [--root DIR]   rewrite every pin from the lock, then check
     scripts/upstream-pins list  [--root DIR]   print each rule, its file and how many pins it found
 
+check also fails on a floating core source in code that ships (M12-S2, #97; release validation,
+design/upstream/UPSTREAM-INTEGRATION-PLAN.md section 5 items 1-4): `core/latest.json`, an installer
+script piped to a shell (`install.sh | sh`, `install.ps1 | iex`, `curl ... | sh`), or `hc update`
+without `--from` or an exact `--version`. A line is let through only when it, or the line above,
+says `upstream-pins: allow (<reason>)`.
+
 A rule names a file, a regular expression with one group, the lock value that group must hold
 and the least number of matches (so a deleted pin fails too). Test data and fixtures that name a
 version as data are not shipping pins and are not listed. Needs Python 3.11+ (tomllib), nothing
@@ -52,6 +58,7 @@ CI = ".github/workflows/ci.yml"
 RW = ".github/workflows/release-windows.yml"
 DOCKER = "deployment/self-host/Dockerfile"
 MSI = "packaging/windows/build-msi.ps1"
+PIN = "src/core_pin.rs"
 
 # (file, pattern with exactly one group, lock key, least matches, how the value is compared)
 RULES = [
@@ -77,6 +84,15 @@ RULES = [
     *[(f, r"-ne '" + H64 + r"'\) \{ throw 'herdr-core checksum mismatch' \}", "core.windows.sha256", 1, "eq") for f in (CI, RW)],
     (MSI, r"^\$coreVersion = '([^']*)'", "core.version", 1, "eq"),
     (MSI, r"^\$coreZipSha = '([^']*)'", "core.windows.sha256", 1, "eq"),
+    (MSI, r"^\$coreExeSha = '([^']*)'", "core.windows.binary_sha256", 1, "eq"),
+    # the desktop's pinned install and update (M12-S2, #97)
+    (PIN, r'^pub const VERSION: &str = "([^"]*)";', "core.version", 1, "eq"),
+    (PIN, r'^const LINUX_X86_64_URL: &str = "([^"]*)";', "core.linux.url", 1, "eq"),
+    (PIN, r'^const LINUX_X86_64_SHA256: &str = "([^"]*)";', "core.linux.sha256", 1, "eq"),
+    (PIN, r'^const LINUX_X86_64_BINARY_SHA256: &str = "([^"]*)";', "core.linux.binary_sha256", 1, "eq"),
+    (PIN, r'^const WINDOWS_X86_64_URL: &str = "([^"]*)";', "core.windows.url", 1, "eq"),
+    (PIN, r'^const WINDOWS_X86_64_SHA256: &str = "([^"]*)";', "core.windows.sha256", 1, "eq"),
+    (PIN, r'^const WINDOWS_X86_64_BINARY_SHA256: &str = "([^"]*)";', "core.windows.binary_sha256", 1, "eq"),
     (MSI, r"'herdr-app' = '([^']*)'", "app.commit", 1, "eq"),
     (MSI, r"'ghostty \(submodule\)' = '([^']*)'", "ghostty.commit", 1, "eq"),
     (MSI, r"'herdr-core \(source reference\)' = '([^']*)'", "core.source_reference", 1, "eq"),
@@ -97,6 +113,47 @@ RULES = [
     # the newest row of the sync ledger names the current base
     ("docs/UPSTREAM-SYNC.md", r"^\| [^|\n]+\| `([0-9a-f]{7,40})`", "app.commit", 1, "last-prefix"),
 ]
+
+
+# Code that ships: what the desktop, connector, Hub and packages are built from.
+SHIPPING = ("src/", "connector/src/", "gateway/src/", "protocol/rea-protocol/src/", "packaging/", "deployment/self-host/Dockerfile",
+            "scripts/package", "scripts/package-linux.py", ".github/workflows/release-")
+FLOATING = [
+    (r"core/latest\.json", "a release server's latest core"),
+    (r"install\.(?:sh|ps1)\b[^\n]*\|\s*(?:sh|bash|iex)\b", "an installer script piped to a shell"),
+    (r"\|\s*iex\b", "a download piped to Invoke-Expression"),
+    (r"\bcurl\b[^\n]*\|\s*(?:sh|bash)\b", "a download piped to a shell"),
+    (r"\bhc update\b(?![^\n]*--(?:from|version)\b)", "hc update without --from or an exact version"),
+    (r'args\(\[\s*"update"(?![^\n]*"--from")', "hc update without --from"),
+]
+ALLOW = "upstream-pins: allow ("
+
+
+def shipping_files(root):
+    """The tracked files that ship; outside a git tree (the tests' copies) every file there."""
+    r = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if r.returncode == 0 and os.path.realpath(r.stdout.strip()) == os.path.realpath(root):
+        r = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, text=True)
+        files = r.stdout.split("\0") if r.returncode == 0 else []
+    else:
+        files = [os.path.relpath(os.path.join(d, n), root).replace(os.sep, "/")
+                 for d, _, names in os.walk(root) for n in names]
+    return sorted(f for f in files if f and f.startswith(SHIPPING))
+
+
+def floating(root):
+    bad = []
+    files = shipping_files(root)
+    for f in files:
+        try:
+            lines = open(os.path.join(root, f), encoding="utf-8").read().split("\n")
+        except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
+            continue
+        for i, line in enumerate(lines):
+            for pat, what in FLOATING:
+                if re.search(pat, line) and ALLOW not in line and (i == 0 or ALLOW not in lines[i - 1]):
+                    bad.append(f"{f}:{i + 1}: floating core source ({what}): {line.strip()[:120]}")
+    return bad
 
 
 def gitlink(root, path):
@@ -153,6 +210,7 @@ def run(root, mode):
         sub = gitlink(root, "vendor/ghostty")
         if sub is not None and sub != vals["ghostty.commit"]:
             bad.append(f"vendor/ghostty: submodule commit {sub}, the lock says {vals['ghostty.commit']}")
+        bad += floating(root)
     return bad
 
 

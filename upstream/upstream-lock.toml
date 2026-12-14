@@ -21,8 +21,8 @@ license = "Apache-2.0"
 signature = "none published"            # manifest unsigned; no .sig/.minisig/.asc; no GitHub attestation (404)
 compatibility = "COMPATIBLE"            # design/upstream/UPSTREAM-COMPATIBILITY-MATRIX.md E1-E8
 min_supported = "0.1.22"                # Hub and connector (MIN_CORE_VERSION)
-desktop_min_supported = "0.1.11"        # desktop (distribution/core-version); raised to min_supported with the
-                                        # pinned install of M12-S2 (#97), so a desktop never refuses a core it cannot replace
+desktop_min_supported = "0.1.22"        # desktop (distribution/core-version); raised to min_supported with the
+                                        # pinned install of M12-S2 (#97): the desktop installs exactly this core
 last_checked = 2026-12-14
 last_integrated = 2026-11-24            # first bundled, docs/MILESTONE-02-RELEASE.md
 downstream_patches = []                 # the binary is used as published

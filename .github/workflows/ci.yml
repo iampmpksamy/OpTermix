@@ -265,6 +265,16 @@ jobs:
           new=$(comm -23 <(echo "$failed") <(echo "$known") | sed '/^$/d')
           if [ -n "$new" ]; then echo "New failures:"; echo "$new"; exit 1; fi
           echo "Only the known upstream Windows failures (if any) failed."
+      # M12-S2 (#97): the pinned install on Windows itself: archive and exe SHA-256, Authenticode
+      # signer, root and timestamp of the real 0.1.22 exe; an unsigned exe and another signer refused.
+      - name: Pinned herdr-core install (hash and Authenticode, Windows-native)
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\pinned-core"; New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip -OutFile "$dir\core.zip"
+          $env:OPTERMIX_TEST_CORE_ZIP = "$dir\core.zip"
+          cargo test --locked --release --bin herdr-app core_pin -- --ignored --nocapture
+          if ($LASTEXITCODE) { exit 1 }
       - name: Mod checks
         shell: pwsh
         run: |

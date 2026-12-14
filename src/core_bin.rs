@@ -1,5 +1,6 @@
 //! Finding herdr-core (`hc`) on this machine. The app doesn't carry one: it
 //! uses the core people installed, or installs the core's own release.
+//! HERDR REA M12-S2 (#97): OpTermix installs and updates only the core it pins (`core_pin`).
 //!
 //! Where it looks, in order: `core` in settings.json; this process's PATH;
 //! the person's login shell's PATH (an app opened from the Dock or a
@@ -152,6 +153,10 @@ fn find_host(configured: Option<&str>) -> Option<PathBuf> {
     if let Some(found) = pick(crate::rea::bundled_core_dir().map(|d| names(&d).to_vec()).unwrap_or_default()) {
         return Some(found);
     }
+    // HERDR REA M12-S2 (#97): then the pinned core "Install it for me" put in OpTermix's own folder.
+    if let Some(found) = pick(names(&crate::core_pin::root().join(crate::core_pin::VERSION)).to_vec()) {
+        return Some(found);
+    }
     // The quick places first; the login shell (slow) only if they have none.
     let path = std::env::var_os("PATH").unwrap_or_default();
     let quick: Vec<PathBuf> = dirs_on(&path).chain(usual_dirs(&home)).flat_map(|d| names(&d)).collect();
@@ -236,57 +241,44 @@ fn login_path_answer(out: &str) -> Option<std::ffi::OsString> {
     (!path.is_empty() && path != "$PATH").then(|| path.into())
 }
 
-/// Installs the core's latest release with its own installer (into
-/// ~/.local/bin, or HC_INSTALL_DIR), then finds it. Err: what went wrong.
+/// HERDR REA M12-S2 (#97): installs the core OpTermix pins (`core_pin`), never the core's own
+/// installer script and never its latest release: on the host into OpTermix's own folder,
+/// inside WSL into the distribution's. Err: what went wrong; nothing is left half installed.
 pub fn install() -> Result<PathBuf, String> {
-    let releases = std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| "https://releases.herdr.dev".into());
     if crate::wsl::active().is_some() {
-        return crate::wsl::install_core(&releases);
+        return crate::wsl::install_core();
     }
-    let mut cmd = if cfg!(windows) {
-        let mut c = crate::spawn::command("powershell");
-        c.args(["-NoProfile", "-Command", &format!("irm {releases}/core/install.ps1 | iex")]);
-        c
-    } else {
-        let mut c = crate::spawn::command("sh");
-        c.args(["-c", &format!("curl -fsSL {releases}/core/install.sh | sh")]);
-        c
-    };
-    let out = cmd.stdin(Stdio::null()).output().map_err(|e| format!("cannot run the installer: {e}"))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_owned();
-        return Err(if err.is_empty() { "the installer failed".into() } else { err });
-    }
-    let home = crate::mods::home();
-    let dir = std::env::var_os("HC_INSTALL_DIR").map(PathBuf::from).unwrap_or_else(|| {
-        if cfg!(windows) {
-            usual_dirs(&home).remove(0)
-        } else {
-            home.join(".local/bin")
-        }
-    });
-    let bin = dir.join(format!("herdr-core{}", std::env::consts::EXE_SUFFIX));
-    version(&bin).map(|_| bin).ok_or_else(|| "installed, but herdr-core doesn't run".into())
+    crate::core_pin::install()
 }
 
-/// Updates the core to its latest release (`hc update`: same generation only,
-/// terminals kept). Ok: the version it runs now. Err: what it said, e.g.
+/// HERDR REA M12-S2 (#97): "Update herdr-core" swaps the running core for the pinned one,
+/// checked as `install` checks it, with `hc update --from <file>` (no download by the core;
+/// terminals keep running). Ok: the version it runs now. Err: what it said, e.g.
 /// "belongs to Homebrew: brew upgrade herdr-core".
 pub fn update() -> Result<String, String> {
-    update_to(None)
+    if crate::wsl::active().is_some() {
+        let pin = crate::core_pin::linux();
+        let work = crate::core_pin::Work::new(&std::env::temp_dir())?;
+        let unpacked = crate::core_pin::fetch(&pin, work.path())?;
+        let staged = crate::wsl::stage_core(&unpacked.join(pin.binary), &pin)?;
+        let result = update_from(Path::new(&staged));
+        crate::wsl::unstage_core(&staged);
+        return result;
+    }
+    let pin = crate::core_pin::host()?;
+    let work = crate::core_pin::Work::new(&std::env::temp_dir())?;
+    let unpacked = crate::core_pin::fetch(&pin, work.path())?;
+    update_from(&unpacked.join(pin.binary))
 }
 
-/// `hc update --version X`: at least X (a newer core stays). Cores before 0.1.5 lack it.
-pub fn update_to(at_least: Option<&str>) -> Result<String, String> {
+/// `hc update --from FILE --json`: the running core swaps itself for FILE and restarts.
+fn update_from(file: &Path) -> Result<String, String> {
     let mut cmd = command();
-    cmd.args(["update", "--json"]);
-    if let Some(v) = at_least {
-        cmd.args(["--version", v]);
-    }
-    let out = cmd.stdin(Stdio::null()).output().map_err(|e| format!("cannot run hc update: {e}"))?;
+    cmd.args(["update", "--json", "--from"]).arg(file);
+    let out = cmd.stdin(Stdio::null()).output().map_err(|e| format!("cannot run hc update --from: {e}"))?;
     let reply: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
     if out.status.success() {
-        let now = reply.get("now").and_then(|v| v.as_str()).unwrap_or("the latest").to_owned();
+        let now = reply.get("now").and_then(|v| v.as_str()).unwrap_or(crate::core_pin::VERSION).to_owned();
         #[cfg(target_os = "macos")]
         ensure_core_bundle(&now)?;
         return Ok(now);
@@ -297,7 +289,10 @@ pub fn update_to(at_least: Option<&str>) -> Result<String, String> {
     Err(message.map(|m| m + &hint).unwrap_or_else(|| String::from_utf8_lossy(&out.stderr).trim().to_owned()))
 }
 
+// HERDR REA M12-S2 (#97): macOS only; OpTermix ships no macOS build (M12-SCOPE.md priority 1,
+// path 7), and a release build refuses it in `ensure_core_bundle`.
 #[cfg(any(target_os = "macos", all(test, unix)))]
+// upstream-pins: allow (macOS bundle completion, not shipped)
 const BUNDLE_INSTALL_SCRIPT: &str = "installer=$(curl -fsSL \"$1/core/install.sh\") && case \"$installer\" in *HC_BUNDLE_ONLY*) printf '%s\\n' \"$installer\" | sh ;; *) exit 0 ;; esac";
 
 #[cfg(any(target_os = "macos", all(test, unix)))]
@@ -331,7 +326,11 @@ fn ensure_core_bundle(version: &str) -> Result<(), String> {
     if !official {
         return Ok(());
     }
-    let releases = std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| "https://releases.herdr.dev".into());
+    // HERDR REA M12-S2 (#97): no unpinned installer in a release build (none is made for macOS yet).
+    if option_env!("HERDR_APP_RELEASE").is_some() {
+        return Err("OpTermix has no pinned macOS herdr-core".into());
+    }
+    let releases = std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| "https://releases.herdr.dev".into()); // upstream-pins: allow (macOS source builds only)
     let mut cmd = crate::spawn::command("sh");
     cmd.args([
         "-c",
