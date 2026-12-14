@@ -125,7 +125,7 @@ their evidence files; this report's author did not re-run them.
 | Suites with no recorded outcome (`crates/herdr-shell`, Bun script tests, cutproxy, `test_distribution.py`, `test_bench.py`) | no recorded outcome (CODEBASE-AUDIT.md:412-421) | executed: `herdr-shell` 754/0; Bun 245 pass, 1 file could not load (missing dev dependency); the others PASS |
 | The tree a local ignored test log ran on (CODEBASE-AUDIT.md:386) | NOT CONFIRMED | superseded: the desktop suite was re-run on the 0.12.0 code (D1b: 734/5, the 5 allow-listed); `third_party_notices_are_current_and_complete` passed |
 | Upstream release signing (section 8) | NOT CONFIRMED | Windows files: valid Authenticode signatures (offline check); Linux: none; origin still unproven without B2 ([CORE-0.1.23-VERIFICATION.md](evidence/stageF-core/CORE-0.1.23-VERIFICATION.md) F1) |
-| Homelab capacity for builds and tests | not audited | read-only storage audit: 24 GB free on a 95 % full root disk; proposals not applied ([STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md)) |
+| Homelab capacity for builds and tests | not audited | read-only storage audit: 24 GB free on a 95 % full root disk; proposals not applied (private infrastructure evidence, retained by the owner outside the public repository) |
 | The wiki's content | not read | still not read |
 | The live Hub's settings and proxy | NOT CONFIRMED | still NOT CONFIRMED (the live container was not read) |
 

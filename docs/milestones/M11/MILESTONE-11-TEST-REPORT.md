@@ -335,7 +335,7 @@ rehearsal of the apply commands against a fake `gh` at 22:06:59Z (as committed i
 stops after step 4; as fixed: exit 0); refusal tests of the script (`--apply` and write calls refused).
 Nothing applied.
 
-**Storage audit** ([evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md)),
+**Storage audit** (private infrastructure evidence, retained by the owner outside the public repository),
 2026-12-10T21:38Z: `df -h`, `lsblk`, `docker system df [-v]`, `docker ps -s`, `du -sh` on listed
 paths (no `sudo`), `journalctl --disk-usage`. Read-only; 24 GB free on `/`.
 

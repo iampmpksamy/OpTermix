@@ -475,7 +475,7 @@ evidence (TEST-REPORT F.2), not re-run here. **Nothing here is product code or a
 | `docs/milestones/M11/evidence/final-regression/scripts/run.sh` | added | wrapper copy (placeholders) | 15 | 669 | copy of the wrapper used in the run; not run from the repository |
 | `docs/milestones/M11/evidence/final-regression/scripts/trim.py` | added | wrapper copy (placeholders) | 22 | 1,709 | copy of the wrapper used in the run; not run from the repository |
 | `docs/milestones/M11/evidence/final-regression/scripts/web-e2e.sh` | added | wrapper copy (placeholders) | 15 | 966 | copy of the wrapper used in the run; not run from the repository |
-| `docs/milestones/M11/evidence/final-storage/STORAGE-AUDIT.md` | added | audit record | 57 | 4,740 | read-only storage audit; see PRE-PUSH-REVIEW P-4 |
+| `docs/milestones/M11/evidence/final-storage/STORAGE-AUDIT.md` | kept private, not in the public repository | audit record | 57 | 4,740 | read-only storage audit; see PRE-PUSH-REVIEW P-4 |
 | `docs/milestones/M11/evidence/stageF-core/CORE-0.1.23-VERIFICATION.md` | changed | verification record (appended) | 671 | 57,820 | "Final validation" section F0-F5 appended; stage F part unchanged |
 | `docs/milestones/M11/github-issue-manifest.json` | changed | GitHub manifest (not applied) | 3725 | 278,648 | JSON parse PASS (V9); dry-run checks PASS |
 | `docs/milestones/M11/staging-package/FIXTURES.md` | added | staging package document | 102 | 7,487 | written; nothing in it has run |
@@ -519,7 +519,7 @@ evidence (TEST-REPORT F.2), not re-run here. **Nothing here is product code or a
 
 | What | Where | State |
 |---|---|---|
-| Mermaid 12.4.1 tarball and the throw-away signature-check project | M11 scratchpad (`m11/final/mermaid/`, about 240 MB) | temporary; to be removed at the end of the final validation (STORAGE-AUDIT.md section 3) |
+| Mermaid 12.4.1 tarball and the throw-away signature-check project | M11 scratchpad (`m11/final/mermaid/`, about 240 MB) | temporary; to be removed at the end of the final validation (STORAGE-AUDIT.md section 3; private, not in the public repository) |
 | Authenticode venv, downloaded 0.1.22 Windows archive, Microsoft roots and CRLs, tool outputs | M11 scratchpad `m11/final/core/` | scratch; hashes and commands recorded in CORE-0.1.23-VERIFICATION.md F1 |
 | Full regression logs, throwaway homes (removed), sandbox roots (removed) | scratchpad; `/tmp/m11fr/` removed | trimmed copies committed (`evidence/final-regression/logs/`) |
 | PostgreSQL container, volume and image | removed by exact name at 23:43:59-23:44:02Z | fixtures and raw outputs in the scratchpad (`m11/final/postgres/`) |
@@ -539,10 +539,10 @@ BLOCKED and are M12-S4 release gates; B3 is CLOSED for the 39 rendered diagrams.
 changed; no test of the product was re-run for the closure. M12 is PREPARED, NOT STARTED.
 
 New: `GITHUB-OC3-PROPOSAL.md`, `upstream-issue-drafts/README.md`, `R6-resume-opt-out.md`,
-`R7-executable-resolution.md`, `evidence/final-storage/STORAGE-PLAN.md`. Changed: the ten reports,
+`R7-executable-resolution.md`, `evidence/final-storage/STORAGE-PLAN.md` (private, not in the public repository). Changed: the ten reports,
 `OWNER-DECISIONS-PENDING.md`, `M12-SCOPE.md`, `PRE-PUSH-REVIEW.md`, `PR-DESCRIPTION-DRAFT.md`,
 `BUILD-ACTIVITY-LOG.md`, `GITHUB-PLAN.md`, `GITHUB-DRY-RUN.md`, `github-issue-manifest.json`,
-`evidence/final-storage/STORAGE-AUDIT.md` (public summary), one regression log (host name),
+`evidence/final-storage/STORAGE-AUDIT.md` (public summary; later kept private, not in the public repository), one regression log (host name),
 `design/ROADMAP-v2.md`, `design/ARCHITECTURE-DECISIONS.md` and 19 other design files,
 `design/references/SOURCE-REGISTER.md`, `design/system-map/system-map-v2.html` and
 `SYSTEM-MAP-v2.pdf` (rebuilt, 127 pages), `design/system-map/build/build_sysmap.py`,

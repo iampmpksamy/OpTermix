@@ -40,7 +40,6 @@ docs/milestones/M11/GITHUB-OC3-PROPOSAL.md|reports/GITHUB-OC3-PROPOSAL.md|M11|pr
 docs/milestones/M11/upstream-issue-drafts/README.md|reports/upstream-issue-drafts/README.md|M11|draft, not filed
 docs/milestones/M11/upstream-issue-drafts/R6-resume-opt-out.md|reports/upstream-issue-drafts/R6-resume-opt-out.md|M11|draft, not filed
 docs/milestones/M11/upstream-issue-drafts/R7-executable-resolution.md|reports/upstream-issue-drafts/R7-executable-resolution.md|M11|draft, not filed
-docs/milestones/M11/evidence/final-storage/STORAGE-PLAN.md|reports/STORAGE-PLAN.md|M11|plan, nothing removed
 EOF
 )
 

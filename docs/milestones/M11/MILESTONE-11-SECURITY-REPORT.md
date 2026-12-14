@@ -148,7 +148,7 @@ most of the evidence debt S7 for the 0.12.0 tree; a CI design for the suites is 
 | FigCraft GUI test isolated | held: Xvfb with `-nolisten tcp`, no Wayland or D-Bus session, scratch `HOME`, a copy of the file, control port on loopback | FIGCRAFT-VALIDATION.md section 7 |
 | Mermaid renderer | held: pinned 12.4.1, `sha512` and `sha1` match, registry signatures and SLSA provenance verified, origin-less page with every non-file request aborted (0 blocked), `securityLevel: 'strict'`, no HTML labels; not installed globally, not vendored | [design/system-map/build/README.md](../../../design/system-map/build/README.md) |
 | GitHub | read-only; the dry-run script refuses write calls; nothing applied | [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) section 5 |
-| Storage | read-only audit; nothing deleted or pruned | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) |
+| Storage | read-only audit; nothing deleted or pruned | private infrastructure evidence, retained by the owner outside the public repository |
 | Secrets, keys, tokens in the branch (338 files, all 26 commits) | none; internal host details found (P-1 to P-5) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) |
 
 ### 7.4 Unresolved security risks (current list)

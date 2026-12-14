@@ -319,6 +319,6 @@ What the next person needs:
 4. GitHub: updated manifest and fresh dry run ([GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md)); not applied
    until after the merge and a separate apply authorization (OC-2). OC-3 proposal:
    [GITHUB-OC3-PROPOSAL.md](GITHUB-OC3-PROPOSAL.md).
-5. Storage: [evidence/final-storage/STORAGE-PLAN.md](evidence/final-storage/STORAGE-PLAN.md)
+5. Storage: private infrastructure evidence, retained by the owner outside the public repository
    (nothing removed; recheck free space on the root filesystem before M12 heavy builds).
 6. Push and pull request: [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) section 6.

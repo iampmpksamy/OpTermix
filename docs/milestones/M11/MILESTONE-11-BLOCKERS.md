@@ -143,7 +143,7 @@ the R6 residual are in Part 2; other open owner choices OC-1 to OC-20 in Part 3.
 | N6 | AR-6 (implicit core start) changes basis under 0.1.23, while THREAT-MODEL.md:333 says unchanged | OWNER-DECISIONS-PENDING.md Part 2 and NOT CONFIRMED | owner to re-accept with "no implicit start relied on; T1 proves it" |
 | N7 | Pre-push review findings P-1 to P-9 (host and user name in three test logs, internal paths, storage audit detail, PDF history size, stale documentation, activity log without final-validation lines) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md) | owner decides before the push |
 | N8 | The export folder still holds the first manual copy (old FigCraft file and the 79-page System Map PDF) and no `EXPORT-MANIFEST`; `scripts/m11-export.sh` refuses to run with uncommitted changes | read-only listing of the export folder, about 2026-12-11T00:00Z UTC | run the export after the final commit (prompt section 11) |
-| N9 | Root disk at 95 % with 24 GB free | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) | proposals S1-S7 not applied (OC-9 to OC-15); one heavy job at a time stays the rule |
+| N9 | Root disk at 95 % with 24 GB free | private infrastructure evidence, retained by the owner outside the public repository | proposals S1-S7 not applied (OC-9 to OC-15); one heavy job at a time stays the rule |
 
 ### Summary of state
 

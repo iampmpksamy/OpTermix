@@ -80,7 +80,7 @@ stage A-G record; the final validation added the steps below (times UTC; commits
 | PostgreSQL F1-F5 and rollback security (6, 7) | [evidence/final-postgres/RESULTS.md](evidence/final-postgres/RESULTS.md), `design/database/ROLLBACK-SECURITY.md` | done (`f381dd72`): F1, F3, F4, F5 (database) PASS; F2 measured; rollback 22/22; M13 gate RG-1 to RG-8 |
 | Herdr Core validation (8) | `CORE-0.1.23-VERIFICATION.md` "Final validation", [staging-package/](staging-package/README.md) | done (`e870beb2`): Authenticode offline PASS, R6/R7 resolutions designed; **B1, B2 BLOCKED** (no staging machine) |
 | Baseline regression (9) | [evidence/final-regression/](evidence/final-regression/REGRESSION-RESULTS.md) | done (`e9e2501d`): 34 of 37 runs PASS, 3 FAIL not product defects, CI plan for the security suites |
-| Storage safety (10) | [evidence/final-storage/STORAGE-AUDIT.md](evidence/final-storage/STORAGE-AUDIT.md) | done (`f8796dd6`): read-only; proposals not applied |
+| Storage safety (10) | private infrastructure evidence, retained by the owner outside the public repository | done (`f8796dd6`): read-only; proposals not applied |
 | Artifact export (11) | `scripts/m11-export.sh` | script written (`f8796dd6`); **not yet run** (it needs a committed tree); the export folder still holds the first manual copy |
 | Pre-push review and draft pull request (12) | [PRE-PUSH-REVIEW.md](PRE-PUSH-REVIEW.md), [PR-DESCRIPTION-DRAFT.md](PR-DESCRIPTION-DRAFT.md), [GITHUB-DRY-RUN.md](GITHUB-DRY-RUN.md) | done (dry run `f7509f5d`); nothing pushed, nothing applied on GitHub |
 | Acceptance (13) | the ten reports, "Final validation (2026-12-11)" sections | done: 30 MET, 3 PARTIALLY MET; status **PARTIALLY COMPLETE** |

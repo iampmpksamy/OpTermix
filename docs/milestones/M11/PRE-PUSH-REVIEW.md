@@ -153,7 +153,7 @@ path or move it to an environment variable. Not changed here (script, not a repo
 homelab.** `docs/milestones/M11/evidence/final-storage/STORAGE-AUDIT.md` lists the host's disks
 and mount points with sizes (lines 9-13), Docker image, volume and container totals, the name of a
 BuildKit volume, the presence of unrelated services and their volume sizes (:22-23), cache and agent-scratch folders of the user (:26-35, :55) and the share and
-app-data mount points. No secret, address or credential. Recommended action: the owner chooses
+app-data mount points. No secret, address or credential. (Later, before publication, the file was removed from the public history: OA-5; it is private infrastructure evidence, retained by the owner outside the public repository.) Recommended action: the owner chooses
 (a) keep it (useful as evidence; most mount names are already on `main`: `/DATA/AppData` in 28 files),
 or (b) before the push, replace it by a short summary (free space, the M11 footprint, the proposals)
 and keep the full audit in the export folder outside the repository.
@@ -277,7 +277,7 @@ issue without exposing the sensitive value. Do not rewrite Git history without e
 | New: `design/system-map/SYSTEM-MAP-v2.pdf` held 307 `file://` links into the build machine's home folder (relative Markdown links resolved by the browser) | `design/system-map/build/build_sysmap.py` turns relative links into repository links on GitHub (`main`); PDF rebuilt: 0 `file://` links, 354 repository links, 127 pages, 39 of 39 diagrams |
 | P-2 follow-up: `design/references/SOURCE-REGISTER.md:20` named the share path of the reference PDFs | "the `design/` folder of the owner's private share" |
 | P-3: `scripts/m11-export.sh` had the export path built in | the export folder is now an argument or `M11_EXPORT_DIR`; no path in the script |
-| P-4: the storage audit described the homelab (disk layout, other applications' volumes and containers, user folders) | applied option (b): `evidence/final-storage/STORAGE-AUDIT.md` is a public summary with the same line numbers for its cited rows; the full audit and the full storage plan are kept in the owner's private export folder, outside the repository; this file's own P-4 text no longer names the other applications |
+| P-4: the storage audit described the homelab (disk layout, other applications' volumes and containers, user folders) | applied option (b): `evidence/final-storage/STORAGE-AUDIT.md` is a public summary with the same line numbers for its cited rows; the full audit and the full storage plan are kept in the owner's private export folder, outside the repository; this file's own P-4 text no longer names the other applications. Later removed from the public history before publication (OA-5) |
 | P-5, P-7, P-8, P-9 | already fixed at `3246d9c1` |
 
 ### 6.2 Finding H-1: internal host details remain in the branch history (push stopped)
@@ -287,7 +287,7 @@ The tree of the closure commit passes. The earlier commits do not:
 
 | # | Where in history | What (values not repeated here) | Already public on `main`? |
 |---|---|---|---|
-| H-1a | `evidence/final-storage/STORAGE-AUDIT.md` as added in `f8796dd6` and kept until the closure commit | the homelab's disk and mount layout with sizes, names and sizes of other applications' volumes and containers, user cache and scratch folders | **No: new disclosure** |
+| H-1a | `evidence/final-storage/STORAGE-AUDIT.md` as added in `f8796dd6` and kept until the closure commit | the homelab's disk and mount layout with sizes, names and sizes of other applications' volumes and containers, user cache and scratch folders | **No: new disclosure** (removed from the public history before publication, OA-5) |
 | H-1b | `PRE-PUSH-REVIEW.md` at `3246d9c1` (section 3.7, P-4) | names two of those other applications | **No: new disclosure** |
 | H-2 | three sandbox logs in `e9e2501d` (and one at `3246d9c1`) | the host name | yes (5 files) |
 | H-3 | `SYSTEM-MAP-v2.pdf` versions in `e4a4ea98`, `036f573e`, `3246d9c1` | the home folder path (in link targets) | yes (4 files) |
