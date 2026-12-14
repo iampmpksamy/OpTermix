@@ -29,12 +29,27 @@ SUITES=("$@")
 [[ ${#SUITES[@]} -eq 0 ]] && SUITES=(selftest gateway-pairing pairing sync connector mobile files security lifetime)
 failed=0
 
+# A failure only of timing checks ("within N ms/s"): one automatic re-run, both runs reported
+# (SECURITY-SUITES-CI-PLAN.md 3.6). The limits themselves are never loosened.
+timing_only() {
+  local fails; fails=$(grep -E '^FAIL ' "$1" || true)
+  [[ -n $fails ]] && ! grep -qvE 'within [0-9.]+ ?(ms|s)\b' <<<"$fails"
+}
+
 run() {  # name, then the command
   local name=$1; shift
   local t0=$SECONDS rc
   echo "== $name"
   "$@" > "$OUT/logs/$name.log" 2>&1; rc=$?
-  local verdict=PASS; [[ $rc -eq 0 ]] || { verdict="FAIL (exit $rc)"; failed=1; }
+  local note=""
+  if [[ $rc -ne 0 ]] && timing_only "$OUT/logs/$name.log"; then
+    echo "-- $name failed only timing checks; one re-run (first run kept as $name.first.log):"
+    grep -E '^FAIL ' "$OUT/logs/$name.log"
+    mv "$OUT/logs/$name.log" "$OUT/logs/$name.first.log"
+    "$@" > "$OUT/logs/$name.log" 2>&1; rc=$?
+    note=" (re-run; first run failed a timing check)"
+  fi
+  local verdict="PASS$note"; [[ $rc -eq 0 ]] || { verdict="FAIL (exit $rc)$note"; failed=1; }
   printf '%s\t%s\t%ss\n' "$name" "$verdict" "$((SECONDS - t0))" | tee -a "$OUT/summary.tsv"
   [[ $rc -eq 0 ]] || tail -n 30 "$OUT/logs/$name.log"
 }
@@ -70,5 +85,5 @@ for suite in "${SUITES[@]}"; do
     *) echo "hub-suites: unknown suite $suite" >&2; exit 2 ;;
   esac
 done
-echo "hub-suites: $(grep -c $'\tPASS\t' "$OUT/summary.tsv") passed, $(grep -c $'\tFAIL' "$OUT/summary.tsv") failed"
+echo "hub-suites: $(grep -c $'\tPASS' "$OUT/summary.tsv") passed, $(grep -c $'\tFAIL' "$OUT/summary.tsv") failed"
 exit $failed

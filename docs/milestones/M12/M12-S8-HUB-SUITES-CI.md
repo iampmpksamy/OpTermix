@@ -46,6 +46,13 @@ type again every 4 s, up to five times, and wait for `AFTER_RESTART_42` from
 `echo AFTER_RESTART_$((40+2))`, which only a running shell prints (the echoed keys cannot match it).
 Local: 10 / 0.
 
+Third CI run (`27dc6947`): lifetime passed; `sync` failed one timing check, "created and ended events
+reach a sync client within 1 s": one ended event came after 1007 ms on the hosted runner (every
+other check passed; the suite passed in the two runs before and locally). As the plan says (3.6),
+the limits stay as they are and a suite whose only failures are timing checks ("within N ms/s") is
+re-run once automatically; the summary then says "PASS (re-run; first run failed a timing check)"
+and both logs are kept (`<suite>.first.log`). Any other failure is never re-run.
+
 ## Acceptance of #103
 
 "Each suite has a CI job id with a green run on the M12 tree": after this push (run id recorded then).
