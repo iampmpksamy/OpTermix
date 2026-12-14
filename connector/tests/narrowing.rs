@@ -30,7 +30,7 @@ use common::*;
 use optermix_connector::files::{self, Transfers};
 use optermix_connector::paths::Home;
 use optermix_connector::{git, paths, policy};
-use rea_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Root};
+use optermix_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Root};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -200,7 +200,7 @@ fn every_protected_write_is_refused(fx: &Fx) {
     let mut p = fp("plain/up.txt", None);
     p.transfer = v["transfer"].as_str().map(str::to_owned);
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(b"up\n"));
+    p.data = Some(optermix_protocol::ids::b64u_encode(b"up\n"));
     fx.run("write_chunk", p.clone()).unwrap();
     p.data = None;
     fx.run("write_finish", p).unwrap();

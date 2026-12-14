@@ -52,7 +52,8 @@ fn bind_private(path: &std::path::Path) -> std::io::Result<UnixListener> {
 pub fn listen(tx: async_channel::Sender<Request>) {
     let path = socket();
     if UnixStream::connect(&path).is_ok() {
-        tracing::warn!("another Herdr is serving {}; `herdr-app do` goes there", path.display());
+        // HERDR REA M12-S5 (#100, G10): this app is OpTermix.
+        tracing::warn!("another OpTermix is serving {}; `optermix do` goes there", path.display());
         return;
     }
     let _ = std::fs::remove_file(&path);
@@ -138,10 +139,12 @@ pub fn client(args: &[String]) -> i32 {
         Err(_) if args.first().is_some_and(|v| v == "feedback") => {
             let body = crate::feedback::draft(&args[1], "", 0, "agent", "other");
             crate::quiet_print(&format!("{}\n", serde_json::to_string_pretty(&body).unwrap_or_default()));
-            eprintln!("Herdr must be open to review and send this feedback. Nothing was sent; core version and layout will reflect the open window.");
+            // HERDR REA M12-S5 (#100, G10): this app is OpTermix.
+            eprintln!("OpTermix must be open to review and send this feedback. Nothing was sent; core version and layout will reflect the open window.");
             return 1;
         }
-        Err(e) => return fail(&format!("no Herdr window at {}: {e}", socket().display())),
+        // HERDR REA M12-S5 (#100, G10): this app is OpTermix.
+        Err(e) => return fail(&format!("no OpTermix window at {}: {e}", socket().display())),
     };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(35)));
     let mut line = String::new();

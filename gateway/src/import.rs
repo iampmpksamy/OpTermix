@@ -26,9 +26,9 @@ use crate::db::{self, Audit};
 use crate::machines::{self, MachineRow};
 use crate::{AppState, corewatch, hostkey};
 use anyhow::Result;
-use rea_protocol::wire_connector::Sighting;
-use rea_protocol::wire_sync::{Classification, CodeMessage, Duplicate, DuplicateReason, ImportCandidate, PrefDifference, ReviewPreview, SpacePreview};
-use rea_protocol::{HERDR_APP_DOC, herdr_app, ids, limits, sanitize};
+use optermix_protocol::wire_connector::Sighting;
+use optermix_protocol::wire_sync::{Classification, CodeMessage, Duplicate, DuplicateReason, ImportCandidate, PrefDifference, ReviewPreview, SpacePreview};
+use optermix_protocol::{HERDR_APP_DOC, herdr_app, ids, limits, sanitize};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -269,10 +269,10 @@ impl From<hostkey::HostKeyError> for AddError {
 fn add_failed(e: &anyhow::Error) -> AddError {
     use axum::http::StatusCode;
     let msg = sanitize::display(&format!("{e:#}"), limits::STATUS_MSG_MAX_CHARS);
-    if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() || rea_protocol::hc::error_kind(e) == Some("unavailable") {
+    if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() || optermix_protocol::hc::error_kind(e) == Some("unavailable") {
         return AddError::new(StatusCode::SERVICE_UNAVAILABLE, "core_unavailable", "herdr-core is not reachable");
     }
-    match rea_protocol::hc::error_kind(e) {
+    match optermix_protocol::hc::error_kind(e) {
         Some("name_taken") => AddError::new(StatusCode::CONFLICT, "name_taken", "The Hub core already has a machine with this name"),
         Some("already_added") => AddError::new(StatusCode::CONFLICT, "already_added", "The Hub core already has this machine"),
         Some("unreachable") => AddError::new(StatusCode::BAD_GATEWAY, "unreachable", msg),
@@ -296,9 +296,9 @@ pub(crate) trait CoreCalls: Sync {
     fn rpc(&self, method: &str, params: Value, timeout: Duration) -> impl std::future::Future<Output = anyhow::Result<Value>> + Send;
 }
 
-impl CoreCalls for rea_protocol::hc::Core {
+impl CoreCalls for optermix_protocol::hc::Core {
     fn rpc(&self, method: &str, params: Value, timeout: Duration) -> impl std::future::Future<Output = anyhow::Result<Value>> + Send {
-        rea_protocol::hc::Core::call(self, method, params, timeout)
+        optermix_protocol::hc::Core::call(self, method, params, timeout)
     }
 }
 
@@ -379,7 +379,7 @@ fn persist_hold(st: &AppState, line: &machines::SshLine) {
 /// [`persist_hold`]; a second name of a known machine is never applied).
 async fn undo_add(st: &AppState, core: &impl CoreCalls, alias: &str, hold: Option<&machines::SshLine>, mut why: AddError, removed: &str) -> AddError {
     match core.rpc("machine.rm", json!({"machine": alias}), Duration::from_secs(30)).await {
-        Err(e) if rea_protocol::hc::error_kind(&e) != Some("machine_unknown") => {
+        Err(e) if optermix_protocol::hc::error_kind(&e) != Some("machine_unknown") => {
             tracing::warn!("machine.rm {alias} (undo): {e:#}");
             st.watch.hold_alias(alias);
             if let Some(line) = hold {
@@ -566,7 +566,7 @@ pub(crate) async fn line_of(core: &impl CoreCalls, alias: &str) -> Result<(Strin
 pub(crate) async fn readd_steps(st: &AppState, core: &impl CoreCalls, alias: &str, target: &str, session: Option<&str>, core_id: &str) -> Result<Value, AddError> {
     use axum::http::StatusCode;
     if let Err(e) = core.rpc("machine.rm", json!({"machine": alias}), Duration::from_secs(30)).await
-        && rea_protocol::hc::error_kind(&e) != Some("machine_unknown")
+        && optermix_protocol::hc::error_kind(&e) != Some("machine_unknown")
     {
         return Err(add_failed(&e));
     }
@@ -667,7 +667,7 @@ pub async fn end_route(st: &AppState, m: &MachineRow) {
         st.watch.forget_alias(alias);
     }
     if let Some(l) = st.links.machine(&m.id) {
-        l.close_with(rea_protocol::wire_connector::close::RESTART, "machine forgotten");
+        l.close_with(optermix_protocol::wire_connector::close::RESTART, "machine forgotten");
     }
     let mut cores: BTreeSet<String> = m.core_id.iter().cloned().collect();
     if let Some((c, _)) = st.watch.machine_core(&m.id) {
@@ -681,7 +681,7 @@ pub async fn end_route(st: &AppState, m: &MachineRow) {
             }
         }
     }
-    st.bus.delete(rea_protocol::wire_sync::Topic::Workspaces, &m.id);
+    st.bus.delete(optermix_protocol::wire_sync::Topic::Workspaces, &m.id);
     corewatch::publish_machine(st, &m.id);
     let _ = st.notices.send(crate::devices::Notice::Machine(m.id.clone()));
 }
@@ -764,10 +764,10 @@ pub fn prefs_differences(db: &Connection, offer: &Map<String, Value>) -> Vec<Pre
     let hub = crate::prefs::state(db);
     offer
         .iter()
-        .filter(|(k, _)| rea_protocol::prefs::is_settings_key(k))
+        .filter(|(k, _)| optermix_protocol::prefs::is_settings_key(k))
         .filter_map(|(k, here)| {
             let h = hub.values.get(k).cloned().unwrap_or(Value::Null);
-            (!rea_protocol::prefs::same(k, &h, here)).then(|| PrefDifference { key: k.clone(), hub: rea_protocol::prefs::normalize(k, &h), here: rea_protocol::prefs::normalize(k, here) })
+            (!optermix_protocol::prefs::same(k, &h, here)).then(|| PrefDifference { key: k.clone(), hub: optermix_protocol::prefs::normalize(k, &h), here: optermix_protocol::prefs::normalize(k, here) })
         })
         .collect()
 }
@@ -940,7 +940,7 @@ mod tests {
     }
 
     fn core_err(kind: &str) -> anyhow::Error {
-        rea_protocol::hc::CoreError(json!({"code": -32000, "message": kind, "data": {"kind": kind}})).into()
+        optermix_protocol::hc::CoreError(json!({"code": -32000, "message": kind, "data": {"kind": kind}})).into()
     }
 
     impl FakeCore {
@@ -1247,7 +1247,7 @@ mod tests {
         let d = duplicates(&db.lock(), &row).unwrap();
         assert_eq!(d, vec![Duplicate { machine_id: b, reason: DuplicateReason::SameHostname }]);
         // Preferences: only keys set otherwise than the Hub, compared as preferences.
-        crate::prefs::apply(&mut db.lock(), &[rea_protocol::wire_connector::PrefChange { key: "theme".into(), value: json!("ink"), base_rev: 0 }], crate::prefs::Actor::Owner { session_tag: "sess0000", ip: "" }, 1).unwrap();
+        crate::prefs::apply(&mut db.lock(), &[optermix_protocol::wire_connector::PrefChange { key: "theme".into(), value: json!("ink"), base_rev: 0 }], crate::prefs::Actor::Owner { session_tag: "sess0000", ip: "" }, 1).unwrap();
         let offer: Map<String, Value> = serde_json::from_value(json!({"theme": "ink", "font": "Mono", "terminal_line_height": 1.0, "appearance": null, "zoom": 3})).unwrap();
         let diff = prefs_differences(&db.lock(), &offer);
         assert_eq!(diff, vec![PrefDifference { key: "font".into(), hub: Value::Null, here: json!("Mono") }]);

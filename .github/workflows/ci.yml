@@ -454,7 +454,7 @@ jobs:
           REA_VERSION=ci REA_UID=10001 docker compose -p rea-ci down -v
 
   # ---- from ci-connector --------------------------------------------------------------------------
-  # HERDR REA M08 (S17): the desktop connector and its contract crate (rea-protocol) on Linux and
+  # HERDR REA M08 (S17): the desktop connector and its contract crate (optermix-protocol) on Linux and
   # on Windows, against a real Hub and the real herdr-core 0.1.22. Runs on GitHub-hosted runners
   # only: their logs are labelled "GitHub-hosted ... runner", never a person's PC. Nothing here is
   # packaged or published (the Hub built for Windows is a test fixture, never shipped).
@@ -501,10 +501,10 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            protocol/rea-protocol/target
+            protocol/optermix-protocol/target
             connector/target
             gateway/target
-          key: rea-connector-linux-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('protocol/rea-protocol/Cargo.lock', 'connector/Cargo.lock', 'gateway/Cargo.lock') }}
+          key: rea-connector-linux-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('protocol/optermix-protocol/Cargo.lock', 'connector/Cargo.lock', 'gateway/Cargo.lock') }}
           restore-keys: rea-connector-linux-${{ env.RUST_TOOLCHAIN }}-
       - name: Fetch and verify Linux herdr-core 0.1.22
         run: |
@@ -514,8 +514,8 @@ jobs:
           tar -xzf "$dir/core.tar.gz" -C "$dir/0.1.22" --no-same-owner
           echo "$CORE_LINUX_BIN_SHA256  $dir/0.1.22/herdr-core" | sha256sum -c
           ln -sf herdr-core "$dir/0.1.22/hc"
-      - name: rea-protocol tests (default features, then hc + crypto)
-        working-directory: protocol/rea-protocol
+      - name: optermix-protocol tests (default features, then hc + crypto)
+        working-directory: protocol/optermix-protocol
         run: |
           cargo test --locked 2>&1 | tee "$RUNNER_TEMP/protocol-test.log"
           cargo test --locked --all-features 2>&1 | tee -a "$RUNNER_TEMP/protocol-test.log"
@@ -591,10 +591,10 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
-            protocol/rea-protocol/target
+            protocol/optermix-protocol/target
             connector/target
             gateway/target
-          key: rea-connector-win-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('protocol/rea-protocol/Cargo.lock', 'connector/Cargo.lock', 'gateway/Cargo.lock') }}
+          key: rea-connector-win-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('protocol/optermix-protocol/Cargo.lock', 'connector/Cargo.lock', 'gateway/Cargo.lock') }}
           restore-keys: rea-connector-win-${{ env.RUST_TOOLCHAIN }}-
       - name: Fetch and verify Windows herdr-core 0.1.22
         run: |
@@ -606,8 +606,8 @@ jobs:
           # The installed layout: core\hc.exe is a copy of herdr-core.exe (build-msi.ps1).
           Copy-Item "$dir/herdr-core.exe" "$dir/hc.exe"
           & "$dir/hc.exe" --version
-      - name: rea-protocol tests (default features, then hc + crypto)
-        working-directory: protocol/rea-protocol
+      - name: optermix-protocol tests (default features, then hc + crypto)
+        working-directory: protocol/optermix-protocol
         run: |
           cargo test --locked 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/protocol-test.log"
           if ($LASTEXITCODE) { exit 1 }
@@ -717,9 +717,9 @@ jobs:
       - name: RustSec advisories, desktop connector (blocking)
         if: ${{ !cancelled() }}
         run: cargo audit --file connector/Cargo.lock
-      - name: RustSec advisories, rea-protocol (blocking)
+      - name: RustSec advisories, optermix-protocol (blocking)
         if: ${{ !cancelled() }}
-        run: cargo audit --file protocol/rea-protocol/Cargo.lock
+        run: cargo audit --file protocol/optermix-protocol/Cargo.lock
       - name: RustSec advisories, desktop app (reported; see docs/MILESTONE-07-SECURITY-REPORT.md)
         if: ${{ !cancelled() }}
         run: |

@@ -1,5 +1,6 @@
-# Herdr app
+# OpTermix app
 
+<!-- HERDR REA M12-S5 (#100, G10): the title names this app, OpTermix. -->
 <!-- HERDR REA M06: native Linux support is under development, not a release. -->
 OpTermix uses its own `optermix` app id and home (`~/.config/optermix`) and
 its own core session `herdr-rea` (kept from earlier releases). On Linux,
@@ -8,7 +9,7 @@ permanent-delete fallback), and xdg-open for the containing folder. Clipboard
 copy requires wl-copy on Wayland or xclip on X11 and reports an error if absent.
 Do not change or stop an installed upstream Herdr or another core session.
 
-<!-- Written by the Herdr app on every start. Edits here are overwritten. -->
+<!-- Written by the OpTermix app on every start. Edits here are overwritten. -->
 
 If `AGENTS.local.md` is in this folder, read it too: the person's own notes
 on their setup (what they changed and how they like it). Herdr never writes
@@ -911,7 +912,7 @@ The main ones:
   `layout.clone {name, as?}` (duplicate, then switch; default `<name>-copy`).
 - App: `mod.clone {name, as?}` (duplicate; default `<name>-copy`), `mod.open {name}` (again: closes it), `overlay.close {id?}`, `app.help` (again: closes it), `app.palette` (again: closes it), `app.settings {section?}`
   (sections: `look`, `machines`, `agents`, `alerts`, `updates`, `privacy`, and `keyboard` on macOS; Agents lists the agents this computer can start, installed or not; Machines lists, updates, renames and removes ssh machines; settings edit the same files you do).
-  `app.check_updates` (only a successful check reports Up to date; a failed check clears the checked time and can be retried), `app.update_core` (a newer herdr-core of this generation, terminals kept;
+  `app.check_updates` (only a successful check reports Up to date; a failed check clears the checked time and can be retried), `app.update_core` (the herdr-core version this OpTermix pins, checked by SHA-256, terminals kept;
   never one a package manager owns), `app.welcome`, `app.whats_new`, `app.feedback {message?, from?}` (from `"person"` or `"agent"`; opens a review window, where the person can paste up to 3 screenshots; never sends until the person clicks Send), `app.reset`,
   `app.theme {name}`, `app.zoom_in`, `app.zoom_out`, `app.zoom_reset`,
   `app.update` (restart into a downloaded update),

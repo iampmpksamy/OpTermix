@@ -110,8 +110,8 @@ async fn wss_hub(ca: &Value) -> (u16, Arc<Mutex<Vec<(String, String)>>>) {
 }
 
 fn identity() -> Value {
-    let (key, _) = rea_protocol::auth::KeyPair::generate();
-    json!({"hub_id": rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Hub), "name": "Sandbox Hub", "version": "0.8.0", "hub_pubkey": key.public_b64u(),
+    let (key, _) = optermix_protocol::auth::KeyPair::generate();
+    json!({"hub_id": optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Hub), "name": "Sandbox Hub", "version": "0.8.0", "hub_pubkey": key.public_b64u(),
            "hub_fpr": key.fingerprint(), "protocols": ["rea-connector.v1"], "connectors_enabled": true, "pairing_open": false, "server_time_ms": now()})
 }
 

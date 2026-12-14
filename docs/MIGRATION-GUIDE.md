@@ -304,7 +304,7 @@ purpose).
    builder, one heavy job at a time:
 
    ```sh
-   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/rea-protocol defaults/programs.json \
+   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/optermix-protocol defaults/programs.json \
      defaults/mods/files/ops.js distribution/core-version LICENSE NOTICE.md deployment/self-host | tar -x -C "$ctx"
    HEAVY_WAIT_LOCK=14400 scripts/heavy.sh 3600 docker buildx build --builder rea-capped --load \
      -f "$ctx/deployment/self-host/Dockerfile" --build-arg REA_UID=1000 \
@@ -645,7 +645,7 @@ Never run a plain `docker compose` command for the tile from `deployment/self-ho
    S19 changes) and is never the live image. Its revision label must name the release commit:
 
    ```sh
-   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/rea-protocol defaults/programs.json \
+   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/optermix-protocol defaults/programs.json \
      defaults/mods/files/ops.js distribution/core-version LICENSE NOTICE-REA.md deployment/self-host | tar -x -C "$ctx"
    HEAVY_WAIT_LOCK=14400 scripts/heavy.sh 3600 docker buildx build --builder rea-capped --load \
      -f "$ctx/deployment/self-host/Dockerfile" --build-arg REA_UID=1000 \

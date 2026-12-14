@@ -1,7 +1,7 @@
 //! HERDR REA M08 (R4): this desktop's part in the controller lease.
 //!
 //! Each core that owns terminals keeps one compare-and-swap document, `rea.control`
-//! (protocol/rea-protocol `src/lease.rs` holds the schema and every arbiter transition):
+//! (protocol/optermix-protocol `src/lease.rs` holds the schema and every arbiter transition):
 //! `{v:1, epoch, terminals:{"tN":{holder:{kind:"remote", client, session, device, label}, epoch, since_ms}}}`.
 //! No document, a null value or no entry for a terminal: this desktop controls it (implicit
 //! local control). An entry: that remote client types and sizes it, and this desktop watches.
@@ -107,7 +107,7 @@ fn is_address(s: &str) -> bool {
 }
 
 // The TM-15 display rule, `is_bidi_control`, `is_invisible` and `is_stripped` of
-// protocol/rea-protocol src/sanitize.rs, copied as they are there because the desktop does not
+// protocol/optermix-protocol src/sanitize.rs, copied as they are there because the desktop does not
 // depend on that crate. Keep the two in sync: `the_label_rule_is_the_protocol_crates` compares
 // them.
 
@@ -460,9 +460,9 @@ mod tests {
         out
     }
 
-    /// protocol/rea-protocol/fixtures/rea-control/*.json: the documents the connector and the Hub write.
+    /// protocol/optermix-protocol/fixtures/rea-control/*.json: the documents the connector and the Hub write.
     fn fixtures() -> Vec<(String, Value)> {
-        let out = read_dir_json("protocol/rea-protocol/fixtures/rea-control", "");
+        let out = read_dir_json("protocol/optermix-protocol/fixtures/rea-control", "");
         assert!(out.len() >= 4, "{out:?}");
         out
     }
@@ -498,12 +498,12 @@ mod tests {
         assert_eq!(holders(&fixture("two-holders.json")).unwrap().keys().collect::<Vec<_>>(), ["t1", "t1b"]);
     }
 
-    /// protocol/rea-protocol/fixtures/malicious/rea-control-*.json: what a hostile or newer
+    /// protocol/optermix-protocol/fixtures/malicious/rea-control-*.json: what a hostile or newer
     /// writer can leave in rea.control. The desktop never types because of one, and never
     /// shows a control character.
     #[test]
     fn malicious_fixtures_never_make_the_desktop_type_blindly() {
-        let all = read_dir_json("protocol/rea-protocol/fixtures/malicious", "rea-control-");
+        let all = read_dir_json("protocol/optermix-protocol/fixtures/malicious", "rea-control-");
         let names: Vec<&str> = all.iter().map(|(n, _)| n.as_str()).collect();
         for expected in ["rea-control-bad-client.json", "rea-control-bidi-label.json", "rea-control-epoch-ahead.json", "rea-control-one-hop.json", "rea-control-v2.json"] {
             assert!(names.contains(&expected), "{expected} missing: {names:?}");
@@ -709,9 +709,9 @@ mod tests {
         }
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let ours = std::fs::read_to_string(root.join("src/control_lease.rs")).unwrap();
-        let theirs = std::fs::read_to_string(root.join("protocol/rea-protocol/src/sanitize.rs")).unwrap();
+        let theirs = std::fs::read_to_string(root.join("protocol/optermix-protocol/src/sanitize.rs")).unwrap();
         for f in ["is_bidi_control", "is_invisible", "is_stripped"] {
-            assert_eq!(body(&ours, f), body(&theirs, f), "{f}: keep it as protocol/rea-protocol src/sanitize.rs has it");
+            assert_eq!(body(&ours, f), body(&theirs, f), "{f}: keep it as protocol/optermix-protocol src/sanitize.rs has it");
         }
     }
 

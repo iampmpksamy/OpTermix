@@ -20,8 +20,8 @@ pub mod credman;
 
 use crate::paths::Home;
 use anyhow::{Result, bail};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::wire_connector::KeyStore;
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::wire_connector::KeyStore;
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 

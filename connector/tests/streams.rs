@@ -7,8 +7,8 @@ mod common;
 
 use common::*;
 use futures_util::SinkExt;
-use rea_protocol::hc::Stream;
-use rea_protocol::wire_connector::{ConnectorMsg, HubMsg, LocalPolicy, StreamCredit, StreamOpened, StreamRef, decode_data, encode_data};
+use optermix_protocol::hc::Stream;
+use optermix_protocol::wire_connector::{ConnectorMsg, HubMsg, LocalPolicy, StreamCredit, StreamOpened, StreamRef, decode_data, encode_data};
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
@@ -43,7 +43,7 @@ async fn observe_streams_flow_within_credit_and_detach_on_close() {
     let res = conn.res(1).await;
     assert!(res.ok, "{res:?}");
     let o: StreamOpened = serde_json::from_value(res.result.unwrap()).unwrap();
-    assert_eq!((o.mode, o.terminal.pid, o.terminal.cols, o.terminal.rows, o.resize_notifications), (rea_protocol::wire_connector::StreamMode::Observe, Some(4242), 80, 24, true));
+    assert_eq!((o.mode, o.terminal.pid, o.terminal.cols, o.terminal.rows, o.resize_notifications), (optermix_protocol::wire_connector::StreamMode::Observe, Some(4242), 80, 24, true));
     // Attached as an observer at the terminal's own size, with the crate's fixed params only.
     let (_, attach) = env.core.calls().into_iter().find(|(m, _)| m == "terminal.attach").expect("attached");
     assert_eq!(attach, json!({"terminal": "t2", "cols": 80, "rows": 24, "history": 500, "observe": true, "resumed": false, "resize_notifications": true}));
@@ -102,7 +102,7 @@ async fn observe_streams_flow_within_credit_and_detach_on_close() {
     env.core.stream(ch3, Stream::Closed(json!({"exit_code": 3})));
     let msgs = conn.until(5, |m| matches!(m, ConnectorMsg::StreamClosed(_))).await;
     match msgs.last() {
-        Some(ConnectorMsg::StreamClosed(c)) => assert_eq!((c.stream_id, c.reason, c.exit_code), (8, rea_protocol::wire_connector::ClosedReason::Exit, Some(3))),
+        Some(ConnectorMsg::StreamClosed(c)) => assert_eq!((c.stream_id, c.reason, c.exit_code), (8, optermix_protocol::wire_connector::ClosedReason::Exit, Some(3))),
         other => panic!("{other:?}"),
     }
     // HERDR REA post-S19 (gate 21): a core that stops closes its channels and then drops its
@@ -116,7 +116,7 @@ async fn observe_streams_flow_within_credit_and_detach_on_close() {
     env.core.alive.store(false, std::sync::atomic::Ordering::SeqCst);
     let msgs = conn.until(5, |m| matches!(m, ConnectorMsg::StreamClosed(c) if c.stream_id == 11)).await;
     match msgs.last() {
-        Some(ConnectorMsg::StreamClosed(c)) => assert_eq!((c.reason, c.exit_code), (rea_protocol::wire_connector::ClosedReason::Error, None)),
+        Some(ConnectorMsg::StreamClosed(c)) => assert_eq!((c.reason, c.exit_code), (optermix_protocol::wire_connector::ClosedReason::Error, None)),
         other => panic!("{other:?}"),
     }
     env.core.alive.store(true, std::sync::atomic::Ordering::SeqCst);

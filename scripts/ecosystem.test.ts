@@ -1048,7 +1048,7 @@ test("devices, machines, audit and diagnostics read the connector's files and CL
 });
 
 test("Get the apps: every app is a file of this app's release, opened in the browser; paired or not", async () => {
-  const fx = JSON.parse(await readFile(new URL("../protocol/rea-protocol/fixtures/downloads/files.json", import.meta.url), "utf8"));
+  const fx = JSON.parse(await readFile(new URL("../protocol/optermix-protocol/fixtures/downloads/files.json", import.meta.url), "utf8"));
   const s = await pairedSetup();
   const { downloadUrl, RELEASES, DOWNLOADS } = s.eco;
   // The names are the ones the web app and the Android app use (the contract's fixture).

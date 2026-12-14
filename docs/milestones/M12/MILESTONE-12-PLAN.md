@@ -27,7 +27,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S2 Pinned core install and update paths (priority 1) | #97 | **implemented 2026-12-14** ([M12-S2-PINNED-CORE.md](M12-S2-PINNED-CORE.md)); local checks pass, Windows-native check pending CI |
 | M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | **implemented 2026-12-14** ([M12-S3-UPSTREAM-WORKFLOWS.md](M12-S3-UPSTREAM-WORKFLOWS.md)); first dispatch after merge; a candidate never runs on hosted runners (OC-8) |
 | SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **partly implemented 2026-12-14** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions approved by the owner |
-| M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | yes (code and tests); the release needs the owner's word |
+| M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | **part 1 implemented 2026-12-14** ([M12-S5-R1-PART1.md](M12-S5-R1-PART1.md)); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | after S1 (reads the lock) |
 | M12-S8 Hand-run Hub and desktop suites in CI | #103 | yes; `ssh-e2e`, `agents-e2e` wait for OC-20 |
@@ -71,4 +71,5 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-14: M12-S3 (#98) implemented: upstream-monitor, upstream-compatibility (environment
   `upstream-compatibility` created), core-integration-tests, release-validation; scripts tested
   offline in CI.
-- Next: M12-S5 R1 (#100) with E2E-25, or M12-S7/S8, as the owner decides.
+- 2026-12-14: M12-S5 (#100) part 1: G1 crate rename, G2 parsers, G4 step 1, G9 alias, G10 text and
+  the plain-name check. Open: the rest of AGENTS.md, the mod typings, the G4 Hub drill, E2E-25.

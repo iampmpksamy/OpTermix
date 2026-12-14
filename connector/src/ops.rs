@@ -26,15 +26,15 @@ use crate::audit::{Audit, Line};
 use crate::core_link::{CoreApi, CoreMethod, LocalCore};
 use crate::policy;
 use crate::workspace;
-use rea_protocol::wire_connector::{
+use optermix_protocol::wire_connector::{
     AgentsDetected, Dedupe, Empty, ErrorBody, ErrorCode, Op, OpDedupe, Request, Response, Sighting, SightingsResult, TerminalText, allowed_by,
 };
-use rea_protocol::wire_connector::LocalPolicy;
-use rea_protocol::{hc, labels, sanitize};
+use optermix_protocol::wire_connector::LocalPolicy;
+use optermix_protocol::{hc, labels, sanitize};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
-use rea_protocol::wire_connector::{FilesParams, GitParams, FILES_WRITE_OPS, GIT_WRITE_OPS};
+use optermix_protocol::wire_connector::{FilesParams, GitParams, FILES_WRITE_OPS, GIT_WRITE_OPS};
 
 /// What the gate decided.
 #[derive(Debug)]
@@ -244,7 +244,7 @@ pub async fn execute<C: CoreApi>(ctx: &OpCtx<C>, op: Op, cwd: Option<PathBuf>, r
         // stream of this client is promoted (its session reconciles with the published lease).
         Op::LeaseTake(a) if ctx.leases.is_some() => {
             let arb = ctx.leases.as_ref().expect("checked");
-            arb.take(core, &a.address, &req.client, req.op_id.as_deref()).await.map(|epoch| typed(&rea_protocol::wire_connector::LeaseTaken { epoch }))
+            arb.take(core, &a.address, &req.client, req.op_id.as_deref()).await.map(|epoch| typed(&optermix_protocol::wire_connector::LeaseTaken { epoch }))
         }
         Op::LeaseRelease(r) if ctx.leases.is_some() => {
             let arb = ctx.leases.as_ref().expect("checked");
@@ -254,8 +254,8 @@ pub async fn execute<C: CoreApi>(ctx: &OpCtx<C>, op: Op, cwd: Option<PathBuf>, r
             let gate = ctx.leases.as_deref().map(|g| g as &dyn crate::leases::Gate);
             let r = crate::answers::answer(core, ctx.streams.as_ref(), gate, &ctx.answered, &a, &req.client, ctx.deadline).await;
             let action = match a.action {
-                rea_protocol::wire_connector::AnswerAction::Approve => "approve",
-                rea_protocol::wire_connector::AnswerAction::Deny => "deny",
+                optermix_protocol::wire_connector::AnswerAction::Approve => "approve",
+                optermix_protocol::wire_connector::AnswerAction::Deny => "deny",
             };
             // A refusal is a kind a Hub can trigger at will (budgeted); a sent answer needs a real
             // blocked prompt with a verified adapter and the holder's own stream.
@@ -293,7 +293,7 @@ pub async fn execute<C: CoreApi>(ctx: &OpCtx<C>, op: Op, cwd: Option<PathBuf>, r
         }
         Op::RegistrySightings => {
             let v = core.call(CoreMethod::MachineList, json!({})).await.map_err(core_err)?;
-            let machines = v.get("machines").and_then(Value::as_array).into_iter().flatten().filter_map(Sighting::from_core).take(rea_protocol::limits::REGISTRY_MAX_ENTRIES).collect();
+            let machines = v.get("machines").and_then(Value::as_array).into_iter().flatten().filter_map(Sighting::from_core).take(optermix_protocol::limits::REGISTRY_MAX_ENTRIES).collect();
             Ok(typed(&SightingsResult { machines }))
         }
         other => Err(err(ErrorCode::Internal, format!("{} is not available in this connector build", other.name()))),
@@ -304,8 +304,8 @@ pub async fn execute<C: CoreApi>(ctx: &OpCtx<C>, op: Op, cwd: Option<PathBuf>, r
 mod tests {
     use super::*;
     use crate::paths::{self, Home};
-    use rea_protocol::ids;
-    use rea_protocol::wire_connector::ClientRef;
+    use optermix_protocol::ids;
+    use optermix_protocol::wire_connector::ClientRef;
 
     /// S11-S14 integration review finding 2, through the real wiring: a Hub that sends a thousand
     /// `files.create` of a name that exists (not a confinement refusal, so not `op_refused`)

@@ -4,7 +4,7 @@
 //! An answer is one key sequence for one blocked prompt, written once on the asking client's own
 //! control stream, and only through a **verified adapter**: an entry of [`registry`], matched on
 //! the OSC 7501 `app` and blocked `kind` (and version range `*`: herdr-core 0.1.22 reports no
-//! program version, see [`rea_protocol::wire_connector::Adapter`]). Nothing is ever read from the
+//! program version, see [`optermix_protocol::wire_connector::Adapter`]). Nothing is ever read from the
 //! screen.
 //!
 //! - Release builds ship the registry **empty**: every answer is refused (`capability_disabled`)
@@ -35,8 +35,8 @@ use crate::core_link::{CoreApi, CoreMethod, LocalCore};
 use crate::leases::Gate;
 use crate::paths::{self, Home};
 use crate::streams::Streams;
-use rea_protocol::hc;
-use rea_protocol::wire_connector::{
+use optermix_protocol::hc;
+use optermix_protocol::wire_connector::{
     Adapter, AgentAnswerParams, AnswerAction, AnswerSent, Capabilities, ClientRef, ErrorBody, ErrorCode, LocalPolicy, Op, Policy, Status, TerminalFacts, allowed_by,
 };
 use serde::{Deserialize, Serialize};
@@ -110,7 +110,7 @@ fn core_err(e: anyhow::Error) -> ErrorBody {
     }
     match hc::error_kind(&e) {
         Some("not_found") => err(ErrorCode::NotFound, "no such terminal"),
-        _ => err(ErrorCode::Internal, rea_protocol::sanitize::msg(&format!("{e:#}"))),
+        _ => err(ErrorCode::Internal, optermix_protocol::sanitize::msg(&format!("{e:#}"))),
     }
 }
 
@@ -324,7 +324,7 @@ pub async fn answer<C: CoreApi>(core: &LocalCore<C>, streams: Option<&Streams>, 
     match answered.claim(prompt.clone()).await {
         Ok(true) => {}
         Ok(false) => return Err(err(ErrorCode::StalePrompt, "this prompt was answered already (or an answer to it is on its way); nothing more was sent")),
-        Err(e) => return Err(err(ErrorCode::Internal, format!("the answer could not be recorded, so it was not sent: {}", rea_protocol::sanitize::msg(&e)))),
+        Err(e) => return Err(err(ErrorCode::Internal, format!("the answer could not be recorded, so it was not sent: {}", optermix_protocol::sanitize::msg(&e)))),
     }
     // Everything again, as it is now; nothing awaits between these checks and the key.
     let last = match read(core, &p.address, key_by).await {

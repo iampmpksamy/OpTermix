@@ -7,14 +7,14 @@
 mod common;
 
 use common::*;
-use rea_protocol::wire_connector::{ClientRef, LocalPolicy, StreamMode, StreamOpened};
+use optermix_protocol::wire_connector::{ClientRef, LocalPolicy, StreamMode, StreamOpened};
 use serde_json::{Value, json};
 #[cfg(feature = "test-adapters")]
 use {
     optermix_connector::answers::KEY_MARGIN,
     optermix_connector::link::Control,
-    rea_protocol::limits::TIMEOUT_DOC_MS,
-    rea_protocol::wire_connector::ConnectorMsg,
+    optermix_protocol::limits::TIMEOUT_DOC_MS,
+    optermix_protocol::wire_connector::ConnectorMsg,
     std::time::{Duration, Instant},
 };
 
@@ -26,7 +26,7 @@ fn policy(answers: bool) -> LocalPolicy {
 }
 
 fn browser(n: u8, label: &str) -> ClientRef {
-    let id = rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Client, [n; 16]);
+    let id = optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Client, [n; 16]);
     ClientRef { client_id: id, session: "0011aabb".into(), device_id: None, label: label.into() }
 }
 
@@ -52,7 +52,7 @@ async fn open_control(conn: &mut HubConn, who: &ClientRef, id: u64, stream_id: u
     serde_json::from_value(r.result.unwrap()).unwrap()
 }
 
-fn code(r: &rea_protocol::wire_connector::Response) -> Option<String> {
+fn code(r: &optermix_protocol::wire_connector::Response) -> Option<String> {
     r.error.as_ref().map(|e| e.code.as_str().to_owned())
 }
 

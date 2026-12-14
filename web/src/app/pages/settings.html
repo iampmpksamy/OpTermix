@@ -85,7 +85,7 @@
                 <form class="row wrap" (ngSubmit)="saveHubName()">
                   <input name="hn" [(ngModel)]="hubName" maxlength="64" aria-label="Hub name" [disabled]="e.hub_name_from_env" />
                   <button class="btn" type="submit" [disabled]="e.hub_name_from_env || !hubName.trim()">Rename</button>
-                  @if (e.hub_name_from_env) { <span class="hint">Set by REA_HUB_NAME on the server.</span> }
+                  @if (e.hub_name_from_env) { <span class="hint">Set by {{ e.hub_name_env || 'OPTERMIX_HUB_NAME' }} on the server.</span> }
                 </form>
               } @else if (ecoError()) { <div class="notice-box bad">{{ ecoError() }}</div> }
             </div>

@@ -1,7 +1,7 @@
 //! Workspace ops at the connector (contract op allow-list; S8 extends this file):
 //!
 //! - `workspace.get`: doc.get `herdr-app`;
-//! - `workspace.edit`: `rea_protocol::edits::edit_with_retries` on the local core: up to 3 CAS
+//! - `workspace.edit`: `optermix_protocol::edits::edit_with_retries` on the local core: up to 3 CAS
 //!   attempts, labels-first removal (Park), keep=false and kill only after a successful write;
 //! - `terminal.start`: an agent is checked first ([`start_argv`]: registry, task, installed in the
 //!   user's login shell, which then runs it); terminal.run (keep:true, `rea.*` labels, never `on`,
@@ -14,9 +14,9 @@
 
 use crate::agents;
 use crate::core_link::{CoreApi, CoreMethod, LocalCore};
-use rea_protocol::edits::{self, Place};
-use rea_protocol::wire_connector::{ErrorBody, ErrorCode, StartKind, TerminalFound, TerminalStartParams, TerminalStarted, WorkspaceDoc, WorkspaceEditParams, WorkspaceEdited};
-use rea_protocol::{HERDR_APP_DOC, herdr_app, ids, labels, limits};
+use optermix_protocol::edits::{self, Place};
+use optermix_protocol::wire_connector::{ErrorBody, ErrorCode, StartKind, TerminalFound, TerminalStartParams, TerminalStarted, WorkspaceDoc, WorkspaceEditParams, WorkspaceEdited};
+use optermix_protocol::{HERDR_APP_DOC, herdr_app, ids, labels, limits};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -27,7 +27,7 @@ fn err(code: ErrorCode, m: impl Into<String>) -> ErrorBody {
 
 fn core_err(e: anyhow::Error) -> ErrorBody {
     match crate::core_link::store_error(e) {
-        rea_protocol::StoreError::Unavailable(m) => err(ErrorCode::CoreUnavailable, m),
+        optermix_protocol::StoreError::Unavailable(m) => err(ErrorCode::CoreUnavailable, m),
         other => err(ErrorCode::Internal, other.to_string()),
     }
 }

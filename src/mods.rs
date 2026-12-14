@@ -1798,8 +1798,12 @@ fn mod_policy(inst: &Instance) -> (u64, herdr_shell::policy::Policy) {
         .with_application(inst.key())
         // The shipped palette reads manifests even when the app home is outside the login home.
         .with_capabilities(capabilities_at(home(), app_dir(), inst.name == "frame-palette"))
-        .with_shared_storage_path(path)
-        .with_host_module(module(inst.clone(), copy))
+        .with_shared_storage_path(path);
+    // HERDR REA M12-S5 (#100, G9): mods may import the same module as "optermix"; "herdr" stays.
+    let herdr = module(inst.clone(), copy);
+    let policy = policy
+        .with_host_module(herdr.alias("optermix"))
+        .and_then(|policy| policy.with_host_module(herdr))
         .expect("herdr module is valid");
     (copy, policy)
 }

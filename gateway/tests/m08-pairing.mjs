@@ -121,7 +121,7 @@ const codes = []; // every pairing code seen, for the leak scan at the end
 let infoA, infoB;
 try {
   // ======================= device-side self-check against the crate's vectors =======================
-  const vec = JSON.parse(readFileSync(`${ROOT}/protocol/rea-protocol/fixtures/connector/auth-vectors.json`, "utf8"));
+  const vec = JSON.parse(readFileSync(`${ROOT}/protocol/optermix-protocol/fixtures/connector/auth-vectors.json`, "utf8"));
   const vdev = deviceKey(Buffer.from(vec.keys.device.seed_hex, "hex"));
   const vok = ["pair", "pair_poll", "self_revoke"].every((n) => {
     const c = vec.cases.find((x) => x.name === n);

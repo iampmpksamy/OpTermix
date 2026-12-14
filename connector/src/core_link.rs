@@ -8,12 +8,12 @@
 //! canonical terminal addresses only, the two forwarded document names only, and only the
 //! labels endpoints write. A call that fails the check is not sent (and counted).
 //!
-//! [`CoreApi`] is implemented by [`RealCore`] (rea_protocol::hc) and, in tests, by a recording
+//! [`CoreApi`] is implemented by [`RealCore`] (optermix_protocol::hc) and, in tests, by a recording
 //! fake core, so the malicious-Hub tests see exactly what would reach the core.
 
 use anyhow::{Context, Result, anyhow, bail};
-use rea_protocol::hc::{self, ConnectOptions, EventItem};
-use rea_protocol::{DocStore, StoreError, ids, labels, limits};
+use optermix_protocol::hc::{self, ConnectOptions, EventItem};
+use optermix_protocol::{DocStore, StoreError, ids, labels, limits};
 use serde_json::{Value, json};
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -84,7 +84,7 @@ pub fn check_call(method: CoreMethod, params: &Value) -> Result<(), String> {
     {
         return Err("terminal must be a canonical local address".into());
     }
-    if matches!(method, CoreMethod::DocGet | CoreMethod::DocSet) && !obj.get("name").and_then(Value::as_str).is_some_and(rea_protocol::wire_connector::is_forwarded_doc) {
+    if matches!(method, CoreMethod::DocGet | CoreMethod::DocSet) && !obj.get("name").and_then(Value::as_str).is_some_and(optermix_protocol::wire_connector::is_forwarded_doc) {
         return Err("only herdr-app and rea.control".into());
     }
     if let Some(l) = obj.get("labels") {
@@ -190,11 +190,11 @@ impl<C: CoreApi> LocalCore<C> {
     }
 
     pub fn core_name(&self) -> String {
-        self.hello().pointer("/core/name").and_then(Value::as_str).map(rea_protocol::sanitize::name).unwrap_or_default()
+        self.hello().pointer("/core/name").and_then(Value::as_str).map(optermix_protocol::sanitize::name).unwrap_or_default()
     }
 
     pub fn core_version(&self) -> String {
-        self.hello().get("version").and_then(Value::as_str).map(|v| rea_protocol::sanitize::display(v, 64)).unwrap_or_default()
+        self.hello().get("version").and_then(Value::as_str).map(|v| optermix_protocol::sanitize::display(v, 64)).unwrap_or_default()
     }
 
     pub async fn call(&self, method: CoreMethod, params: Value) -> Result<Value> {
@@ -235,7 +235,7 @@ impl<C: CoreApi> LocalCore<C> {
     }
 
     pub async fn doc_set(&self, name: &'static str, version: u64, value: &Value) -> Result<u64> {
-        let size = rea_protocol::herdr_app::serialized_len(value);
+        let size = optermix_protocol::herdr_app::serialized_len(value);
         if size > limits::DOC_MAX_BYTES {
             bail!("document {name} is {size} bytes; the core takes at most {}", limits::DOC_MAX_BYTES);
         }
@@ -312,13 +312,13 @@ pub struct CoreTerminalOps<C: CoreApi> {
     core: LocalCore<C>,
 }
 
-impl<C: CoreApi> rea_protocol::edits::TerminalOps for CoreTerminalOps<C> {
+impl<C: CoreApi> optermix_protocol::edits::TerminalOps for CoreTerminalOps<C> {
     async fn live(&mut self) -> Result<Vec<(String, labels::Labels)>, StoreError> {
         let list = self.core.list(None).await.map_err(store_error)?;
         Ok(list.iter().filter_map(|t| Some((t.get("address")?.as_str()?.to_owned(), labels::from_record(t)))).collect())
     }
 
-    async fn step(&mut self, step: &rea_protocol::edits::TerminalStep) -> Result<(), StoreError> {
+    async fn step(&mut self, step: &optermix_protocol::edits::TerminalStep) -> Result<(), StoreError> {
         let (name, params) = step.core_call();
         let method = match name {
             "terminal.label" => CoreMethod::TerminalLabel,
@@ -332,7 +332,7 @@ impl<C: CoreApi> rea_protocol::edits::TerminalOps for CoreTerminalOps<C> {
 
 // ---- the real core --------------------------------------------------------------------------
 
-/// herdr-core through `hc connect` (rea_protocol::hc).
+/// herdr-core through `hc connect` (optermix_protocol::hc).
 pub struct RealCore {
     core: Arc<hc::Core>,
 }
@@ -449,7 +449,7 @@ fn hc_version_ok(path: &Path) -> bool {
         return false;
     }
     let v = out.trim();
-    v.starts_with("hc ") && rea_protocol::wire_connector::semver(v) >= rea_protocol::wire_connector::semver(rea_protocol::wire_connector::MIN_CORE_VERSION)
+    v.starts_with("hc ") && optermix_protocol::wire_connector::semver(v) >= optermix_protocol::wire_connector::semver(optermix_protocol::wire_connector::MIN_CORE_VERSION)
 }
 
 /// The hc to use: `--hc`, else `<exe dir>/core/hc`, else a PATH `hc` that reports 0.1.22 or later.

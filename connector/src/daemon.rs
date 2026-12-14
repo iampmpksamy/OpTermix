@@ -30,9 +30,9 @@ use crate::state::DeviceFile;
 use crate::status::{DeviceView, HubView, State, Status, StatusWriter};
 use crate::{autostart, pairing, policy, tls};
 use anyhow::{Context, Result};
-use rea_protocol::hc::EventItem;
-use rea_protocol::limits;
-use rea_protocol::wire_connector::{OpDedupe, close, reason};
+use optermix_protocol::hc::EventItem;
+use optermix_protocol::limits;
+use optermix_protocol::wire_connector::{OpDedupe, close, reason};
 use serde::Deserialize;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -177,7 +177,7 @@ pub fn spawn_detached(home: &Home, session: &str, hc: Option<&Path>) -> Result<u
         use windows_sys::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
         // CREATE_NO_WINDOW does nothing next to DETACHED_PROCESS (Windows ignores it): the daemon
         // has no console, and gives each console program it starts CREATE_NO_WINDOW itself
-        // (rea_protocol::hc, core_link.rs, git.rs, files/mod.rs). Kept so the flags stay those the Windows
+        // (optermix_protocol::hc, core_link.rs, git.rs, files/mod.rs). Kept so the flags stay those the Windows
         // runs and scripts/ci/job-survival.ps1 used.
         let flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
         let remove =["HC_TERMINAL_ID", "HC_SOCKET"];
@@ -283,7 +283,7 @@ fn read_inbox(home: &Home) -> Vec<Control> {
             "stop" => Control::Shutdown(reason::BYE_STOP),
             "rotate" => Control::Rotate,
             "repair" => Control::Repair { dry_run: cmd.dry_run.unwrap_or(false) },
-            "prefs-resolve" => match (cmd.key.filter(|k| rea_protocol::prefs::is_settings_key(k)), cmd.use_.as_deref().and_then(crate::prefs::Use::parse)) {
+            "prefs-resolve" => match (cmd.key.filter(|k| optermix_protocol::prefs::is_settings_key(k)), cmd.use_.as_deref().and_then(crate::prefs::Use::parse)) {
                 (Some(key), Some(use_)) => Control::PrefsResolve { key, use_, id: request_id(cmd.id) },
                 _ => continue,
             },
@@ -736,7 +736,7 @@ pub async fn paired<K: CoreConnector>(connector: Arc<K>, session: &str, home: &H
 /// Shared preferences edited meanwhile are recorded (they wait in `prefs-pending.json`). The
 /// commands the last session took and did not handle (`leftover`) come first, in order.
 #[allow(clippy::too_many_arguments)]
-async fn wait(d: Duration, ctl_rx: &mut mpsc::Receiver<Control>, pol: &mut rea_protocol::wire_connector::LocalPolicy, files: &crate::files::Transfers, prefs: &mut crate::prefs::Prefs, status: &mut StatusWriter, audit: &Audit, leftover: Vec<Control>) -> bool {
+async fn wait(d: Duration, ctl_rx: &mut mpsc::Receiver<Control>, pol: &mut optermix_protocol::wire_connector::LocalPolicy, files: &crate::files::Transfers, prefs: &mut crate::prefs::Prefs, status: &mut StatusWriter, audit: &Audit, leftover: Vec<Control>) -> bool {
     // An edit noticed while a session was dialling (its command waited for the session and went
     // with it) is recorded now.
     if prefs.scan(pol) {
@@ -781,7 +781,7 @@ fn prefs_status(status: &mut StatusWriter, prefs: &mut crate::prefs::Prefs, audi
 
 /// Preference commands while no session runs: edits are recorded, conflicts resolved locally
 /// (a `local` choice is published when the link is back).
-fn offline_prefs(c: Control, pol: &rea_protocol::wire_connector::LocalPolicy, prefs: &mut crate::prefs::Prefs, status: &mut StatusWriter, audit: &Audit) {
+fn offline_prefs(c: Control, pol: &optermix_protocol::wire_connector::LocalPolicy, prefs: &mut crate::prefs::Prefs, status: &mut StatusWriter, audit: &Audit) {
     match c {
         Control::Settings => {
             prefs.scan(pol);
@@ -801,7 +801,7 @@ fn offline_prefs(c: Control, pol: &rea_protocol::wire_connector::LocalPolicy, pr
 
 /// The 'current' key. When it is missing but 'pending' holds one, the approval was saved
 /// (device.json) and its key promote failed: finish it now.
-async fn current_key(home: &Home, keys: &Keys, audit: &Audit) -> Result<Option<rea_protocol::auth::KeyPair>> {
+async fn current_key(home: &Home, keys: &Keys, audit: &Audit) -> Result<Option<optermix_protocol::auth::KeyPair>> {
     if let Some(k) = keys.key(Slot::Current).await? {
         return Ok(Some(k));
     }

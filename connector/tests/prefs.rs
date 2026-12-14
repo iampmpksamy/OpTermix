@@ -11,7 +11,7 @@ use common::*;
 use futures_util::SinkExt;
 use optermix_connector::prefs::Use;
 use optermix_connector::{daemon, paths, policy};
-use rea_protocol::wire_connector::{ConnectorMsg, HubMsg, LocalPolicy, PrefChange, PrefResult, PrefsPush, PrefsResult, close};
+use optermix_protocol::wire_connector::{ConnectorMsg, HubMsg, LocalPolicy, PrefChange, PrefResult, PrefsPush, PrefsResult, close};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::Message;
@@ -185,7 +185,7 @@ async fn local_edits_are_published_offline_edits_wait_and_a_rev_mismatch_is_list
 async fn device_local_keys_never_leave_and_favorites_never_enter_settings_json() {
     let mut env = start_with(FakeHub::new().await, sync(true, true, true, true), "s12local", Some("{\n  \"theme\": \"ink\"\n}\n")).await;
     let (mut conn, _, _) = env.online().await;
-    let m = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Machine);
+    let m = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Machine);
     let fav = json!([format!("{m}:sp00000000000000000000000000000001")]);
     conn.send(&push(&[("theme", json!("ink"), 1), ("favorites", fav.clone(), 2), ("zoom", json!(2), 1), ("telemetry", json!(true), 1)])).await;
     assert!(no_prefs_local(&mut conn, 1_200).await.is_empty());

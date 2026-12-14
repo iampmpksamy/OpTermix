@@ -32,12 +32,12 @@ use axum::extract::{ConnectInfo, MatchedPath, OriginalUri, Path, Request, State}
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::ids::{self, IdKind};
-use rea_protocol::wire_mobile::{Credential, MobileHello, MobileHelloAnswer, MobilePairPoll, MobilePairRequest, MobilePollAnswer, MobileSelfRevoke, SCOPE};
-use rea_protocol::wire_pairing::PairCreated;
-use rea_protocol::wire_sync::Device;
-use rea_protocol::{auth, auth_mobile, limits, sanitize};
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::wire_mobile::{Credential, MobileHello, MobileHelloAnswer, MobilePairPoll, MobilePairRequest, MobilePollAnswer, MobileSelfRevoke, SCOPE};
+use optermix_protocol::wire_pairing::PairCreated;
+use optermix_protocol::wire_sync::Device;
+use optermix_protocol::{auth, auth_mobile, limits, sanitize};
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -952,9 +952,9 @@ mod tests {
     use super::*;
     use crate::api_v2::tests::{call, count, declared_routes, owner_cookie};
     use axum::http::Method;
-    use rea_protocol::auth_mobile::MobileKey;
-    use rea_protocol::wire_mobile::{Form, MobileKeyStore};
-    use rea_protocol::wire_pairing::{PairPoll, PollAnswer};
+    use optermix_protocol::auth_mobile::MobileKey;
+    use optermix_protocol::wire_mobile::{Form, MobileKeyStore};
+    use optermix_protocol::wire_pairing::{PairPoll, PollAnswer};
 
     const T0: u64 = 1_800_000_000_000;
     const IP: &str = "198.51.100.7";

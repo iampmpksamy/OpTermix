@@ -3,8 +3,8 @@
 
 use crate::paths::{self, Home};
 use anyhow::{Result, bail};
-use rea_protocol::wire_connector::KeyStore;
-use rea_protocol::{ids, sanitize};
+use optermix_protocol::wire_connector::KeyStore;
+use optermix_protocol::{ids, sanitize};
 use serde::{Deserialize, Serialize};
 
 /// `connector/device.json` (contract pairing_flow 5), written when the Hub approved this device.
@@ -82,7 +82,7 @@ impl DeviceFile {
     }
 
     pub fn display_name(&self) -> String {
-        sanitize::display(self.device_name.as_deref().unwrap_or(""), rea_protocol::limits::DEVICE_NAME_MAX_CHARS)
+        sanitize::display(self.device_name.as_deref().unwrap_or(""), optermix_protocol::limits::DEVICE_NAME_MAX_CHARS)
     }
 }
 

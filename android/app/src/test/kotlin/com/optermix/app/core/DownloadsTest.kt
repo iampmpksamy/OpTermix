@@ -7,7 +7,7 @@ import java.io.File
 
 /** Where the apps are downloaded from: the same files the web app and the desktop app name (the contract's fixture). */
 class DownloadsTest {
-    private val fx = JSONObject(File("../../protocol/rea-protocol/fixtures/downloads/files.json").readText())
+    private val fx = JSONObject(File("../../protocol/optermix-protocol/fixtures/downloads/files.json").readText())
 
     @Test
     fun everyFileIsTheOneTheFixtureNames() {

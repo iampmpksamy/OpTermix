@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import helloFx from '../../../../protocol/rea-protocol/fixtures/sync/terminal-s2c-hello.json';
-import controlFx from '../../../../protocol/rea-protocol/fixtures/sync/terminal-s2c-control.json';
+import helloFx from '../../../../protocol/optermix-protocol/fixtures/sync/terminal-s2c-hello.json';
+import controlFx from '../../../../protocol/optermix-protocol/fixtures/sync/terminal-s2c-control.json';
 import { SocketEvents, TerminalSocket } from './terminal-socket';
 
 /** A WebSocket stand-in that records what the client sends and lets tests drive events. */

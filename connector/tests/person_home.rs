@@ -17,7 +17,7 @@ mod common;
 use common::*;
 use optermix_connector::files::{self, Transfers};
 use optermix_connector::{agents, git, paths};
-use rea_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Root};
+use optermix_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Root};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -48,7 +48,7 @@ fn upload(policy: &LocalPolicy, transfers: &Transfers, app_home: &Path, root: &s
     let mut p = fp(root, path, None);
     p.transfer = v["transfer"].as_str().map(str::to_owned);
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(bytes));
+    p.data = Some(optermix_protocol::ids::b64u_encode(bytes));
     files::run("write_chunk", &p, policy, transfers, CLIENT, app_home)?;
     p.data = None;
     files::run("write_finish", &p, policy, transfers, CLIENT, app_home)

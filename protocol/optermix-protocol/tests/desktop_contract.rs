@@ -13,8 +13,8 @@
 mod layout;
 
 use layout::{Axis, Content, Kind, Node};
-use rea_protocol::edits::{self, Direction, Outcome, Place, WorkspaceEdit};
-use rea_protocol::herdr_app;
+use optermix_protocol::edits::{self, Direction, Outcome, Place, WorkspaceEdit};
+use optermix_protocol::herdr_app;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::PathBuf;

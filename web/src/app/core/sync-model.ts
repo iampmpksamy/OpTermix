@@ -4,7 +4,7 @@ import { Device, HubInfo, HubMsg, InboxItem, LeaseView, Machine, MachineSync, Pa
  * The client's copy of the Hub state for rea-sync.v1, as plain data (no Angular, no socket):
  * a snapshot replaces everything; an event applies only when it is exactly the next one
  * (`seq == last + 1`, same epoch); an event at or below the last seq is dropped (a duplicate);
- * a gap, another epoch or a newer heartbeat asks for a resync (rea-protocol `cursor_step`: the
+ * a gap, another epoch or a newer heartbeat asks for a resync (optermix-protocol `cursor_step`: the
  * web subscribes to every topic, so the Hub's seq has no holes on this socket).
  */
 export type Step = 'applied' | 'dropped' | 'resync' | 'snapshot' | 'heartbeat' | 'resync-requested';

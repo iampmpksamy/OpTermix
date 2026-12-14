@@ -11,7 +11,7 @@
 mod common;
 
 use common::*;
-use rea_protocol::wire_connector::LocalPolicy;
+use optermix_protocol::wire_connector::LocalPolicy;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

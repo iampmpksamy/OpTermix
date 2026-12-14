@@ -1,8 +1,8 @@
 //! WorkspaceEdit table tests, placement, removal plans, unknown-field preservation and the CAS
 //! re-apply semantics against an in-memory store.
 
-use rea_protocol::edits::{self, Applied, EditErrorCode, EditFailure, Outcome, Place, PreStep, TerminalOps, TerminalStep, Terminals, WorkspaceEdit};
-use rea_protocol::{DocStore, StoreError, herdr_app, labels};
+use optermix_protocol::edits::{self, Applied, EditErrorCode, EditFailure, Outcome, Place, PreStep, TerminalOps, TerminalStep, Terminals, WorkspaceEdit};
+use optermix_protocol::{DocStore, StoreError, herdr_app, labels};
 use serde_json::{Value, json};
 use std::future::Future;
 use std::path::PathBuf;

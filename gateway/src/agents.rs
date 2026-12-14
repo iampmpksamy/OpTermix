@@ -41,8 +41,8 @@ use axum::body::Body;
 use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use rea_protocol::wire_sync::{InboxAnswerRequest, TerminalView};
-use rea_protocol::{ids, labels};
+use optermix_protocol::wire_sync::{InboxAnswerRequest, TerminalView};
+use optermix_protocol::{ids, labels};
 use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -176,7 +176,7 @@ async fn mark(st: &AppState, session_id: &str, headers: &HeaderMap, core_id: &st
     };
     let rec = match ep.get(address).await {
         Ok(r) => r,
-        Err(e) if rea_protocol::hc::error_kind(&e) == Some("not_found") => return not_found(),
+        Err(e) if optermix_protocol::hc::error_kind(&e) == Some("not_found") => return not_found(),
         Err(e) => return fail(StatusCode::SERVICE_UNAVAILABLE, "machine_offline", format!("The terminal could not be read: {e}"), Value::Null),
     };
     let turn = rec.get("turn").and_then(Value::as_u64).unwrap_or(0);
@@ -366,9 +366,9 @@ pub async fn inbox_answer(State(st): State<AppState>, ConnectInfo(peer): Connect
 #[cfg(test)]
 mod tests {
     use crate::workspace_ops::tests::{Desk, desk};
-    use rea_protocol::wire_connector::{Adapter, ErrorCode, Response as Res, Status, TerminalFacts};
+    use optermix_protocol::wire_connector::{Adapter, ErrorCode, Response as Res, Status, TerminalFacts};
     use crate::db::now_ms as db_free_now;
-    use rea_protocol::ids;
+    use optermix_protocol::ids;
     use axum::http::StatusCode;
     use rusqlite::params;
     use serde_json::{Value, json};
@@ -376,7 +376,7 @@ mod tests {
     const APP: &str = "rea-fake-agent";
 
     fn facts(address: &str, state: &str, kind: Option<&str>, turn: u64, status_ms: u64, seen: Option<&str>) -> TerminalFacts {
-        let mut labels = rea_protocol::labels::Labels::new();
+        let mut labels = optermix_protocol::labels::Labels::new();
         if let Some(s) = seen {
             labels.insert("herdr.seen".into(), s.into());
         }

@@ -1,4 +1,4 @@
-//! # rea-protocol
+//! # optermix-protocol
 //!
 //! The single definition of the Herdr REA M08 contract, shared by the Hub (gateway/) and the
 //! desktop connector (connector/):

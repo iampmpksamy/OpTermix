@@ -24,7 +24,7 @@ mod common;
 
 use common::*;
 use optermix_connector::files::{self, Transfers};
-use rea_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Op, Root};
+use optermix_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Op, Root};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -347,7 +347,7 @@ fn race_rounds(fx: &Fx, rounds: usize, tag: &str, decoys: &mut Vec<PathBuf>) -> 
             let mut p = fx.params(&path);
             p.transfer = Some(t);
             p.offset = Some(0);
-            p.data = Some(rea_protocol::ids::b64u_encode(b"uploaded"));
+            p.data = Some(optermix_protocol::ids::b64u_encode(b"uploaded"));
             let chunk_ok = fx.run("write_chunk", p.clone()).is_ok();
             p.data = None;
             p.offset = None;
@@ -460,7 +460,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
         let mut p = fx.params("up/file.bin");
         p.transfer = Some(t.clone());
         p.offset = Some(offset);
-        p.data = Some(rea_protocol::ids::b64u_encode(bytes));
+        p.data = Some(optermix_protocol::ids::b64u_encode(bytes));
         files::run_with("write_chunk", &p, &fx.policy, &fx.transfers, client, Some(&fx.trash), Some(&fx.app_home))
     };
     assert_eq!(code(&chunk(0, &data[..10], "cl_aaaaaaaaaaaaaaaaaaaaaaaaaa")), "not_found", "another client's transfer");
@@ -485,7 +485,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
     let mut off = 0u64;
     for c in data.chunks(256 * 1024) {
         p.offset = Some(off);
-        p.data = Some(rea_protocol::ids::b64u_encode(c));
+        p.data = Some(optermix_protocol::ids::b64u_encode(c));
         fx.run("write_chunk", p.clone()).unwrap();
         off += c.len() as u64;
     }
@@ -506,7 +506,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
         let mut q = fx.params("up/file.bin");
         q.offset = Some(offset);
         let v = fx.run("read_chunk", q).unwrap();
-        let bytes = rea_protocol::ids::b64u_decode(v["data"].as_str().unwrap()).unwrap();
+        let bytes = optermix_protocol::ids::b64u_decode(v["data"].as_str().unwrap()).unwrap();
         assert!(bytes.len() <= 256 * 1024);
         offset += bytes.len() as u64;
         got.extend(bytes);
@@ -707,7 +707,7 @@ fn upload(fx: &Fx, path: &str, bytes: &[u8]) -> Result<Value, files::Fail> {
     let mut p = fx.params(path);
     p.transfer = v["transfer"].as_str().map(str::to_owned);
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(bytes));
+    p.data = Some(optermix_protocol::ids::b64u_encode(bytes));
     fx.run("write_chunk", p.clone())?;
     p.data = None;
     fx.run("write_finish", p)
@@ -1107,7 +1107,7 @@ fn an_upload_removes_or_links_in_only_its_own_temporary_file() {
     // ...and a finish links in only its own file, and removes nothing else.
     let (mut p, temp) = begin("g");
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(b"upload"));
+    p.data = Some(optermix_protocol::ids::b64u_encode(b"upload"));
     fx.run("write_chunk", p.clone()).unwrap();
     p.offset = None;
     p.data = None;
@@ -1219,7 +1219,7 @@ fn an_upload_ends_when_its_folder_stops_being_shared_or_moves() {
         let mut p = fx.params(path);
         p.transfer = v["transfer"].as_str().map(str::to_owned);
         p.offset = Some(0);
-        p.data = Some(rea_protocol::ids::b64u_encode(b"0123456789"));
+        p.data = Some(optermix_protocol::ids::b64u_encode(b"0123456789"));
         fx.run("write_chunk", p.clone()).unwrap();
         p.offset = Some(10);
         p
@@ -1753,7 +1753,7 @@ fn the_rename_fallback_never_loses_a_file() {
 
 // ---- through the link ------------------------------------------------------------------------------
 
-fn rcode(r: &rea_protocol::wire_connector::Response) -> String {
+fn rcode(r: &optermix_protocol::wire_connector::Response) -> String {
     r.error.as_ref().map(|e| e.code.as_str().to_owned()).unwrap_or_else(|| "ok".into())
 }
 
@@ -1872,7 +1872,7 @@ async fn an_upload_ends_when_its_folder_stops_being_shared_offline_and_with_the_
     conn.request(1, "files.write_begin", begin("d/a.bin"), Some(&op_id()), now()).await;
     let r = conn.res(1).await;
     let t = r.result.expect("begin")["transfer"].as_str().unwrap().to_owned();
-    conn.request(2, "files.write_chunk", json!({"root": "r1", "path": "d/a.bin", "transfer": t, "offset": 0, "data": rea_protocol::ids::b64u_encode(b"part")}), Some(&op_id()), now()).await;
+    conn.request(2, "files.write_chunk", json!({"root": "r1", "path": "d/a.bin", "transfer": t, "offset": 0, "data": optermix_protocol::ids::b64u_encode(b"part")}), Some(&op_id()), now()).await;
     assert!(conn.res(2).await.ok);
     assert_eq!(temps(&fx.root.join("d")).len(), 1);
     assert!(std::fs::read_to_string(env.home.uploads_json()).unwrap().contains(".rea-upload-tr_"), "the journal names it");

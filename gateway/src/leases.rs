@@ -35,10 +35,10 @@ use crate::bus::Bus;
 use crate::core::CoreHandle;
 use crate::corewatch::Watch;
 use crate::db::{self, Audit, Db};
-use rea_protocol::lease::{self, AutoDecision, AutoInput, ControlDoc, CoreKind, ExpiryTracker, Holder, LeaseError};
-use rea_protocol::wire_connector::StreamMode;
-use rea_protocol::wire_sync::{HolderKindView, LeaseHolder, LeaseInfo, LeaseView, Topic};
-use rea_protocol::{StoreError, ids, limits};
+use optermix_protocol::lease::{self, AutoDecision, AutoInput, ControlDoc, CoreKind, ExpiryTracker, Holder, LeaseError};
+use optermix_protocol::wire_connector::StreamMode;
+use optermix_protocol::wire_sync::{HolderKindView, LeaseHolder, LeaseInfo, LeaseView, Topic};
+use optermix_protocol::{StoreError, ids, limits};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
@@ -59,9 +59,9 @@ pub trait LeaseStore: Send + Sync {
 /// kinds (`unavailable`, `machine_unknown`, `needs_update`) are `Unavailable` (REST: 503
 /// `machine_offline`); anything else is `Other`. Shared with endpoint.rs.
 pub(crate) fn store_error(e: anyhow::Error) -> StoreError {
-    if rea_protocol::hc::error_kind(&e) == Some("conflict") {
+    if optermix_protocol::hc::error_kind(&e) == Some("conflict") {
         StoreError::Conflict
-    } else if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() || matches!(rea_protocol::hc::error_kind(&e), Some("unavailable" | "machine_unknown" | "needs_update")) {
+    } else if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() || matches!(optermix_protocol::hc::error_kind(&e), Some("unavailable" | "machine_unknown" | "needs_update")) {
         StoreError::Unavailable(format!("{e:#}"))
     } else {
         StoreError::Other(format!("{e:#}"))
@@ -747,7 +747,7 @@ impl LeaseBook {
                     let _w = c.write.lock().await;
                     let now = self.now();
                     let in_layout = self.watch.in_layout(&c.core_id, address);
-                    let rea_by = self.watch.facts(&c.core_id, address).and_then(|f| rea_protocol::labels::started_by(&f.labels).map(str::to_owned));
+                    let rea_by = self.watch.facts(&c.core_id, address).and_then(|f| optermix_protocol::labels::started_by(&f.labels).map(str::to_owned));
                     let input = AutoInput { core: c.kind, in_layout, rea_by: rea_by.as_deref(), client: &who.client, session: &who.session, resume_epoch, created_ms, now_ms: now };
                     let holder = who.holder();
                     let live = self.live(&c.core_id, address);
@@ -969,7 +969,7 @@ pub mod tests {
     pub const CORE: &str = "0123456789abcdef0123456789abcdef";
 
     pub fn ident(n: u8, session: &str) -> ClientIdent {
-        ClientIdent { client: rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Client, [n; 16]), session: session.into(), label: format!("Client {n}"), v1: false, ip: "127.0.0.1".into() }
+        ClientIdent { client: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Client, [n; 16]), session: session.into(), label: format!("Client {n}"), v1: false, ip: "127.0.0.1".into() }
     }
 
     pub fn book(clock: Arc<AtomicU64>) -> (LeaseBook, Arc<MemStore>, Arc<CoreLeases>) {
@@ -1240,7 +1240,7 @@ pub mod tests {
         let clock = Arc::new(AtomicU64::new(1_764_000_000_000));
         let watch = Arc::new(Watch::default());
         watch.set_core(CORE, "mc_x", None, true);
-        let f = |a: &str| rea_protocol::wire_connector::TerminalFacts::from_core(&json!({"address": a, "state": "live", "pid": 7, "created_ms": 1, "cwd": "/", "argv": ["sh"], "cols": 80, "rows": 24, "labels": {}})).unwrap();
+        let f = |a: &str| optermix_protocol::wire_connector::TerminalFacts::from_core(&json!({"address": a, "state": "live", "pid": 7, "created_ms": 1, "cwd": "/", "argv": ["sh"], "cols": 80, "rows": 24, "labels": {}})).unwrap();
         watch.replace_terminals(CORE, vec![f("t1")]);
         let (b, store, c) = book_of(clock.clone(), CoreKind::HubContainer, watch);
         let (a, x) = (ident(1, "0011aabb"), ident(2, "0011aabb"));

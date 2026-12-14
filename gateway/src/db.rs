@@ -17,7 +17,7 @@
 
 use crate::hubkey::{self, HubKey};
 use anyhow::{Context, Result, bail};
-use rea_protocol::ids::{self, IdKind};
+use optermix_protocol::ids::{self, IdKind};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -258,7 +258,7 @@ pub fn host_name() -> String {
 /// HERDR REA M09 (S1): a raw host name as a Hub name: trimmed and sanitized, else
 /// `DEFAULT_HUB_NAME` when nothing shown is left.
 fn name_or_default(raw: &str) -> String {
-    let n = rea_protocol::sanitize::display(raw.trim(), rea_protocol::limits::DEVICE_NAME_MAX_CHARS);
+    let n = optermix_protocol::sanitize::display(raw.trim(), optermix_protocol::limits::DEVICE_NAME_MAX_CHARS);
     if n.trim().is_empty() { DEFAULT_HUB_NAME.to_owned() } else { n.trim().to_owned() }
 }
 

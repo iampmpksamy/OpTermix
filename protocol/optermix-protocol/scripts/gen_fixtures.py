@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the rea-protocol fixtures (deterministic ids).
+"""Writes the optermix-protocol fixtures (deterministic ids).
 
 Usage: python3 scripts/gen_fixtures.py <crate dir>
 

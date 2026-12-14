@@ -147,7 +147,7 @@ export function hubAddress(raw) {
 const CODE_FORMAT = "The pairing code is 10 letters and digits, like K7QP2-M9XRD.";
 
 /** A pairing code as the Hub shows it (10 characters, like K7QP2-M9XRD). The same check as the
- * connector's (rea-protocol ids.rs: Crockford base32, I and L read as 1, O as 0), so the only
+ * connector's (optermix-protocol ids.rs: Crockford base32, I and L read as 1, O as 0), so the only
  * `bad_code` a pairing gets back is the Hub's own (a wrong code). */
 export function codeProblem(raw) {
   const c = String(raw ?? "").replace(/[\s-]/g, "").toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
@@ -157,7 +157,7 @@ export function codeProblem(raw) {
   return null;
 }
 
-// Shared preferences (rea-protocol wire_sync.rs) and what never syncs (HUB-ARCHITECTURE).
+// Shared preferences (optermix-protocol wire_sync.rs) and what never syncs (HUB-ARCHITECTURE).
 export const SYNCED_PREFS = ["theme", "appearance", "colors", "font", "font_weight", "font_weight_bold", "font_ligatures", "terminal_line_height", "terminal_cell_width", "ui_font", "copy_on_select", "pane_scrollbars", "minimum_contrast", "favorites"];
 export const LOCAL_ONLY = ["zoom", "core", "font_size", "sounds", "option_as_alt", "terminal_scroll_speed", "telemetry", "clipboard_write", "view.json", "window.json", "layouts", "keys.json"];
 
@@ -184,7 +184,7 @@ export const CAPABILITIES = [
 
 // OpTermix 0.11.0: Get the apps. Every app is a file of one release on GitHub; the names are
 // the packagers' own and are pinned for the web app, the Android app and this page by
-// protocol/rea-protocol/fixtures/downloads/files.json.
+// protocol/optermix-protocol/fixtures/downloads/files.json.
 export const RELEASES = "https://github.com/iampmpksamy/OpTermix/releases";
 const DOWNLOAD_NAMES = {
   windows_msi: (v) => `OpTermix-${v}-x64.msi`,

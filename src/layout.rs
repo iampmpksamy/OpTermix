@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-// HERDR REA: an explicit path, so protocol/rea-protocol/tests/desktop_contract.rs (which compiles
+// HERDR REA: an explicit path, so protocol/optermix-protocol/tests/desktop_contract.rs (which compiles
 // this file through #[path]) finds it too.
 #[path = "layout/option_sets.rs"]
 mod option_sets;

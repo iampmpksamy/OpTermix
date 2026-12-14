@@ -92,7 +92,7 @@ cmd_build() {
   git -C "$ROOT" cat-file -e "$rev:$notice" 2>/dev/null || notice=NOTICE-REA.md
   rm -rf "$ctx"; mkdir -p "$ctx"
   # Only committed files: other work in progress in this checkout never reaches the image.
-  git -C "$ROOT" archive "$rev" web gateway protocol/rea-protocol defaults/programs.json defaults/mods/files/ops.js \
+  git -C "$ROOT" archive "$rev" web gateway protocol defaults/programs.json defaults/mods/files/ops.js \
     distribution/core-version LICENSE "$notice" deployment/self-host | tar -x -C "$ctx"
   trap 'docker buildx stop rea-capped >/dev/null 2>&1 || true; rm -rf "$ctx"' EXIT
   echo "build $NEW_IMAGE from $rev (builder rea-capped: 2 CPU, 4 GB)"

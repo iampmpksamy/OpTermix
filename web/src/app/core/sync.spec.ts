@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import snapshotFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-snapshot.json';
-import eventFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-event.json';
+import snapshotFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-snapshot.json';
+import eventFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-event.json';
 import { Api } from './api';
 import { SyncService } from './sync';
 

@@ -77,15 +77,15 @@ use axum::response::Response;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use hyper_util::rt::TokioIo;
-use rea_protocol::auth;
-use rea_protocol::lease::ControlDoc;
-use rea_protocol::wire_connector::{
+use optermix_protocol::auth;
+use optermix_protocol::lease::ControlDoc;
+use optermix_protocol::wire_connector::{
     AuthProof, ClosedReason, ConnectorMsg, CoreLinkState, DocAssembler, DocMsg, Empty, ErrorBody, ErrorCode, Ev, EvKind, Hello, HubMsg, LinkLimits, Op, OpResult, Policy, PrefsPush, RegistryDevice, RegistryMachine, RegistryPush,
     Request as OpRequest, Response as OpResponse, RevokedMsg, StatusEvData, StreamCredit, StreamModeMsg, StreamOpenParams, StreamOpened, StreamRef, StreamResize, TerminalFacts, Ts, Welcome, close, decode_data, encode_data, reason, semver,
 };
-use rea_protocol::wire_sync::{MachineState, Topic};
-use rea_protocol::wire_terminal::LostReason;
-use rea_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, ids, limits};
+use optermix_protocol::wire_sync::{MachineState, Topic};
+use optermix_protocol::wire_terminal::LostReason;
+use optermix_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, ids, limits};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, SocketAddr};
@@ -449,7 +449,7 @@ pub struct HelloFacts {
     pub core_version: String,
     pub hostname: String,
     /// Verified answer adapters (S11; none from a release connector).
-    pub adapters: Vec<rea_protocol::wire_connector::Adapter>,
+    pub adapters: Vec<optermix_protocol::wire_connector::Adapter>,
 }
 
 /// One authenticated connector link (the `ConnectorEndpoint`).
@@ -550,7 +550,7 @@ impl Link {
 
     /// One op on the connector (the crate's allow-list is checked here too, before anything is
     /// sent). Returns the typed result as JSON. Never retried.
-    pub async fn request(&self, op: &str, op_id: Option<&str>, issued_at: u64, client: &rea_protocol::wire_connector::ClientRef, params: Value) -> Result<Value, LinkError> {
+    pub async fn request(&self, op: &str, op_id: Option<&str>, issued_at: u64, client: &optermix_protocol::wire_connector::ClientRef, params: Value) -> Result<Value, LinkError> {
         if !self.is_open() {
             return Err(LinkError::Offline("the desktop link closed".into()));
         }
@@ -621,7 +621,7 @@ impl Link {
 
     /// Opens a terminal stream on the connector (`stream.open`): its id, the typed result and
     /// the events to relay. The stream is registered before the request, so no output is lost.
-    pub async fn open_stream(&self, client: &rea_protocol::wire_connector::ClientRef, mut p: StreamOpenParams) -> Result<(u32, StreamOpened, mpsc::UnboundedReceiver<RelayEvent>), LinkError> {
+    pub async fn open_stream(&self, client: &optermix_protocol::wire_connector::ClientRef, mut p: StreamOpenParams) -> Result<(u32, StreamOpened, mpsc::UnboundedReceiver<RelayEvent>), LinkError> {
         let (tx, rx) = mpsc::unbounded_channel();
         let stream_id = {
             let mut s = lock(&self.streams);
@@ -841,10 +841,10 @@ fn request_snapshot(link: &Arc<Link>) {
 
 /// The client reference of an owner request that names no client (a REST call): a stable
 /// client id derived from the Hub session, its session tag and the browser label.
-pub fn owner_client(session_id: &str, label: &str) -> rea_protocol::wire_connector::ClientRef {
+pub fn owner_client(session_id: &str, label: &str) -> optermix_protocol::wire_connector::ClientRef {
     let mut r = [0u8; 16];
     r.copy_from_slice(&ids::sha256(format!("rea-owner-client\n{session_id}").as_bytes())[..16]);
-    rea_protocol::wire_connector::ClientRef { client_id: ids::encode_id(ids::IdKind::Client, r), session: ids::session_tag(session_id), device_id: None, label: label.to_owned() }
+    optermix_protocol::wire_connector::ClientRef { client_id: ids::encode_id(ids::IdKind::Client, r), session: ids::session_tag(session_id), device_id: None, label: label.to_owned() }
 }
 
 /// The connector's policy allows Needs You answers (remote access, `agent_answer` and `control`).
@@ -853,8 +853,8 @@ pub fn answers_allowed(p: &Policy) -> bool {
 }
 
 /// A browser tab's client reference.
-pub fn client_ref(client_id: &str, session_id: &str, label: &str) -> rea_protocol::wire_connector::ClientRef {
-    rea_protocol::wire_connector::ClientRef { client_id: client_id.to_owned(), session: ids::session_tag(session_id), device_id: None, label: label.to_owned() }
+pub fn client_ref(client_id: &str, session_id: &str, label: &str) -> optermix_protocol::wire_connector::ClientRef {
+    optermix_protocol::wire_connector::ClientRef { client_id: client_id.to_owned(), session: ids::session_tag(session_id), device_id: None, label: label.to_owned() }
 }
 
 // ---- the upgrade --------------------------------------------------------------------------------
@@ -877,7 +877,7 @@ pub async fn endpoint(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
     if !st.links.admit_upgrade(ip, db::now_ms()) {
         return plain(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many connector connections from this address; wait a minute");
     }
-    if !header_has_token(&headers, header::SEC_WEBSOCKET_PROTOCOL, rea_protocol::CONNECTOR_PROTOCOL) {
+    if !header_has_token(&headers, header::SEC_WEBSOCKET_PROTOCOL, optermix_protocol::CONNECTOR_PROTOCOL) {
         return plain(StatusCode::BAD_REQUEST, "protocol_required", "Sec-WebSocket-Protocol rea-connector.v1 is required");
     }
     let key = headers.get(header::SEC_WEBSOCKET_KEY).map(|k| k.as_bytes().to_vec());
@@ -913,7 +913,7 @@ pub async fn endpoint(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
     if let Ok(v) = HeaderValue::from_str(&tokio_tungstenite::tungstenite::handshake::derive_accept_key(&key)) {
         h.insert(header::SEC_WEBSOCKET_ACCEPT, v);
     }
-    h.insert(header::SEC_WEBSOCKET_PROTOCOL, HeaderValue::from_static(rea_protocol::CONNECTOR_PROTOCOL));
+    h.insert(header::SEC_WEBSOCKET_PROTOCOL, HeaderValue::from_static(optermix_protocol::CONNECTOR_PROTOCOL));
     res
 }
 
@@ -1132,7 +1132,7 @@ async fn run(st: AppState, ws: Ws, budget: Arc<AtomicUsize>, permit: OwnedSemaph
         Err((0, _)) => return,
         Err((code, why)) => return close_now(&mut sink, code, why).await,
     };
-    let proof = match rea_protocol::wire_connector::parse_text::<ConnectorMsg>(&text, limits::CONNECTOR_PREAUTH_MAX_TEXT) {
+    let proof = match optermix_protocol::wire_connector::parse_text::<ConnectorMsg>(&text, limits::CONNECTOR_PREAUTH_MAX_TEXT) {
         Ok(ConnectorMsg::AuthProof(p)) => p,
         _ => return close_now(&mut sink, close::AUTH, "expected auth.proof").await,
     };
@@ -1179,12 +1179,12 @@ async fn run(st: AppState, ws: Ws, budget: Arc<AtomicUsize>, permit: OwnedSemaph
         Err((0, _)) => return,
         Err((code, why)) => return close_now(&mut sink, code, why).await,
     };
-    let hello = match rea_protocol::wire_connector::parse_text::<ConnectorMsg>(&text, limits::CONNECTOR_MAX_TEXT).and_then(|mut m| m.normalize_inbound().map(|_| m)) {
+    let hello = match optermix_protocol::wire_connector::parse_text::<ConnectorMsg>(&text, limits::CONNECTOR_MAX_TEXT).and_then(|mut m| m.normalize_inbound().map(|_| m)) {
         Ok(ConnectorMsg::Hello(h)) => *h,
         Ok(_) => return close_now(&mut sink, close::BAD_MESSAGE, "expected hello").await,
         Err(e) => return close_now(&mut sink, e.close_code(), "bad hello").await,
     };
-    if hello.protocol != rea_protocol::CONNECTOR_PROTOCOL || hello.core.generation != rea_protocol::hc::GENERATION || semver(&hello.core.version) < semver(rea_protocol::wire_connector::MIN_CORE_VERSION) {
+    if hello.protocol != optermix_protocol::CONNECTOR_PROTOCOL || hello.core.generation != optermix_protocol::hc::GENERATION || semver(&hello.core.version) < semver(optermix_protocol::wire_connector::MIN_CORE_VERSION) {
         return close_now(&mut sink, close::UPGRADE_REQUIRED, reason::UPGRADE_REQUIRED).await;
     }
     // The device again (up to 10 s passed since its proof): a revoke, an expiry or connectors
@@ -1300,7 +1300,7 @@ async fn run(st: AppState, ws: Ws, budget: Arc<AtomicUsize>, permit: OwnedSemaph
         None => {
             on_connected(&st, &link, &hello, proven.used, now);
             let first = match &hold {
-                Some(r) => HubMsg::Hold(rea_protocol::wire_connector::Reason { reason: r.clone() }),
+                Some(r) => HubMsg::Hold(optermix_protocol::wire_connector::Reason { reason: r.clone() }),
                 None => HubMsg::HelloAck(Empty {}),
             };
             link.send(&first);
@@ -1392,8 +1392,8 @@ fn on_connected(st: &AppState, link: &Link, hello: &Hello, used: KeyUsed, now: u
                 core_name,
                 core_version,
                 match hello.os {
-                    rea_protocol::wire_connector::Os::Linux => "linux",
-                    rea_protocol::wire_connector::Os::Windows => "windows",
+                    optermix_protocol::wire_connector::Os::Linux => "linux",
+                    optermix_protocol::wire_connector::Os::Windows => "windows",
                 },
                 hello.arch,
                 hello.hostname,
@@ -1584,7 +1584,7 @@ fn publish_lease(st: &AppState, core_id: &str, address: &str) {
     let key = format!("{core_id}/{address}");
     match st.watch.connector_lease(core_id, address) {
         Some((info, Some(session))) => {
-            let view = rea_protocol::wire_sync::LeaseView { terminal_ref: key.clone(), holder: info.holder.clone(), epoch: info.epoch, enforced: info.enforced };
+            let view = optermix_protocol::wire_sync::LeaseView { terminal_ref: key.clone(), holder: info.holder.clone(), epoch: info.epoch, enforced: info.enforced };
             st.bus.upsert(Topic::Leases, &key, info.epoch, serde_json::to_value(view).expect("serializable"), Some(session));
         }
         _ => {
@@ -1758,7 +1758,7 @@ impl Actor {
                 if !self.msgs_in.take() {
                     return self.protocol(close::RATE, "over 300 messages per second");
                 }
-                let msg = match rea_protocol::wire_connector::parse_text::<ConnectorMsg>(t.as_str(), limits::CONNECTOR_MAX_TEXT).and_then(|mut m| m.normalize_inbound().map(|_| m)) {
+                let msg = match optermix_protocol::wire_connector::parse_text::<ConnectorMsg>(t.as_str(), limits::CONNECTOR_MAX_TEXT).and_then(|mut m| m.normalize_inbound().map(|_| m)) {
                     Ok(m) => m,
                     Err(e) => return self.protocol(e.close_code(), e),
                 };
@@ -2088,7 +2088,7 @@ impl Actor {
             EvKind::Turn => w.update_terminal(&core, &a, |f| f.turn = ev.data.get("turn").and_then(Value::as_u64).unwrap_or(f.turn)),
             EvKind::Keep => w.update_terminal(&core, &a, |f| f.keep = ev.data.get("keep").and_then(Value::as_bool).unwrap_or(f.keep)),
             EvKind::Labels => {
-                let labels = ev.data.get("labels").and_then(Value::as_object).map(|m| rea_protocol::labels::filter(m.iter())).unwrap_or_default();
+                let labels = ev.data.get("labels").and_then(Value::as_object).map(|m| optermix_protocol::labels::filter(m.iter())).unwrap_or_default();
                 w.update_terminal(&core, &a, |f| f.labels = labels)
             }
             EvKind::Title => {
@@ -2241,7 +2241,7 @@ pub fn sync_status(st: &AppState) -> Value {
             .query_row("SELECT COUNT(*) FROM audit WHERE machine_id = ?1 AND ts > ?2 AND event IN ('identity_conflict', 'machine_identity_conflict')", rusqlite::params![m.id, since], |r| r.get(0))
             .unwrap_or(0);
         let protocol = match m.route.as_str() {
-            "connector" => link.as_ref().map(|_| rea_protocol::CONNECTOR_PROTOCOL),
+            "connector" => link.as_ref().map(|_| optermix_protocol::CONNECTOR_PROTOCOL),
             "hub-core" | "hub-ssh" => Some("hc"),
             _ => None,
         };
@@ -2278,8 +2278,8 @@ pub fn sync_status(st: &AppState) -> Value {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use rea_protocol::auth::KeyPair;
-    use rea_protocol::wire_connector::{Capabilities, ClientRef};
+    use optermix_protocol::auth::KeyPair;
+    use optermix_protocol::wire_connector::{Capabilities, ClientRef};
     use tokio::io::AsyncReadExt;
 
     /// A link without a socket: what it queues for the connector, and its commands.
@@ -2456,7 +2456,7 @@ pub(crate) mod tests {
         assert!(matches!(r, Err(LinkError::Lost)), "{r:?}");
         let r = tokio::time::timeout(Duration::from_secs(2), link.request("sync.snapshot", None, db::now_ms(), &client, json!({}))).await.expect("answered at once");
         assert!(matches!(r, Err(LinkError::Offline(_))), "{r:?}");
-        let p = StreamOpenParams { stream_id: 0, address: "t1".into(), cols: 80, rows: 24, want: rea_protocol::wire_connector::Want::Observe, fit: rea_protocol::wire_connector::Fit::Keep, history: 10, resumed: false, epoch: None };
+        let p = StreamOpenParams { stream_id: 0, address: "t1".into(), cols: 80, rows: 24, want: optermix_protocol::wire_connector::Want::Observe, fit: optermix_protocol::wire_connector::Fit::Keep, history: 10, resumed: false, epoch: None };
         let r = tokio::time::timeout(Duration::from_secs(2), link.open_stream(&client, p)).await.expect("answered at once");
         assert!(matches!(r, Err(LinkError::Offline(_))));
         assert_eq!(link.streams_open(), 0, "no stream left behind");
@@ -2784,12 +2784,12 @@ pub(crate) mod tests {
         v
     }
 
-    fn pch(key: &str, value: Value, base_rev: u64) -> rea_protocol::wire_connector::PrefChange {
-        rea_protocol::wire_connector::PrefChange { key: key.into(), value, base_rev }
+    fn pch(key: &str, value: Value, base_rev: u64) -> optermix_protocol::wire_connector::PrefChange {
+        optermix_protocol::wire_connector::PrefChange { key: key.into(), value, base_rev }
     }
 
-    fn prefs_frame(changes: Vec<rea_protocol::wire_connector::PrefChange>) -> Option<Result<Message, WsError>> {
-        Some(Ok(Message::Text(serde_json::to_string(&ConnectorMsg::PrefsLocal(rea_protocol::wire_connector::PrefsLocal { changes })).unwrap().into())))
+    fn prefs_frame(changes: Vec<optermix_protocol::wire_connector::PrefChange>) -> Option<Result<Message, WsError>> {
+        Some(Ok(Message::Text(serde_json::to_string(&ConnectorMsg::PrefsLocal(optermix_protocol::wire_connector::PrefsLocal { changes })).unwrap().into())))
     }
 
     const OWNER: crate::prefs::Actor<'static> = crate::prefs::Actor::Owner { session_tag: "0123abcd", ip: "127.0.0.1" };
@@ -2826,7 +2826,7 @@ pub(crate) mod tests {
     /// review the kept data goes, sightings are recorded and offers are dropped.
     #[tokio::test]
     async fn an_unreviewed_machine_s_layout_and_offer_are_kept_for_the_review_only() {
-        use rea_protocol::wire_connector::{CoreRef, PrefsOffer, Sighting, SightingsMsg, Snap, SnapshotBegin, SnapshotReason, TerminalsMsg};
+        use optermix_protocol::wire_connector::{CoreRef, PrefsOffer, Sighting, SightingsMsg, Snap, SnapshotBegin, SnapshotReason, TerminalsMsg};
         let dir = crate::db::tests::temp("link-unreviewed");
         let st = crate::State::for_tests(&dir, true);
         let core = "c".repeat(32);
@@ -2885,7 +2885,7 @@ pub(crate) mod tests {
         crate::prefs::commit(&st, &[pch("theme", json!("ink"), 1)], OWNER, 2).unwrap();
         assert!(out.try_recv().is_err() && cmd.try_recv().is_err(), "no push before the review");
         let mut a = real_actor(&st, &link);
-        assert!(a.on_msg(ConnectorMsg::PrefsLocal(rea_protocol::wire_connector::PrefsLocal { changes: vec![pch("theme", json!("graphite"), 2), pch("font", json!("Other"), 1), pch("zoom", json!(2), 0)] })).is_none());
+        assert!(a.on_msg(ConnectorMsg::PrefsLocal(optermix_protocol::wire_connector::PrefsLocal { changes: vec![pch("theme", json!("graphite"), 2), pch("font", json!("Other"), 1), pch("zoom", json!(2), 0)] })).is_none());
         let r = texts(&mut out);
         assert_eq!(r.len(), 1);
         assert_eq!(r[0]["t"], "prefs.result");
@@ -2898,7 +2898,7 @@ pub(crate) mod tests {
         assert_eq!(deliver_for_tests(&st, &link, &mut cmd), 1);
         let pushed: Vec<Value> = texts(&mut out).into_iter().filter(|m| m["t"] == "prefs").collect();
         assert_eq!((pushed.len(), pushed[0]["values"]["theme"].as_str()), (1, Some("ink")));
-        assert!(a.on_msg(ConnectorMsg::PrefsLocal(rea_protocol::wire_connector::PrefsLocal { changes: vec![pch("theme", json!("graphite"), 2)] })).is_none());
+        assert!(a.on_msg(ConnectorMsg::PrefsLocal(optermix_protocol::wire_connector::PrefsLocal { changes: vec![pch("theme", json!("graphite"), 2)] })).is_none());
         assert_eq!(crate::prefs::state(&st.db.lock()).values["theme"], json!("graphite"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -2953,7 +2953,7 @@ pub(crate) mod tests {
             link.acked.store(false, Ordering::SeqCst);
             link.reviewed.store(reviewed, Ordering::SeqCst);
             st.links.register(link.clone());
-            link.send(&HubMsg::Hold(rea_protocol::wire_connector::Reason { reason: reason::CORE_IDENTITY_CHANGED.into() }));
+            link.send(&HubMsg::Hold(optermix_protocol::wire_connector::Reason { reason: reason::CORE_IDENTITY_CHANGED.into() }));
             after_first(&st, &link);
             let got = texts(&mut out);
             let kinds: Vec<&str> = got.iter().map(|m| m["t"].as_str().unwrap_or("")).collect();
@@ -3048,7 +3048,7 @@ pub(crate) mod tests {
         let (held, _hout, mut hcmd) = test_link("dv_qh", "mc_qh", &"w".repeat(32), 1, Some(reason::CORE_IDENTITY_CHANGED));
         held.acked.store(false, Ordering::SeqCst);
         st.links.register(held.clone());
-        assert!(held.send(&HubMsg::Hold(rea_protocol::wire_connector::Reason { reason: reason::CORE_IDENTITY_CHANGED.into() })));
+        assert!(held.send(&HubMsg::Hold(optermix_protocol::wire_connector::Reason { reason: reason::CORE_IDENTITY_CHANGED.into() })));
         after_first(&st, &held);
         assert!(matches!(hcmd.try_recv(), Ok(Cmd::Close(c, why)) if c == close::HEARTBEAT && why == NOT_READING));
         let _ = std::fs::remove_dir_all(dir);

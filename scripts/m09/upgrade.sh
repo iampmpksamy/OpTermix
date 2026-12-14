@@ -64,13 +64,13 @@ die() { echo "m09-upgrade: $*" >&2; exit 3; }
 
 # ---- build ------------------------------------------------------------------------------------------
 MANIFESTS=(Cargo.toml Cargo.lock connector/Cargo.toml connector/Cargo.lock gateway/Cargo.toml gateway/Cargo.lock
-  protocol/rea-protocol/Cargo.toml crates/optermix-migrate/Cargo.toml)
+  protocol/optermix-protocol/Cargo.toml crates/optermix-migrate/Cargo.toml)
 
 bump() {  # the version of our own crates, in their manifests and the lock files' entries
   python3 -I - "$ROOT" "$S8_VERSION" "${MANIFESTS[@]}" <<'PY'
 import re, sys, pathlib
 root, v, *files = sys.argv[1:]
-ours = ("herdr-app", "optermix-connector", "optermix-hub", "rea-protocol", "optermix-migrate")
+ours = ("herdr-app", "optermix-connector", "optermix-hub", "optermix-protocol", "optermix-migrate")
 for f in files:
     p = pathlib.Path(root, f); t = p.read_text()
     if f.endswith("Cargo.toml"):

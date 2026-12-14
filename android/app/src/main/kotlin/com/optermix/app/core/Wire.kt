@@ -8,7 +8,7 @@ import java.util.Base64
 /**
  * The parts of `rea-mobile.v1` a phone needs (docs/DEVICE-PAIRING.md section 11, ADR-21), in plain
  * Kotlin so they are tested on the JVM against the strings the Hub's Rust code signs and checks
- * (protocol/rea-protocol/src/auth_mobile.rs). Nothing here touches Android or the network.
+ * (protocol/optermix-protocol/src/auth_mobile.rs). Nothing here touches Android or the network.
  */
 object B64u {
     fun encode(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)

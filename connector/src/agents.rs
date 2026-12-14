@@ -31,8 +31,8 @@
 //! - Windows: no login shell; the check is the PATH/PATHEXT lookup and a start runs the registry
 //!   argv as it is.
 
-use rea_protocol::limits;
-use rea_protocol::wire_connector::is_agent_id;
+use optermix_protocol::limits;
+use optermix_protocol::wire_connector::is_agent_id;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
@@ -83,7 +83,7 @@ pub fn argv(agent: &Agent, task: Option<&str>) -> Vec<String> {
 /// CLI's own commands instead (`claude update`, `claude mcp`, `codex login`, `gemini mcp`,
 /// `goose session`), bypassing the agent's permission prompts: such a task is refused.
 pub fn check_task(agent: &Agent, task: &str) -> Result<(), &'static str> {
-    if agent.task.is_empty() && rea_protocol::wire_connector::task_is_one_word(task) {
+    if agent.task.is_empty() && optermix_protocol::wire_connector::task_is_one_word(task) {
         return Err("a one-word task could run one of the agent's own commands; describe the task in a few words");
     }
     Ok(())

@@ -21,7 +21,7 @@
 //! diff drivers, includes the person set up) still run as they would for the person (open item
 //! 27 (h)); what keeps a client from planting one is that Files never writes into a git directory
 //! ([`change`]: no `.git`, no `HEAD`, nothing in a folder that holds one, never through a link
-//! into one; `rea_protocol::paths::check_write_path` on the v2 routes) and never moves a
+//! into one; `optermix_protocol::paths::check_write_path` on the v2 routes) and never moves a
 //! workspace root (or a folder holding one) of that machine.
 //!
 //! A program that runs out of time (the core ends it) or is ended by a signal is
@@ -246,16 +246,16 @@ impl std::error::Error for Protected {}
 pub const PROTECTED_EXIT: i64 = 4;
 
 /// The crate's rules for a write's path below the root: first the denylist
-/// (`rea_protocol::paths::check_protected_path`, S14 narrowing: [`Protected`]), then
-/// `rea_protocol::paths::check_write_path` (no `.git` component in any spelling, no `HEAD` as its
+/// (`optermix_protocol::paths::check_protected_path`, S14 narrowing: [`Protected`]), then
+/// `optermix_protocol::paths::check_write_path` (no `.git` component in any spelling, no `HEAD` as its
 /// last name, no upload temporary mark).
 pub fn check_write(root: &Root, path: &str) -> Result<()> {
     let rel = rel_to(root, path);
     if rel.is_empty() {
         return Ok(());
     }
-    rea_protocol::paths::check_protected_path(rel).map_err(Protected)?;
-    rea_protocol::paths::check_write_path(rel).map_err(|e| anyhow!("refused: {e}"))
+    optermix_protocol::paths::check_protected_path(rel).map_err(Protected)?;
+    optermix_protocol::paths::check_write_path(rel).map_err(|e| anyhow!("refused: {e}"))
 }
 
 /// Runs in the same `sh` before the desktop's REMOTE script (S14 review round 2, TM-19), on the

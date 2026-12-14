@@ -51,12 +51,12 @@ use crate::audit::{Audit, Line};
 use crate::core_link::{CoreApi, LocalCore};
 use crate::leases::{Arbiter, Gate, Kept, Opening, View};
 use crate::link::{Out, OutTx};
-use rea_protocol::hc::{AttachOpts, Stream};
-use rea_protocol::lease::{ControlDoc, HolderView};
-use rea_protocol::wire_connector::{
+use optermix_protocol::hc::{AttachOpts, Stream};
+use optermix_protocol::lease::{ControlDoc, HolderView};
+use optermix_protocol::wire_connector::{
     ClientRef, ClosedReason, ConnectorMsg, ErrorBody, ErrorCode, Fit, ModeReason, StreamClosed, StreamMode, StreamModeMsg, StreamOpenParams, StreamOpened, StreamSize, StreamTerminal, Want, encode_data,
 };
-use rea_protocol::{REA_CONTROL_DOC, hc, limits};
+use optermix_protocol::{REA_CONTROL_DOC, hc, limits};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -719,7 +719,7 @@ fn terminal_of(address: &str, rec: &Value, attached: &Value) -> StreamTerminal {
         address: address.to_owned(),
         cols: u16_of(size, "cols").or_else(|| u16_of(rec, "cols")).unwrap_or(80),
         rows: u16_of(size, "rows").or_else(|| u16_of(rec, "rows")).unwrap_or(24),
-        state: rec.get("state").and_then(Value::as_str).map(|s| rea_protocol::sanitize::display(s, 16)).unwrap_or_else(|| "live".into()),
+        state: rec.get("state").and_then(Value::as_str).map(|s| optermix_protocol::sanitize::display(s, 16)).unwrap_or_else(|| "live".into()),
         pid: rec.get("pid").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()),
         created_ms: rec.get("created_ms").and_then(Value::as_u64).unwrap_or(0),
     }
@@ -802,7 +802,7 @@ fn core_err(e: anyhow::Error) -> ErrorBody {
     }
     match hc::error_kind(&e) {
         Some("not_found") => err(ErrorCode::NotFound, "no such terminal"),
-        _ => err(ErrorCode::Internal, rea_protocol::sanitize::msg(&format!("{e:#}"))),
+        _ => err(ErrorCode::Internal, optermix_protocol::sanitize::msg(&format!("{e:#}"))),
     }
 }
 
@@ -993,7 +993,7 @@ mod tests {
     }
 
     fn params(stream_id: u32) -> StreamOpenParams {
-        StreamOpenParams { stream_id, address: "t1".into(), cols: 80, rows: 24, want: rea_protocol::wire_connector::Want::Observe, fit: rea_protocol::wire_connector::Fit::Keep, history: 10, resumed: false, epoch: None }
+        StreamOpenParams { stream_id, address: "t1".into(), cols: 80, rows: 24, want: optermix_protocol::wire_connector::Want::Observe, fit: optermix_protocol::wire_connector::Fit::Keep, history: 10, resumed: false, epoch: None }
     }
 
     #[test]
@@ -1145,7 +1145,7 @@ mod tests {
 
     fn held_by(client: &str, epoch: u64) -> View {
         let mut doc = ControlDoc { epoch, ..ControlDoc::default() };
-        doc.terminals.insert("t1".into(), rea_protocol::lease::Entry { holder: rea_protocol::lease::Holder::remote(client, "0011aabb", None, "Firefox"), epoch, since_ms: 1 });
+        doc.terminals.insert("t1".into(), optermix_protocol::lease::Entry { holder: optermix_protocol::lease::Holder::remote(client, "0011aabb", None, "Firefox"), epoch, since_ms: 1 });
         View { doc, known: true, ..View::default() }
     }
 
@@ -1237,7 +1237,7 @@ mod tests {
         // The frame is queued; the call waits for the writer's acknowledgement.
         assert!(tokio::time::timeout(Duration::from_millis(50), &mut sending).await.is_err());
         let Ok(Out::Binary(frame, Some(ack))) = rx.try_recv() else { panic!("a DATA frame") };
-        assert_eq!(rea_protocol::wire_connector::decode_data(&frame).unwrap(), (9, &b"0123456789"[..]));
+        assert_eq!(optermix_protocol::wire_connector::decode_data(&frame).unwrap(), (9, &b"0123456789"[..]));
         ack.send(()).unwrap();
         assert_eq!(sending.await, Some(()));
         assert_eq!(credit.available_permits(), 0);

@@ -34,9 +34,9 @@ use axum::extract::{ConnectInfo, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use rea_protocol::edits::{self, EditErrorCode, EditFailure, Place};
-use rea_protocol::wire_sync::{TerminalStartRequest, WorkspaceOpsRequest, WorkspaceOpsResult, WorkspaceResponse, WorkspaceSource};
-use rea_protocol::{HERDR_APP_DOC, StoreError, herdr_app, ids, labels, limits};
+use optermix_protocol::edits::{self, EditErrorCode, EditFailure, Place};
+use optermix_protocol::wire_sync::{TerminalStartRequest, WorkspaceOpsRequest, WorkspaceOpsResult, WorkspaceResponse, WorkspaceSource};
+use optermix_protocol::{HERDR_APP_DOC, StoreError, herdr_app, ids, labels, limits};
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 use std::net::SocketAddr;
@@ -199,7 +199,7 @@ pub async fn get_workspace(State(st): State<AppState>, headers: HeaderMap, Path(
         Ok(Route::Connector(link)) => {
             let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
             let got = link.request("workspace.get", None, db::now_ms(), &client, json!({})).await.and_then(|v| {
-                serde_json::from_value::<rea_protocol::wire_connector::WorkspaceDoc>(v).map_err(|e| LinkError::Remote(rea_protocol::wire_connector::ErrorBody::new(rea_protocol::wire_connector::ErrorCode::Internal, e.to_string())))
+                serde_json::from_value::<optermix_protocol::wire_connector::WorkspaceDoc>(v).map_err(|e| LinkError::Remote(optermix_protocol::wire_connector::ErrorBody::new(optermix_protocol::wire_connector::ErrorCode::Internal, e.to_string())))
             });
             match got {
                 Ok(d) => {
@@ -273,7 +273,7 @@ pub async fn get_workspace(State(st): State<AppState>, headers: HeaderMap, Path(
 fn cache_fallback(e: &LinkError) -> bool {
     match e {
         LinkError::Offline(_) | LinkError::Lost | LinkError::Timeout => true,
-        LinkError::Remote(b) => b.code == rea_protocol::wire_connector::ErrorCode::CoreUnavailable,
+        LinkError::Remote(b) => b.code == optermix_protocol::wire_connector::ErrorCode::CoreUnavailable,
         LinkError::Busy | LinkError::Held(_) => false,
     }
 }
@@ -513,14 +513,14 @@ pub async fn start_terminal(State(st): State<AppState>, ConnectInfo(peer): Conne
     let run = ep.core.call("terminal.run", params, Duration::from_millis(limits::TIMEOUT_START_MS)).await;
     let r = match run {
         Ok(r) => r,
-        Err(e) if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() => {
+        Err(e) if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() => {
             // Unknown outcome: never retried here; the client asks again with the same op_id,
             // or finds the terminal by its rea.op label.
             tracing::warn!("terminal.start {}: {e:#}", req.op_id);
             return finish(&st, &req.op_id, StatusCode::ACCEPTED, json!({"status": "unknown", "op_id": req.op_id}));
         }
         // The machine answered that it is not reachable: nothing ran.
-        Err(e) if matches!(rea_protocol::hc::error_kind(&e), Some("unavailable" | "machine_unknown" | "needs_update")) => {
+        Err(e) if matches!(optermix_protocol::hc::error_kind(&e), Some("unavailable" | "machine_unknown" | "needs_update")) => {
             return finish(&st, &req.op_id, StatusCode::SERVICE_UNAVAILABLE, json!({"error": {"code": "machine_offline", "message": "The machine is not reachable now; nothing was queued"}}));
         }
         Err(e) => return finish(&st, &req.op_id, StatusCode::UNPROCESSABLE_ENTITY, json!({"error": {"code": "refused", "message": format!("{e}")}})),
@@ -568,7 +568,7 @@ pub async fn start_terminal(State(st): State<AppState>, ConnectInfo(peer): Conne
 /// The argv of a start on a Hub-owned machine (TM-25): none for a shell; for an agent of the
 /// Hub's registry, [`agent_argv`]. A kind that does not match its agent id is refused.
 fn hub_core_argv(req: &TerminalStartRequest) -> Result<Option<Vec<String>>, (&'static str, &'static str)> {
-    use rea_protocol::wire_connector::StartKind;
+    use optermix_protocol::wire_connector::StartKind;
     match (req.kind, req.agent_id.as_deref()) {
         (StartKind::Shell, None) => Ok(None),
         (StartKind::Agent, Some(a)) => agent_argv(a, req.task.as_deref()).map(Some),
@@ -581,9 +581,9 @@ fn hub_core_argv(req: &TerminalStartRequest) -> Result<Option<Vec<String>>, (&'s
 /// the machine's login shell ([`registry::launch`]). Refused (message, audit reason): an unknown
 /// agent, and a one-word task for an agent that takes its task as a bare argument (it could name
 /// one of the CLI's own commands, as the connector refuses too; review S11). The task itself must
-/// already have passed [`rea_protocol::wire_connector::check_task`].
+/// already have passed [`optermix_protocol::wire_connector::check_task`].
 pub(crate) fn agent_argv(agent_id: &str, task: Option<&str>) -> Result<Vec<String>, (&'static str, &'static str)> {
-    use rea_protocol::wire_connector::task_is_one_word;
+    use optermix_protocol::wire_connector::task_is_one_word;
     let agent = registry::agent(agent_id).ok_or(("Unknown agent", "unknown agent"))?;
     if agent.task_flag.is_empty() && task.is_some_and(task_is_one_word) {
         return Err(("A one-word task could run one of the agent's own commands; describe the task in a few words", "one-word task"));
@@ -595,7 +595,7 @@ pub(crate) fn agent_argv(agent_id: &str, task: Option<&str>) -> Result<Vec<Strin
 /// agent id when well-formed, and why; never the task text). A desktop's own refusals are in its
 /// connector's audit.
 fn audit_refused_start(st: &AppState, ip: &str, req: &TerminalStartRequest, why: &str) {
-    if !matches!(req.kind, rea_protocol::wire_connector::StartKind::Agent) {
+    if !matches!(req.kind, optermix_protocol::wire_connector::StartKind::Agent) {
         return;
     }
     let op = if ids::is_op_id(&req.op_id) { req.op_id.as_str() } else { "-" };
@@ -605,7 +605,7 @@ fn audit_refused_start(st: &AppState, ip: &str, req: &TerminalStartRequest, why:
 /// The `terminal_start_refused` row: detail `<op> <agent_id|-> <why>`, where `op` is the op_id
 /// (`-` when malformed) or `v1` for the M07 route, which has none.
 pub(crate) fn audit_refused_agent(st: &AppState, ip: &str, op: &str, agent_id: Option<&str>, why: &str) {
-    let agent = agent_id.filter(|a| rea_protocol::wire_connector::is_agent_id(a)).unwrap_or("-");
+    let agent = agent_id.filter(|a| optermix_protocol::wire_connector::is_agent_id(a)).unwrap_or("-");
     let _ = db::audit(&st.db.lock(), &Audit { event: "terminal_start_refused", detail: &format!("{op} {agent} {why}"), actor: "owner", machine_id: None, ip });
 }
 
@@ -628,10 +628,10 @@ fn unknown(st: &AppState, op_id: &str) -> Response {
 }
 
 /// `workspace.edit` on a desktop (its connector runs the CAS with the same crate code).
-async fn connector_edit(st: &AppState, link: &Link, client: &rea_protocol::wire_connector::ClientRef, req: &WorkspaceOpsRequest, ip: &str) -> Response {
+async fn connector_edit(st: &AppState, link: &Link, client: &optermix_protocol::wire_connector::ClientRef, req: &WorkspaceOpsRequest, ip: &str) -> Response {
     let params = json!({"base_version": req.base_version, "edits": req.edits});
     match link.request("workspace.edit", Some(&req.op_id), req.issued_at, client, params).await {
-        Ok(v) => match serde_json::from_value::<rea_protocol::wire_connector::WorkspaceEdited>(v) {
+        Ok(v) => match serde_json::from_value::<optermix_protocol::wire_connector::WorkspaceEdited>(v) {
             Ok(done) => {
                 let kinds: Vec<&str> = req.edits.iter().map(|e| e.kind()).collect();
                 let _ = db::audit(&st.db.lock(), &Audit { event: "workspace_op", detail: &format!("{} {}", req.op_id, kinds.join(",")), actor: "owner", machine_id: Some(&link.machine_id), ip });
@@ -650,13 +650,13 @@ async fn connector_edit(st: &AppState, link: &Link, client: &rea_protocol::wire_
 
 /// `terminal.start` on a desktop. A lost reply is never retried: the Hub asks `terminal.find
 /// {op_id}` once (the connector's `rea.op` label), else answers `202 unknown`.
-async fn connector_start(st: &AppState, link: &Link, client: &rea_protocol::wire_connector::ClientRef, req: &TerminalStartRequest, ip: &str) -> Response {
+async fn connector_start(st: &AppState, link: &Link, client: &optermix_protocol::wire_connector::ClientRef, req: &TerminalStartRequest, ip: &str) -> Response {
     let params = serde_json::to_value(req.params()).expect("serializable");
     let started = match link.request("terminal.start", Some(&req.op_id), req.issued_at, client, params).await {
-        Ok(v) => serde_json::from_value::<rea_protocol::wire_connector::TerminalStarted>(v).ok(),
+        Ok(v) => serde_json::from_value::<optermix_protocol::wire_connector::TerminalStarted>(v).ok(),
         Err(LinkError::Timeout | LinkError::Lost) => {
             let found = link.request("terminal.find", None, db::now_ms(), client, json!({"op_id": req.op_id})).await;
-            match found.ok().and_then(|v| serde_json::from_value::<rea_protocol::wire_connector::TerminalFound>(v).ok()).and_then(|f| f.terminal) {
+            match found.ok().and_then(|v| serde_json::from_value::<optermix_protocol::wire_connector::TerminalFound>(v).ok()).and_then(|f| f.terminal) {
                 Some(t) => Some(t),
                 None => return unknown(st, &req.op_id),
             }
@@ -761,7 +761,7 @@ pub(crate) mod tests {
         let st = crate::State::for_tests(&dir, true);
         let (cookie, csrf, _) = owner(&st);
         let h = [("origin", "http://127.0.0.1:8787"), ("cookie", cookie.as_str()), ("x-csrf-token", csrf.as_str()), ("content-type", "application/json")];
-        let (key, _) = rea_protocol::auth::KeyPair::generate();
+        let (key, _) = optermix_protocol::auth::KeyPair::generate();
         let dev = ids::encode_id(ids::IdKind::Device, [1; 16]);
         crate::devices::tests::insert_device(&st.db.lock(), &dev, &key, db::now_ms());
         let mid = crate::devices::machine_of(&st.db.lock(), &dev).unwrap().unwrap();
@@ -950,7 +950,7 @@ pub(crate) mod tests {
         let dir = crate::db::tests::temp(name);
         let st = crate::State::for_tests(&dir, true);
         let (cookie, csrf, sid) = owner(&st);
-        let (key, _) = rea_protocol::auth::KeyPair::generate();
+        let (key, _) = optermix_protocol::auth::KeyPair::generate();
         let dev = ids::encode_id(ids::IdKind::Device, [1; 16]);
         crate::devices::tests::insert_device(&st.db.lock(), &dev, &key, db::now_ms());
         let mid = crate::devices::machine_of(&st.db.lock(), &dev).unwrap().unwrap();
@@ -964,11 +964,11 @@ pub(crate) mod tests {
 
     impl Desk {
         /// The next request the Hub sent to the connector.
-        pub(crate) async fn next(&mut self) -> rea_protocol::wire_connector::Request {
+        pub(crate) async fn next(&mut self) -> optermix_protocol::wire_connector::Request {
             loop {
                 let o = tokio::time::timeout(Duration::from_secs(5), self.out.recv()).await.expect("a request went out").expect("open");
                 if let crate::link::Out::Text(t) = o
-                    && let Ok(rea_protocol::wire_connector::HubMsg::Req(r)) = serde_json::from_str(&t)
+                    && let Ok(optermix_protocol::wire_connector::HubMsg::Req(r)) = serde_json::from_str(&t)
                 {
                     return r;
                 }
@@ -1001,8 +1001,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn answer_err(link: &Link, id: u64, code: rea_protocol::wire_connector::ErrorCode) {
-        link.answer_for_tests(rea_protocol::wire_connector::Response::err(id, code, "test"));
+    fn answer_err(link: &Link, id: u64, code: optermix_protocol::wire_connector::ErrorCode) {
+        link.answer_for_tests(optermix_protocol::wire_connector::Response::err(id, code, "test"));
     }
 
     /// Review S8: the connector answers an op that ran past its deadline with `outcome_unknown`
@@ -1011,7 +1011,7 @@ pub(crate) mod tests {
     /// would repeat (a second terminal), and a repeat of the op_id gets the stored 202.
     #[tokio::test]
     async fn a_connector_deadline_is_an_unknown_outcome_never_a_stored_failure() {
-        use rea_protocol::wire_connector::{ErrorCode, Response as Res};
+        use optermix_protocol::wire_connector::{ErrorCode, Response as Res};
         let mut d = desk("ws-deadline");
         let path = format!("/api/v2/machines/{}/terminals", d.mid);
         let op = ids::new_id(ids::IdKind::Op);
@@ -1058,7 +1058,7 @@ pub(crate) mod tests {
     /// Hub's cached copy; a desktop whose core is down is answered from the cache.
     #[tokio::test]
     async fn read_only_states_change_the_etag_and_a_refusal_is_not_served_from_the_cache() {
-        use rea_protocol::wire_connector::{ErrorCode, Response as Res};
+        use optermix_protocol::wire_connector::{ErrorCode, Response as Res};
         let mut d = desk("ws-etag");
         let path = format!("/api/v2/machines/{}/workspace", d.mid);
         let doc = json!({"spaces": []});

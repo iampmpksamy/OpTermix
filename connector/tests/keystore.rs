@@ -15,8 +15,8 @@ use common::*;
 use optermix_connector::audit::Audit;
 use optermix_connector::keystore::{CfAccess, Keys, Slot};
 use optermix_connector::status::{State, Status, StatusWriter};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::wire_connector::{KeyStore, LocalPolicy};
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::wire_connector::{KeyStore, LocalPolicy};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -32,7 +32,7 @@ fn sandbox_bus() {
 #[ignore = "needs scripts/m08-sandbox.sh keyring (private dbus + gnome-keyring)"]
 async fn secret_service_slots_round_trip_per_home() {
     sandbox_bus();
-    let hub_id = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Hub);
+    let hub_id = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Hub);
     let a = tmp_home("ks-a");
     let b = tmp_home("ks-b");
     let ka = Keys::new(KeyStore::SecretService, &hub_id, &a);

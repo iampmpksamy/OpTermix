@@ -232,7 +232,7 @@ export class SettingsPage implements OnDestroy {
       this.notices.show('Hub renamed.', 'ok');
     } catch (e) {
       const err = e as ApiError;
-      this.notices.show(err.code === 'set_by_environment' ? 'REA_HUB_NAME sets this Hub\'s name; change it there.' : errorText(e), 'error');
+      this.notices.show(err.code === 'set_by_environment' ? `${this.eco()?.hub_name_env || 'OPTERMIX_HUB_NAME'} sets this Hub's name; change it there.` : errorText(e), 'error');
     }
   }
 

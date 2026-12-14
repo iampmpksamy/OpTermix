@@ -173,7 +173,7 @@ fn app(state: AppState) -> Router {
     }
     let set = |name: HeaderName, value: &'static str| SetResponseHeaderLayer::overriding(name, HeaderValue::from_static(value));
     let mut router = router
-        .layer(RequestBodyLimitLayer::new(rea_protocol::limits::WORKSPACE_OPS_BODY_MAX + 64 * 1024))
+        .layer(RequestBodyLimitLayer::new(optermix_protocol::limits::WORKSPACE_OPS_BODY_MAX + 64 * 1024))
         .layer(set(header::CONTENT_SECURITY_POLICY, CSP))
         .layer(set(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(set(header::X_FRAME_OPTIONS, "DENY"))
@@ -192,8 +192,10 @@ fn app(state: AppState) -> Router {
 async fn main() -> Result<()> {
     #[cfg(unix)]
     restore_default_signals();
+    // HERDR REA M12-S5 (G4): OPTERMIX_HUB_* first, REA_* still read; both set and different: refuse.
+    let names = config::check_names()?;
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("REA_GW_LOG").unwrap_or_else(|_| "info".into()))
+        .with_env_filter(config::setting("REA_GW_LOG").and_then(|f| tracing_subscriber::EnvFilter::try_new(f).ok()).unwrap_or_else(|| "info".into()))
         .with_target(false)
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -202,6 +204,9 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     let cfg = config::Config::from_env()?;
+    if !names.is_empty() {
+        tracing::info!("settings read from: {}", names.join(", "));
+    }
     match args.first().map(String::as_str) {
         // Container health check without curl: GET /api/v1/health on the configured port.
         Some("healthcheck") => return healthcheck(cfg.bind.port()),
@@ -218,8 +223,8 @@ async fn main() -> Result<()> {
         None => {}
     }
     #[cfg(unix)]
-    if unsafe { libc_geteuid() } == 0 && std::env::var("REA_GW_ALLOW_ROOT").as_deref() != Ok("1") {
-        anyhow::bail!("refusing to run as root: run the gateway as an ordinary user (REA_GW_ALLOW_ROOT=1 overrides)");
+    if unsafe { libc_geteuid() } == 0 && config::setting("REA_GW_ALLOW_ROOT").as_deref() != Some("1") {
+        anyhow::bail!("refusing to run as root: run the gateway as an ordinary user (OPTERMIX_HUB_ALLOW_ROOT=1, or the old REA_GW_ALLOW_ROOT=1, overrides)");
     }
     let opened = db::open(&cfg.data_dir, cfg.hub_name.as_deref()).context("open the gateway database")?;
     if let Some(m) = &opened.migration {
@@ -242,7 +247,7 @@ async fn main() -> Result<()> {
     if let Some(path) = auth.ensure_setup_token()? {
         // Appliance installs (CasaOS / 6DAiNAS-OS) show container logs to the admin but give no
         // shell: there the token is printed until the owner exists (it is deleted after setup).
-        if std::env::var("REA_GW_LOG_SETUP_TOKEN").as_deref() == Ok("1") {
+        if config::setting("REA_GW_LOG_SETUP_TOKEN").as_deref() == Some("1") {
             let token = std::fs::read_to_string(&path).context("read the setup token")?;
             tracing::warn!("first run: open the web page and create the owner account with this one-time setup token: {}", token.trim());
         } else {
@@ -252,7 +257,7 @@ async fn main() -> Result<()> {
     if !cfg.bind.ip().is_loopback() {
         tracing::warn!("listening on {} (not loopback): put HTTPS in front and keep the port private", cfg.bind);
     }
-    let core = Arc::new(core::CoreHandle::new(cfg.hc.clone(), cfg.core_session.clone(), core::OPTIONS).context("REA_GW_CORE_SESSION")?);
+    let core = Arc::new(core::CoreHandle::new(cfg.hc.clone(), cfg.core_session.clone(), core::OPTIONS).with_context(|| config::label("REA_GW_CORE_SESSION"))?);
     match core.get().await {
         Ok(c) => tracing::info!("herdr-core {} (session {})", c.hello["version"].as_str().unwrap_or("?"), cfg.core_session),
         Err(e) => tracing::warn!("herdr-core not reachable yet: {e:#}"),
@@ -267,9 +272,9 @@ async fn main() -> Result<()> {
         hub.id,
         hub.name(),
         hub.key.fingerprint,
-        if cfg.hub_connectors { "on" } else { "off (REA_HUB_CONNECTORS=0)" },
+        if cfg.hub_connectors { "on" } else { "off (OPTERMIX_HUB_CONNECTORS or REA_HUB_CONNECTORS not 1)" },
         if hub.connectors_enabled() { "on" } else { "off" },
-        if cfg.hub_mobile { "on" } else { "off (REA_HUB_MOBILE=0)" },
+        if cfg.hub_mobile { "on" } else { "off (OPTERMIX_HUB_MOBILE or REA_HUB_MOBILE not 1)" },
         if hub.mobile_enabled() { "on" } else { "off" }
     );
     let devices = devices::Devices::new(opened.db.clone(), notices.clone());

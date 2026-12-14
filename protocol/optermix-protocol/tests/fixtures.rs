@@ -1,6 +1,6 @@
 //! Every fixture parses as its kind and round-trips; every malicious fixture is refused.
 
-use rea_protocol::{herdr_app, lease, limits, wire_connector as wc, wire_sync as ws, wire_terminal as wt};
+use optermix_protocol::{herdr_app, lease, limits, wire_connector as wc, wire_sync as ws, wire_terminal as wt};
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -109,9 +109,9 @@ fn res_fixtures_parse_as_the_typed_result_of_their_op() {
 /// Every string in a JSON tree is free of control characters (C0, C1, bidi).
 fn clean(v: &Value) -> bool {
     match v {
-        Value::String(s) => !rea_protocol::sanitize::has_controls(s),
+        Value::String(s) => !optermix_protocol::sanitize::has_controls(s),
         Value::Array(a) => a.iter().all(clean),
-        Value::Object(o) => o.iter().all(|(k, v)| !rea_protocol::sanitize::has_controls(k) && clean(v)),
+        Value::Object(o) => o.iter().all(|(k, v)| !optermix_protocol::sanitize::has_controls(k) && clean(v)),
         _ => true,
     }
 }

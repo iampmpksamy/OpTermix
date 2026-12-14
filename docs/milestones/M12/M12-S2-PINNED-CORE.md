@@ -28,7 +28,7 @@ command, they say which pinned version is installed and that it is checked by SH
 ## Release validation
 
 `scripts/upstream-pins check` (CI job `upstream-pins`) now also fails on a floating core source in
-code that ships (`src/`, `connector/src/`, `gateway/src/`, `protocol/rea-protocol/src/`,
+code that ships (`src/`, `connector/src/`, `gateway/src/`, `protocol/optermix-protocol/src/`,
 `packaging/`, the Hub Dockerfile, the package scripts, the release workflows): `core/latest.json`,
 an installer script piped to a shell, `| iex`, `curl … | sh`, or `hc update` without `--from` or
 an exact `--version`. A line passes only with `upstream-pins: allow (<reason>)` on it or above it;

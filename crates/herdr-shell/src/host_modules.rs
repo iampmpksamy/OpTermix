@@ -443,6 +443,14 @@ impl HostModule {
         }
     }
 
+    /// HERDR REA M12-S5 (#100, BRAND-MIGRATION-PLAN G9): the same module under a second name,
+    /// sharing every function, so `import … from "optermix"` and `from "herdr"` reach one module.
+    pub fn alias(&self, name: impl Into<String>) -> Self {
+        let mut module = self.clone();
+        module.name = name.into();
+        module
+    }
+
     /// Exports one Rust-built element constructor from this module.
     pub fn component(
         mut self,

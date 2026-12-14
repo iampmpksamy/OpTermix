@@ -23,9 +23,9 @@
 
 use crate::db::{self, Audit, Db};
 use anyhow::Result;
-use rea_protocol::ids::{self, IdKind};
-use rea_protocol::wire_sync::{Machine, MachineState, Role, Route, RootView};
-use rea_protocol::{limits, sanitize};
+use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::wire_sync::{Machine, MachineState, Role, Route, RootView};
+use optermix_protocol::{limits, sanitize};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
 
@@ -139,7 +139,7 @@ impl MachineRow {
 pub fn lease_enforced(route: Route, app_version: Option<&str>) -> bool {
     match route {
         Route::HubCore => true,
-        Route::Connector => app_version.is_some_and(|v| rea_protocol::wire_connector::semver(v) >= (0, 8, 0)),
+        Route::Connector => app_version.is_some_and(|v| optermix_protocol::wire_connector::semver(v) >= (0, 8, 0)),
         Route::HubSsh | Route::None => false,
     }
 }
@@ -1000,7 +1000,7 @@ pub(crate) mod tests_support {
     /// A reviewed machine row (`mc_…` from `tag`), its core bound in `machine_cores`.
     pub fn insert_machine(db: &Connection, tag: &str, role: &str, route: &str, core: Option<&str>, hostname: Option<&str>, alias: Option<&str>) -> String {
         let mut r = [0u8; 16];
-        r.copy_from_slice(&rea_protocol::ids::sha256(tag.as_bytes())[..16]);
+        r.copy_from_slice(&optermix_protocol::ids::sha256(tag.as_bytes())[..16]);
         let id = ids::encode_id(IdKind::Machine, r);
         db.execute(
             "INSERT INTO machines (id, display_name, role, route, hub_alias, core_id, hostname, created, state, reviewed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 'offline', 1)",

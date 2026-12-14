@@ -10,9 +10,9 @@
 use crate::db::{self, Audit, Db};
 use anyhow::Result;
 use axum::http::StatusCode;
-use rea_protocol::wire_connector::DeviceRotate;
-use rea_protocol::wire_sync::Device;
-use rea_protocol::{auth, ids, limits, sanitize};
+use optermix_protocol::wire_connector::DeviceRotate;
+use optermix_protocol::wire_sync::Device;
+use optermix_protocol::{auth, ids, limits, sanitize};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -188,8 +188,8 @@ impl DeviceError {
     /// The rea-connector.v1 close code for an authentication failure.
     pub fn close_code(&self) -> u16 {
         match self {
-            DeviceError::Revoked => rea_protocol::wire_connector::close::REVOKED,
-            _ => rea_protocol::wire_connector::close::AUTH,
+            DeviceError::Revoked => optermix_protocol::wire_connector::close::REVOKED,
+            _ => optermix_protocol::wire_connector::close::AUTH,
         }
     }
 }
@@ -386,7 +386,7 @@ impl Devices {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use rea_protocol::auth::KeyPair;
+    use optermix_protocol::auth::KeyPair;
 
     pub(crate) fn insert_device(db: &Connection, id: &str, key: &KeyPair, now: u64) {
         db.execute(

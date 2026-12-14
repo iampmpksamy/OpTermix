@@ -133,7 +133,7 @@ impl Status {
             hub: None,
             device: None,
             machine_id: None,
-            protocol: rea_protocol::CONNECTOR_PROTOCOL.into(),
+            protocol: optermix_protocol::CONNECTOR_PROTOCOL.into(),
             connector_version: crate::VERSION.into(),
             pending_prefs: 0,
             conflicts: Vec::new(),
@@ -163,7 +163,7 @@ impl Status {
         let Some(id) = id else { return };
         let (code, message) = match r {
             Ok(()) => (None, None),
-            Err(e) => (Some(e.code.to_owned()), Some(rea_protocol::sanitize::msg(&e.message))),
+            Err(e) => (Some(e.code.to_owned()), Some(optermix_protocol::sanitize::msg(&e.message))),
         };
         self.prefs_resolved.retain(|o| o.id != id);
         self.prefs_resolved.push(Resolved { id: id.to_owned(), key: key.to_owned(), use_: use_.to_owned(), ok: r.is_ok(), code, message });
@@ -188,7 +188,7 @@ impl Status {
             self.state = state;
             self.since_ms = paths::now_ms();
         }
-        self.error = error.map(|(code, message)| ErrorView { code: code.into(), message: rea_protocol::sanitize::msg(message) });
+        self.error = error.map(|(code, message)| ErrorView { code: code.into(), message: optermix_protocol::sanitize::msg(message) });
     }
 }
 
@@ -207,7 +207,7 @@ impl StatusWriter {
         // that program's version and protocol, and `status` kept showing them while this
         // daemon ran. They are this daemon's own from its start.
         status.connector_version = crate::VERSION.into();
-        status.protocol = rea_protocol::CONNECTOR_PROTOCOL.into();
+        status.protocol = optermix_protocol::CONNECTOR_PROTOCOL.into();
         StatusWriter { home: home.clone(), status, written: None }
     }
 
@@ -239,7 +239,7 @@ mod tests {
         old.machine_id = Some("mc_kept".into());
         let w = StatusWriter::new(&home, old);
         assert_eq!(w.status.connector_version, crate::VERSION);
-        assert_eq!(w.status.protocol, rea_protocol::CONNECTOR_PROTOCOL);
+        assert_eq!(w.status.protocol, optermix_protocol::CONNECTOR_PROTOCOL);
         assert_eq!(w.status.machine_id.as_deref(), Some("mc_kept"));
         assert_eq!(w.status.pid, Some(std::process::id()));
     }

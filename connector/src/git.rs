@@ -33,7 +33,7 @@
 //!
 //! S14 narrowing (2026-11-28): reads (status, diff, branch and worktree lists) need the `git`
 //! capability; writes (stage, unstage, commit, worktree add, which also makes a branch) need
-//! `git_write` as well, default off ([`rea_protocol::wire_connector::GIT_WRITE_OFF`]); and Files
+//! `git_write` as well, default off ([`optermix_protocol::wire_connector::GIT_WRITE_OFF`]); and Files
 //! never writes a dotfile or dot-folder (`.gitattributes`, `.gitmodules`, `.git`), so a client can
 //! no longer plant what makes git run a program.
 //!
@@ -46,8 +46,8 @@
 //! fetches, pushes, resets, checks out over changes or deletes a branch.
 
 use crate::files::{self, Fail, R};
-use rea_protocol::wire_connector::{ErrorCode, GitParams, LocalPolicy};
-use rea_protocol::{limits, sanitize};
+use optermix_protocol::wire_connector::{ErrorCode, GitParams, LocalPolicy};
+use optermix_protocol::{limits, sanitize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -466,8 +466,8 @@ pub async fn check_repo(root: &Path, policy: &LocalPolicy) -> R<Repo> {
 pub async fn execute(op: &str, p: &GitParams, policy: &LocalPolicy, app_home: &Path) -> R<Value> {
     // S14 narrowing: git writes need `git_write` (the gate checks it first; again here for every
     // caller).
-    if rea_protocol::wire_connector::GIT_WRITE_OPS.contains(&op) && !policy.capabilities.git_write {
-        return Err(Fail::new(ErrorCode::CapabilityDisabled, rea_protocol::wire_connector::GIT_WRITE_OFF));
+    if optermix_protocol::wire_connector::GIT_WRITE_OPS.contains(&op) && !policy.capabilities.git_write {
+        return Err(Fail::new(ErrorCode::CapabilityDisabled, optermix_protocol::wire_connector::GIT_WRITE_OFF));
     }
     for x in p.paths.iter().flatten().chain(p.path.iter()) {
         files::lexical(x)?;
@@ -567,9 +567,9 @@ pub async fn execute(op: &str, p: &GitParams, policy: &LocalPolicy, app_home: &P
         }
         "worktree_add" => {
             let name = p.name.as_deref().ok_or_else(|| files::invalid("name is required"))?;
-            rea_protocol::paths::check_ref_name(name, true).map_err(files::invalid)?;
+            optermix_protocol::paths::check_ref_name(name, true).map_err(files::invalid)?;
             if let Some(b) = &p.base {
-                rea_protocol::paths::check_ref_name(b, false).map_err(files::invalid)?;
+                optermix_protocol::paths::check_ref_name(b, false).map_err(files::invalid)?;
             }
             let folder = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "repo".into());
             let base_dir = worktrees_dir(app_home).ok_or_else(|| files::invalid("this computer's worktrees.directory is not an absolute path"))?;

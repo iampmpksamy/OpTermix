@@ -32,9 +32,9 @@ use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket, WebSocketUpgr
 use axum::extract::{ConnectInfo, Path, RawQuery, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use rea_protocol::wire_connector::{Fit, StreamMode};
-use rea_protocol::wire_terminal::{AttachMode, AttachQuery, ClientMsg, ControlReason, LostReason, ServerMsg, TerminalInfo, accept_attach_address, close, input_allowed};
-use rea_protocol::{TERMINAL_PROTOCOL, ids, limits};
+use optermix_protocol::wire_connector::{Fit, StreamMode};
+use optermix_protocol::wire_terminal::{AttachMode, AttachQuery, ClientMsg, ControlReason, LostReason, ServerMsg, TerminalInfo, accept_attach_address, close, input_allowed};
+use optermix_protocol::{TERMINAL_PROTOCOL, ids, limits};
 use serde_json::Value;
 use std::net::SocketAddr;
 use std::sync::Arc;

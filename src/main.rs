@@ -48,22 +48,23 @@ mod wsl;
 
 use gpui::*;
 
+// HERDR REA M12-S5 (#100, G10): the installed program is `optermix` (since 0.9.0).
 const HELP: &str = "\
-herdr-app: OpTermix, a desktop app for terminals and coding agents built from the
+optermix: OpTermix, a desktop app for terminals and coding agents built from the
 Apache-2.0 herdr-app source (not an official Herdr release). With no arguments it
 opens the window.
 
 Usage:
-  herdr-app                        open the window
-  herdr-app ls                     spaces, their tabs and terminals, in the open window
-  herdr-app do <command> [args]    run a command: --name api --argv '[\"pi\"]', or one JSON object
-  herdr-app feedback <text>        draft feedback for the person to review and send
-  herdr-app commands               every command, its arguments, what it does
-  herdr-app status                 what the window shows, and any errors
-  herdr-app shot [file.png]        save the current window frame (default: herdr-shot.png)
-  herdr-app check <mod folder>     load a mod once and report what's wrong
-  herdr-app --skill                Agent Skill: driving the window, and where hc fits
-  herdr-app --version
+  optermix                        open the window
+  optermix ls                     spaces, their tabs and terminals, in the open window
+  optermix do <command> [args]    run a command: --name api --argv '[\"pi\"]', or one JSON object
+  optermix feedback <text>        draft feedback for the person to review and send
+  optermix commands               every command, its arguments, what it does
+  optermix status                 what the window shows, and any errors
+  optermix shot [file.png]        save the current window frame (default: herdr-shot.png)
+  optermix check <mod folder>     load a mod once and report what's wrong
+  optermix --skill                Agent Skill: driving the window, and where hc fits
+  optermix --version
 
 The terminals run in herdr-core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and

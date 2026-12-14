@@ -159,7 +159,8 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
     if not re.match(r'^(?:hc|herdr-core) ' + re.escape(CORE_VERSION) + r'(?:\s|$)', core_version):
         raise ValueError(f"Bundled core must report the pinned {CORE_VERSION} version")
     app_version = subprocess.check_output([str(app), '--version'], text=True, timeout=10).strip()
-    if app_version not in (f'herdr-app {version} ({p})' for p in VERSION_PRODUCTS):
+    # M12-S5 (#100, G2): both program names until 1.0 (optermix-desktop after the R2 rename).
+    if app_version not in (f'{n} {version} ({p})' for n in ('herdr-app', 'optermix-desktop') for p in VERSION_PRODUCTS):
         raise ValueError('Application version/identity does not match the source manifest')
     icons = brand_icons()
     connector_declared = tomllib.loads((ROOT / 'connector/Cargo.toml').read_text())['package']['version']

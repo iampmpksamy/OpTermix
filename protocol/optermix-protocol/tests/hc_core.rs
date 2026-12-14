@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! M08_SANDBOX_ROOT=.tools/m08/s3 scripts/m08-sandbox.sh exec s3 hc \
-//!   cargo test --manifest-path protocol/rea-protocol/Cargo.toml --features hc,crypto --test hc_core -- --ignored --test-threads=1
+//!   cargo test --manifest-path protocol/optermix-protocol/Cargo.toml --features hc,crypto --test hc_core -- --ignored --test-threads=1
 //! scripts/m08-sandbox.sh core-stop s3 hc
 //! ```
 //!
@@ -13,11 +13,11 @@
 //! (a link to .tools/vendor-core-linux/0.1.22/herdr-core).
 #![cfg(feature = "hc")]
 
-use rea_protocol::edits::{self, Outcome, Place, WorkspaceEdit};
-use rea_protocol::hc::{AttachOpts, ConnectOptions, Core, CoreDoc, CoreTerminals, EventItem, Stream, error_kind};
-use rea_protocol::lease::{self, ControlDoc, Holder};
-use rea_protocol::wire_connector::{CoreEvent, CoreLine, TerminalFacts, project_event};
-use rea_protocol::{CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, herdr_app, labels};
+use optermix_protocol::edits::{self, Outcome, Place, WorkspaceEdit};
+use optermix_protocol::hc::{AttachOpts, ConnectOptions, Core, CoreDoc, CoreTerminals, EventItem, Stream, error_kind};
+use optermix_protocol::lease::{self, ControlDoc, Holder};
+use optermix_protocol::wire_connector::{CoreEvent, CoreLine, TerminalFacts, project_event};
+use optermix_protocol::{CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, herdr_app, labels};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,7 +40,7 @@ fn sandbox() -> (PathBuf, String) {
     (hc, session)
 }
 
-async fn next_matching(ev: &mut rea_protocol::hc::EventStream, secs: u64, mut pred: impl FnMut(&Value) -> bool) -> Value {
+async fn next_matching(ev: &mut optermix_protocol::hc::EventStream, secs: u64, mut pred: impl FnMut(&Value) -> bool) -> Value {
     tokio::time::timeout(Duration::from_secs(secs), async {
         loop {
             match ev.next().await {
@@ -72,7 +72,7 @@ async fn hello_subscribe_doc_cas_attach_observe_against_a_real_core() {
     let core: Arc<Core> = Core::connect(&hc, &session, &ConnectOptions::CONNECTOR).await.expect("connect");
     assert_eq!(core.hello["generation"], 1);
     assert_eq!(core.hello["version"], "0.1.22");
-    assert!(rea_protocol::ids::is_core_id(core.core_id()), "core id {:?}", core.core_id());
+    assert!(optermix_protocol::ids::is_core_id(core.core_id()), "core id {:?}", core.core_id());
     eprintln!("hello ok: version {} methods {}", core.hello["version"], core.hello["methods"].as_array().map_or(0, Vec::len));
 
     // subscribe (unfiltered): snapshot, then a doc event for rea.control
@@ -98,7 +98,7 @@ async fn hello_subscribe_doc_cas_attach_observe_against_a_real_core() {
         .await
         .expect("terminal.run");
     let address = run["address"].as_str().unwrap().to_owned();
-    assert!(rea_protocol::ids::is_terminal_address(&address), "{address}");
+    assert!(optermix_protocol::ids::is_terminal_address(&address), "{address}");
     let created = next_matching(&mut events, 10, |p| p["type"] == "created" && p["terminal"] == address.as_str()).await;
     let CoreEvent::Terminal(ev) = project_event(&created) else { panic!("created not projected: {created}") };
     let facts: TerminalFacts = serde_json::from_value(ev.data).unwrap();
@@ -124,7 +124,7 @@ async fn hello_subscribe_doc_cas_attach_observe_against_a_real_core() {
     let mut store = CoreDoc { core: core.clone(), name: REA_CONTROL_DOC.into(), on: None };
     let holder = Holder::remote("cl_01hzx4mmq2k7d9f3b8c6v5n4r2", "5be1a0c2", None, "Sandbox browser");
     let addr = address.clone();
-    let (_, epoch) = cas_update(&mut store, rea_protocol::limits::LEASE_CAS_ATTEMPTS, |v, _| {
+    let (_, epoch) = cas_update(&mut store, optermix_protocol::limits::LEASE_CAS_ATTEMPTS, |v, _| {
         let d = ControlDoc::parse(v).map_err(|e| e.to_string())?;
         let g = lease::take(&d, &addr, holder.clone(), 1_764_000_000_000, |_| true).map_err(|e| e.to_string())?;
         Ok::<_, String>(CasStep::Write(g.doc.to_value(), g.epoch))

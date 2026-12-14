@@ -28,13 +28,13 @@ use crate::streams::Streams;
 use crate::{agents, policy, snapshot};
 use futures_util::stream::SplitSink;
 use futures_util::{FutureExt, SinkExt, StreamExt};
-use rea_protocol::auth::{self, KeyPair};
-use rea_protocol::lease::{self, ControlDoc};
-use rea_protocol::wire_connector::{
+use optermix_protocol::auth::{self, KeyPair};
+use optermix_protocol::lease::{self, ControlDoc};
+use optermix_protocol::wire_connector::{
     ConnectorMsg, CoreEvent, CoreLine, CoreLinkState, CoreState, DeviceRotate, Empty, ErrorBody, ErrorCode, Hello, HelloCore, HubMsg, KeyStore, LocalPolicy, Op, OpDedupe, Os, Policy, PolicyChanged, Reason, Request, Response,
     SnapshotReason, SnapshotStarted, Ts, WireError, close, decode_data, doc_messages, parse_text, project_event, reason,
 };
-use rea_protocol::{CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, limits};
+use optermix_protocol::{CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, limits};
 use rustls::ClientConfig;
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -245,7 +245,7 @@ pub async fn dial(settings: &LinkSettings) -> Result<Ws, Ended> {
         None => Ended::Unreachable(format!("{e:#}")),
     })?;
     let mut req = settings.url.ws("/api/v2/connector").into_client_request().map_err(|e| Ended::Unreachable(e.to_string()))?;
-    req.headers_mut().insert("Sec-WebSocket-Protocol", HeaderValue::from_static(rea_protocol::CONNECTOR_PROTOCOL));
+    req.headers_mut().insert("Sec-WebSocket-Protocol", HeaderValue::from_static(optermix_protocol::CONNECTOR_PROTOCOL));
     if let Some(h) = settings.cf_access.as_ref().and_then(CfAccess::headers) {
         for (k, v) in h {
             if let Ok(v) = HeaderValue::from_str(&v) {
@@ -260,7 +260,7 @@ pub async fn dial(settings: &LinkSettings) -> Result<Ws, Ended> {
         Ok(Err(e)) => Err(Ended::Unreachable(e.to_string())),
         Ok(Ok((ws, resp))) => {
             let proto = resp.headers().get("Sec-WebSocket-Protocol").and_then(|v| v.to_str().ok());
-            if proto != Some(rea_protocol::CONNECTOR_PROTOCOL) {
+            if proto != Some(optermix_protocol::CONNECTOR_PROTOCOL) {
                 return Err(Ended::Unreachable("the Hub did not accept rea-connector.v1".into()));
             }
             Ok(ws)
@@ -352,7 +352,7 @@ async fn auth_next(ws: &mut Ws, deadline: Instant, verified: bool) -> Result<Hub
             }
             Message::Close(f) => {
                 let (code, why) = f.map(|f| (u16::from(f.code), f.reason.as_str().to_owned())).unwrap_or((1005, String::new()));
-                let reason = rea_protocol::sanitize::display(&why, 64);
+                let reason = optermix_protocol::sanitize::display(&why, 64);
                 return Err(if verified { Ended::Closed { code, reason } } else { Ended::PreAuthClosed { code, reason } });
             }
             Message::Ping(_) | Message::Pong(_) => continue,
@@ -366,7 +366,7 @@ async fn auth_next(ws: &mut Ws, deadline: Instant, verified: bool) -> Result<Hub
 
 /// Mutual authentication: verifies the challenge against the pinned Hub, proves the device key,
 /// verifies the welcome is bound to our nonce. Returns the welcome's clock offset (ms).
-pub async fn authenticate(ws: &mut Ws, device: &DeviceFile, key: &KeyPair) -> Result<(i64, rea_protocol::wire_connector::Welcome), Ended> {
+pub async fn authenticate(ws: &mut Ws, device: &DeviceFile, key: &KeyPair) -> Result<(i64, optermix_protocol::wire_connector::Welcome), Ended> {
     let deadline = Instant::now() + Duration::from_millis(limits::CONNECTOR_PREAUTH_MS);
     let challenge = match auth_next(ws, deadline, false).await? {
         HubMsg::AuthChallenge(c) => c,
@@ -424,7 +424,7 @@ fn hostname() -> String {
 pub fn hello<C: CoreApi>(core: &LocalCore<C>, view: Policy, session: &str, device: &DeviceFile) -> Hello {
     let h = core.hello();
     let mut hello = Hello {
-        protocol: rea_protocol::CONNECTOR_PROTOCOL.into(),
+        protocol: optermix_protocol::CONNECTOR_PROTOCOL.into(),
         connector_version: crate::VERSION.into(),
         app_version: crate::VERSION.into(),
         os: if cfg!(windows) { Os::Windows } else { Os::Linux },
@@ -758,7 +758,7 @@ async fn run_session<C: CoreApi>(ctx: &mut SessionCtx<'_, C>, held_ctl: &mut Vec
             return Ended::Shutdown(why);
         }
         Ok(Err(e)) => return lingered(ws, e).await,
-        Ok(Ok(h)) => h.map(|r| rea_protocol::sanitize::display(&r, limits::SHORT_TEXT_MAX_CHARS)),
+        Ok(Ok(h)) => h.map(|r| optermix_protocol::sanitize::display(&r, limits::SHORT_TEXT_MAX_CHARS)),
     };
     ws.get_ref().lift();
     let (sink, mut stream) = ws.split();
@@ -1006,7 +1006,7 @@ impl Session {
         // S13: this computer's shared preferences, once a session, for the Hub's migration review
         // of a machine it has not reviewed yet (the Hub keeps it only then, and never applies it).
         if let Some(values) = ctx.prefs.offer(ctx.policy) {
-            self.send(&ConnectorMsg::PrefsOffer(rea_protocol::wire_connector::PrefsOffer { values }))?;
+            self.send(&ConnectorMsg::PrefsOffer(optermix_protocol::wire_connector::PrefsOffer { values }))?;
         }
         let due = ctx.device.key_created_at.unwrap_or(ctx.device.paired_at).saturating_add(limits::ROTATION_INTERVAL_MS) <= paths::now_ms();
         if self.hold.is_none() && !self.next_unpromoted && (due || ctx.next_waiting) {
@@ -1170,7 +1170,7 @@ impl Session {
                     self.revoked(ctx).await;
                     return Err(Ended::Revoked);
                 }
-                Err(Ended::Closed { code, reason: rea_protocol::sanitize::display(&why, 64) })
+                Err(Ended::Closed { code, reason: optermix_protocol::sanitize::display(&why, 64) })
             }
             _ => Ok(()),
         }
@@ -1258,7 +1258,7 @@ impl Session {
         }
         let keys: Vec<String> = changes.iter().map(|c| c.key.clone()).collect();
         self.pacer.always(Instant::now(), 1);
-        self.send(&ConnectorMsg::PrefsLocal(rea_protocol::wire_connector::PrefsLocal { changes }))?;
+        self.send(&ConnectorMsg::PrefsLocal(optermix_protocol::wire_connector::PrefsLocal { changes }))?;
         crate::prefs::Prefs::audit(&ctx.audit, "prefs_published", &keys);
         Ok(())
     }
@@ -1405,7 +1405,7 @@ impl Session {
         self.send(&ConnectorMsg::Res(res))
     }
 
-    fn forward(&mut self, evs: Vec<rea_protocol::wire_connector::Ev>) -> Result<(), Ended> {
+    fn forward(&mut self, evs: Vec<optermix_protocol::wire_connector::Ev>) -> Result<(), Ended> {
         for ev in evs {
             if self.pacer.event(Instant::now()) {
                 self.send(&ConnectorMsg::Ev(ev))?;
@@ -1497,7 +1497,7 @@ impl Session {
                     // view off: stop projecting at once, and every stream ends.
                     (true, false) => {
                         let out = self.writer.sender();
-                        self.streams.close_all(Some(rea_protocol::wire_connector::ClosedReason::Policy), out.as_ref());
+                        self.streams.close_all(Some(optermix_protocol::wire_connector::ClosedReason::Policy), out.as_ref());
                         self.coalescer.clear();
                         self.docs.clear();
                         self.pacer.paid();

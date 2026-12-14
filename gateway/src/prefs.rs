@@ -1,7 +1,7 @@
 //! Shared preferences (M08 slice S12; contract data_model `prefs`, client_sync_api "AGENTS, INBOX,
 //! PREFS", conflict_and_offline "HUB-OWNED RECORDS").
 //!
-//! - One `prefs` row per allow-listed key (`rea_protocol::prefs`): the value (JSON text), a rev of
+//! - One `prefs` row per allow-listed key (`optermix_protocol::prefs`): the value (JSON text), a rev of
 //!   its own, when and by whom it last changed (`owner:<session8>` or `device:<dv_>`).
 //! - Every write is a compare-and-set per key on `base_rev` (0 for a key never written). A key whose
 //!   base matches is written and gets rev + 1; a mismatch keeps the Hub's value and answers
@@ -45,10 +45,10 @@ use axum::body::Body;
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use rea_protocol::prefs as rp;
-use rea_protocol::wire_connector::{PrefChange, PrefResult, PrefsLocal, PrefsResult};
-use rea_protocol::wire_sync::{PrefsPatch, PrefsState, Topic};
-use rea_protocol::{ids, limits};
+use optermix_protocol::prefs as rp;
+use optermix_protocol::wire_connector::{PrefChange, PrefResult, PrefsLocal, PrefsResult};
+use optermix_protocol::wire_sync::{PrefsPatch, PrefsState, Topic};
+use optermix_protocol::{ids, limits};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use std::net::SocketAddr;
@@ -416,7 +416,7 @@ mod tests {
         for w in writers {
             w.join().unwrap();
         }
-        let cursor = rea_protocol::wire_sync::Cursor { epoch: st.bus.epoch().to_owned(), seq: from };
+        let cursor = optermix_protocol::wire_sync::Cursor { epoch: st.bus.epoch().to_owned(), seq: from };
         let revs: Vec<u64> = st.bus.since(&cursor, st.bus.head()).unwrap().iter().filter(|e| e.topic == Topic::Prefs).map(|e| serde_json::from_str::<Value>(&e.text).unwrap()["rev"].as_u64().unwrap()).collect();
         assert_eq!(revs.len(), 150);
         assert!(revs.windows(2).all(|w| w[0] + 1 == w[1]), "revs in seq order: {revs:?}");

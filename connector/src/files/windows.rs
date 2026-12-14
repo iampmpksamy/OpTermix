@@ -38,7 +38,7 @@
 #![allow(unsafe_code)]
 
 use super::{APP_HOME, DUP_MAX_BYTES, DUP_MAX_DEPTH, DUP_MAX_ENTRIES, Entry, Fail, GIT_DIR_MARKERS, HOLDS_GIT_DIR, HOLDS_PROTECTED, IN_GIT_DIR, IS_GIT_DIR, LINK, LIST_READ_MAX, OUTSIDE, Private, R, Read, SHARED_FOLDER, copy_name, dup_temp_name, exists, invalid, not_found, protected, protected_name, refused, shown};
-use rea_protocol::wire_connector::ErrorCode;
+use optermix_protocol::wire_connector::ErrorCode;
 use std::ffi::OsString;
 use std::io::{Read as _, Seek, SeekFrom, Write as _};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};

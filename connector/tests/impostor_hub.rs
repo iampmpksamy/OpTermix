@@ -10,8 +10,8 @@ mod common;
 use common::*;
 use optermix_connector::daemon::EXIT_STOPPED;
 use optermix_connector::keystore::{Keys, Slot};
-use rea_protocol::auth::{self, KeyPair};
-use rea_protocol::wire_connector::{ConnectorMsg, HubMsg, KeyStore, LocalPolicy, PrefResult, PrefsPush, PrefsResult};
+use optermix_protocol::auth::{self, KeyPair};
+use optermix_protocol::wire_connector::{ConnectorMsg, HubMsg, KeyStore, LocalPolicy, PrefResult, PrefsPush, PrefsResult};
 use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -47,7 +47,7 @@ async fn a_challenge_for_another_hub_or_stale_is_refused() {
     for (case, hub_id_other, skew) in [("other-hub", true, 0i64), ("stale", false, -121_000)] {
         let mut env = start(LocalPolicy::default(), case).await;
         let mut conn = env.hub.accept().await;
-        let hub_id = if hub_id_other { rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Hub) } else { env.hub.hub_id.clone() };
+        let hub_id = if hub_id_other { optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Hub) } else { env.hub.hub_id.clone() };
         conn.challenge(&env.hub.key, &hub_id, (now() as i64 + skew) as u64).await;
         assert!(matches!(conn.frame(10).await, Some(Message::Close(Some(f))) if u16::from(f.code) == 4401), "{case}");
         assert_eq!(env.ended(10).await, EXIT_STOPPED);
@@ -63,7 +63,7 @@ async fn a_welcome_not_bound_to_our_nonce_is_refused() {
     conn.challenge(&env.hub.key, &env.hub.hub_id, now()).await;
     let Some(ConnectorMsg::AuthProof(_)) = conn.recv(10).await else { panic!("no proof") };
     // A recorded welcome: signed by the real Hub key, but for another device nonce.
-    conn.welcome(&env.hub, &rea_protocol::auth::new_nonce()).await;
+    conn.welcome(&env.hub, &optermix_protocol::auth::new_nonce()).await;
     match conn.frame(10).await {
         Some(Message::Close(f)) => assert_eq!(u16::from(f.unwrap().code), 4401),
         other => panic!("expected a 4401 close, got {other:?}"),
@@ -83,10 +83,10 @@ async fn a_welcome_for_another_machine_is_refused() {
     let mut conn = env.hub.accept().await;
     conn.challenge(&env.hub.key, &env.hub.hub_id, now()).await;
     let Some(ConnectorMsg::AuthProof(p)) = conn.recv(10).await else { panic!("no proof") };
-    let other = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Machine);
+    let other = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Machine);
     assert_ne!(other, env.hub.machine_id);
-    let session_id = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::ConnectorSession);
-    let w = rea_protocol::wire_connector::Welcome {
+    let session_id = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::ConnectorSession);
+    let w = optermix_protocol::wire_connector::Welcome {
         session_id: session_id.clone(),
         machine_id: other.clone(),
         hub_epoch: "1".into(),

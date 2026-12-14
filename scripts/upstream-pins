@@ -99,7 +99,7 @@ RULES = [
     (MSI, r"'herdr \(TUI reference\)' = '([^']*)'", "herdr.recorded", 1, "eq"),
     # Linux packaging, the connector and Hub minimum, the desktop minimum
     ("scripts/package-linux.py", r'^CORE_VERSION = "([^"]*)"', "core.version", 1, "eq"),
-    ("protocol/rea-protocol/src/wire_connector.rs", r'^pub const MIN_CORE_VERSION: &str = "([^"]*)";', "core.min_supported", 1, "eq"),
+    ("protocol/optermix-protocol/src/wire_connector.rs", r'^pub const MIN_CORE_VERSION: &str = "([^"]*)";', "core.min_supported", 1, "eq"),
     ("distribution/core-version", r"\A([^\n]*)\n?\Z", "core.desktop_min_supported", 1, "eq"),
     # hand-written upstream records
     ("NOTICE.md", r"herdr-app @ `" + H40 + r"`", "app.commit", 1, "eq"),
@@ -116,7 +116,7 @@ RULES = [
 
 
 # Code that ships: what the desktop, connector, Hub and packages are built from.
-SHIPPING = ("src/", "connector/src/", "gateway/src/", "protocol/rea-protocol/src/", "packaging/", "deployment/self-host/Dockerfile",
+SHIPPING = ("src/", "connector/src/", "gateway/src/", "protocol/optermix-protocol/src/", "packaging/", "deployment/self-host/Dockerfile",
             "scripts/package", "scripts/package-linux.py", ".github/workflows/release-")
 FLOATING = [
     (r"core/latest\.json", "a release server's latest core"),

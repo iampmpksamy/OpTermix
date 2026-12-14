@@ -29,8 +29,8 @@ use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket, WebSocketUpgr
 use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rea_protocol::wire_connector::StreamMode;
-use rea_protocol::{ids, sanitize};
+use optermix_protocol::wire_connector::StreamMode;
+use optermix_protocol::{ids, sanitize};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::net::SocketAddr;

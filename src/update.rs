@@ -383,7 +383,14 @@ fn version_of(app: &Path) -> Option<String> {
     if !out.status.success() {
         return None;
     }
-    text.trim().strip_prefix("herdr-app ").map(str::to_owned)
+    version_text(&text)
+}
+
+/// HERDR REA M12-S5 (#100, G2): `herdr-app <v> (OpTermix)` today, `optermix-desktop <v> (OpTermix)`
+/// after the program rename (R2); both are read until 1.0, so an update across the rename works.
+fn version_text(text: &str) -> Option<String> {
+    let text = text.trim();
+    text.strip_prefix("herdr-app ").or_else(|| text.strip_prefix("optermix-desktop ")).map(str::to_owned)
 }
 
 /// `a` is a later version than `b` (semver; `0.2.0-rc.1` comes before `0.2.0`).
@@ -885,6 +892,13 @@ mod tests {
         assert_eq!(pinned_target("0.1.21"), Some(pinned));
         assert_eq!(pinned_target(pinned), None, "the pinned core stays");
         assert_eq!(pinned_target("9.0.0"), None, "a newer core is never moved back");
+    }
+
+    #[test]
+    fn version_answers_with_either_program_name_are_read() {
+        assert_eq!(version_text("herdr-app 0.12.0 (OpTermix)\n").as_deref(), Some("0.12.0 (OpTermix)"));
+        assert_eq!(version_text("optermix-desktop 0.13.0 (OpTermix)").as_deref(), Some("0.13.0 (OpTermix)"));
+        assert_eq!(version_text("hc 0.1.22"), None);
     }
 
     #[test]

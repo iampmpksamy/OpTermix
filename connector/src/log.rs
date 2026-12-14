@@ -23,8 +23,8 @@ pub fn init(home: &Home) {
 pub fn line(level: &str, msg: &str) {
     let guard = slot().lock().unwrap_or_else(|e| e.into_inner());
     let Some(path) = guard.as_ref() else { return };
-    let text = format!("{} {level} {}\n", paths::now_ms(), rea_protocol::sanitize::display(msg, 400));
-    if std::fs::metadata(path).is_ok_and(|m| m.len() + text.len() as u64 > rea_protocol::limits::LOG_ROTATE_BYTES) {
+    let text = format!("{} {level} {}\n", paths::now_ms(), optermix_protocol::sanitize::display(msg, 400));
+    if std::fs::metadata(path).is_ok_and(|m| m.len() + text.len() as u64 > optermix_protocol::limits::LOG_ROTATE_BYTES) {
         crate::audit::rotate(path, 2);
     }
     if let Ok(mut f) = paths::append_private(path) {

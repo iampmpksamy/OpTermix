@@ -18,8 +18,8 @@ use common::*;
 use optermix_connector::audit::Audit;
 use optermix_connector::core_link::HcConnector;
 use optermix_connector::status::{State, Status, StatusWriter};
-use rea_protocol::hc::{ConnectOptions, Core};
-use rea_protocol::wire_connector::{ConnectorMsg, EvKind, LocalPolicy};
+use optermix_protocol::hc::{ConnectOptions, Core};
+use optermix_protocol::wire_connector::{ConnectorMsg, EvKind, LocalPolicy};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -90,7 +90,7 @@ async fn connect_snapshot_events_edit_and_kill_switch_on_the_real_core() {
     assert_eq!(docs[1].value["epoch"], 7);
 
     // Events: a label change and a new terminal reach the Hub, projected.
-    own.label(&t, &rea_protocol::labels::Labels::from([("herdr.pinned".into(), "1".into()), ("secret.x".into(), "y".into())])).await.unwrap();
+    own.label(&t, &optermix_protocol::labels::Labels::from([("herdr.pinned".into(), "1".into()), ("secret.x".into(), "y".into())])).await.unwrap();
     let msgs = conn.until(10, |m| matches!(m, ConnectorMsg::Ev(e) if e.kind == EvKind::Labels && e.address == t)).await;
     let ConnectorMsg::Ev(ev) = msgs.last().unwrap() else { panic!() };
     assert_eq!(ev.data["labels"]["herdr.pinned"], "1");

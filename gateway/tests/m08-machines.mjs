@@ -244,7 +244,7 @@ try {
   // Its layout (two spaces; one named like a space of the Hub's own core) and its settings.
   coreH = await CoreClient.open("hub");
   await coreH.setDoc("herdr-app", { spaces: [{ id: "sp" + "1".repeat(32), name: "API", tabs: [] }] });
-  await coreD.setDoc("herdr-app", JSON.parse(readFileSync(`${ROOT}/protocol/rea-protocol/fixtures/herdr-app/desktop-split.json`, "utf8")));
+  await coreD.setDoc("herdr-app", JSON.parse(readFileSync(`${ROOT}/protocol/optermix-protocol/fixtures/herdr-app/desktop-split.json`, "utf8")));
   const deskDoc = (await coreD.call("doc.get", { name: "herdr-app" })).value;
   await coreD.call("terminal.run", { argv: ["sh", "-c", "sleep 3600"], cwd: devEnv("d1").env.HERDR_APP_HOME, name: "s13live", keep: true, size: { cols: 80, rows: 24 } });
   const deskSpaces = (deskDoc.spaces ?? []).map((s) => s.name);

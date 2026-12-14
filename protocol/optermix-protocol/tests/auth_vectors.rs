@@ -3,8 +3,8 @@
 //! implementations in other languages; REA_PROTOCOL_BLESS=1 rewrites it.
 #![cfg(feature = "crypto")]
 
-use rea_protocol::auth::{self, AuthError, KeyPair};
-use rea_protocol::ids;
+use optermix_protocol::auth::{self, AuthError, KeyPair};
+use optermix_protocol::ids;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 

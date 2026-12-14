@@ -10,7 +10,7 @@ osv=${1:?usage: scripts/dependency-scan <osv-scanner binary>}
 config=security/osv-scanner.toml
 # The lockfiles of what ships: desktop, connector, Hub, protocol, migration crate, web, bun tools.
 # vendor/*/Cargo.lock belong to vendored crates' own workspaces and are not built from here.
-lockfiles=(Cargo.lock connector/Cargo.lock gateway/Cargo.lock protocol/rea-protocol/Cargo.lock
+lockfiles=(Cargo.lock connector/Cargo.lock gateway/Cargo.lock protocol/optermix-protocol/Cargo.lock
   crates/optermix-migrate/Cargo.lock web/package-lock.json bun.lock)
 args=()
 for f in "${lockfiles[@]}"; do

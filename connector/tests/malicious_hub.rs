@@ -9,12 +9,12 @@ use optermix_connector::link::Control;
 mod common;
 
 use common::*;
-use rea_protocol::wire_connector::{ConnectorMsg, EvKind, HubMsg, KeyStore, LocalPolicy, Ts, encode_data};
+use optermix_protocol::wire_connector::{ConnectorMsg, EvKind, HubMsg, KeyStore, LocalPolicy, Ts, encode_data};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::Message;
 
-fn code(r: &rea_protocol::wire_connector::Response) -> String {
+fn code(r: &optermix_protocol::wire_connector::Response) -> String {
     r.error.as_ref().map(|e| e.code.as_str().to_owned()).unwrap_or_else(|| "ok".into())
 }
 
@@ -251,7 +251,7 @@ async fn a_protocol_error_during_authentication_ends_the_connection_in_order() {
     conn.welcome(&env.hub, &p.device_nonce).await;
     let Some(ConnectorMsg::Hello(_)) = conn.recv(10).await else { panic!("no hello") };
     let before = env.core.call_count();
-    let req = rea_protocol::wire_connector::Request { id: 1, op: "workspace.get".into(), op_id: None, issued_at: now(), client: client(), params: json!({}) };
+    let req = optermix_protocol::wire_connector::Request { id: 1, op: "workspace.get".into(), op_id: None, issued_at: now(), client: client(), params: json!({}) };
     burst(&mut conn, &HubMsg::Req(req)).await;
     assert_eq!(conn.close_code(10).await, Some(4400));
     conn.ends_in_order(5).await;
@@ -363,7 +363,7 @@ async fn events_are_local_sanitized_stamped_coalesced_and_docs_debounced() {
             seen.push(m);
         }
     }
-    let evs: Vec<&rea_protocol::wire_connector::Ev> = seen.iter().filter_map(|m| if let ConnectorMsg::Ev(e) = m { Some(e) } else { None }).collect();
+    let evs: Vec<&optermix_protocol::wire_connector::Ev> = seen.iter().filter_map(|m| if let ConnectorMsg::Ev(e) = m { Some(e) } else { None }).collect();
     assert!(evs.iter().all(|e| e.address == "t1"));
     assert!(!evs.iter().any(|e| e.data.to_string().contains("remote")), "other machines' events dropped");
     let labels = evs.iter().find(|e| e.kind == EvKind::Labels).unwrap();
@@ -420,15 +420,15 @@ async fn a_workspace_edit_rereads_and_reapplies_after_a_cas_conflict() {
 async fn registry_pushes_are_sanitized_and_status_json_holds_no_secrets() {
     let mut env = start(LocalPolicy::default(), "secrets").await;
     let (mut conn, _, _) = env.online().await;
-    let m = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Machine);
+    let m = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Machine);
     conn.send_text(json!({"t": "registry", "machines": [{"machine_id": m, "display_name": "N\u{202E}AS\u{1b}[2J", "role": "server", "state": "online", "os": "linux", "last_seen": 1}], "devices": []}).to_string()).await;
     conn.send(&HubMsg::Ping(Ts { ts: 2 })).await;
     conn.until(5, |m| matches!(m, ConnectorMsg::Pong(_))).await;
     let reg: Value = optermix_connector::paths::read_json(&env.home.registry_json(), 1 << 20).unwrap().unwrap();
     assert_eq!(reg["machines"][0]["display_name"], "NAS[2J");
     // No secret in any file the desktop may read (device.key is the opt-in key file itself).
-    let seed_b64 = rea_protocol::ids::b64u_encode(&env.seed);
-    let seed_hex = rea_protocol::ids::hex_encode(&env.seed);
+    let seed_b64 = optermix_protocol::ids::b64u_encode(&env.seed);
+    let seed_hex = optermix_protocol::ids::hex_encode(&env.seed);
     for e in std::fs::read_dir(&env.home.dir).unwrap() {
         let p = e.unwrap().path();
         if p.is_dir() || p.file_name().unwrap() == "device.key" {

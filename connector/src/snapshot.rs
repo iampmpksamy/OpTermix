@@ -6,8 +6,8 @@
 
 use crate::core_link::{CoreApi, CoreMethod, LocalCore};
 use anyhow::Result;
-use rea_protocol::wire_connector::{ConnectorMsg, CoreRef, Sighting, SightingsMsg, Snap, SnapshotBegin, SnapshotReason, TerminalFacts, TerminalsMsg, doc_messages};
-use rea_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, limits};
+use optermix_protocol::wire_connector::{ConnectorMsg, CoreRef, Sighting, SightingsMsg, Snap, SnapshotBegin, SnapshotReason, TerminalFacts, TerminalsMsg, doc_messages};
+use optermix_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, limits};
 use serde_json::{Value, json};
 
 /// Every message of one snapshot, in order. A core call that fails ends it with an error (the
