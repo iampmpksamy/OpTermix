@@ -26,7 +26,7 @@ it, which failed `third_party_notices_are_current_and_complete` in CI run `15760
 |---|---|
 | ~~The rest of `defaults/AGENTS.md`~~ | **done in part 2** (below) |
 | ~~TypeScript declarations for `"optermix"`~~ | **not needed**: each mod's generated typings emit one `declare module` per registered module, so `"optermix"` is typed like `"herdr"`; the locked `api/` files are unchanged |
-| G4 drill: `scripts/m10-upgrade-drill.sh` with a `.env` of only `REA_*`, only `OPTERMIX_*`, both | needs a docker image build (heavy); next part |
+| ~~G4 drill: `scripts/m10-upgrade-drill.sh` with a `.env` of only `REA_*`, only `OPTERMIX_*`, both~~ | **done in part 3** ([M12-S5-R1-PART3.md](M12-S5-R1-PART3.md)): 24, 24, 25 pass, 0 fail |
 | G2 proof in the upgrade harnesses (`upgrade.sh` device w, `upgrade.ps1`) | the CI upgrade jobs run them on this pull request |
 | E2E-25 (#234) | its own card |
 
