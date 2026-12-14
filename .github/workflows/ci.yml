@@ -550,6 +550,98 @@ jobs:
           if-no-files-found: warn
           retention-days: 5
 
+  # M12-S8 (#103): the hand-run Hub suites in CI (docs/milestones/M11/evidence/final-regression/
+  # SECURITY-SUITES-CI-PLAN.md): sandbox self-test, connector CLI pairing, M08 pairing, sync,
+  # connector, files, security, M10 mobile, session lifetime, both database migrations against real
+  # 0.7.0 and 0.9.1 builds (built from their tags, cached), and the machine registry against the sshd
+  # fixture container. Every suite on 127.0.0.1 in its own sandbox; no secret. Also weekly (schedule).
+  # Not here: agents-e2e (real signed-in agent CLIs) and ssh-e2e (M07 v1 routes), see the plan 3.7.
+  hub-suites:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.connector == 'true' || github.event_name == 'schedule'
+    env:
+      RUST_TOOLCHAIN: 1.95.0
+      NODE_VERSION: 22.23.5
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+      CORE_LINUX_URL: https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz
+      CORE_LINUX_TGZ_SHA256: 3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df
+      CORE_LINUX_BIN_SHA256: b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the v0.7.0 and v0.9.1 tags for the migration suites
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Restore build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            connector/target
+            gateway/target
+          key: rea-hub-suites-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('connector/Cargo.lock', 'gateway/Cargo.lock') }}
+          restore-keys: rea-hub-suites-${{ env.RUST_TOOLCHAIN }}-
+      - name: Restore the old Hub builds (by tag; they never change)
+        id: old
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/old-hubs
+          key: rea-old-hubs-v0.7.0-v0.9.1-${{ env.RUST_TOOLCHAIN }}
+      - name: Fetch and verify Linux herdr-core 0.1.22
+        run: |
+          dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
+          curl -fsSL --retry 3 -o "$dir/core.tar.gz" "$CORE_LINUX_URL"
+          echo "$CORE_LINUX_TGZ_SHA256  $dir/core.tar.gz" | sha256sum -c
+          tar -xzf "$dir/core.tar.gz" -C "$dir/0.1.22" --no-same-owner
+          echo "$CORE_LINUX_BIN_SHA256  $dir/0.1.22/herdr-core" | sha256sum -c
+          ln -sf herdr-core "$dir/0.1.22/hc"
+      - name: Build the Hub and the connector (debug, as the suites expect)
+        run: |
+          (cd gateway && cargo build --locked)
+          (cd connector && cargo build --locked)
+      - name: Build the 0.7.0 gateway and the 0.9.1 Hub from their tags
+        if: steps.old.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .tools/old-hubs
+          git worktree add -f "$RUNNER_TEMP/v070" v0.7.0
+          cargo build --locked --release --manifest-path "$RUNNER_TEMP/v070/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t070"
+          cp "$RUNNER_TEMP/t070/release/herdr-rea-gateway" .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
+          git worktree add -f "$RUNNER_TEMP/v091" v0.9.1
+          cargo build --locked --release --manifest-path "$RUNNER_TEMP/v091/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t091"
+          cp "$RUNNER_TEMP/t091/release/optermix-hub" .tools/old-hubs/optermix-hub-0.9.1
+      - name: Hub suites (each in its own sandbox; all run even if one fails)
+        env:
+          OLD_GATEWAY_070: .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
+          OLD_HUB_09X: .tools/old-hubs/optermix-hub-0.9.1
+        run: |
+          scripts/ci/hub-suites.sh "$RUNNER_TEMP/hub-suites" selftest gateway-pairing pairing sync connector mobile files security lifetime migrate-08 migrate-10 machines
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '| Suite | Result | Time |'; echo '|---|---|---|'; sed 's/\t/ | /g; s/^/| /; s/$/ |/' "$RUNNER_TEMP/hub-suites/summary.tsv"; } >> "$GITHUB_STEP_SUMMARY" || true
+          printf 'GitHub-hosted Linux runner (ubuntu-24.04), run %s, commit %s.\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$RUNNER_TEMP/hub-suites/ENVIRONMENT.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: hub-suites
+          path: ${{ runner.temp }}/hub-suites/
+          if-no-files-found: warn
+          retention-days: 7
+
   connector-windows:
     needs: changes
     if: needs.changes.outputs.connector == 'true'
