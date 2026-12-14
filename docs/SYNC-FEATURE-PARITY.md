@@ -32,10 +32,10 @@ Paths are relative to the app repository unless they start with one of these pre
 
 | Prefix | Path |
 |---|---|
-| brief | `/DATA/Storage/Developer-FastSSD/Herdr-REA/reference/ChatGPT - Chat & Prompt/MILESTONE-08-MASTER-DEVELOPMENT-PROMPT.md` |
-| schema | `/DATA/Storage/Developer-FastSSD/Herdr-REA/reference/Git-Repo-Clone/herdr-core/schema/hc.openrpc.json`: the herdr-core 0.1.22 API, 36 methods |
-| core-src | `/DATA/Storage/Developer-FastSSD/Herdr-REA/reference/Git-Repo-Clone/herdr-core/crates/herdr-core/src` (upstream `v0.1.22-1-g300a455`) |
-| core-docs | `/DATA/Storage/Developer-FastSSD/Herdr-REA/reference/Git-Repo-Clone/herdr-core/docs` |
+| brief | `<owner workspace>/reference/ChatGPT - Chat & Prompt/MILESTONE-08-MASTER-DEVELOPMENT-PROMPT.md` |
+| schema | `<owner workspace>/reference/Git-Repo-Clone/herdr-core/schema/hc.openrpc.json`: the herdr-core 0.1.22 API, 36 methods |
+| core-src | `<owner workspace>/reference/Git-Repo-Clone/herdr-core/crates/herdr-core/src` (upstream `v0.1.22-1-g300a455`) |
+| core-docs | `<owner workspace>/reference/Git-Repo-Clone/herdr-core/docs` |
 
 A schema dump saved during the M08 audit as `hc-schema-0.1.22.json` is the 0.1.18 API (32
 methods; `hc schema` reached the official default-session core). It is not cited here.

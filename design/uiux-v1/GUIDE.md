@@ -5,11 +5,11 @@
 > the app or the Hub does not do yet (a sign-in with a password, a QR code, Approve / Deny on the
 > phone, starting an agent, adding a machine), the app leaves it out: docs/ANDROID-APP.md.
 
-Canvas root (write files here only): `ROOT=/home/pmpksamy/.tmp/codex/claude-1000/-DATA-Storage-Developer-FastSSD-Herdr-REA/5a6077cf-93a6-4ca3-a3e6-55c20cf9c39e/scratchpad/herdr-design`
+Canvas root (write files here only): `ROOT=<agent scratchpad>/herdr-design`
 Artboards live at `$ROOT/project/<Name>.dc.html`. Do NOT touch `$ROOT/project/canvas.json` (the lead writes it). Do NOT publish anything.
 
 Reference files you MUST read first:
-- Format rules: `/home/pmpksamy/.tmp/codex/claude-1000/-DATA-Storage-Developer-FastSSD-Herdr-REA/5a6077cf-93a6-4ca3-a3e6-55c20cf9c39e/scratchpad/artifact-files/5c5d4d12-1c4a-4dea-90b1-d677b1f41500/artifact-type/reference/format.md`
+- Format rules: `<agent scratchpad>/artifact-files/5c5d4d12-1c4a-4dea-90b1-d677b1f41500/artifact-type/reference/format.md`
 - Craft rules: `.../artifact-type/reference/craft.md` (same folder); diagrams: `.../artifact-type/reference/diagrams.md` (ONLY for diagram boards).
 - Existing artboards = the visual vocabulary to follow exactly: `$ROOT/project/Main.dc.html` (desktop), `Desktop-Palette.dc.html`, `Web.dc.html`, `Tablet.dc.html`, `Mobile-Spaces.dc.html`, `Mobile-Terminal.dc.html`, `Mobile-Agents.dc.html`.
 

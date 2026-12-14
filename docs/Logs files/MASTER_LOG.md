@@ -2,7 +2,7 @@
 
 > **Product:** OpTermix — One Terminal. Infinite Agents. Anywhere. (renamed from Herdr REA in M09)
 > **Repository:** `iampmpksamy/Herdr-REA` (to be renamed `iampmpksamy/OpTermix`)
-> **Working copy:** `/home/pmpksamy/herdr-rea-linux/app` (Linux host), this share holds an older checkout
+> **Working copy:** the Linux host's working copy, this share holds an older checkout
 > **Last updated:** 2026-12-09
 
 ---

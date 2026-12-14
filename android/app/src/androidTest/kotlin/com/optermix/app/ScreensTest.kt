@@ -116,7 +116,7 @@ class ScreensTest {
         terminal(core, "mc_win", "t1", "claude", "C:\\src\\herdr-core", api, "tb" + "1".repeat(32), "Claude Code", "needs", "Run cargo test -p herdr-core?", now - 60_000, "Chrome · Windows"),
         terminal(core, "mc_win", "t2", "bash", "C:\\src\\herdr-core", api, "tb" + "2".repeat(32)),
         terminal(core, "mc_win", "t3", "opencode", "C:\\src\\website", site, null, "OpenCode", "done", "3 files changed", now - 12 * 60_000),
-        terminal(nas, "mc_dev", "t1", "codex", "/home/pmpksamy/nod", nod, null, "Codex", "working", "building client bundle", now - 4 * 60_000),
+        terminal(nas, "mc_dev", "t1", "codex", "/home/dev/nod", nod, null, "Codex", "working", "building client bundle", now - 4 * 60_000),
         terminal(hub, "mc_hub", "t1", "casaos-apps", "/workspace/casaos-apps", null),
     )
     private val spaces = mapOf(
