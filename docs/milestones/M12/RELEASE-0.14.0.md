@@ -1,8 +1,8 @@
 # Release 0.14.0 (R2), 2026-12-15 UTC: published
 
 The second release of M12 (M12-S5 R2, #100). The owner's go-ahead: 2026-12-15 ("3-um pannu": the
-release, the live Hub upgrade to 0.13.0 and the APK installs). The live Hub is **not** moved to
-0.14.0 by this record (the owner's step, below).
+release, the live Hub upgrade to 0.13.0 and the APK installs). The live Hub was
+moved to 0.14.0 the same day, on its own go-ahead (below).
 
 | Step | Result |
 |---|---|
@@ -39,11 +39,15 @@ Files (SHA-256, first 16 hex digits; the full values are in the release's checks
 - **The tablet**: the 0.13.0 release APK installed over 0.12.0, then 0.14.0 over it (version code
   1400; the same signing key, so the pairing stays).
 
-## Not done here (the owner's steps)
+- **The live Hub to 0.14.0** (CasaOS tile, 10:51 UTC, the owner's go-ahead "Sari pannu"): the live
+  file was the v0.13.0 file exactly; the 0.14.0 file gives the same twelve settings under the
+  `OPTERMIX_HUB_*` names and changes nothing else but the image. Backup before (checksums
+  verified) and after; the v0.14.0 tile file applied. Healthy on `optermix-hub:0.14.0-uid1000`;
+  the same hub id and key fingerprint; phones still on, desktop connections still off; the public
+  address answers; no setting refused. The way back is the v0.13.0 tile file.
 
-- **The live Hub to 0.14.0**: backup, then apply the 0.14.0 tile file (image
-  `optermix-hub:0.14.0-uid1000`, built above; settings under the `OPTERMIX_HUB_*` names); the way
-  back is the 0.13.0 file. Steps: [MIGRATION-GUIDE.md](../../MIGRATION-GUIDE.md), "0.13.x to 0.14.0".
+## Not done here (the owner's step)
+
 - **The phone**: install the 0.14.0 APK (it was not connected).
 
 ## Still open in M12
