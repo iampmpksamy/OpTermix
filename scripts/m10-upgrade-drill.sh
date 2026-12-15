@@ -46,14 +46,19 @@ die() { echo "m10-upgrade-drill: $*" >&2; exit 3; }
 # The upgrades this drill knows: 0.9.x -> 0.10.x (the database moves from schema 2 to 3), and
 # from a 0.10.x or later to a later one, none of which changed the database so far (schema 3):
 # for 0.11.0 -> 0.12.0, REA_DRILL_OLD_IMAGE=optermix-hub:0.11.0-uid1000
-# REA_DRILL_NEW_IMAGE=optermix-hub:0.12.0-uid1000. A release that changes the schema gets a line
+# REA_DRILL_NEW_IMAGE=optermix-hub:0.12.0-uid1000; a patch release (0.14.0 -> 0.14.1) counts as
+# later too. A release that changes the schema gets a line
 # of its own below; until it has one the drill fails on it, since it checks the schema it finds.
 series() { local v=${1#optermix-hub:}; v=${v%-uid1000}; echo "${v%.*}" | cut -d. -f1,2; }
+release() { local v=${1#optermix-hub:}; v=${v%-uid1000}; echo "${v%%-*}"; }
 OLD_SERIES=$(series "$OLD_IMAGE"); NEW_SERIES=$(series "$NEW_IMAGE")
 case "$OLD_SERIES>$NEW_SERIES" in
   "0.9>0.10") OLD_SCHEMA=2; NEW_SCHEMA=3 ;;
   0.1[0-9]'>'0.1[0-9])
-    [[ ${OLD_SERIES#0.} -lt ${NEW_SERIES#0.} ]] || die "the new image must be a later release than the old one ($OLD_IMAGE -> $NEW_IMAGE)"
+    # Compare x.y.z (a patch release such as 0.14.0 -> 0.14.1 counts; a -dev or other suffix does not).
+    OLD_V=$(release "$OLD_IMAGE"); NEW_V=$(release "$NEW_IMAGE")
+    [[ $OLD_V != "$NEW_V" && $(printf '%s\n%s\n' "$OLD_V" "$NEW_V" | sort -V | tail -n1) == "$NEW_V" ]] \
+      || die "the new image must be a later release than the old one ($OLD_IMAGE -> $NEW_IMAGE)"
     OLD_SCHEMA=3; NEW_SCHEMA=3 ;;
   *) die "this drill knows 0.9.x -> 0.10.x and upgrades between 0.10.x and later releases (optermix-hub:<version>-uid1000), not $OLD_IMAGE -> $NEW_IMAGE" ;;
 esac
