@@ -148,6 +148,7 @@
     <Feature Id="Main" Title="OpTermix" Level="1">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="OpxOnPath" />
       <ComponentRef Id="InstallFolderCleanup" />
     </Feature>
   </Package>
