@@ -49,7 +49,10 @@ RUN install -d /opt/herdr-rea/core \
  && ln -s /opt/optermix/core/hc /opt/herdr-rea/core/hc \
  && ln -s /opt/optermix/core/herdr-core /opt/herdr-rea/core/herdr-core
 LABEL org.opencontainers.image.title="OpTermix Hub"
+# The shell a terminal starts (herdr-core reads SHELL; without it, /bin/sh is dash: no history,
+# no Up arrow) and the one agents start in, as on a desktop: the user's login shell, bash.
 ENV LANG=en_US.UTF-8 \
+    SHELL=/bin/bash \
     PATH=/opt/optermix/core:/usr/local/bin:/usr/bin:/bin \
     XDG_RUNTIME_DIR=/run/rea \
     REA_GW_BIND=0.0.0.0:8787 \
