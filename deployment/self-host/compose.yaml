@@ -6,63 +6,78 @@
 # the database moves to schema 2; 0.8.0 -> 0.9.0 only renames the image and its paths; 0.9.x ->
 # 0.10.0 moves the database to schema 3, after a verified copy gateway-v2-<UTC>.db; 0.10.x ->
 # 0.11.0 and 0.11.x -> 0.12.0 change the image only).
-# The project name is required (REA_PROJECT in .env, or -p / COMPOSE_PROJECT_NAME): a plain
+# The project name is required (OPTERMIX_PROJECT in .env, or -p / COMPOSE_PROJECT_NAME): a plain
 # `docker compose` command acts on every container of that project, and on a host that runs the
 # CasaOS app the name herdr-rea is that app. install.sh, backup.sh and restore.sh refuse a
 # container created from another folder; plain `docker compose` commands do not.
-name: ${REA_PROJECT:-${COMPOSE_PROJECT_NAME:?set REA_PROJECT in .env (see .env.example)}}
+# M12-S5 R2 (#100, G4 step 3): settings are OPTERMIX_* (OPTERMIX_HUB_* for the Hub); the REA_*
+# names of 0.12.x and older are still read when the new one is not set. The Hub gets both names
+# with one value, so a rollback to a 0.12.x image keeps its settings.
+name: ${OPTERMIX_PROJECT:-${REA_PROJECT:-${COMPOSE_PROJECT_NAME:?set OPTERMIX_PROJECT in .env (see .env.example)}}}
 
 services:
   gateway:
     # No build here: only ./install.sh builds, adding compose.build.yaml after its version,
     # repository and backup checks. A plain `docker compose up` from this folder only starts an
     # image that exists and never pulls or builds one: after an upgrade of this tree, a kept .env
-    # that still names an older release (e.g. REA_VERSION=0.8.0, whose image is not optermix-hub)
+    # that still names an older release (e.g. OPTERMIX_VERSION=0.8.0, whose image is not optermix-hub)
     # fails with "No such image" instead of building this tree's code under the old tag. Upgrade
-    # with REA_VERSION=<this tree's version> and ./install.sh; stay on 0.8.0 with
-    # REA_IMAGE=herdr-rea-gateway (see below) and ./install.sh --no-build.  # name-check: keep (0.8.0 image name, rollback)
+    # with OPTERMIX_VERSION=<this tree's version> and ./install.sh; stay on 0.8.0 with
+    # OPTERMIX_IMAGE=herdr-rea-gateway (see below) and ./install.sh --no-build.  # name-check: keep (0.8.0 image name, rollback)
     pull_policy: never
     # The tag names the version and the uid baked into the image: /run/rea below is made for
-    # REA_UID, so an image built for another uid must never be reused (herdr-core: "Permission
+    # OPTERMIX_UID, so an image built for another uid must never be reused (herdr-core: "Permission
     # denied"). An upgrade builds a new tag and leaves the previous one in place for a rollback.
-    # REA_IMAGE is the repository: optermix-hub from 0.9.0; the 0.8.0 and older images are
-    # herdr-rea-gateway, so a rollback to them sets REA_IMAGE=herdr-rea-gateway  # name-check: keep (0.8.0 image name, rollback)
-    image: ${REA_IMAGE:-optermix-hub}:${REA_VERSION:-0.12.0}-uid${REA_UID:-10001}
+    # OPTERMIX_IMAGE is the repository: optermix-hub from 0.9.0; the 0.8.0 and older images are
+    # herdr-rea-gateway, so a rollback to them sets OPTERMIX_IMAGE=herdr-rea-gateway  # name-check: keep (0.8.0 image name, rollback)
+    image: ${OPTERMIX_IMAGE:-${REA_IMAGE:-optermix-hub}}:${OPTERMIX_VERSION:-${REA_VERSION:-0.12.0}}-uid${OPTERMIX_UID:-${REA_UID:-10001}}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${REA_PORT:-8787}:8787"
+      - "127.0.0.1:${OPTERMIX_PORT:-${REA_PORT:-8787}}:8787"
     environment:
-      # Default origins follow REA_PORT, so changing only the port keeps sign-in working.
-      REA_GW_ORIGINS: ${REA_GW_ORIGINS:-http://127.0.0.1:${REA_PORT:-8787},http://localhost:${REA_PORT:-8787}}
-      REA_GW_COOKIE_SECURE: ${REA_GW_COOKIE_SECURE:-0}
-      REA_GW_SESSION_HOURS: ${REA_GW_SESSION_HOURS:-12}
-      REA_GW_IDLE_MINUTES: ${REA_GW_IDLE_MINUTES:-120}
-      REA_GW_LOG_SETUP_TOKEN: ${REA_GW_LOG_SETUP_TOKEN:-0}
-      REA_GW_CORE_SESSION: herdr-rea-web
-      # M08 Hub. Desktop connections need REA_HUB_CONNECTORS=1 here AND the owner's toggle in
+      # Default origins follow OPTERMIX_PORT, so changing only the port keeps sign-in working.
+      OPTERMIX_HUB_ORIGINS: &optermix_hub_origins ${OPTERMIX_HUB_ORIGINS:-${REA_GW_ORIGINS:-http://127.0.0.1:${OPTERMIX_PORT:-${REA_PORT:-8787}},http://localhost:${OPTERMIX_PORT:-${REA_PORT:-8787}}}}
+      REA_GW_ORIGINS: *optermix_hub_origins  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_COOKIE_SECURE: &optermix_hub_cookie_secure ${OPTERMIX_HUB_COOKIE_SECURE:-${REA_GW_COOKIE_SECURE:-0}}
+      REA_GW_COOKIE_SECURE: *optermix_hub_cookie_secure  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_SESSION_HOURS: &optermix_hub_session_hours ${OPTERMIX_HUB_SESSION_HOURS:-${REA_GW_SESSION_HOURS:-12}}
+      REA_GW_SESSION_HOURS: *optermix_hub_session_hours  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_IDLE_MINUTES: &optermix_hub_idle_minutes ${OPTERMIX_HUB_IDLE_MINUTES:-${REA_GW_IDLE_MINUTES:-120}}
+      REA_GW_IDLE_MINUTES: *optermix_hub_idle_minutes  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_LOG_SETUP_TOKEN: &optermix_hub_log_setup_token ${OPTERMIX_HUB_LOG_SETUP_TOKEN:-${REA_GW_LOG_SETUP_TOKEN:-0}}
+      REA_GW_LOG_SETUP_TOKEN: *optermix_hub_log_setup_token  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_CORE_SESSION: &optermix_hub_core_session herdr-rea-web
+      REA_GW_CORE_SESSION: *optermix_hub_core_session  # old name (a Hub of 0.12.x or older reads only it)
+      # M08 Hub. Desktop connections need OPTERMIX_HUB_CONNECTORS=1 here AND the owner's toggle in
       # Settings; off (0), the device routes (connector socket, pairing requests and polls,
       # self-revoke) answer 404. GET /api/v2/hub is always public.
-      REA_HUB_CONNECTORS: ${REA_HUB_CONNECTORS:-0}
-      # M10. Phones and tablets (the OpTermix Android app) need REA_HUB_MOBILE=1 here AND the
+      OPTERMIX_HUB_CONNECTORS: &optermix_hub_connectors ${OPTERMIX_HUB_CONNECTORS:-${REA_HUB_CONNECTORS:-0}}
+      REA_HUB_CONNECTORS: *optermix_hub_connectors  # old name (a Hub of 0.12.x or older reads only it)
+      # M10. Phones and tablets (the OpTermix Android app) need OPTERMIX_HUB_MOBILE=1 here AND the
       # owner's toggle in Settings › Server connection; off (0), a phone cannot pair or connect.
-      REA_HUB_MOBILE: ${REA_HUB_MOBILE:-0}
+      OPTERMIX_HUB_MOBILE: &optermix_hub_mobile ${OPTERMIX_HUB_MOBILE:-${REA_HUB_MOBILE:-0}}
+      REA_HUB_MOBILE: *optermix_hub_mobile  # old name (a Hub of 0.12.x or older reads only it)
       # Empty: the name stored in the database (first start: the container's host name, i.e.
       # its random id; set a name here or rename the Hub in Settings).
-      REA_HUB_NAME: ${REA_HUB_NAME:-}
+      OPTERMIX_HUB_NAME: &optermix_hub_name ${OPTERMIX_HUB_NAME:-${REA_HUB_NAME:-}}
+      REA_HUB_NAME: *optermix_hub_name  # old name (a Hub of 0.12.x or older reads only it)
       # Client addresses behind a proxy (rate limits, sessions, audit). Empty trusts no one.
-      REA_GW_TRUSTED_PROXIES: ${REA_GW_TRUSTED_PROXIES:-}
-      REA_GW_CLIENT_IP_HEADER: ${REA_GW_CLIENT_IP_HEADER:-x-forwarded-for}
+      OPTERMIX_HUB_TRUSTED_PROXIES: &optermix_hub_trusted_proxies ${OPTERMIX_HUB_TRUSTED_PROXIES:-${REA_GW_TRUSTED_PROXIES:-}}
+      REA_GW_TRUSTED_PROXIES: *optermix_hub_trusted_proxies  # old name (a Hub of 0.12.x or older reads only it)
+      OPTERMIX_HUB_CLIENT_IP_HEADER: &optermix_hub_client_ip_header ${OPTERMIX_HUB_CLIENT_IP_HEADER:-${REA_GW_CLIENT_IP_HEADER:-x-forwarded-for}}
+      REA_GW_CLIENT_IP_HEADER: *optermix_hub_client_ip_header  # old name (a Hub of 0.12.x or older reads only it)
       # Git writes (stage, unstage, commit) on the Hub's own machine and its SSH machines: off
       # while empty (S14 narrowing). A comma list: @hub for this container's machine, SSH aliases
-      # for the others, e.g. REA_GW_GIT_WRITE=@hub. A commit runs the repository's hooks there.
-      REA_GW_GIT_WRITE: ${REA_GW_GIT_WRITE:-}
+      # for the others, e.g. OPTERMIX_HUB_GIT_WRITE=@hub. A commit runs the repository's hooks there.
+      OPTERMIX_HUB_GIT_WRITE: &optermix_hub_git_write ${OPTERMIX_HUB_GIT_WRITE:-${REA_GW_GIT_WRITE:-}}
+      REA_GW_GIT_WRITE: *optermix_hub_git_write  # old name (a Hub of 0.12.x or older reads only it)
     volumes:
       - data:/data                 # gateway.db, hub.key (the Hub identity), backups/ (migration copies)
       - home:/home/rea             # the terminals' home: shell history, herdr-core state
-      - ${REA_WORKSPACE:-workspace}:/workspace   # the only folder Files/Git may touch
+      - ${OPTERMIX_WORKSPACE:-${REA_WORKSPACE:-workspace}}:/workspace   # the only folder Files/Git may touch
     tmpfs:
       - /tmp:size=256m,mode=1777
-      - /run/rea:size=16m,mode=0700,uid=${REA_UID:-10001},gid=${REA_UID:-10001}
+      - /run/rea:size=16m,mode=0700,uid=${OPTERMIX_UID:-${REA_UID:-10001}},gid=${OPTERMIX_UID:-${REA_UID:-10001}}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -78,12 +93,12 @@ services:
     restart: unless-stopped
     depends_on: [gateway]
     ports:
-      - "${REA_LAN_IP:-127.0.0.1}:${REA_HTTPS_PORT:-443}:443"
+      - "${OPTERMIX_LAN_IP:-${REA_LAN_IP:-127.0.0.1}}:${OPTERMIX_HTTPS_PORT:-${REA_HTTPS_PORT:-443}}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
     environment:
-      REA_HOSTNAME: ${REA_HOSTNAME:-rea.lan}
+      REA_HOSTNAME: ${OPTERMIX_HOSTNAME:-${REA_HOSTNAME:-rea.lan}}
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]

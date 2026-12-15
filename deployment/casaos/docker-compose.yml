@@ -13,6 +13,12 @@
 # 0.11.0 -> 0.12.0 changes the image only too (the web app's pages scroll inside the window, a
 # pairing request comes into view by itself; the Hub's own code is as it was): schema 3, and
 # going back is applying the 0.11.0 file again.
+# M12-S5 R2 (#100, G4 step 3): the Hub's settings use the OPTERMIX_HUB_* names, read by the Hub
+# from R1 (the release after 0.12.0) on. Apply this file only with an R1 or later image: a 0.12.0
+# or older Hub reads only the REA_GW_* / REA_HUB_* names, so going back to it is applying that
+# release's file again (as for every rollback above). Only the new names are given here: CasaOS
+# rewrites this file when a setting is edited in its UI, and two names for one setting could then
+# differ (the Hub refuses to start when they do).
 # The image is built locally (deployment/self-host/Dockerfile with REA_UID=1000), not pulled.
 # HTTPS comes from the Cloudflare Tunnel (chatagent.6dainas.cloud -> http://127.0.0.1:8792).
 name: herdr-rea
@@ -30,35 +36,35 @@ services:
     # A network with a fixed subnet: cloudflared on the host reaches 127.0.0.1:8792 through Docker,
     # so every request arrives from this network's gateway address 172.31.92.1, the only trusted
     # proxy below. (This host's default Docker address pools are used up, so an unpinned network
-    # could not be created again either.) Keep subnet, gateway and REA_GW_TRUSTED_PROXIES together.
+    # could not be created again either.) Keep subnet, gateway and OPTERMIX_HUB_TRUSTED_PROXIES together.
     networks: [hub]
     environment:
-      REA_GW_ORIGINS: https://chatagent.6dainas.cloud
-      REA_GW_COOKIE_SECURE: "1"
-      REA_GW_SESSION_HOURS: "12"
-      REA_GW_IDLE_MINUTES: "120"
-      REA_GW_CORE_SESSION: herdr-rea-web
+      OPTERMIX_HUB_ORIGINS: https://chatagent.6dainas.cloud
+      OPTERMIX_HUB_COOKIE_SECURE: "1"
+      OPTERMIX_HUB_SESSION_HOURS: "12"
+      OPTERMIX_HUB_IDLE_MINUTES: "120"
+      OPTERMIX_HUB_CORE_SESSION: herdr-rea-web
       # The owner exists on this tile: the setup token is not printed (threat TM-26). A fresh
       # install sets 1 until the owner account exists, then 0 again.
-      REA_GW_LOG_SETUP_TOKEN: "0"
+      OPTERMIX_HUB_LOG_SETUP_TOKEN: "0"
       # Desktop connections stay off: the device routes (connector socket, pairing requests and
       # polls, self-revoke) answer 404. GET /api/v2/hub is always public.
-      REA_HUB_CONNECTORS: "0"
+      OPTERMIX_HUB_CONNECTORS: "0"
       # Phones and tablets (the OpTermix Android app, 0.10.0 and later): "1" only lets the owner
       # turn them on in Settings › Server connection. They stay off until the owner does.
-      REA_HUB_MOBILE: "1"
-      REA_HUB_NAME: OpTermix Hub
+      OPTERMIX_HUB_MOBILE: "1"
+      OPTERMIX_HUB_NAME: OpTermix Hub
       # Cloudflare Tunnel in front: the client is CF-Connecting-IP, accepted only from
       # 172.31.92.1 (the hub network's gateway, which docker-proxy connects from).
       # Accepted risk: every local account and host-network container on this host that can
       # reach 127.0.0.1:8792 arrives from 172.31.92.1 as well and can choose its reported address
       # with CF-Connecting-IP (per-address sign-in limit, Sessions and audit); only the global
       # sign-in limit still applies to them. docs/MIGRATION-GUIDE.md "Client addresses".
-      REA_GW_TRUSTED_PROXIES: 172.31.92.1/32
-      REA_GW_CLIENT_IP_HEADER: cf-connecting-ip
+      OPTERMIX_HUB_TRUSTED_PROXIES: 172.31.92.1/32
+      OPTERMIX_HUB_CLIENT_IP_HEADER: cf-connecting-ip
       # Git writes on this tile's own machine stay off (S14 narrowing; the owner's decision of
       # 2026-11-28 for 0.8.0): status and diffs only. "@hub" would turn stage and commit on.
-      REA_GW_GIT_WRITE: ""
+      OPTERMIX_HUB_GIT_WRITE: ""
     volumes:
       - type: bind
         source: /DATA/AppData/herdr-rea/data
@@ -83,31 +89,31 @@ services:
       icon: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22512%22%20height%3D%22512%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%230B111A%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%2344E5AE%22%20stroke-width%3D%2218%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%2284%22%20y%3D%22108%22%20width%3D%22344%22%20height%3D%22296%22%20rx%3D%2252%22%2F%3E%3Cpath%20d%3D%22M140%20190%20L204%20254%20L140%20318%22%2F%3E%3Cpath%20d%3D%22M236%20320%20H350%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22356%22%20cy%3D%22167%22%20r%3D%2216%22%20fill%3D%22%2344E5AE%22%2F%3E%3C%2Fsvg%3E"
     x-casaos:
       envs:
-        - container: REA_GW_ORIGINS
+        - container: OPTERMIX_HUB_ORIGINS
           description:
             en_us: Exact browser address allowed to sign in (the app's domain).
-        - container: REA_GW_COOKIE_SECURE
+        - container: OPTERMIX_HUB_COOKIE_SECURE
           description:
             en_us: 1 = sign-in cookie only over HTTPS. Keep 1.
-        - container: REA_GW_LOG_SETUP_TOKEN
+        - container: OPTERMIX_HUB_LOG_SETUP_TOKEN
           description:
             en_us: 1 = show the one-time setup token in this app's Logs until the owner account exists. Set 0 once the owner exists.
-        - container: REA_HUB_CONNECTORS
+        - container: OPTERMIX_HUB_CONNECTORS
           description:
             en_us: 1 = allow desktop connections (the owner must also turn them on in Settings). 0 = off.
-        - container: REA_HUB_MOBILE
+        - container: OPTERMIX_HUB_MOBILE
           description:
             en_us: 1 = allow phones and tablets with the OpTermix app (the owner must also turn them on in Settings). 0 = off.
-        - container: REA_HUB_NAME
+        - container: OPTERMIX_HUB_NAME
           description:
             en_us: The Hub's name as paired desktops show it.
-        - container: REA_GW_TRUSTED_PROXIES
+        - container: OPTERMIX_HUB_TRUSTED_PROXIES
           description:
             en_us: The only address allowed to report the visitor's address (the hub network's gateway). Change it only together with the network's subnet.
-        - container: REA_GW_CLIENT_IP_HEADER
+        - container: OPTERMIX_HUB_CLIENT_IP_HEADER
           description:
             en_us: cf-connecting-ip while Cloudflare Tunnel is in front.
-        - container: REA_GW_GIT_WRITE
+        - container: OPTERMIX_HUB_GIT_WRITE
           description:
             en_us: Empty = Git is read-only in the browser (status and diffs). @hub = stage and commit allowed on this app's own machine (a commit runs the repository's hooks). Optional.
       ports:
@@ -151,6 +157,6 @@ x-casaos:
   thumbnail: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22512%22%20height%3D%22512%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%230B111A%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%2344E5AE%22%20stroke-width%3D%2218%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%2284%22%20y%3D%22108%22%20width%3D%22344%22%20height%3D%22296%22%20rx%3D%2252%22%2F%3E%3Cpath%20d%3D%22M140%20190%20L204%20254%20L140%20318%22%2F%3E%3Cpath%20d%3D%22M236%20320%20H350%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%22356%22%20cy%3D%22167%22%20r%3D%2216%22%20fill%3D%22%2344E5AE%22%2F%3E%3C%2Fsvg%3E"
   tips:
     before_install:
-      en_us: 'Fresh install: set REA_GW_LOG_SETUP_TOKEN to 1, start the app, open it and enter the one-time setup token from the gateway log (app settings → Logs) to create the owner account, then set REA_GW_LOG_SETUP_TOKEN back to 0. The token stops working once the owner exists. Data lives in /DATA/AppData/herdr-rea on a local Linux disk (not a network share); data/hub.key is the Hub identity: keep backups of that folder private. Copy backups to another machine.'
+      en_us: 'Fresh install: set OPTERMIX_HUB_LOG_SETUP_TOKEN to 1, start the app, open it and enter the one-time setup token from the gateway log (app settings → Logs) to create the owner account, then set OPTERMIX_HUB_LOG_SETUP_TOKEN back to 0. The token stops working once the owner exists. Data lives in /DATA/AppData/herdr-rea on a local Linux disk (not a network share); data/hub.key is the Hub identity: keep backups of that folder private. Copy backups to another machine.'
   title:
     en_us: OpTermix

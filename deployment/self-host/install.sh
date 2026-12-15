@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # OpTermix: build and start the self-hosted Hub (gateway), then show where the setup token is.
 #
-#   install.sh              build optermix-hub:<REA_VERSION>-uid<REA_UID> from this tree (with
+#   install.sh              build optermix-hub:<OPTERMIX_VERSION>-uid<OPTERMIX_UID> from this tree (with
 #                           compose.build.yaml; compose.yaml alone never builds), start it
 #   install.sh --no-build   start the existing image named by .env (a rollback, or applying .env
 #                           changes) without building anything
 #
-# It builds only when REA_VERSION is this tree's version (gateway/Cargo.toml; that version plus a
+# It builds only when OPTERMIX_VERSION is this tree's version (gateway/Cargo.toml; that version plus a
 # -suffix is fine), and never over an existing tag it did not build from this version: the image
 # an upgrade leaves behind (e.g. 0.8.0) is the rollback image and must keep its code. It builds
-# only under the repository optermix-hub (REA_IMAGE): the herdr-rea-gateway images are 0.8.0 and
+# only under the repository optermix-hub (OPTERMIX_IMAGE): the herdr-rea-gateway images are 0.8.0 and
 # older and are only started (--no-build), never built.
 # On an existing installation running another image (an upgrade, docs/MIGRATION-GUIDE.md) it
 # first makes a backup with ./backup.sh, and afterwards shows the database migration line.
@@ -28,6 +28,15 @@ done
 command -v docker >/dev/null || { echo "Docker is required" >&2; exit 1; }
 docker compose version >/dev/null || { echo "Docker Compose v2 is required" >&2; exit 1; }
 [[ -f .env ]] || { cp .env.example .env; echo "created .env from .env.example (review it)"; }
+# M12-S5 R2 (#100, G4 step 3; owner decision Q4): an .env with the REA_* names of 0.12.x and older
+# keeps working. Asked once per run, and only when this run builds (never with --no-build, a
+# rollback): a yes rewrites it to OPTERMIX_* with ./env-rename.sh, keeping .env.rea-backup.
+if (( build )) && grep -qE '^[[:space:]]*(export[[:space:]]+)?REA_[A-Z0-9_]+=' .env && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?OPTERMIX_[A-Z0-9_]+=' .env; then
+  echo ".env uses the REA_* names of OpTermix 0.12 and older; they still work. The new names are OPTERMIX_* (OPTERMIX_HUB_* for the Hub)."
+  answer=n
+  if [[ -t 0 ]]; then read -r -p "Rewrite .env to the new names now? The current file is kept as .env.rea-backup [y/N] " answer || answer=n; fi
+  if [[ $answer == [yY]* ]]; then ./env-rename.sh .env; else echo "(.env left as it is)"; fi
+fi
 docker compose config --quiet
 # On a host where another deployment uses the same Compose project name (the CasaOS app is
 # "herdr-rea" too), `docker compose` here would reach that app's container. Without an explicit
@@ -37,7 +46,7 @@ own_container() {
   [[ -n ${COMPOSE_FILE:-}${COMPOSE_PROJECT_NAME:-} ]] && return 0
   wd=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id")
   [[ -n $wd && $(realpath -m "$wd") == "$(pwd -P)" ]] && return 0
-  echo "install: the gateway container of project $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$id") was created from ${wd:-another folder}, not this one; nothing was changed. Give this deployment its own REA_PROJECT in .env, or set COMPOSE_FILE and COMPOSE_PROJECT_NAME to address that deployment on purpose." >&2
+  echo "install: the gateway container of project $(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$id") was created from ${wd:-another folder}, not this one; nothing was changed. Give this deployment its own OPTERMIX_PROJECT in .env, or set COMPOSE_FILE and COMPOSE_PROJECT_NAME to address that deployment on purpose." >&2
   return 1
 }
 existing=$(docker compose ps -aq gateway | head -n1 || true)
@@ -78,7 +87,7 @@ want=${tag%-uid*}
 repo=${target%:*}
 if (( build )); then
   [[ $repo == optermix-hub ]] \
-    || die "REA_IMAGE is $repo: this tree builds only optermix-hub images. The $repo images are an older release (a rollback): start one with ./install.sh --no-build, or remove REA_IMAGE from .env to build optermix-hub. Nothing was changed."
+    || die "OPTERMIX_IMAGE is $repo: this tree builds only optermix-hub images. The $repo images are an older release (a rollback): start one with ./install.sh --no-build, or remove OPTERMIX_IMAGE from .env to build optermix-hub. Nothing was changed."
   # The tree's version decides what the code is; the tag must say the same.
   tree=$(sed -nE 's/^version *= *"([^"]+)".*/\1/p' ../../gateway/Cargo.toml 2>/dev/null | head -n1)
   [[ -n $tree ]] || die "cannot read this tree's version from gateway/Cargo.toml; nothing was changed"
@@ -86,26 +95,26 @@ if (( build )); then
     # optermix-hub images start at 0.9.0: an older version kept in .env (e.g. 0.8.0 from before
     # the upgrade) lives in the herdr-rea-gateway repository.  # name-check: keep (0.8.0 image name, rollback)
     if [[ $want =~ ^0\.[0-8]([.-]|$) ]]; then
-      rollback="to stay on $want, set REA_IMAGE=herdr-rea-gateway in .env, then ./install.sh --no-build (a rollback)"  # name-check: keep (0.8.0 image name, rollback)
+      rollback="to stay on $want, set OPTERMIX_IMAGE=herdr-rea-gateway in .env, then ./install.sh --no-build (a rollback)"  # name-check: keep (0.8.0 image name, rollback)
     else
       rollback="or run ./install.sh --no-build to start the existing $target image (a rollback)"
     fi
-    die "REA_VERSION is $want, but this tree is version $tree: building would put $tree's code under the tag $target. Set REA_VERSION=$tree in .env to build this tree (an upgrade); $rollback. Nothing was changed."
+    die "OPTERMIX_VERSION is $want, but this tree is version $tree: building would put $tree's code under the tag $target. Set OPTERMIX_VERSION=$tree in .env to build this tree (an upgrade); $rollback. Nothing was changed."
   fi
   if docker image inspect "$target" >/dev/null 2>&1; then
     have=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$target")
     if [[ $have != "$tree" ]]; then
-      die "$target exists and was not built by install.sh from version $tree (its version label: ${have:-none}); it may be your rollback image, so it is not rebuilt. Start it with ./install.sh --no-build, or choose another REA_VERSION. Nothing was changed."
+      die "$target exists and was not built by install.sh from version $tree (its version label: ${have:-none}); it may be your rollback image, so it is not rebuilt. Start it with ./install.sh --no-build, or choose another OPTERMIX_VERSION. Nothing was changed."
     fi
   fi
-  REA_TREE_VERSION=$tree
-  REA_TREE_REVISION=unknown
-  if [[ -e ../../.git ]]; then REA_TREE_REVISION=$(git -C ../.. rev-parse HEAD 2>/dev/null || echo unknown); fi
-  export REA_TREE_VERSION REA_TREE_REVISION
+  OPTERMIX_TREE_VERSION=$tree
+  OPTERMIX_TREE_REVISION=unknown
+  if [[ -e ../../.git ]]; then OPTERMIX_TREE_REVISION=$(git -C ../.. rev-parse HEAD 2>/dev/null || echo unknown); fi
+  export OPTERMIX_TREE_VERSION OPTERMIX_TREE_REVISION
   # The build part lives in compose.build.yaml (see compose_files above), so only this script builds.
 else
   docker image inspect "$target" >/dev/null 2>&1 \
-    || die "$target does not exist; --no-build only starts an image you have (docker images optermix-hub; 0.8.0 and older: docker images herdr-rea-gateway with REA_IMAGE=herdr-rea-gateway in .env). Nothing was changed."  # name-check: keep (0.8.0 image name, rollback)
+    || die "$target does not exist; --no-build only starts an image you have (docker images optermix-hub; 0.8.0 and older: docker images herdr-rea-gateway with OPTERMIX_IMAGE=herdr-rea-gateway in .env). Nothing was changed."  # name-check: keep (0.8.0 image name, rollback)
 fi
 current_id=$(docker compose ps -q gateway || true)
 if [[ -n $current_id ]]; then
@@ -124,18 +133,18 @@ for _ in $(seq 60); do
   [[ $(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q gateway)") == healthy ]] && break
   sleep 2
 done
-port=$( (grep -E '^REA_PORT=' .env || true) | cut -d= -f2); port=${port:-8787}
+port=$(env_value OPTERMIX_PORT); port=${port:-$(env_value REA_PORT)}; port=${port:-8787}
 echo "OpTermix Hub: http://127.0.0.1:${port} ($target)"
-origins=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["gateway"]["environment"]["REA_GW_ORIGINS"])' 2>/dev/null || true)
+origins=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["gateway"]["environment"]["OPTERMIX_HUB_ORIGINS"])' 2>/dev/null || true)
 if [[ -n $origins && $origins != *"127.0.0.1:${port}"* && $origins != *"localhost:${port}"* && $origins != *https://* ]]; then
-  echo "Warning: REA_GW_ORIGINS ($origins) does not include port ${port}; sign-in from http://127.0.0.1:${port} will be refused." >&2
+  echo "Warning: OPTERMIX_HUB_ORIGINS ($origins) does not include port ${port}; sign-in from http://127.0.0.1:${port} will be refused." >&2
 fi
-# This deployment's own network (never another project's): the values for REA_GW_TRUSTED_PROXIES.
+# This deployment's own network (never another project's): the values for OPTERMIX_HUB_TRUSTED_PROXIES.
 gw_id=$(docker compose ps -q gateway)
 read -r net_name net_id net_gw < <(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.NetworkID}} {{$v.Gateway}}{{"\n"}}{{end}}' "$gw_id" | head -n1) || true
 if [[ -n ${net_id:-} ]]; then
   subnet=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$net_id" | tr ' ' '\n' | grep -m1 '\.' || true)
-  echo "Network $net_name: subnet ${subnet:-?}, gateway ${net_gw:-?}. REA_GW_TRUSTED_PROXIES: ${subnet:-<subnet>} behind the Caddy profile; ${net_gw:-<gateway>}/32 with REA_GW_CLIENT_IP_HEADER=cf-connecting-ip behind cloudflared on this host; empty otherwise."
+  echo "Network $net_name: subnet ${subnet:-?}, gateway ${net_gw:-?}. OPTERMIX_HUB_TRUSTED_PROXIES: ${subnet:-<subnet>} behind the Caddy profile; ${net_gw:-<gateway>}/32 with OPTERMIX_HUB_CLIENT_IP_HEADER=cf-connecting-ip behind cloudflared on this host; empty otherwise."
 fi
 # A migrated database: where the automatic pre-migration copy is (and its SHA-256).
 docker compose logs --no-color gateway 2>/dev/null | grep -m1 'gateway.db migrated' || true

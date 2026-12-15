@@ -236,7 +236,7 @@ new_keys() { # new_keys <before json> <after json> <regex>
 }
 sha() { sha256sum "$1" | cut -c1-64; }
 core_id() { # the Hub core's CoreInfo.id, from `hello` inside the running container
-  dc "$1" exec -T gateway sh -c 'printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"hello\",\"params\":{}}" | HC_SESSION="$REA_GW_CORE_SESSION" timeout 15 hc connect 2>/dev/null | head -n1' \
+  dc "$1" exec -T gateway sh -c 'printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"hello\",\"params\":{}}" | HC_SESSION="${OPTERMIX_HUB_CORE_SESSION:-$REA_GW_CORE_SESSION}" timeout 15 hc connect 2>/dev/null | head -n1' \
     | jq -r '.result.core.id // empty' 2>/dev/null || true
 }
 short() { if [[ -n ${1-} ]]; then printf '%s' "$1" | sha256sum | cut -c1-12; fi; }
@@ -280,11 +280,11 @@ if shape == "casaos" and stage == "new":
     cfg = hub["ipam"]["config"][0]
     net = ipaddress.ip_network(cfg["subnet"])
     gw = ipaddress.ip_address(cfg["gateway"])
-    facts["production"] = {"subnet": str(net), "gateway": str(gw), "trusted_proxies": env.get("REA_GW_TRUSTED_PROXIES"),
-                           "client_ip_header": env.get("REA_GW_CLIENT_IP_HEADER"), "image": g["image"]}
+    facts["production"] = {"subnet": str(net), "gateway": str(gw), "trusted_proxies": env.get("OPTERMIX_HUB_TRUSTED_PROXIES", env.get("REA_GW_TRUSTED_PROXIES")),
+                           "client_ip_header": env.get("OPTERMIX_HUB_CLIENT_IP_HEADER", env.get("REA_GW_CLIENT_IP_HEADER")), "image": g["image"]}
     ck["gateway address is the first host of the pinned subnet"] = gw == net.network_address + 1
-    ck["REA_GW_TRUSTED_PROXIES is exactly that gateway /32"] = env.get("REA_GW_TRUSTED_PROXIES") == f"{gw}/32"
-    ck["REA_GW_CLIENT_IP_HEADER is cf-connecting-ip"] = env.get("REA_GW_CLIENT_IP_HEADER") == "cf-connecting-ip"
+    ck["REA_GW_TRUSTED_PROXIES is exactly that gateway /32"] = env.get("OPTERMIX_HUB_TRUSTED_PROXIES", env.get("REA_GW_TRUSTED_PROXIES")) == f"{gw}/32"
+    ck["REA_GW_CLIENT_IP_HEADER is cf-connecting-ip"] = env.get("OPTERMIX_HUB_CLIENT_IP_HEADER", env.get("REA_GW_CLIENT_IP_HEADER")) == "cf-connecting-ip"
     ck["REA_HUB_CONNECTORS is 0"] = env.get("REA_HUB_CONNECTORS") == "0"
     ck["REA_GW_LOG_SETUP_TOKEN is 0"] = env.get("REA_GW_LOG_SETUP_TOKEN") == "0"
     ck["the gateway is only on the hub network"] = list((g.get("networks") or {}).keys()) == ["hub"]

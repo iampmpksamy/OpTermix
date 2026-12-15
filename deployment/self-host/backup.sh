@@ -11,7 +11,7 @@
 #
 #   backup.sh [--workspace]
 #
-# Environment: REA_BACKUP_DIR (default: backups/ beside this script; a relative path is taken
+# Environment: OPTERMIX_BACKUP_DIR (or the older REA_BACKUP_DIR; default: backups/ beside this script; a relative path is taken
 # from the folder you run it in). It is created 0700 when missing and otherwise left as it is;
 # only the new <UTC time> folder inside it is made 0700. Docker Compose's own COMPOSE_FILE and
 # COMPOSE_PROJECT_NAME select another deployment with the same service name `gateway` (the
@@ -23,7 +23,7 @@ set -euo pipefail
 umask 077
 script_dir=$(cd "$(dirname "$0")" && pwd -P)
 # Resolved against the caller's folder, before the cd below.
-root=$(realpath -m -- "${REA_BACKUP_DIR:-$script_dir/backups}")
+root=$(realpath -m -- "${OPTERMIX_BACKUP_DIR:-${REA_BACKUP_DIR:-$script_dir/backups}}")
 cd "$script_dir"
 die() { echo "backup: $*" >&2; exit 1; }
 workspace=0

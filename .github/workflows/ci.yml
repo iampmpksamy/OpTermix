@@ -492,6 +492,12 @@ jobs:
             --cargo gateway/Cargo.lock --npm web/package-lock.json --core linux-x86_64 -o "$RUNNER_TEMP/optermix-hub.cdx.json"
           scripts/sbom check "$RUNNER_TEMP/optermix-hub.cdx.json" --artifact-sha256 "$id" \
             --cargo gateway/Cargo.lock --npm web/package-lock.json --core linux-x86_64
+      # M12-S5 R2 (#100, G4 step 3): OPTERMIX_* or the older REA_* names, both container names with one
+      # value (compose config only), and the .env rewrite install.sh offers (owner decision Q4).
+      - name: Settings by both names, and the .env rewrite
+        run: |
+          python3 -I scripts/compose-names.test.py -v
+          python3 -I scripts/env-rename.test.py -v
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host
