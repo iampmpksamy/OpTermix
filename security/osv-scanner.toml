@@ -1,0 +1,108 @@
+# OSV-Scanner exceptions (SEC-12, #104; M12-SCOPE.md priority 3). CI job "dependency-scan" fails on
+# any advisory in a shipped lockfile that is not listed here. Every entry names the advisory, why it
+# cannot be fixed in this tree, and an expiry: after `ignoreUntil` the scan fails again and the entry
+# must be re-decided. Adding or renewing an entry needs the owner's approval, recorded in `reason`.
+# All entries below: approved by the owner 2026-12-14 (M12 SEC-12), expiry 2027-06-14.
+
+# Unmaintained crates (informational advisories, no known vulnerability), all pulled in by upstream
+# crates OpTermix does not own; replace when the upstream crate moves.
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0141"
+ignoreUntil = 2027-06-14
+reason = "bincode unmaintained; via syntect (herdr-shell). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-06-14
+reason = "chrono unmaintained; via gpui-pre and herdr-shell. Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0384"
+ignoreUntil = 2027-06-14
+reason = "instant unmaintained; via gpui-base. Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+ignoreUntil = 2027-06-14
+reason = "paste unmaintained; via image/exr/pulp (gpui). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0134"
+ignoreUntil = 2027-06-14
+reason = "rustls-pemfile unmaintained; via gpui-pre-reqwest. Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0206"
+ignoreUntil = 2027-06-14
+reason = "rustybuzz unmaintained; via usvg (gpui). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+ignoreUntil = 2027-06-14
+reason = "ttf-parser unmaintained; via fontdb/cosmic-text (gpui-pre-linux). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+ignoreUntil = 2027-06-14
+reason = "unsafe-libyaml unmaintained; via serde_yaml (quickjs-jit-runtime). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-06-14
+reason = "zbus_names unmaintained; via zbus/accesskit (desktop) and oo7 (connector key store). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-06-14
+reason = "zvariant unmaintained; via zbus/accesskit (desktop) and oo7 (connector key store). Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-06-14
+reason = "zvariant_derive unmaintained; via zbus (desktop, connector). Owner approved 2026-12-14."
+
+# rsa 0.10.0-rc.18: Marvin timing side channel on RSA decryption. Pinned exactly by llrt_crypto
+# (quickjs-jit-stdlib, the mods' JavaScript crypto); reachable only when a mod decrypts with RSA, never
+# by OpTermix's own code. No fixed release reachable without the upstream crate moving.
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+ignoreUntil = 2027-06-14
+reason = "rsa Marvin attack; only via llrt_crypto (mods' JS crypto), pinned upstream. Owner approved 2026-12-14."
+
+[[IgnoredVulns]]
+id = "GHSA-c38w-74pg-36hr"
+ignoreUntil = 2027-06-14
+reason = "Same advisory as RUSTSEC-2023-0071 (rsa Marvin attack). Owner approved 2026-12-14."
+
+# Android Lint's own tool classpath (configuration `androidLintTool`, resolved by the Android Gradle
+# Plugin to run lint at build time): never packaged into the APK. The shipped libraries
+# (releaseRuntimeClasspath) are fixed instead (guava 33.7.2-android). Owner approved 2026-12-15.
+[[IgnoredVulns]]
+id = "GHSA-xxph-c9ww-hj94"
+ignoreUntil = 2027-06-14
+reason = "guava 33.4.0-jre in androidLintTool only (build time); the APK's guava is 33.7.2-android, fixed. Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-j288-q9x7-2f5v"
+ignoreUntil = 2027-06-14
+reason = "commons-lang3 3.16.0 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-7r82-7xv7-xcpj"
+ignoreUntil = 2027-06-14
+reason = "httpclient 4.5.6 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-wg6q-6289-32hp"
+ignoreUntil = 2027-06-14
+reason = "bcpkix-jdk18on 1.80.2 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-9pwp-9qqc-pr26"
+ignoreUntil = 2027-06-14
+reason = "bcprov-jdk18on 1.80.2 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-qp49-qgx5-5m26"
+ignoreUntil = 2027-06-14
+reason = "bcprov-jdk18on 1.80.2 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."

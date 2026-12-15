@@ -91,7 +91,7 @@ Rules that shape the picture:
 | Component | Location | Role | State |
 |---|---|---|---|
 | OpTermix Hub | `gateway/` (binary `optermix-hub`) | control plane, `/api/v1` and `/api/v2`, three WebSocket protocols | M07 code exists; M08 parts design (M08, not yet implemented) |
-| `rea-protocol` | `protocol/rea-protocol` (own workspace and lockfile) | ids, limits, wire types, `WorkspaceEdit` apply, `herdr-app` validation, lease transitions, labels, sanitizing, signed strings (`crypto`), the framed hc client (`hc`) | design (M08, not yet implemented) |
+| `optermix-protocol` | `protocol/optermix-protocol` (own workspace and lockfile) | ids, limits, wire types, `WorkspaceEdit` apply, `herdr-app` validation, lease transitions, labels, sanitizing, signed strings (`crypto`), the framed hc client (`hc`) | design (M08, not yet implemented) |
 | `optermix-connector` | `connector/` (own workspace and lockfile); installed beside the app | outbound link, local policy, op execution, leases on its core, files/git, prefs applier, local audit | design (M08, not yet implemented) |
 | Desktop host changes | `src/{rea,main,hc,control_lease,terminal,window,commands,mirror}.rs` | find and start the connector; filter doc events by name; observe attach and input gate when paired; Take control | design (M08, not yet implemented); about 300 lines, no new crates |
 | Desktop Ecosystem settings | `defaults/frame/settings/{main,ecosystem}.js` | pairing and status UI over the connector CLI and files | design (M08, not yet implemented) |

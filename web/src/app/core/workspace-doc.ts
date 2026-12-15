@@ -2,7 +2,7 @@ import { isDocId, isTerminalAddress } from './ids';
 
 /**
  * A machine's `herdr-app` layout document, decoded tolerantly for display (the desktop owns the
- * shape: src/mirror.rs, src/layout.rs; the Hub validates it with rea-protocol herdr_app.rs).
+ * shape: src/mirror.rs, src/layout.rs; the Hub validates it with optermix-protocol herdr_app.rs).
  * Nothing here ever writes a document: edits go to the Hub as intents (`workspace/ops`).
  *
  * - A node type or block content this build does not know becomes an "Unsupported pane"
@@ -117,7 +117,7 @@ class Decoder {
 
   /** A tab's root. The desktop reads a tab without one as an empty tab and writes it back as
    *  `{id:'', type:'row', children:[]}` (mirror.rs `empty_root`); the Hub accepts both as an
-   *  empty, editable tab (rea-protocol herdr_app.rs), and so does this decoder. */
+   *  empty, editable tab (optermix-protocol herdr_app.rs), and so does this decoder. */
   root(r: unknown, path: string, floating: PaneNode[]): PaneNode {
     const empty: PaneNode = { kind: 'split', id: '', axis: 'row', children: [], active: null, size: null };
     if (r === undefined) return empty;

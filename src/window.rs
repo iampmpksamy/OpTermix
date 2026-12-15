@@ -7657,6 +7657,34 @@ export default class Probe extends View {
         assert!(!super::state_path("main").exists());
     }
 
+    /// HERDR REA M12-S5 (#100, G9): a mod reaches the same host module as "optermix" and "herdr".
+    #[test]
+    fn mods_reach_the_host_module_as_optermix_too() {
+        in_own_process("optermix_module_alias");
+    }
+
+    #[gpui::test]
+    fn optermix_module_alias(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("optermix_module_alias") { return; }
+        let script = r#"
+import { View, div } from "gpui-kit";
+import { setShared as fromOptermix } from "optermix";
+import { setShared as fromHerdr } from "herdr";
+export default class Probe extends View {
+  init() { fromOptermix("alias.optermix", 1); fromHerdr("alias.herdr", 2); }
+  render() { return div(); }
+}
+"#;
+        let source = json!({"id":"root", "type":"row", "children":[
+            {"id":"probe","type":"block","content":{"mod":"alias-probe"}}
+        ]});
+        let (_view, cx) = open_window(cx, "alias-probe", script, source);
+        cx.run_until_parked();
+        assert_eq!(crate::mods::shared("alias.optermix"), Some(json!(1)));
+        assert_eq!(crate::mods::shared("alias.herdr"), Some(json!(2)));
+    }
+
     #[test]
     fn a_saved_float_show_waits_for_its_missing_mod() {
         in_own_process("missing_optional_float");

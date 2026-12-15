@@ -25,12 +25,12 @@ use crate::bus::Bus;
 use crate::core::Core;
 use crate::machines::{self, HubCoreFacts, SshLine, SshUpsert};
 use crate::{AppState, db};
-use rea_protocol::hc::{EventItem, error_kind};
-use rea_protocol::wire_connector::{Adapter, CoreEvent, CoreLine, EvKind, TerminalFacts, project_event};
-use rea_protocol::wire_sync::{InboxItem, LeaseInfo, MachineState, TerminalView, Topic, WorkspaceSummary};
-use rea_protocol::lease::ControlDoc;
-use rea_protocol::wire_sync::{HolderKindView, LeaseHolder, LeaseView};
-use rea_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, ids, limits};
+use optermix_protocol::hc::{EventItem, error_kind};
+use optermix_protocol::wire_connector::{Adapter, CoreEvent, CoreLine, EvKind, TerminalFacts, project_event};
+use optermix_protocol::wire_sync::{InboxItem, LeaseInfo, MachineState, TerminalView, Topic, WorkspaceSummary};
+use optermix_protocol::lease::ControlDoc;
+use optermix_protocol::wire_sync::{HolderKindView, LeaseHolder, LeaseView};
+use optermix_protocol::{HERDR_APP_DOC, REA_CONTROL_DOC, herdr_app, ids, limits};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
@@ -72,7 +72,7 @@ impl OwnedCore {
     /// Approve/Deny may be offered for this terminal (ADR-18): a connector core whose policy
     /// allows answers and whose adapters match the terminal's 7501 report.
     pub fn answerable(&self, f: &TerminalFacts) -> bool {
-        self.connector && self.answers && rea_protocol::wire_connector::adapter_for(&self.adapters, f.status.as_ref()).is_some()
+        self.connector && self.answers && optermix_protocol::wire_connector::adapter_for(&self.adapters, f.status.as_ref()).is_some()
     }
 }
 
@@ -224,7 +224,7 @@ impl Watch {
         for (id, c) in &s.cores {
             for f in c.terminals.values() {
                 let space = herdr_app::locate_terminal(&c.layout, &f.address).map(|l| l.space_id);
-                if let Some(item) = rea_protocol::wire_sync::inbox_item(f, &c.machine_id, id, space.as_deref(), c.answerable(f)) {
+                if let Some(item) = optermix_protocol::wire_sync::inbox_item(f, &c.machine_id, id, space.as_deref(), c.answerable(f)) {
                     out.push(item);
                 }
             }
@@ -553,7 +553,7 @@ pub fn publish_terminal(st: &AppState, core_id: &str, address: &str) {
     st.bus.upsert(Topic::Terminals, &key, None, serde_json::to_value(&view).expect("serializable"), holder);
     let item = st.watch.core(core_id).and_then(|c| {
         let f = c.terminals.get(address)?;
-        rea_protocol::wire_sync::inbox_item(f, &c.machine_id, core_id, view.space_id.as_deref(), c.answerable(f))
+        optermix_protocol::wire_sync::inbox_item(f, &c.machine_id, core_id, view.space_id.as_deref(), c.answerable(f))
     });
     if let Some(old) = st.watch.set_inbox(&key, item.as_ref().map(|i| i.id.as_str())) {
         st.bus.delete(Topic::Inbox, &old);
@@ -711,7 +711,7 @@ async fn session(st: &AppState) -> anyhow::Result<()> {
     let core = st.core.get().await?;
     let core_id = core.core_id().to_owned();
     // The core's name is derived from its host name (server.status core.name).
-    let core_name = core.hello.pointer("/core/name").and_then(Value::as_str).map(|n| rea_protocol::sanitize::display(n, limits::DEVICE_NAME_MAX_CHARS)).unwrap_or_default();
+    let core_name = core.hello.pointer("/core/name").and_then(Value::as_str).map(|n| optermix_protocol::sanitize::display(n, limits::DEVICE_NAME_MAX_CHARS)).unwrap_or_default();
     let facts = HubCoreFacts {
         core_id: core_id.clone(),
         hostname: if core_name.is_empty() { db::host_name() } else { core_name.clone() },
@@ -888,7 +888,7 @@ async fn on_event(st: &AppState, s: &mut Session, p: Value) {
                 EvKind::Turn => st.watch.update_terminal(&core_id, &a, |f| f.turn = ev.data.get("turn").and_then(Value::as_u64).unwrap_or(f.turn)),
                 EvKind::Keep => st.watch.update_terminal(&core_id, &a, |f| f.keep = ev.data.get("keep").and_then(Value::as_bool).unwrap_or(f.keep)),
                 EvKind::Labels => {
-                    let labels = ev.data.get("labels").and_then(Value::as_object).map(|m| rea_protocol::labels::filter(m.iter())).unwrap_or_default();
+                    let labels = ev.data.get("labels").and_then(Value::as_object).map(|m| optermix_protocol::labels::filter(m.iter())).unwrap_or_default();
                     st.watch.update_terminal(&core_id, &a, |f| f.labels = labels)
                 }
                 EvKind::Title => {
@@ -1026,7 +1026,7 @@ pub(crate) fn apply_lines(st: &AppState, lines: &[SshLine], now: u64, settled: b
     let mut seen = BTreeSet::new();
     let mut online_now = Vec::new();
     // S13: lines whose core is another route's machine are sightings of the Hub container.
-    let mut sighted: Vec<rea_protocol::wire_connector::Sighting> = Vec::new();
+    let mut sighted: Vec<optermix_protocol::wire_connector::Sighting> = Vec::new();
     let rows_before = if settled { Vec::new() } else { machines::list(&st.db.lock()).unwrap_or_default() };
     let known: BTreeMap<&str, Option<&str>> = rows_before.iter().filter(|m| m.route == "hub-ssh").filter_map(|m| m.hub_alias.as_deref().map(|a| (a, m.core_id.as_deref()))).collect();
     let applied = one_alias_per_core(&st.db.lock(), lines);
@@ -1067,7 +1067,7 @@ pub(crate) fn apply_lines(st: &AppState, lines: &[SshLine], now: u64, settled: b
                     publish_machine(st, &id);
                 }
             }
-            Ok(SshUpsert::OtherRoute(_)) => sighted.push(rea_protocol::wire_connector::Sighting {
+            Ok(SshUpsert::OtherRoute(_)) => sighted.push(optermix_protocol::wire_connector::Sighting {
                 alias: line.alias.clone(),
                 core_id: Some(line.core_id.clone()),
                 host: line.host.clone(),

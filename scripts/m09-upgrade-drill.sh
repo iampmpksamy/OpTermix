@@ -78,7 +78,7 @@ cmd_build() {
   # The tracked working tree as a commit object (no ref, stash list or index change); HEAD when clean.
   rev=$(git -C "$ROOT" stash create 2>/dev/null || true); rev=${rev:-$head}
   rm -rf "$CTX"; mkdir -p "$CTX" "$EVID"
-  git -C "$ROOT" archive "$rev" web gateway protocol/rea-protocol defaults/programs.json defaults/mods/files/ops.js \
+  git -C "$ROOT" archive "$rev" web gateway protocol defaults/programs.json defaults/mods/files/ops.js \
     distribution/core-version LICENSE NOTICE.md deployment/self-host | tar -x -C "$CTX"
   trap 'docker buildx stop rea-capped >/dev/null 2>&1 || true; rm -rf "$CTX"' EXIT
   echo "build $NEW_IMAGE from $rev (HEAD $head; builder rea-capped: 2 CPU, 4 GB)"

@@ -462,7 +462,7 @@ async fn start_terminal(State(st): State<AppState>, ConnectInfo(peer): ConnectIn
         bad(m)
     };
     if let Some(t) = b.task.as_deref()
-        && let Err(m) = rea_protocol::wire_connector::check_task(t)
+        && let Err(m) = optermix_protocol::wire_connector::check_task(t)
     {
         return Err(refuse(if t.trim_start().starts_with('-') { "task flag" } else { "invalid request" }, format!("The first message: {m}")));
     }

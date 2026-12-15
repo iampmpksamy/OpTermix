@@ -31,7 +31,7 @@
 //! openssh-client), never through a shell, with fixed arguments after a validated target, each with
 //! a timeout, and at most two checks at a time.
 
-use rea_protocol::wire_sync::{HostKeyInfo, HostKeyPreview, HostKeyTrust};
+use optermix_protocol::wire_sync::{HostKeyInfo, HostKeyPreview, HostKeyTrust};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::process::Command;
@@ -268,7 +268,7 @@ impl Key {
 /// The OpenSSH fingerprint of a key blob: `SHA256:` + unpadded standard base64 of its SHA-256.
 pub fn fingerprint(blob: &[u8]) -> String {
     use base64::Engine;
-    format!("SHA256:{}", base64::engine::general_purpose::STANDARD_NO_PAD.encode(rea_protocol::ids::sha256(blob)))
+    format!("SHA256:{}", base64::engine::general_purpose::STANDARD_NO_PAD.encode(optermix_protocol::ids::sha256(blob)))
 }
 
 fn key_of(kind: &str, b64: &str) -> Option<Key> {
@@ -411,7 +411,7 @@ async fn run(program: &str, args: &[&str]) -> Result<(i32, String, String), Stri
 
 fn first_line(s: &str) -> String {
     let l = s.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("Pseudo-terminal")).unwrap_or("");
-    rea_protocol::sanitize::display(l, 200)
+    optermix_protocol::sanitize::display(l, 200)
 }
 
 /// `ssh -G` for a target.
@@ -665,7 +665,7 @@ mod tests {
             use base64::Engine;
             base64::engine::general_purpose::STANDARD.decode(ED).unwrap()
         }));
-        assert!(rea_protocol::wire_sync::is_ssh_fingerprint(&keys[0].fingerprint));
+        assert!(optermix_protocol::wire_sync::is_ssh_fingerprint(&keys[0].fingerprint));
         assert_eq!(preferred(&keys).unwrap().kind, "ssh-ed25519");
         let found = format!("# Host [127.0.0.1]:2222 found: line 1 \n|1|HmeK6Zd8hjUxBs0qxJFOSwHrrCM=|FrtRJbmmaYFOYE9hw5Mt646vyOs= ssh-ed25519 {ED}\n");
         let known = parse_known(&found);

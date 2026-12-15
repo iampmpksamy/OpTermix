@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import snapshotFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-snapshot.json';
+import snapshotFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-snapshot.json';
 import { Api, ApiError, V2Raw } from './api';
 import { ANSWER_REFUSALS, HubApi } from './hub';
 import { InboxItem } from './wire';

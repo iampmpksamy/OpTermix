@@ -1,0 +1,130 @@
+# upstream/upstream-lock.toml: the only place upstream versions are pinned (M12-S1, #96).
+# Every shipping pin is generated from this file or checked against it:
+#   scripts/upstream-pins check    (CI job "upstream-pins"; fails when any pin differs)
+#   scripts/upstream-pins write    (rewrites the pins from this file)
+# Change it only by a reviewed pull request. Hashes are lower-case SHA-256.
+# "measured by OpTermix" = not published upstream, checked by OpTermix since the version was pinned.
+# Design: design/upstream/UPSTREAM-INTEGRATION-PLAN.md sections 2, 3 and 5.
+schema = 1
+
+[[component]]
+name = "herdr-core"
+role = "runtime binary, bundled unmodified"
+repo = "https://github.com/herdrdev/herdr-core"
+version = "0.1.22"
+tag = "v0.1.22"
+commit = "6e2984629fcd600b0165f69b2e5b0bda5985ec1c"   # tag commit, 2026-11-22, not GPG-signed
+source_reference = "300a455b8cfa91f8f068b49bb9d78b94d3bd4f0e"   # v0.1.22-1-g300a455, the source read for the protocol (build manifest)
+api_generation = 1
+manifest = "https://releases.herdr.dev/core/0.1.22/manifest.json"
+license = "Apache-2.0"
+signature = "none published"            # manifest unsigned; no .sig/.minisig/.asc; no GitHub attestation (404)
+compatibility = "COMPATIBLE"            # design/upstream/UPSTREAM-COMPATIBILITY-MATRIX.md E1-E8
+min_supported = "0.1.22"                # Hub and connector (MIN_CORE_VERSION)
+desktop_min_supported = "0.1.22"        # desktop (distribution/core-version); raised to min_supported with the
+                                        # pinned install of M12-S2 (#97): the desktop installs exactly this core
+last_checked = 2026-12-14
+last_integrated = 2026-11-24            # first bundled, docs/MILESTONE-02-RELEASE.md
+downstream_patches = []                 # the binary is used as published
+
+  [component.artifact.linux-x86_64]
+  url = "https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz"
+  sha256 = "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df"        # published in manifest
+  binary_sha256 = "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f" # measured by OpTermix
+  used_by = ["hub-image", "deb", "tar.gz", "ci"]
+
+  [component.artifact.windows-x86_64]
+  url = "https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip"
+  sha256 = "37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9"        # published in manifest
+  binary_sha256 = "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b" # measured by OpTermix
+  authenticode = "valid offline 2026-12-11: signer CN=herdr (Microsoft ID Verified), timestamp 2026-11-22T20:13:38Z; W1 pending"
+  used_by = ["msi", "zip", "ci"]
+
+[[candidate]]
+name = "herdr-core"
+version = "0.1.23"
+tag = "v0.1.23"
+commit = "d21484342a1431b018f41e753b328ad049983649"   # 2026-12-01, not GPG-signed
+api_generation = 1
+manifest = "https://releases.herdr.dev/core/0.1.23/manifest.json"
+linux-x86_64.sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
+windows-x86_64.sha256 = "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723"
+windows-x86_64.binary_sha256 = "8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a"  # measured by OpTermix, M11 stage F
+windows-x86_64.authenticode = "valid offline: signer CN=herdr (Microsoft ID Verified CS EOC CA 04), timestamp 2026-12-01T16:04:27Z; Windows-native W1 pending"
+binary_sha256 = "not published"
+signature = "none published"
+license = "Apache-2.0"
+compatibility = "UNTESTED"               # B1/B2 blocked (M12-S4, #99); risks R6 (#634 upstream), R7 (#635 upstream); tests T1, T4
+last_checked = 2026-12-14
+
+[[component]]
+name = "herdr-app"
+role = "desktop source, imported as files with OpTermix's own marked changes"
+repo = "https://github.com/herdrdev/herdr-app"
+version = "0.1.20"
+tag = "v0.1.20"
+commit = "4db83ff8e282aa4fb2fbfb35b7b3b9b302dd525e"
+artifact = "source only"                 # published app archives are not used
+sha256 = "not applicable"                # integrity is the Git commit
+signature = "none (tag commit not signed)"
+license = "Apache-2.0"
+compatibility = "COMPATIBLE"
+last_checked = 2026-12-10
+last_integrated = 2026-12-08             # 0.9.1, docs/UPSTREAM-SYNC.md
+downstream_patches = "marked OpTermix changes; ledger docs/UPSTREAM-SYNC.md"
+
+[[candidate]]
+name = "herdr-app"
+version = "0.1.21"
+tag = "v0.1.21"
+commit = "4e6c8b3b3a146925aeae9069d4c06d328c2c44a1"   # 2026-12-08, not GPG-signed
+compatibility = "UNTESTED"               # optional M12 work on an isolated branch (OC-17)
+last_checked = 2026-12-10
+
+[[component]]
+name = "ghostty"
+role = "terminal emulation (libghostty-vt), git submodule"
+repo = "https://github.com/ghostty-org/ghostty"
+commit = "291fd050b9e9c293c8adb6a140742649b7e42d3a"
+license = "MIT"
+last_checked = 2026-12-14
+
+[[reference]]
+name = "herdr"                            # original TUI: read for ideas, not built
+repo = "https://github.com/herdrdev/herdr"
+recorded = "e8d7d9705a7a2c89cef4dd42079379f05685af87"
+latest_stable = { tag = "v0.9.5", commit = "2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01", date = 2026-10-14 }
+license = "Apache-2.0"
+last_checked = 2026-12-10
+
+# SEC-12 (#104): base images by digest (the tag says what it is, the digest what is used).
+# scripts/upstream-pins checks every FROM and image line; upstream-monitor reports a new digest
+# for a tag (a rebuilt image, usually OS security updates): update it here, then `upstream-pins write`.
+
+[[base_image]]
+name = "node"
+tag = "22.23.5-bookworm-slim"
+digest = "sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb"
+used_in = "deployment/self-host/Dockerfile (web build)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "rust"
+tag = "1.95.0-slim-bookworm"
+digest = "sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7aeb69f4b3d170c3e4082"
+used_in = "deployment/self-host/Dockerfile (Hub build)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "debian"
+tag = "bookworm-slim"
+digest = "sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+used_in = "deployment/self-host/Dockerfile (core stage, runtime)"
+last_checked = 2026-12-15
+
+[[base_image]]
+name = "caddy"
+tag = "2.11.9-alpine"
+digest = "sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+used_in = "deployment/self-host/compose.yaml (HTTPS profile)"
+last_checked = 2026-12-15

@@ -1,5 +1,5 @@
 /**
- * Client-made ids (rea-protocol src/ids.rs): `op_` / `cl_` + 26 lowercase Crockford base32 from
+ * Client-made ids (optermix-protocol src/ids.rs): `op_` / `cl_` + 26 lowercase Crockford base32 from
  * `crypto.getRandomValues`, and new workspace ids `sp|tb|p|s` + 32 lowercase hex.
  */
 const CROCKFORD = '0123456789abcdefghjkmnpqrstvwxyz';

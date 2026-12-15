@@ -107,7 +107,7 @@ test("the reviewed allow-list keeps the owner's compat ids and flags renamed nam
   assert.equal(failing(casa, "    en_us: Herdr REA").length, 1, "the tile title");
   assert.equal(failing("connector/src/keystore/secret_service.rs", 'const APPLICATION: &str = "herdr-rea-connector";').length, 0, "keyring application");
   assert.equal(failing("connector/src/keystore/mod.rs", '            _ => "Herdr REA device key",').length, 1, "the keyring label is renamed (S5)");
-  assert.equal(failing("protocol/rea-protocol/src/hc.rs", 'pub const RESERVED_SESSIONS: [&str; 3] = ["default", "herdr-rea", "herdr-rea-web"];').length, 0, "reserved sessions");
+  assert.equal(failing("protocol/optermix-protocol/src/hc.rs", 'pub const RESERVED_SESSIONS: [&str; 3] = ["default", "herdr-rea", "herdr-rea-web"];').length, 0, "reserved sessions");
   assert.equal(failing("docs/LINUX-INSTALLATION.md", "Run `HC_SESSION=herdr-rea hc ls`.").length, 0, "the desktop core session");
   assert.equal(failing("docs/LINUX-INSTALLATION.md", "Settings live in ~/.config/herdr-rea.").length, 1, "the old home in current docs");
   assert.equal(failing("README.md", "https://github.com/iampmpksamy/Herdr-REA/releases").length, 1, "the repository URL (M8)");
@@ -170,4 +170,20 @@ test("the command line: exit codes, report mode, JSON and a bad allow-list", () 
     rmSync(root, { recursive: true, force: true });
     rmSync(outFile, { force: true });
   }
+});
+
+// M12-S5 (#100, G10): plain "Herdr" naming this app in the text people and agents read.
+test("plain Herdr in a user-visible file fails; credits, kept names, comments and other files pass", async () => {
+  const { checkPlain } = await import("./name-check.mjs");
+  assert.equal(checkPlain("src/control.rs", 'eprintln!("Herdr must be open");').length, 1);
+  assert.equal(checkPlain("web/src/app/x.html", "<p>Welcome to Herdr</p>").length, 1);
+  for (const ok of [
+    'const H: &str = "built from herdr-app (not an official Herdr release)";',
+    '// Herdr upstream comment',
+    'let x = "Herdr 98";',
+    'eprintln!("Herdr"); // name-check: keep (test)',
+    'eprintln!("OpTermix must be open");',
+  ]) assert.equal(checkPlain("src/control.rs", ok).length, 0, ok);
+  assert.equal(checkPlain("src/window.rs", 'format!("Herdr {a} is ready")').length, 0, "only the listed files");
+  assert.equal(checkPlain("src/control.rs", 'eprintln!("Herdr REA")').length, 0, "the old product name is OLD_NAME's");
 });

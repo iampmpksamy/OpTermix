@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fx from '../../../../protocol/rea-protocol/fixtures/downloads/files.json';
+import fx from '../../../../protocol/optermix-protocol/fixtures/downloads/files.json';
 import { DownloadFile, LATEST, RELEASES, downloadUrl } from './apps';
 
 describe('where the apps are downloaded from', () => {

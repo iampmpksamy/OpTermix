@@ -522,27 +522,80 @@ pub fn version(bin: &Path) -> Result<Option<String>, String> {
     probe_core(bin.as_os_str(), "version")
 }
 
-/// Installs the Linux `herdr-core` release inside the active WSL distribution.
-pub fn install_core(releases: &str) -> Result<PathBuf, String> {
+/// HERDR REA M12-S2 (#97): the pinned Linux core goes into the distribution's
+/// `~/.local/share/optermix/core/<version>/` (`find-core.sh` looks there). The archive is
+/// fetched and checked on the Windows side; the binary is copied in and its SHA-256 checked
+/// again inside WSL before it first runs. Nothing is piped to a shell.
+const INSTALL_PINNED: &str = r#"set -eu
+src=$1 sum=$2 ver=$3
+dest="$HOME/.local/share/optermix/core/$ver"
+tmp="$dest.part.$$"
+trap 'rm -rf "$tmp"' EXIT
+rm -rf "$tmp"; mkdir -p "$tmp"
+cp -- "$src" "$tmp/herdr-core"
+printf '%s  %s\n' "$sum" "$tmp/herdr-core" | sha256sum -c --status - || { echo "the copied herdr-core is not the pinned binary (checksum mismatch); nothing was installed" >&2; exit 1; }
+chmod 755 "$tmp/herdr-core"
+rm -rf "$dest.old"
+if [ -e "$dest" ]; then mv -- "$dest" "$dest.old"; fi
+mv -- "$tmp" "$dest"
+rm -rf "$dest.old"
+printf '%s\n' "$dest/herdr-core"
+"#;
+
+/// Copies a checked Linux binary into the distribution for `hc update --from`, checking it there.
+const STAGE_PINNED: &str = r#"set -eu
+src=$1 sum=$2
+dir="$HOME/.cache/optermix"; mkdir -p "$dir"
+f="$dir/herdr-core-update.$$"
+cp -- "$src" "$f"
+printf '%s  %s\n' "$sum" "$f" | sha256sum -c --status - || { rm -f "$f"; echo "the copied herdr-core is not the pinned binary (checksum mismatch)" >&2; exit 1; }
+chmod 755 "$f"
+printf '%s\n' "$f"
+"#;
+
+/// The distribution's path to a file on the Windows side.
+fn pinned_guest_path(host: &Path) -> Result<String, String> {
+    let distro = active().ok_or("no WSL distribution is selected")?;
+    linux_path(host, distro)
+}
+
+fn run_pinned(script: &str, args: &[&str], timeout: Duration) -> Result<String, String> {
     environment()?;
     let mut cmd = command("sh", None);
-    cmd.args([
-        "-c",
-        "script=$(curl -fsSL -- \"$1/core/install.sh\") && printf '%s\\n' \"$script\" | sh",
-        "sh",
-        releases,
-    ]);
-    let out = run_wsl_timed(cmd, INSTALL_TIMEOUT)?;
+    cmd.args(["-c", script, "sh"]).args(args);
+    let out = run_wsl_timed(cmd, timeout)?;
     if !out.status.success() {
         let err = decode_output(&out.stderr).trim().to_owned();
-        return Err(if err.is_empty() {
-            "the installer failed in WSL".into()
-        } else {
-            err
-        });
+        return Err(if err.is_empty() { "the pinned herdr-core could not be copied into WSL".into() } else { err });
     }
-    probe_core(OsStr::new(""), "installed")?.map(PathBuf::from)
-        .ok_or_else(|| "installed in WSL, but herdr-core doesn't run".into())
+    decode_output(&out.stdout).lines().next().filter(|l| !l.is_empty()).map(str::to_owned).ok_or_else(|| "WSL gave no path for herdr-core".into())
+}
+
+/// Installs the pinned Linux `herdr-core` inside the active WSL distribution.
+pub fn install_core() -> Result<PathBuf, String> {
+    let pin = crate::core_pin::linux();
+    let work = crate::core_pin::Work::new(&std::env::temp_dir())?;
+    let unpacked = crate::core_pin::fetch(&pin, work.path())?;
+    let src = pinned_guest_path(&unpacked.join(pin.binary))?;
+    let bin = run_pinned(INSTALL_PINNED, &[&src, &pin.binary_sha256, &pin.version], INSTALL_TIMEOUT)?;
+    match version(Path::new(&bin))? {
+        Some(v) if v == format!("hc {}", pin.version) => Ok(PathBuf::from(bin)),
+        Some(v) => Err(format!("installed in WSL, but {bin} says {v}, not hc {}", pin.version)),
+        None => Err("installed in WSL, but herdr-core doesn't run".into()),
+    }
+}
+
+/// Puts a checked Linux binary in the distribution for `hc update --from`; returns its guest path.
+pub fn stage_core(host_bin: &Path, pin: &crate::core_pin::Pin) -> Result<String, String> {
+    let src = pinned_guest_path(host_bin)?;
+    run_pinned(STAGE_PINNED, &[&src, &pin.binary_sha256], INSTALL_TIMEOUT)
+}
+
+/// Removes what `stage_core` put in the distribution.
+pub fn unstage_core(guest: &str) {
+    let mut cmd = command("rm", None);
+    cmd.args(["-f", "--", guest]);
+    let _ = run_wsl_timed(cmd, WSL_TIMEOUT);
 }
 
 /// Decodes output from `wsl.exe`, handling both UTF-8 and UTF-16LE.
@@ -707,6 +760,51 @@ pub fn linux_path_if_active(path: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M12-S2 (#97): the scripts that run inside WSL, run here by sh with a scratch HOME.
+    #[cfg(unix)]
+    fn run_script(script: &str, home: &Path, args: &[&str]) -> std::process::Output {
+        std::process::Command::new("sh").args(["-c", script, "sh"]).args(args).env("HOME", home).output().unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_wsl_pinned_install_checks_the_copy_and_leaves_nothing_on_a_mismatch() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("optermix-wsl-pinned-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let src = root.join("herdr-core");
+        std::fs::write(&src, "pinned").unwrap();
+        let sum = crate::update::sha256(b"pinned");
+        let dest = root.join(".local/share/optermix/core/9.9.4");
+        let src_s = src.to_str().unwrap();
+
+        let out = run_script(INSTALL_PINNED, &root, &[src_s, &"0".repeat(64), "9.9.4"]);
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("nothing was installed"));
+        assert!(!dest.exists());
+        assert_eq!(std::fs::read_dir(dest.parent().unwrap()).unwrap().count(), 0, "no part folder is left");
+
+        let out = run_script(INSTALL_PINNED, &root, &[src_s, &sum, "9.9.4"]);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let bin = dest.join("herdr-core");
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), bin.to_str().unwrap());
+        assert_eq!(std::fs::read(&bin).unwrap(), b"pinned");
+        assert_eq!(std::fs::metadata(&bin).unwrap().permissions().mode() & 0o777, 0o755);
+        // Installing again replaces the folder in one move and keeps nothing beside it.
+        assert!(run_script(INSTALL_PINNED, &root, &[src_s, &sum, "9.9.4"]).status.success());
+        assert_eq!(std::fs::read_dir(dest.parent().unwrap()).unwrap().count(), 1);
+
+        let out = run_script(STAGE_PINNED, &root, &[src_s, &"0".repeat(64)]);
+        assert!(!out.status.success());
+        assert_eq!(std::fs::read_dir(root.join(".cache/optermix")).unwrap().count(), 0, "a mismatched copy is removed");
+        let out = run_script(STAGE_PINNED, &root, &[src_s, &sum]);
+        assert!(out.status.success());
+        let staged = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        assert_eq!(std::fs::read(&staged).unwrap(), b"pinned");
+        std::fs::remove_dir_all(root).unwrap();
+    }
     // The cleanup assertion inventories this process's capture files.
     static CAPTURE_TESTS: Mutex<()> = Mutex::new(());
 

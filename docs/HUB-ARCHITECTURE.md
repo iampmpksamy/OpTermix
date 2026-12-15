@@ -4,7 +4,7 @@
 with its verified pre-migration backup, the Hub identity (`hub.key`), `GET /api/v2/hub`, step-up,
 ecosystem settings, pairing (windows, requests, approve, deny, signed polls), devices (list,
 rename, revoke, self-revoke, rotation storage), the trusted-proxy client address, and `core.rs` on
-`rea_protocol::hc`. Implemented and tested in slice S5 (2026-11-26): the event bus and
+`optermix_protocol::hc`. Implemented and tested in slice S5 (2026-11-26): the event bus and
 `rea-sync.v1`, the Hub-core watcher, the registry rows of the Hub container and Hub-SSH machines,
 workspace GET/ops and terminal start on Hub-owned machines, the `LeaseBook` (v1 and v2) and
 `rea-terminal.v2`. Everything else here is design (later slices); rows say which. The M07
@@ -43,7 +43,7 @@ the control plane. It runs no terminal runtime for desktops and never forwards r
 | `api.rs` | `/api/v1` handlers; changes: trusted client IP (done, S4); device credentials refused on every cookie route (done, S4); refuses a task that starts with `-` (design) | existing; S4 changes implemented |
 | `auth.rs` | owner, sessions, CSRF, rate limits, step-up (`reauth`); `migrate()` moved to `db.rs` | implemented (S4) |
 | `config.rs` | environment configuration; new variables below | implemented (S4) |
-| `core.rs` | a re-export of `rea_protocol::hc` with the Hub's `USES`, minimum core 0.1.22 and `allow_sessions: ["herdr-rea-web"]`; no attach `display` | implemented (S4) |
+| `core.rs` | a re-export of `optermix_protocol::hc` with the Hub's `USES`, minimum core 0.1.22 and `allow_sessions: ["herdr-rea-web"]`; no attach `display` | implemented (S4) |
 | `registry.rs` | agent registry from `defaults/programs.json` | existing |
 | `workspace.rs` | Files/Git via `machine.exec`; adds `GIT_CEILING_DIRECTORIES`, `--no-textconv`, porcelain `u ` unmerged records | existing; hardening design |
 | `ws.rs` | `rea-terminal.v1`; v1 attach goes through `leases.rs` and canonical addresses; the 30 s re-check repeats the upgrade guard (Origin, device credential, session) | implemented (S5) |
@@ -57,7 +57,7 @@ the control plane. It runs no terminal runtime for desktops and never forwards r
 | `corewatch.rs` | unfiltered subscription on the Hub's own core; doc and terminal tracking; `machine.list` every 5 s | implemented (S5) |
 | `endpoint.rs` | `Endpoint` trait; `LocalEndpoint{on: None \| alias}` for `hub-core` and `hub-ssh` | `LocalEndpoint` and route resolution implemented (S5); the trait comes with `ConnectorEndpoint` (S7) |
 | `link.rs` | `ConnectorEndpoint`: the `/api/v2/connector` WebSocket, one actor per link, op dispatch, stream multiplexing, credits | implemented (S7; [SYNC-PROTOCOL.md](SYNC-PROTOCOL.md) "As implemented (S7)"); `relay.rs` relays browser streams (v2 and v1) over it |
-| `leases.rs` | `LeaseBook` for Hub-arbitrated cores using `rea_protocol::lease`; replaces the `ws.rs` controller map for v1 too | implemented (S5) |
+| `leases.rs` | `LeaseBook` for Hub-arbitrated cores using `optermix_protocol::lease`; replaces the `ws.rs` controller map for v1 too | implemented (S5) |
 | `workspace_ops.rs` | `WorkspaceEdit` for Hub-owned cores | implemented (S5): workspace GET (ETag, cache fallback), ops (CAS, op_log, issued_at), `POST /machines/{id}/terminals` with placement |
 | `agents.rs` | agents and inbox | design |
 | `prefs.rs` | shared preferences | design |
@@ -68,7 +68,7 @@ the control plane. It runs no terminal runtime for desktops and never forwards r
 
 Dependencies: Rust 2024, axum 0.8.9 (ws), tokio 1.54.1, rusqlite 0.43 (bundled, backup), argon2
 0.6, sha2 0.11, rand 0.10, base64, serde_json. New: `ed25519-dalek` (latest stable non-rc release,
-pinned in `Cargo.lock`) and the path dependency `rea-protocol` with features `hc` and `crypto`.
+pinned in `Cargo.lock`) and the path dependency `optermix-protocol` with features `hc` and `crypto`.
 No TLS crate: TLS ends at cloudflared or Caddy. `cargo audit` on `gateway/Cargo.lock` stays
 blocking.
 

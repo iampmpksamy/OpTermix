@@ -13,7 +13,7 @@ import java.io.File
 
 /** The pairing QR code: what it says (the contract's fixtures, shared with the web app) and reading it from a picture. */
 class PairLinkTest {
-    private val fx = JSONObject(File("../../protocol/rea-protocol/fixtures/pairing-link/links.json").readText())
+    private val fx = JSONObject(File("../../protocol/optermix-protocol/fixtures/pairing-link/links.json").readText())
 
     private fun each(list: String, check: (JSONObject) -> Unit) {
         val a = fx.getJSONArray(list)

@@ -32,8 +32,8 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use rea_protocol::wire_pairing::{HubIdentity, PairPoll, PairRequest, SelfRevoke};
-use rea_protocol::{PROTOCOLS, limits};
+use optermix_protocol::wire_pairing::{HubIdentity, PairPoll, PairRequest, SelfRevoke};
+use optermix_protocol::{PROTOCOLS, limits};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -48,6 +48,7 @@ pub fn routes() -> Router<AppState> {
         .route("/hub", get(hub))
         .route("/auth/reauth", post(reauth))
         .route("/settings/ecosystem", get(settings).put(put_settings))
+        .route("/runtime", get(runtime))
         .route("/pairing/windows", post(open_window))
         .route("/pairing/windows/current", delete(close_window))
         .route("/pairing/requests", get(pending).post(submit).layer(device_limit()))
@@ -268,6 +269,7 @@ pub fn identity(st: &AppState) -> R<HubIdentity> {
         mobile_enabled: crate::mobile::active(st),
         pairing_open,
         server_time_ms: db::now_ms(),
+        pinned_core: Some(crate::core::PINNED_CORE.to_owned()),
     })
 }
 
@@ -321,6 +323,8 @@ fn settings_view(st: &AppState) -> Value {
         "mobile_active": crate::mobile::active(st),
         "hub_name": st.hub.name(),
         "hub_name_from_env": st.cfg.hub_name.is_some(),
+        // HERDR REA M12-S5 (G4): which variable set it, OPTERMIX_HUB_NAME or the old REA_HUB_NAME.
+        "hub_name_env": st.cfg.hub_name.as_ref().and(config::source("REA_HUB_NAME")),
         "hub_id": st.hub.id,
         "hub_fpr": st.hub.key.fingerprint,
         "version": env!("CARGO_PKG_VERSION"),
@@ -332,6 +336,38 @@ async fn settings(State(st): State<AppState>, headers: HeaderMap) -> Response {
         Ok(_) => Json(settings_view(&st)).into_response(),
         Err(r) => r,
     }
+}
+
+/// M12-S7 (#102): "yes" when a machine's core is the pinned version, else what is known.
+pub(crate) fn core_matches(version: Option<&str>) -> &'static str {
+    match version.map(|v| v.trim().trim_start_matches("hc ")) {
+        None | Some("") => "unknown",
+        Some(v) if v == crate::core::PINNED_CORE => "yes",
+        Some(_) => "other version",
+    }
+}
+
+/// `GET /api/v2/runtime` (owner): Runtime & Dependencies for the Hub and every machine, from the
+/// Hub's own records. Nothing is asked of any server.
+async fn runtime(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(r) = owner(&st, &headers) {
+        return r;
+    }
+    let rows = match crate::machines::list(&st.db.lock()) {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let machines: Vec<Value> = rows.iter().filter(|m| m.deleted.is_none()).map(|m| json!({
+        "id": m.id, "name": m.display_name, "role": m.role, "state": m.state,
+        "core_version": m.core_version, "app_version": m.app_version,
+        "matches": core_matches(m.core_version.as_deref()),
+    })).collect();
+    Json(json!({
+        "hub_version": env!("CARGO_PKG_VERSION"),
+        "pinned_core": crate::core::PINNED_CORE,
+        "min_core": crate::core::MIN_CORE_VERSION,
+        "machines": machines,
+    })).into_response()
 }
 
 #[derive(Deserialize)]
@@ -356,7 +392,7 @@ async fn put_settings(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
     };
     let name = match b.hub_name.as_deref() {
         None => None,
-        Some(_) if st.cfg.hub_name.is_some() => return fail(StatusCode::CONFLICT, "set_by_environment", "REA_HUB_NAME sets the Hub's name", Value::Null),
+        Some(_) if st.cfg.hub_name.is_some() => return fail(StatusCode::CONFLICT, "set_by_environment", &format!("{} sets the Hub's name", config::source("REA_HUB_NAME").unwrap_or_else(|| "OPTERMIX_HUB_NAME".into())), Value::Null),
         Some(n) => match config::parse_hub_name(n) {
             Ok(n) => Some(n),
             Err(e) => return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", e.to_string(), Value::Null),
@@ -769,7 +805,7 @@ async fn remove_alias(st: &AppState, alias: &str) -> R<()> {
     let core = st.core.get().await.map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, "core_unavailable", "herdr-core is not reachable; nothing was changed", Value::Null))?;
     match core.call("machine.rm", json!({"machine": alias}), std::time::Duration::from_secs(30)).await {
         Ok(_) => Ok(()),
-        Err(e) if rea_protocol::hc::error_kind(&e) == Some("machine_unknown") => Ok(()),
+        Err(e) if optermix_protocol::hc::error_kind(&e) == Some("machine_unknown") => Ok(()),
         Err(e) => {
             tracing::warn!("machine.rm {alias}: {e:#}");
             Err(fail(StatusCode::BAD_GATEWAY, "refused", "The Hub core could not remove the machine; nothing was changed", Value::Null))
@@ -783,7 +819,7 @@ async fn host_key(State(st): State<AppState>, headers: HeaderMap, body: axum::bo
     if let Err(r) = change(&st, &headers) {
         return r;
     }
-    let b: rea_protocol::wire_sync::HostKeyRequest = match small_body(&headers, body).await {
+    let b: optermix_protocol::wire_sync::HostKeyRequest = match small_body(&headers, body).await {
         Ok(b) => b,
         Err(r) => return r,
     };
@@ -800,7 +836,7 @@ async fn add_machine(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<
     if let Err(r) = stepped_up(&st, &headers) {
         return r;
     }
-    let b: rea_protocol::wire_sync::AddMachineRequest = match small_body(&headers, body).await {
+    let b: optermix_protocol::wire_sync::AddMachineRequest = match small_body(&headers, body).await {
         Ok(b) => b,
         Err(r) => return r,
     };
@@ -841,11 +877,11 @@ async fn connect_machine(State(st): State<AppState>, headers: HeaderMap, Path(id
         Ok(v) => {
             st.watch.poll_soon();
             Json(json!({"machine_id": id, "state": crate::machines::state_str(crate::machines::line_state(v.get("state").and_then(Value::as_str).unwrap_or(""))),
-                        "why": v.get("why").and_then(Value::as_str).map(|w| rea_protocol::sanitize::display(w, limits::STATUS_MSG_MAX_CHARS))}))
+                        "why": v.get("why").and_then(Value::as_str).map(|w| optermix_protocol::sanitize::display(w, limits::STATUS_MSG_MAX_CHARS))}))
             .into_response()
         }
-        Err(e) if rea_protocol::hc::error_kind(&e) == Some("machine_unknown") => fail(StatusCode::CONFLICT, "no_route", "The Hub core no longer has this machine", Value::Null),
-        Err(e) => fail(StatusCode::BAD_GATEWAY, "refused", rea_protocol::sanitize::display(&format!("{e:#}"), limits::STATUS_MSG_MAX_CHARS), Value::Null),
+        Err(e) if optermix_protocol::hc::error_kind(&e) == Some("machine_unknown") => fail(StatusCode::CONFLICT, "no_route", "The Hub core no longer has this machine", Value::Null),
+        Err(e) => fail(StatusCode::BAD_GATEWAY, "refused", optermix_protocol::sanitize::display(&format!("{e:#}"), limits::STATUS_MSG_MAX_CHARS), Value::Null),
     }
 }
 
@@ -897,7 +933,7 @@ async fn forget_machine(
     };
     crate::import::end_route(&st, &row).await;
     let returns = row.route == "connector" && crate::machines::device_paired(&st.db.lock(), &row).unwrap_or(false);
-    Json(rea_protocol::wire_sync::ForgetResult { machine_id: id, forgotten: true, alias_removed: alias, returns_on_connect: returns }).into_response()
+    Json(optermix_protocol::wire_sync::ForgetResult { machine_id: id, forgotten: true, alias_removed: alias, returns_on_connect: returns }).into_response()
 }
 
 /// `GET /api/v2/machines/{id}/review-preview`: what accepting the machine brings in (its spaces,
@@ -933,7 +969,7 @@ async fn import_preview(State(st): State<AppState>, headers: HeaderMap) -> Respo
     };
     let (asked, answered) = crate::import::refresh(&st, &s.id).await;
     match crate::import::candidates(&st.db.lock()) {
-        Ok(candidates) => Json(rea_protocol::wire_sync::ImportPreview { candidates, asked, answered }).into_response(),
+        Ok(candidates) => Json(optermix_protocol::wire_sync::ImportPreview { candidates, asked, answered }).into_response(),
         Err(e) => internal(e),
     }
 }
@@ -946,7 +982,7 @@ async fn import_preview(State(st): State<AppState>, headers: HeaderMap) -> Respo
 /// desktop's machine list changed since the preview). Then each item runs (an `add_to_hub` adds
 /// exactly the item's target and expects its core); an add that fails is reported in its result.
 async fn import_commit(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Body) -> Response {
-    use rea_protocol::wire_sync::{Classification, ImportAction, ImportCommit, ImportCommitResult, ImportOutcome};
+    use optermix_protocol::wire_sync::{Classification, ImportAction, ImportCommit, ImportCommitResult, ImportOutcome};
     if let Err(r) = stepped_up(&st, &headers) {
         return r;
     }
@@ -990,7 +1026,7 @@ async fn import_commit(State(st): State<AppState>, ConnectInfo(peer): ConnectInf
                 ImportAction::AddToHub if item.fingerprint().is_none() => {
                     return refuse("fingerprint_required", "Check the machine's host key first and confirm the fingerprint it shows", &item.sighting_id);
                 }
-                ImportAction::AddToHub if item.name.as_deref().is_some_and(|n| !n.is_empty() && !rea_protocol::ids::is_machine_alias(n)) => {
+                ImportAction::AddToHub if item.name.as_deref().is_some_and(|n| !n.is_empty() && !optermix_protocol::ids::is_machine_alias(n)) => {
                     return refuse("invalid", "A name is 1 to 32 of a-z, 0-9, '.', '_' or '-'", &item.sighting_id);
                 }
                 ImportAction::AddToHub if item.target.is_none() => {
@@ -1072,11 +1108,11 @@ async fn merge_preview(State(st): State<AppState>, headers: HeaderMap, Path(id):
     let live_link = st.links.machine(&id).is_some_and(|l| l.is_open());
     let plan = crate::machines::merge_plan(&st.db.lock(), &id, &q.into, live_link);
     match plan {
-        Ok(p) => Json(rea_protocol::wire_sync::MergePreview {
+        Ok(p) => Json(optermix_protocol::wire_sync::MergePreview {
             machine: p.source.view(),
             into: p.into.view(),
             allowed: p.refused.is_none(),
-            refused: p.refused.map(|(code, message)| rea_protocol::wire_sync::CodeMessage { code: code.into(), message }),
+            refused: p.refused.map(|(code, message)| optermix_protocol::wire_sync::CodeMessage { code: code.into(), message }),
             cores_moved: p.cores,
             alias_removed: p.alias,
             sightings_dropped: p.sightings_dropped,
@@ -1094,7 +1130,7 @@ async fn merge_machine(State(st): State<AppState>, ConnectInfo(peer): ConnectInf
     if let Err(r) = stepped_up(&st, &headers) {
         return r;
     }
-    let b: rea_protocol::wire_sync::MergeRequest = match small_body(&headers, body).await {
+    let b: optermix_protocol::wire_sync::MergeRequest = match small_body(&headers, body).await {
         Ok(b) => b,
         Err(r) => return r,
     };
@@ -1166,7 +1202,7 @@ struct MachinePatch {
     #[serde(default)]
     display_name: Option<String>,
     #[serde(default)]
-    role: Option<rea_protocol::wire_sync::Role>,
+    role: Option<optermix_protocol::wire_sync::Role>,
     base_rev: u64,
 }
 
@@ -1201,7 +1237,7 @@ struct TerminalsQuery {
 
 /// The views of Hub-owned terminals (connector machines' terminals arrive with S7), `you` for
 /// this session.
-fn terminal_views(st: &AppState, tag: &str, filter: impl Fn(&str, &str) -> bool) -> Vec<rea_protocol::wire_sync::TerminalView> {
+fn terminal_views(st: &AppState, tag: &str, filter: impl Fn(&str, &str) -> bool) -> Vec<optermix_protocol::wire_sync::TerminalView> {
     let mut out = Vec::new();
     for (core_id, address) in st.watch.terminal_refs().into_iter().filter(|(c, a)| filter(c, a)) {
         let (mut info, holder) = st.leases.info(&core_id, &address);
@@ -1221,7 +1257,7 @@ async fn list_terminals(State(st): State<AppState>, headers: HeaderMap, axum::ex
         Ok(s) => s,
         Err(r) => return r,
     };
-    let tag = rea_protocol::ids::session_tag(&s.id);
+    let tag = optermix_protocol::ids::session_tag(&s.id);
     let views = terminal_views(&st, &tag, |core, _| q.machine.as_deref().is_none_or(|m| st.watch.route(core).is_some_and(|(mid, _)| mid == m)));
     Json(views).into_response()
 }
@@ -1232,7 +1268,7 @@ async fn get_terminal(State(st): State<AppState>, headers: HeaderMap, Path((core
         Ok(s) => s,
         Err(r) => return r,
     };
-    let tag = rea_protocol::ids::session_tag(&s.id);
+    let tag = optermix_protocol::ids::session_tag(&s.id);
     match terminal_views(&st, &tag, |c, a| c == core_id && a == address).pop() {
         Some(v) => Json(v).into_response(),
         None => fail(StatusCode::NOT_FOUND, "not_found", "No such terminal", Value::Null),
@@ -1246,7 +1282,7 @@ async fn get_terminal(State(st): State<AppState>, headers: HeaderMap, Path((core
 /// may then reflow to the core's headless size until someone controls). A release needs the
 /// holder's epoch (403 `not_holder`). The body is read after the session check.
 async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Path((core_id, address)): Path<(String, String)>, body: axum::body::Body) -> Response {
-    use rea_protocol::wire_sync::{LeaseAction, LeaseRequest};
+    use optermix_protocol::wire_sync::{LeaseAction, LeaseRequest};
     let s = match change(&st, &headers) {
         Ok(s) => s,
         Err(r) => return r,
@@ -1259,7 +1295,7 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
         Ok(r) => r,
         Err(r) => return r,
     };
-    if !rea_protocol::ids::is_id(rea_protocol::ids::IdKind::Client, &req.client_id) {
+    if !optermix_protocol::ids::is_id(optermix_protocol::ids::IdKind::Client, &req.client_id) {
         return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "client_id is cl_ + 26", Value::Null);
     }
     let kind = match req.action {
@@ -1275,12 +1311,12 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
     if let Some(route) = crate::endpoint::connector_for_core(&st, &core_id) {
         let (status, out) = match route {
             Err(e) => (e.status(), json!({"error": {"code": e.code(), "message": e.message()}})),
-            Ok(_) if !rea_protocol::ids::is_terminal_address(&address) => (StatusCode::NOT_FOUND, json!({"error": {"code": "not_found", "message": "No such terminal"}})),
+            Ok(_) if !optermix_protocol::ids::is_terminal_address(&address) => (StatusCode::NOT_FOUND, json!({"error": {"code": "not_found", "message": "No such terminal"}})),
             Ok(link) => {
                 let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers, false));
                 let r = match (req.action, req.epoch) {
                     (LeaseAction::Take, _) => link.request("lease.take", Some(&req.op_id), req.issued_at, &client, json!({"address": address})).await,
-                    (LeaseAction::Release, None) => Err(crate::link::LinkError::Remote(rea_protocol::wire_connector::ErrorBody::new(rea_protocol::wire_connector::ErrorCode::Invalid, "A release names the holder's epoch"))),
+                    (LeaseAction::Release, None) => Err(crate::link::LinkError::Remote(optermix_protocol::wire_connector::ErrorBody::new(optermix_protocol::wire_connector::ErrorCode::Invalid, "A release names the holder's epoch"))),
                     (LeaseAction::Release, Some(epoch)) => link.request("lease.release", Some(&req.op_id), req.issued_at, &client, json!({"address": address, "epoch": epoch})).await,
                 };
                 match r {
@@ -1299,12 +1335,12 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
     }
     let (status, out) = match crate::attach_v2::resolve(&st, &core_id, &address).await {
         Err((code, err, msg)) => {
-            let status = if code == rea_protocol::wire_terminal::close::NO_TERMINAL { StatusCode::NOT_FOUND } else { StatusCode::SERVICE_UNAVAILABLE };
+            let status = if code == optermix_protocol::wire_terminal::close::NO_TERMINAL { StatusCode::NOT_FOUND } else { StatusCode::SERVICE_UNAVAILABLE };
             (status, json!({"error": {"code": err, "message": msg}}))
         }
         Ok(t) => {
             let ip = client_ip(&st, peer, &headers).to_string();
-            let who = crate::leases::ClientIdent { client: req.client_id.clone(), session: rea_protocol::ids::session_tag(&s.id), label: crate::ws::client_label(&headers, false), v1: false, ip };
+            let who = crate::leases::ClientIdent { client: req.client_id.clone(), session: optermix_protocol::ids::session_tag(&s.id), label: crate::ws::client_label(&headers, false), v1: false, ip };
             match (req.action, req.epoch) {
                 (LeaseAction::Take, _) => match st.leases.take(&t.leases, &t.address, &who).await {
                     Ok(epoch) => {
@@ -1318,7 +1354,7 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
                 (LeaseAction::Release, None) => (StatusCode::UNPROCESSABLE_ENTITY, json!({"error": {"code": "invalid", "message": "A release names the holder's epoch"}})),
                 (LeaseAction::Release, Some(epoch)) => match st.leases.release(&t.leases, &t.address, &who, epoch).await {
                     Ok(_) => (StatusCode::OK, json!({"epoch": null})),
-                    Err(crate::leases::LeaseFail::Lease(rea_protocol::lease::LeaseError::NotHolder)) => (StatusCode::FORBIDDEN, json!({"error": {"code": "not_holder", "message": "Only the holder releases"}})),
+                    Err(crate::leases::LeaseFail::Lease(optermix_protocol::lease::LeaseError::NotHolder)) => (StatusCode::FORBIDDEN, json!({"error": {"code": "not_holder", "message": "Only the holder releases"}})),
                     Err(e) => (StatusCode::SERVICE_UNAVAILABLE, json!({"error": {"code": e.code(), "message": e.to_string()}})),
                 },
             }
@@ -1417,13 +1453,33 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// M12-S7 (#102): Runtime & Dependencies needs the owner and reports the pin and each machine.
+    #[tokio::test]
+    async fn runtime_shows_the_pin_and_each_machines_core_to_the_owner_only() {
+        let dir = crate::db::tests::temp("v2-runtime");
+        let st = crate::State::for_tests(&dir, true);
+        let (status, _) = call(&st, Method::GET, "/api/v2/runtime", &[], Body::empty()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let cookie = owner_cookie(&st);
+        let (status, v) = call(&st, Method::GET, "/api/v2/runtime", &[("cookie", &cookie)], Body::empty()).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        assert_eq!(v["pinned_core"], crate::core::PINNED_CORE);
+        assert_eq!(v["hub_version"], env!("CARGO_PKG_VERSION"));
+        assert!(v["machines"].is_array(), "{v}");
+        assert_eq!(super::core_matches(Some(crate::core::PINNED_CORE)), "yes");
+        assert_eq!(super::core_matches(Some(&format!("hc {}", crate::core::PINNED_CORE))), "yes");
+        assert_eq!(super::core_matches(Some("0.1.11")), "other version");
+        assert_eq!(super::core_matches(None), "unknown");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// TM-20: device bodies are read with a 4 KiB limit (also when the length is not announced),
     /// and the route's own checks come first.
     #[tokio::test]
     async fn device_routes_read_at_most_4_kib() {
         let dir = crate::db::tests::temp("v2-body");
         let st = crate::State::for_tests(&dir, true);
-        let big = vec![b'x'; rea_protocol::limits::PAIRING_BODY_MAX + 1];
+        let big = vec![b'x'; optermix_protocol::limits::PAIRING_BODY_MAX + 1];
         for path in ["/api/v2/pairing/requests", "/api/v2/pairing/requests/pr_0000000000000000000000000a/poll", "/api/v2/device/self/revoke"] {
             let (status, v) = call(&st, Method::POST, path, &[("content-type", "application/json")], Body::from(big.clone())).await;
             assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::PAYLOAD_TOO_LARGE, Some("too_large")), "{path}");
@@ -1454,16 +1510,16 @@ pub(crate) mod tests {
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
         let cookie = format!("{}={token}", st.cfg.cookie_name());
-        let (key, _) = rea_protocol::auth::KeyPair::generate();
-        let dev = rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Device, [1; 16]);
+        let (key, _) = optermix_protocol::auth::KeyPair::generate();
+        let dev = optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Device, [1; 16]);
         crate::devices::tests::insert_device(&st.db.lock(), &dev, &key, crate::db::now_ms());
         let mid = crate::devices::machine_of(&st.db.lock(), &dev).unwrap().unwrap();
         let core = crate::machines::get(&st.db.lock(), &mid).unwrap().unwrap().core_id.unwrap();
         st.db.lock().execute("UPDATE machines SET reviewed = 1, state = 'online' WHERE id = ?1", rusqlite::params![mid]).unwrap();
         let (link, mut out, _cmd) = crate::link::tests::test_link(&dev, &mid, &core, 64, None);
         st.links.register_for_tests(link.clone());
-        let op = rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Op);
-        let body = serde_json::json!({"action": "take", "client_id": rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Client), "op_id": op, "issued_at": crate::db::now_ms()}).to_string();
+        let op = optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Op);
+        let body = serde_json::json!({"action": "take", "client_id": optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Client), "op_id": op, "issued_at": crate::db::now_ms()}).to_string();
         let path = format!("/api/v2/terminals/{core}/t1/lease");
         let h = [("origin", ORIGIN), ("cookie", cookie.as_str()), ("x-csrf-token", s.csrf.as_str()), ("content-type", "application/json")];
         let (st2, p2, b2, h2) = (st.clone(), path.clone(), body.clone(), h.map(|(k, v)| (k, v.to_owned())));
@@ -1496,7 +1552,7 @@ pub(crate) mod tests {
         let lc = link.clone();
         st.links.register_for_tests(link);
         let patch = |changes: serde_json::Value, op: &str| serde_json::json!({"op_id": op, "changes": changes}).to_string();
-        let op = || rea_protocol::ids::new_id(rea_protocol::ids::IdKind::Op);
+        let op = || optermix_protocol::ids::new_id(optermix_protocol::ids::IdKind::Op);
         let rows = |st: &AppState| count(st, "prefs");
         for (bad, key) in [
             (serde_json::json!([{"key": "zoom", "value": 1.5, "base_rev": 0}]), "zoom"),
@@ -1523,7 +1579,7 @@ pub(crate) mod tests {
         assert_eq!(crate::link::tests::deliver_for_tests(&st, &lc, &mut cmd), 1);
         let crate::link::Out::Text(pushed) = out.try_recv().expect("pushed to the link") else { panic!() };
         assert!(pushed.contains(r#""t":"prefs""#) && pushed.contains(r#""theme":"ink""#), "{pushed}");
-        assert_eq!(bus.try_recv().map(|e| e.topic), Ok(rea_protocol::wire_sync::Topic::Prefs));
+        assert_eq!(bus.try_recv().map(|e| e.topic), Ok(optermix_protocol::wire_sync::Topic::Prefs));
         // A stale base: the Hub keeps its value and says what it is.
         let (status, stale) = call(&st, Method::PATCH, "/api/v2/prefs", &h, Body::from(patch(serde_json::json!([{"key": "theme", "value": "moss", "base_rev": 0}]), &op()))).await;
         assert_eq!((status, &stale["results"][0]), (StatusCode::OK, &serde_json::json!({"key": "theme", "ok": false, "rev": 1, "current": "ink"})));
@@ -1603,7 +1659,7 @@ pub(crate) mod tests {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "the host key check takes ssh targets only");
         // The import preview: the desktop's machine list, classified.
         let list = [("same", Some(c2.as_str()), "nas-box"), ("other", Some(c3.as_str()), "NAS-BOX"), ("vps", None, "vps.example")]
-            .map(|(a, c, host)| rea_protocol::wire_connector::Sighting { alias: a.into(), core_id: c.map(str::to_owned), host: host.into(), target: format!("rea@{host}"), version: String::new(), state: "connected".into(), since_ms: None, why: None });
+            .map(|(a, c, host)| optermix_protocol::wire_connector::Sighting { alias: a.into(), core_id: c.map(str::to_owned), host: host.into(), target: format!("rea@{host}"), version: String::new(), state: "connected".into(), since_ms: None, why: None });
         crate::import::record_sightings(&mut st.db.lock(), &desk, &list, 5).unwrap();
         let (status, p) = call(&st, Method::GET, "/api/v2/machines/import/preview", &get, Body::empty()).await;
         assert_eq!((status, p["asked"].as_u64()), (StatusCode::OK, Some(0)));
@@ -1671,7 +1727,7 @@ pub(crate) mod tests {
         st.links.register_for_tests(link);
         let (status, v) = call(&st, Method::DELETE, &format!("/api/v2/machines/{desk}?confirm=forget"), &h, Body::empty()).await;
         assert_eq!((status, v["forgotten"].as_bool(), v["returns_on_connect"].as_bool()), (StatusCode::OK, Some(true), Some(false)), "{v}");
-        assert!(matches!(cmd.try_recv(), Ok(crate::link::Cmd::Close(code, _)) if code == rea_protocol::wire_connector::close::RESTART), "its link is closed");
+        assert!(matches!(cmd.try_recv(), Ok(crate::link::Cmd::Close(code, _)) if code == optermix_protocol::wire_connector::close::RESTART), "its link is closed");
         for (m, path, b) in [
             (Method::GET, format!("/api/v2/machines/{desk}"), Value::Null),
             (Method::PATCH, format!("/api/v2/machines/{desk}"), json!({"display_name": "x", "base_rev": 1})),

@@ -2,7 +2,7 @@
 //! docs/ECOSYSTEM-SECURITY.md TM-19).
 //!
 //! Every op names a root by its id (`policy.roots`) and a path relative to it, which the gate has
-//! already checked lexically ([`rea_protocol::paths::check_path`]: no `..`, no absolute or UNC
+//! already checked lexically ([`optermix_protocol::paths::check_path`]: no `..`, no absolute or UNC
 //! path, no `:` stream, no device name, no control character). Here the path is resolved natively
 //! against the canonical root, never through a shell:
 //!
@@ -26,7 +26,7 @@
 //! **The write denylist** (S14 narrowing, approved 2026-11-28): no write (mkdir, create, upload,
 //! rename and move with their `to`, duplicate, trash) names a path with a component starting with
 //! '.' (any dotfile or dot-folder: `.git`, `.gitattributes`, `.gitmodules`, `.config`, `.ssh`,
-//! `.bashrc`), `git~1` or an NTFS 8.3 short name ([`rea_protocol::paths::check_protected_path`]),
+//! `.bashrc`), `git~1` or an NTFS 8.3 short name ([`optermix_protocol::paths::check_protected_path`]),
 //! and a duplicate never copies a folder that holds one ([`HOLDS_PROTECTED`]): answered
 //! `protected_path`. Writes act in folders reached without following any link, so these names are
 //! the names on disk. Five review rounds each found a new dotfile that made git or a shell run a
@@ -37,7 +37,7 @@
 //! `core.fsmonitor`, an include) or a `.git` file naming another repository would run a program,
 //! or reach outside the roots, at the next git command (the Hub's, the desktop's own panels', the
 //! person's prompt). So:
-//! - no write names `.git` ([`rea_protocol::paths::check_write_path`]: any case or spelling, for
+//! - no write names `.git` ([`optermix_protocol::paths::check_write_path`]: any case or spelling, for
 //!   mkdir, create, rename and move with their `to`, duplicate, trash and uploads), and none
 //!   creates or renames an entry named `HEAD` or `commondir`;
 //! - the folder a write acts in is reached from the root without following any link (an in-root
@@ -82,8 +82,8 @@
 //! the upload's folder moved out of it) drops the upload and its temporary file (`not_found`).
 //! A refused path gets the same answer whether it exists or not.
 
-use rea_protocol::wire_connector::{ErrorBody, ErrorCode, FilesParams, LocalPolicy};
-use rea_protocol::{ids, limits};
+use optermix_protocol::wire_connector::{ErrorBody, ErrorCode, FilesParams, LocalPolicy};
+use optermix_protocol::{ids, limits};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -164,7 +164,7 @@ pub const HOLDS_PROTECTED: &str = "the folder holds a name starting with '.' (a 
 /// Whether a name met while a duplicate reads a folder is protected (S14 narrowing): its copy would
 /// be a dotfile or dot-folder written from the Hub.
 pub(crate) fn protected_name(name: &str) -> bool {
-    rea_protocol::paths::is_protected_component(name)
+    optermix_protocol::paths::is_protected_component(name)
 }
 
 pub(crate) fn not_found() -> Fail {
@@ -177,7 +177,7 @@ pub(crate) fn exists(name: &str) -> Fail {
 
 /// A name as messages show it.
 pub(crate) fn shown(name: &str) -> String {
-    rea_protocol::sanitize::display(name, 80)
+    optermix_protocol::sanitize::display(name, 80)
 }
 
 /// The refusal for a path that leaves the root (a link out of it, `..` in a link).
@@ -1001,6 +1001,34 @@ fn git_config_paths_with(git: &std::ffi::OsStr, file: &Path) -> Vec<(String, Str
     }
 }
 
+/// SEC-13 (#105, open item 27(h)): a write is refused when it would change a program the git
+/// settings of the repository around it run (`filter.x.clean = sh tools/clean.sh`, a
+/// `core.hooksPath` folder): git would run what a client wrote on the next status, diff or commit,
+/// the desktop's own Changes panel too.
+pub const REPO_PROGRAM: &str = "this file is a program this repository's git settings run (a filter, driver, hook folder or similar): it is never written from the Hub, so git cannot be made to run what was written (open item 27(h)); change it on the machine itself";
+
+/// [`REPO_PROGRAM`] when `p` (canonical, may not exist yet) is, or lies in, a program the git
+/// settings of its enclosing repository name ([`optermix_protocol::gitprog::named_programs`]).
+/// The repository is the nearest folder above `p` that holds `.git`; its settings are read with
+/// `git config --get-regexp` (every scope and include; nothing runs). No git on PATH: nothing can
+/// run those programs either, so nothing is refused.
+pub fn repo_program(p: &Path) -> Option<&'static str> {
+    let repo = p.ancestors().skip(1).take(64).find(|d| std::fs::symlink_metadata(d.join(".git")).is_ok())?;
+    let args: [&std::ffi::OsStr; 6] = ["-C".as_ref(), repo.as_os_str(), "config".as_ref(), "--null".as_ref(), "--get-regexp".as_ref(), optermix_protocol::gitprog::PROGRAM_KEYS.as_ref()];
+    let (code, out) = quiet(std::ffi::OsStr::new("git"), &args)?;
+    if code != Some(0) {
+        return None;
+    }
+    let entries: Vec<(String, String)> =
+        String::from_utf8_lossy(&out).split('\0').filter_map(|r| r.split_once('\n')).map(|(k, v)| (k.to_ascii_lowercase(), v.to_owned())).collect();
+    let home = std::env::home_dir();
+    optermix_protocol::gitprog::named_programs(&entries, repo, home.as_deref())
+        .into_iter()
+        .map(|prog| planned(&prog))
+        .any(|prog| crate::policy::within(p, &prog))
+        .then_some(REPO_PROGRAM)
+}
+
 /// Bytes of a config file [`scan_config_paths`] reads at most.
 const CONFIG_SCAN_MAX: u64 = 1024 * 1024;
 
@@ -1420,12 +1448,13 @@ impl Private {
         self.hidden.iter().any(|h| crate::policy::within(p, h))
     }
 
-    /// Why `p` (canonical) is never written, or None: it lies in a hidden or kept folder.
+    /// Why `p` (canonical) is never written, or None: it lies in a hidden or kept folder, or it
+    /// is a program its repository's git settings run (SEC-13, open item 27(h)).
     pub fn keeps(&self, p: &Path) -> Option<&'static str> {
         if self.hides(p) {
             return Some(APP_HOME);
         }
-        self.kept_all().find(|(k, _)| crate::policy::within(p, k)).map(|(_, why)| why)
+        self.kept_all().find(|(k, _)| crate::policy::within(p, k)).map(|(_, why)| why).or_else(|| repo_program(p))
     }
 
     /// Why the entry at `p` (canonical) is never moved or deleted (or, when `hidden_only`,
@@ -1478,9 +1507,9 @@ pub fn components(rel: &str) -> Vec<&str> {
     rel.split(['/', '\\']).filter(|c| !c.is_empty() && *c != ".").collect()
 }
 
-/// [`rea_protocol::paths::check_path`] of a client's relative path, as a refusal.
+/// [`optermix_protocol::paths::check_path`] of a client's relative path, as a refusal.
 pub fn lexical(rel: &str) -> R<()> {
-    rea_protocol::paths::check_path(rel, false).map_err(|e| refused(&e))
+    optermix_protocol::paths::check_path(rel, false).map_err(|e| refused(&e))
 }
 
 /// The path as replies name it.
@@ -1525,11 +1554,11 @@ pub fn copy_name(name: &str, n: u32, folder: bool) -> String {
 
 /// The hidden name a copy of `name` is built under (S14 review round 3): `.<name>.rea-dup-<id>`, or
 /// `.rea-dup-<id>` when that would be too long. No client can name it
-/// ([`rea_protocol::paths::is_dup_temp_name`]), so nothing is written into a copy while it is built;
+/// ([`optermix_protocol::paths::is_dup_temp_name`]), so nothing is written into a copy while it is built;
 /// it is renamed to its copy name only once complete.
 pub fn dup_temp_name(name: &str) -> String {
     let id = crate::paths::random_hex(8);
-    if name.len() + id.len() + 10 <= 255 { format!(".{name}{}{id}", rea_protocol::paths::DUP_TEMP_MARK) } else { format!("{}{id}", rea_protocol::paths::DUP_TEMP_MARK) }
+    if name.len() + id.len() + 10 <= 255 { format!(".{name}{}{id}", optermix_protocol::paths::DUP_TEMP_MARK) } else { format!("{}{id}", optermix_protocol::paths::DUP_TEMP_MARK) }
 }
 
 /// The JSON of a text preview that fits the reply budget: the text is cut at a character
@@ -1624,7 +1653,7 @@ impl Default for Transfers {
 
 /// The temporary-file names uploads use (`.<name>.rea-upload-tr_<hex>` or `.rea-upload-tr_<hex>`):
 /// the only files the start-up sweep ever removes. Clients can never write such a name
-/// ([`rea_protocol::paths::is_upload_temp_name`]).
+/// ([`optermix_protocol::paths::is_upload_temp_name`]).
 pub fn is_upload_temp(name: &str) -> bool {
     name.starts_with('.') && name.split(".rea-upload-tr_").nth(1).is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
@@ -1820,13 +1849,13 @@ pub fn run_guarded(op: &str, p: &FilesParams, policy: &LocalPolicy, transfers: &
     if let Some(to) = &p.to {
         lexical(to)?;
     }
-    if rea_protocol::wire_connector::FILES_WRITE_OPS.contains(&op) {
+    if optermix_protocol::wire_connector::FILES_WRITE_OPS.contains(&op) {
         // S14 narrowing: the denylist first (its own code, `protected_path`).
         for x in std::iter::once(&p.path).chain(p.to.iter()) {
-            rea_protocol::paths::check_protected_path(x).map_err(|e| protected(&e))?;
+            optermix_protocol::paths::check_protected_path(x).map_err(|e| protected(&e))?;
         }
         for x in std::iter::once(&p.path).chain(p.to.iter()) {
-            rea_protocol::paths::check_write_path(x).map_err(|e| refused(&e))?;
+            optermix_protocol::paths::check_write_path(x).map_err(|e| refused(&e))?;
             // A trash folder at a file system's top, by name (S14 review round 4).
             if components(x).iter().any(|c| is_trash_name(c)) {
                 return Err(refused(TRASH));
@@ -1835,7 +1864,7 @@ pub fn run_guarded(op: &str, p: &FilesParams, policy: &LocalPolicy, transfers: &
     }
     // The home trash this op would use is never written by a client either (round 4).
     let with_trash;
-    let private = if rea_protocol::wire_connector::FILES_WRITE_OPS.contains(&op) {
+    let private = if optermix_protocol::wire_connector::FILES_WRITE_OPS.contains(&op) {
         with_trash = private.clone().with_trash(home_trash.map(Path::to_path_buf).or_else(self::home_trash).as_deref());
         &with_trash
     } else {
@@ -1858,7 +1887,7 @@ pub fn run_guarded(op: &str, p: &FilesParams, policy: &LocalPolicy, transfers: &
         _ => {}
     }
     let root_dir = root_path(policy, &p.root)?;
-    let write = rea_protocol::wire_connector::FILES_WRITE_OPS.contains(&op);
+    let write = optermix_protocol::wire_connector::FILES_WRITE_OPS.contains(&op);
     if write && above_root_in_git_dir(&root_dir) {
         return Err(refused(IN_GIT_DIR));
     }
@@ -2091,7 +2120,7 @@ mod tests {
         let base = std::fs::canonicalize(&base).unwrap();
         let mut policy = LocalPolicy::default();
         policy.capabilities.files = true;
-        policy.roots = vec![rea_protocol::wire_connector::Root { id: "r1".into(), label: "R".into(), path: base.to_string_lossy().into_owned() }];
+        policy.roots = vec![optermix_protocol::wire_connector::Root { id: "r1".into(), label: "R".into(), path: base.to_string_lossy().into_owned() }];
         let transfers = Transfers::new();
         let mut p = FilesParams { root: "r1".into(), path: "a.bin".into(), to: None, transfer: None, offset: None, data: None };
         // The home trash: its own folder (S14 review round 4: a client never writes in it).

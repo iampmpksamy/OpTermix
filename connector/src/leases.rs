@@ -4,7 +4,7 @@
 //! The connector is the only remote writer of its core's `rea.control` (the desktop's one write is
 //! "Take control", which removes an entry). Every write is CAS (`doc.get`, decide on the fresh
 //! value, `doc.set {version}`, at most 5 tries) and goes through the crate's transitions
-//! ([`rea_protocol::lease`]); this arbiter's own writes are serialized. It writes only on a grant
+//! ([`optermix_protocol::lease`]); this arbiter's own writes are serialized. It writes only on a grant
 //! (the auto rule of `stream.open`), a take (`lease.take`), a release (`lease.release`), an expiry
 //! and a graceful stop (`link::clear_leases`): never periodic renewals.
 //!
@@ -36,10 +36,10 @@
 use crate::audit::{Audit, Line};
 use crate::core_link::{CoreApi, LocalCore};
 use crate::link::{CoreSlot, current};
-use rea_protocol::hc::Stream;
-use rea_protocol::lease::{self, AutoDecision, AutoInput, ControlDoc, CoreKind, Entry, ExpiryTracker, Holder};
-use rea_protocol::wire_connector::{ClientRef, ErrorBody, ErrorCode, ModeReason};
-use rea_protocol::{CasError, CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, herdr_app, labels, limits, sanitize};
+use optermix_protocol::hc::Stream;
+use optermix_protocol::lease::{self, AutoDecision, AutoInput, ControlDoc, CoreKind, Entry, ExpiryTracker, Holder};
+use optermix_protocol::wire_connector::{ClientRef, ErrorBody, ErrorCode, ModeReason};
+use optermix_protocol::{CasError, CasStep, HERDR_APP_DOC, REA_CONTROL_DOC, cas_update, herdr_app, labels, limits, sanitize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -210,16 +210,16 @@ fn lease_err(e: CasError<lease::LeaseError>) -> ErrorBody {
         CasError::Refused(lease::LeaseError::Full) => err(ErrorCode::TooLarge, "rea.control is full"),
         CasError::Refused(e) => err(ErrorCode::Invalid, sanitize::msg(&e.to_string())),
         CasError::Exhausted(_) => err(ErrorCode::ConflictExhausted, "rea.control kept changing; nothing was written"),
-        CasError::Store(rea_protocol::StoreError::Unavailable(_)) => err(ErrorCode::CoreUnavailable, "the local core is unavailable"),
+        CasError::Store(optermix_protocol::StoreError::Unavailable(_)) => err(ErrorCode::CoreUnavailable, "the local core is unavailable"),
         CasError::Store(e) => err(ErrorCode::Internal, sanitize::msg(&format!("{e:?}"))),
     }
 }
 
 fn core_err(e: anyhow::Error) -> ErrorBody {
-    if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() {
+    if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() {
         return err(ErrorCode::CoreUnavailable, "the local core is unavailable");
     }
-    match rea_protocol::hc::error_kind(&e) {
+    match optermix_protocol::hc::error_kind(&e) {
         Some("not_found") => err(ErrorCode::NotFound, "no such terminal"),
         _ => err(ErrorCode::Internal, sanitize::msg(&format!("{e:#}"))),
     }

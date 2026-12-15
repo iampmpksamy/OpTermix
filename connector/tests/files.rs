@@ -24,7 +24,7 @@ mod common;
 
 use common::*;
 use optermix_connector::files::{self, Transfers};
-use rea_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Op, Root};
+use optermix_protocol::wire_connector::{FilesParams, GitParams, LocalPolicy, Op, Root};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -347,7 +347,7 @@ fn race_rounds(fx: &Fx, rounds: usize, tag: &str, decoys: &mut Vec<PathBuf>) -> 
             let mut p = fx.params(&path);
             p.transfer = Some(t);
             p.offset = Some(0);
-            p.data = Some(rea_protocol::ids::b64u_encode(b"uploaded"));
+            p.data = Some(optermix_protocol::ids::b64u_encode(b"uploaded"));
             let chunk_ok = fx.run("write_chunk", p.clone()).is_ok();
             p.data = None;
             p.offset = None;
@@ -460,7 +460,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
         let mut p = fx.params("up/file.bin");
         p.transfer = Some(t.clone());
         p.offset = Some(offset);
-        p.data = Some(rea_protocol::ids::b64u_encode(bytes));
+        p.data = Some(optermix_protocol::ids::b64u_encode(bytes));
         files::run_with("write_chunk", &p, &fx.policy, &fx.transfers, client, Some(&fx.trash), Some(&fx.app_home))
     };
     assert_eq!(code(&chunk(0, &data[..10], "cl_aaaaaaaaaaaaaaaaaaaaaaaaaa")), "not_found", "another client's transfer");
@@ -485,7 +485,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
     let mut off = 0u64;
     for c in data.chunks(256 * 1024) {
         p.offset = Some(off);
-        p.data = Some(rea_protocol::ids::b64u_encode(c));
+        p.data = Some(optermix_protocol::ids::b64u_encode(c));
         fx.run("write_chunk", p.clone()).unwrap();
         off += c.len() as u64;
     }
@@ -506,7 +506,7 @@ fn uploads_and_downloads_go_in_chunks_within_their_limits() {
         let mut q = fx.params("up/file.bin");
         q.offset = Some(offset);
         let v = fx.run("read_chunk", q).unwrap();
-        let bytes = rea_protocol::ids::b64u_decode(v["data"].as_str().unwrap()).unwrap();
+        let bytes = optermix_protocol::ids::b64u_decode(v["data"].as_str().unwrap()).unwrap();
         assert!(bytes.len() <= 256 * 1024);
         offset += bytes.len() as u64;
         got.extend(bytes);
@@ -538,7 +538,10 @@ fn git(dir: &Path, args: &[&str]) -> String {
 fn repo(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
     git(dir, &["init", "-q", "-b", "main"]);
-    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+    // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
         git(dir, &["config", k, v]);
     }
 }
@@ -707,7 +710,7 @@ fn upload(fx: &Fx, path: &str, bytes: &[u8]) -> Result<Value, files::Fail> {
     let mut p = fx.params(path);
     p.transfer = v["transfer"].as_str().map(str::to_owned);
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(bytes));
+    p.data = Some(optermix_protocol::ids::b64u_encode(bytes));
     fx.run("write_chunk", p.clone())?;
     p.data = None;
     fx.run("write_finish", p)
@@ -783,6 +786,48 @@ async fn git_folder_writes_are_refused_so_no_filter_can_be_installed() {
     std::fs::write(fx.root.join("b.txt"), "bbb\n").unwrap();
     let _ = Command::new("git").arg("-C").arg(&fx.root).args(["add", "b.txt"]).output().unwrap();
     assert!(fx.root.join("PWNED").exists(), "the control is real: git runs a filter its config names");
+}
+
+/// SEC-13 (#105, open item 27(h); owner decision 2026-12-15 "Git safe mode"): the repository's
+/// own config (written by the person, as only they can) names a program in the work tree and a
+/// hooks folder. Files never writes either (so neither the Hub's git nor the desktop's own Changes
+/// panel can be made to run what a client wrote), and Git refuses that repository; a filter that
+/// is a program on PATH (git-lfs style) leaves Git on.
+#[tokio::test]
+async fn a_program_the_repository_config_names_is_never_written_and_git_is_off() {
+    let fx = Fx::new("prog27h");
+    repo(&fx.root);
+    std::fs::create_dir_all(fx.root.join("tools")).unwrap();
+    std::fs::create_dir_all(fx.root.join("githooks")).unwrap();
+    std::fs::write(fx.root.join("tools/clean.sh"), "cat\n").unwrap();
+    std::fs::write(fx.root.join("b.txt"), "b\n").unwrap();
+    git(&fx.root, &["add", "b.txt", "tools/clean.sh"]);
+    git(&fx.root, &["commit", "-q", "-m", "c1"]);
+    git(&fx.root, &["config", "filter.x.clean", "sh tools/clean.sh"]);
+    git(&fx.root, &["config", "core.hooksPath", "githooks"]);
+    std::fs::write(fx.root.join(".gitattributes"), "* filter=x\n").unwrap();
+    std::fs::write(fx.root.join("b.txt"), "bb\n").unwrap();
+    for p in ["tools/clean.sh", "githooks/pre-commit"] {
+        let r = upload(&fx, p, b"touch PWNED; cat\n");
+        assert!(refused_for(&r, "open item 27(h)"), "{p}: {r:?}");
+    }
+    for (op, from, to) in [("move", "b.txt", "tools/clean.sh")] {
+        let r = fx.op_to(op, from, to);
+        assert!(r.is_err(), "{op} {from} -> {to}: {r:?}");
+    }
+    assert_eq!(std::fs::read_to_string(fx.root.join("tools/clean.sh")).unwrap(), "cat\n", "the program is unchanged");
+    assert!(!fx.root.join("githooks/pre-commit").exists());
+    let r = g(&fx, "status", gp("r1")).await;
+    assert!(refused_for(&r, "open item 27(h)"), "{r:?}");
+    assert!(!fx.root.join("PWNED").exists(), "nothing ran");
+    // Control: a filter on PATH and no hooks folder in the work tree leave Git on.
+    git(&fx.root, &["config", "filter.x.clean", "cat"]);
+    git(&fx.root, &["config", "--unset", "core.hooksPath"]);
+    g(&fx, "status", gp("r1")).await.unwrap();
+    let r = upload(&fx, "tools/clean.sh", b"cat\n");
+    assert!(!refused_for(&r, "open item 27(h)"), "no longer a program the config names: {r:?}");
+    let r = upload(&fx, "githooks/pre-commit", b"true\n");
+    assert!(r.is_ok(), "no longer a hooks folder: written: {r:?}");
 }
 
 /// Refused, with a message holding `why`.
@@ -863,7 +908,10 @@ async fn no_write_reaches_a_git_directory_through_a_link_or_a_bare_layout() {
         }
         git(&project.join(bare), &["worktree", "add", "-q", &format!("../{wt}")]);
         let worktree = std::fs::canonicalize(project.join(wt)).unwrap();
-        for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+        // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
             git(&worktree, &["config", k, v]);
         }
         let (pid, gid) = (format!("p-{wt}"), format!("g-{wt}"));
@@ -1107,7 +1155,7 @@ fn an_upload_removes_or_links_in_only_its_own_temporary_file() {
     // ...and a finish links in only its own file, and removes nothing else.
     let (mut p, temp) = begin("g");
     p.offset = Some(0);
-    p.data = Some(rea_protocol::ids::b64u_encode(b"upload"));
+    p.data = Some(optermix_protocol::ids::b64u_encode(b"upload"));
     fx.run("write_chunk", p.clone()).unwrap();
     p.offset = None;
     p.data = None;
@@ -1219,7 +1267,7 @@ fn an_upload_ends_when_its_folder_stops_being_shared_or_moves() {
         let mut p = fx.params(path);
         p.transfer = v["transfer"].as_str().map(str::to_owned);
         p.offset = Some(0);
-        p.data = Some(rea_protocol::ids::b64u_encode(b"0123456789"));
+        p.data = Some(optermix_protocol::ids::b64u_encode(b"0123456789"));
         fx.run("write_chunk", p.clone()).unwrap();
         p.offset = Some(10);
         p
@@ -1395,7 +1443,10 @@ async fn no_duplicate_or_move_ever_makes_a_git_directory() {
     git(&fx.root, &["clone", "-q", "--bare", "--no-local", &src.to_string_lossy(), ".bare"]);
     std::fs::write(fx.root.join(".git"), "gitdir: ./.bare\n").unwrap();
     git(&fx.root, &["config", "core.bare", "false"]);
-    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")] {
+    // M12: no automatic background maintenance (`gc --auto`/`git maintenance` after a commit): its
+    // detached run wrote `.git/objects/maintenance.lock` during a ".git unchanged" check (CI flake).
+    for (k, v) in [("user.name", "S14"), ("user.email", "s14@example.invalid"), ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null"),
+                   ("gc.auto", "0"), ("maintenance.auto", "false")] {
         git(&fx.root, &["config", k, v]);
     }
     git(&fx.root, &["reset", "-q", "--hard"]);
@@ -1753,7 +1804,7 @@ fn the_rename_fallback_never_loses_a_file() {
 
 // ---- through the link ------------------------------------------------------------------------------
 
-fn rcode(r: &rea_protocol::wire_connector::Response) -> String {
+fn rcode(r: &optermix_protocol::wire_connector::Response) -> String {
     r.error.as_ref().map(|e| e.code.as_str().to_owned()).unwrap_or_else(|| "ok".into())
 }
 
@@ -1872,7 +1923,7 @@ async fn an_upload_ends_when_its_folder_stops_being_shared_offline_and_with_the_
     conn.request(1, "files.write_begin", begin("d/a.bin"), Some(&op_id()), now()).await;
     let r = conn.res(1).await;
     let t = r.result.expect("begin")["transfer"].as_str().unwrap().to_owned();
-    conn.request(2, "files.write_chunk", json!({"root": "r1", "path": "d/a.bin", "transfer": t, "offset": 0, "data": rea_protocol::ids::b64u_encode(b"part")}), Some(&op_id()), now()).await;
+    conn.request(2, "files.write_chunk", json!({"root": "r1", "path": "d/a.bin", "transfer": t, "offset": 0, "data": optermix_protocol::ids::b64u_encode(b"part")}), Some(&op_id()), now()).await;
     assert!(conn.res(2).await.ok);
     assert_eq!(temps(&fx.root.join("d")).len(), 1);
     assert!(std::fs::read_to_string(env.home.uploads_json()).unwrap().contains(".rea-upload-tr_"), "the journal names it");

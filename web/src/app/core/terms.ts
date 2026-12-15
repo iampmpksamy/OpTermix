@@ -101,7 +101,7 @@ function knownAgentProgram(t: TerminalView): string | null {
 }
 
 /**
- * The turn the person has seen (`herdr.seen`), read as the Hub reads it (rea-protocol
+ * The turn the person has seen (`herdr.seen`), read as the Hub reads it (optermix-protocol
  * labels::seen): a decimal number, anything else (missing, empty, garbage) counts as 0. So a
  * `done` at turn 0 is not unseen, here as in the Hub's inbox (review S11).
  */

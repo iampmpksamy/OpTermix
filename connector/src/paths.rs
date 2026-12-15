@@ -83,7 +83,7 @@ impl Home {
     pub fn home_tag(&self) -> String {
         optermix_migrate::read_pin(&self.app_home).unwrap_or_else(|| {
             let canonical = std::fs::canonicalize(&self.app_home).unwrap_or_else(|_| self.app_home.clone());
-            rea_protocol::ids::sha256_hex(canonical.to_string_lossy().as_bytes())[..16].to_owned()
+            optermix_protocol::ids::sha256_hex(canonical.to_string_lossy().as_bytes())[..16].to_owned()
         })
     }
 
@@ -233,7 +233,7 @@ pub fn remove(path: &Path) -> Result<()> {
 pub fn random_hex(n: usize) -> String {
     let mut b = vec![0u8; n];
     rand::fill(&mut b[..]);
-    rea_protocol::ids::hex_encode(&b)
+    optermix_protocol::ids::hex_encode(&b)
 }
 
 /// Unix time in ms.
@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn the_pinned_home_tag_keeps_the_0_8_0_tag() {
         for s in ["", "abc", "/home/u/.config/optermix", "C:\\Users\\Ünïcødé\\.config\\optermix", "x".repeat(1000).as_str()] {
-            assert_eq!(optermix_migrate::sha256_hex(s.as_bytes()), rea_protocol::ids::sha256_hex(s.as_bytes()), "{s:?}");
+            assert_eq!(optermix_migrate::sha256_hex(s.as_bytes()), optermix_protocol::ids::sha256_hex(s.as_bytes()), "{s:?}");
         }
         let base = std::env::temp_dir().join(format!("rea-conn-pin-{}", random_hex(4)));
         let home = Home::resolve(Some(&base.join("home")));

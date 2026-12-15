@@ -8,8 +8,8 @@ use common::*;
 use optermix_connector::keystore::{Keys, Slot};
 use optermix_connector::link::Control;
 use optermix_connector::state::DeviceFile;
-use rea_protocol::auth::{self, KeyPair};
-use rea_protocol::wire_connector::{ConnectorMsg, HubMsg, KeyStore, LocalPolicy};
+use optermix_protocol::auth::{self, KeyPair};
+use optermix_protocol::wire_connector::{ConnectorMsg, HubMsg, KeyStore, LocalPolicy};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rotation_promotes_the_new_key_only_after_the_ack() {
@@ -117,7 +117,7 @@ async fn a_lost_ack_is_recovered_without_losing_the_hubs_key() {
     let msgs = conn.until(10, |m| matches!(m, ConnectorMsg::SnapshotEnd(_))).await;
     assert!(matches!(msgs.first(), Some(ConnectorMsg::RotateDone(_))), "rotate.done first: {:?}", msgs.first());
     // No second rotation in this session (it would come before the pong).
-    conn.send(&HubMsg::Ping(rea_protocol::wire_connector::Ts { ts: 1 })).await;
+    conn.send(&HubMsg::Ping(optermix_protocol::wire_connector::Ts { ts: 1 })).await;
     let later = conn.until(5, |m| matches!(m, ConnectorMsg::Pong(_))).await;
     assert!(later.iter().all(|m| !matches!(m, ConnectorMsg::DeviceRotate(_))), "no rotation started");
     // The link drops after hello: the next proof is K1's again, and K0 is not used.

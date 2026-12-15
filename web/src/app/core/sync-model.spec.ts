@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-// The rea-protocol crate's own fixtures: the web reads the same wire shapes the Hub writes.
-import snapshotFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-snapshot.json';
-import eventFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-event.json';
-import heartbeatFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-heartbeat.json';
-import resyncFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-resync.json';
+// The optermix-protocol crate's own fixtures: the web reads the same wire shapes the Hub writes.
+import snapshotFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-snapshot.json';
+import eventFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-event.json';
+import heartbeatFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-heartbeat.json';
+import resyncFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-resync.json';
 import { SyncModel } from './sync-model';
 import { backoff, BACKOFF_MAX_MS, BACKOFF_MIN_MS } from './sync';
 import { Snapshot, SyncEvent } from './wire';

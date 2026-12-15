@@ -28,6 +28,16 @@ import { fileURLToPath } from "node:url";
  * spelled out per letter: never compile this with the "i" flag (it would undo the boundary).
  */
 export const OLD_NAME = /[Hh][Ee][Rr][Dd][Rr][ _-]?(?:REA|[Rr]ea(?![a-z]))/g;
+/**
+ * M12-S5 (#100, BRAND-MIGRATION-PLAN G10): a plain "Herdr" naming this app, in the files whose text
+ * people and agents read (CLI help and messages, command descriptions, setup screens, the web app,
+ * the notices title). Upstream credits and kept names are allowed (PLAIN_KEEP), as is a line with a
+ * keep mark. Elsewhere "Herdr" is upstream's name and stays.
+ */
+export const PLAIN_NAME = /\bHerdr\b(?![ _-]?(?:REA|Rea)(?![a-z]))/g;
+export const PLAIN_FILES = ["src/main.rs", "src/control.rs", "src/commands.rs", "src/setup.rs", "src/wsl/*.sh",
+  "scripts/notices.ts", "web/src/**/*.html", "web/src/**/*.ts"].map(globToRegExp);
+export const PLAIN_KEEP = /official Herdr|Herdr release|upstream Herdr|Herdr 98/g;
 /** An inline keep mark must give its reason: `name-check: keep (<reason>)`. */
 export const KEEP_MARK = /name-check: keep \([^)]+\)/;
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -143,6 +153,28 @@ export function checkText(path, text, allow, stats = { allowed: 0, history: 0 })
   return out;
 }
 
+/** Plain-name findings for one file (PLAIN_FILES only; never comments). */
+export function checkPlain(path, text) {
+  if (!PLAIN_FILES.some((re) => re.test(path))) return [];
+  const kind = kindOf(path);
+  const out = [];
+  text.split(/\r?\n/).forEach((line, n) => {
+    if (isCommentLine(kind, line) || KEEP_MARK.test(line)) return;
+    const covered = [];
+    PLAIN_KEEP.lastIndex = 0;
+    let k;
+    while ((k = PLAIN_KEEP.exec(line))) covered.push([k.index, k.index + k[0].length]);
+    PLAIN_NAME.lastIndex = 0;
+    let m;
+    while ((m = PLAIN_NAME.exec(line))) {
+      const [a, b] = [m.index, m.index + m[0].length];
+      if (covered.some(([x, y]) => x <= a && b <= y) || commentBefore(kind, line, a)) continue;
+      out.push({ path, line: n + 1, col: a + 1, match: m[0], kind: "text", text: line.trim().slice(0, 160) });
+    }
+  });
+  return out;
+}
+
 /** Tracked files (git ls-files) under root; a plain walk when root is not a git work tree. */
 export function listFiles(root) {
   try {
@@ -180,7 +212,7 @@ export function run({ root, allow, strict = false }) {
     } catch { continue; } // listed but deleted in the work tree
     if (buf.subarray(0, 8000).includes(0)) { summary.files_skipped_binary++; continue; }
     summary.files_scanned++;
-    for (const f of checkText(path, buf.toString("utf8"), allow, stats)) {
+    for (const f of [...checkText(path, buf.toString("utf8"), allow, stats), ...checkPlain(path, buf.toString("utf8"))]) {
       findings.push(f);
       summary[f.kind === "comment" ? "findings_comment" : "findings_text"]++;
       const area = path.includes("/") ? path.split("/")[0] + "/" : path;

@@ -1,0 +1,9 @@
+{
+  "lockfileVersion": 1,
+  "workspaces": {
+    "": { "name": "sec-12-fixture", "dependencies": { "minimist": "1.2.5" } },
+  },
+  "packages": {
+    "minimist": ["minimist@1.2.5", "", {}, "sha512-AAAA"],
+  }
+}

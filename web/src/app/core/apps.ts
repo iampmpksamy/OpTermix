@@ -1,6 +1,6 @@
 /**
  * Where every OpTermix app is downloaded from (0.11.0): the files of one release on GitHub. The
- * names are the packagers' own; protocol/rea-protocol/fixtures/downloads/files.json pins them for
+ * names are the packagers' own; protocol/optermix-protocol/fixtures/downloads/files.json pins them for
  * the web app, the Android app and the desktop app alike.
  */
 export const RELEASES = 'https://github.com/iampmpksamy/OpTermix/releases';

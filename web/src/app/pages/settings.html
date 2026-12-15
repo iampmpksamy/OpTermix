@@ -85,10 +85,28 @@
                 <form class="row wrap" (ngSubmit)="saveHubName()">
                   <input name="hn" [(ngModel)]="hubName" maxlength="64" aria-label="Hub name" [disabled]="e.hub_name_from_env" />
                   <button class="btn" type="submit" [disabled]="e.hub_name_from_env || !hubName.trim()">Rename</button>
-                  @if (e.hub_name_from_env) { <span class="hint">Set by REA_HUB_NAME on the server.</span> }
+                  @if (e.hub_name_from_env) { <span class="hint">Set by {{ e.hub_name_env || 'OPTERMIX_HUB_NAME' }} on the server.</span> }
                 </form>
               } @else if (ecoError()) { <div class="notice-box bad">{{ ecoError() }}</div> }
             </div>
+            <!-- M12-S7 (#102): Runtime & Dependencies, from the Hub's own records; nothing is asked of a server. -->
+            @if (runtime(); as r) {
+              <div class="card box">
+                <h2>Runtime &amp; Dependencies</h2>
+                <dl class="facts">
+                  <dt>Hub version</dt><dd>{{ r.hub_version }}</dd>
+                  <dt>Pinned herdr-core</dt><dd>{{ r.pinned_core }} <span class="hint">(this release is built and tested with it; oldest accepted {{ r.min_core }})</span></dd>
+                </dl>
+                <table class="runtime">
+                  <thead><tr><th>Machine</th><th>State</th><th>herdr-core</th><th>Pinned?</th></tr></thead>
+                  <tbody>
+                    @for (m of r.machines; track m.id) {
+                      <tr><td>{{ m.name | displayText: 40 }}</td><td>{{ m.state }}</td><td>{{ m.core_version || '—' }}</td><td>{{ m.matches === 'yes' ? 'yes' : m.matches === 'other version' ? 'other version' : 'unknown' }}</td></tr>
+                    } @empty { <tr><td colspan="4" class="hint">No machines yet.</td></tr> }
+                  </tbody>
+                </table>
+              </div>
+            }
             <div class="card box">
               <div class="row"><h2 class="grow">Allow desktop connections</h2>
                 @if (eco(); as e) {

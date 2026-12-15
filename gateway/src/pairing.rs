@@ -20,11 +20,11 @@ use crate::db::{self, Audit, Db};
 use crate::devices::Notice;
 use anyhow::Result;
 use axum::http::StatusCode;
-use rea_protocol::ids::{self, IdKind};
-use rea_protocol::auth::{AuthError, KeyPair};
-use rea_protocol::wire_connector::{KeyStore, Os};
-use rea_protocol::wire_pairing::{DeviceKind, PairCreated, PairPoll, PairRequest, PollAnswer};
-use rea_protocol::{limits, sanitize};
+use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::auth::{AuthError, KeyPair};
+use optermix_protocol::wire_connector::{KeyStore, Os};
+use optermix_protocol::wire_pairing::{DeviceKind, PairCreated, PairPoll, PairRequest, PollAnswer};
+use optermix_protocol::{limits, sanitize};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -842,8 +842,8 @@ impl Pairing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rea_protocol::auth::{self, KeyPair};
-    use rea_protocol::wire_connector::CoreRef;
+    use optermix_protocol::auth::{self, KeyPair};
+    use optermix_protocol::wire_connector::CoreRef;
 
     const T0: u64 = 1_800_000_000_000;
     const CORE: &str = "0123456789abcdef0123456789abcdef";

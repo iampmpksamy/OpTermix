@@ -237,6 +237,51 @@ try {
   record("a terminal starts on the Hub-SSH machine (routed through the Hub core)", r.status === 200 && T1?.startsWith(`${CX}/`), `${r.status} ${T1 ?? JSON.stringify(r.json)}`);
   await until(async () => ((await A.call("GET", `/api/v2/terminals?machine=${FX}`)).json ?? []).some((t) => t.ref === T1), 8000);
 
+  // ======================= M12 OC-20: what ssh-e2e (M07 v1 routes, retired) checked =================
+  {
+    // A wrong port and an ssh option smuggled in as the target: refused, nothing added, known_hosts
+    // untouched, the smuggled command never runs.
+    const machinesBefore = JSON.stringify((await hubM()).map((m) => m.machine_id).sort());
+    const knownOc20 = sha(hubKnown);
+    const wrongPort = `rea@127.0.0.1:${Number(FPORT) === 2299 ? 2298 : 2299}`;
+    const wp = await A.call("POST", "/api/v2/machines/host-key", { target: wrongPort });
+    const wpAdd = await A.call("POST", "/api/v2/machines", { target: wrongPort, name: "wrongport", host_key_fpr_confirmed: keyFpr });
+    record("a port where no ssh server listens: the preview and the add are refused, nothing added, known_hosts untouched",
+      wp.status >= 400 && wpAdd.status >= 400 && sha(hubKnown) === knownOc20 && JSON.stringify((await hubM()).map((m) => m.machine_id).sort()) === machinesBefore,
+      `${wp.status} ${wp.json?.error?.code} / ${wpAdd.status} ${wpAdd.json?.error?.code}`);
+    const pwned = join(SB_ROOT, "oc20-pwned");
+    const inj = `-oProxyCommand=touch ${pwned} ${TARGET}`;
+    const ip = await A.call("POST", "/api/v2/machines/host-key", { target: inj });
+    const ia = await A.call("POST", "/api/v2/machines", { target: inj, name: "inj", host_key_fpr_confirmed: keyFpr });
+    await sleep(1000);
+    record("an ssh option as the target (-oProxyCommand=...) is refused before ssh runs: 4xx for preview and add, nothing added, the command never ran",
+      ip.status >= 400 && ip.status < 500 && ia.status >= 400 && ia.status < 500 && !existsSync(pwned) && sha(hubKnown) === knownOc20 && JSON.stringify((await hubM()).map((m) => m.machine_id).sort()) === machinesBefore,
+      `${ip.status} ${ip.json?.error?.code} / ${ia.status} ${ia.json?.error?.code}`);
+    // The network to the machine is cut: the loss is reported; once it is back the same machine (same
+    // core) is online again and the terminal started before the cut is still there.
+    const net = execFileSync("docker", ["inspect", "-f", "{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}", CONTAINER], { encoding: "utf8" }).trim();
+    execFileSync("docker", ["network", "disconnect", net, CONTAINER]);
+    let lost = "";
+    try {
+      const down = await until(async () => { const m = (await A.call("GET", `/api/v2/machines/${FX}`)).json; lost = m?.state ?? ""; return m && m.state !== "online"; }, 90000, 1000);
+      record("the network to the machine is cut: the loss is reported (not online)", down, `${lost}`);
+    } finally {
+      execFileSync("docker", ["network", "connect", net, CONTAINER]);
+    }
+    t0 = Date.now();
+    const back = await until(async () => {
+      const m = (await A.call("GET", `/api/v2/machines/${FX}`)).json;
+      if (m?.state !== "online") await A.call("POST", `/api/v2/machines/${FX}/connect`, {});
+      return (await A.call("GET", `/api/v2/machines/${FX}`)).json?.state === "online";
+    }, 90000, 2000);
+    metrics.network_back_ms = Date.now() - t0;
+    const again = (await A.call("GET", `/api/v2/machines/${FX}`)).json;
+    const stillThere = await until(async () => ((await A.call("GET", `/api/v2/terminals?machine=${FX}`)).json ?? []).some((t) => t.ref === T1), 15000);
+    record("the network is back: the same machine (same core) is online again, no new row, and the terminal started before the cut is still there",
+      back && again?.core_id === CX && stillThere && JSON.stringify((await hubM()).map((m) => m.machine_id).sort()) === machinesBefore,
+      `${again?.state} ${metrics.network_back_ms} ms, terminal ${stillThere}`);
+  }
+
   // ======================= the desktop: pair its connector, review =================================
   sandbox(["core-start", RUN, "d1"], { PATH: pathWith(DESK_SSH) });
   coreD = await CoreClient.open("d1");
@@ -244,7 +289,7 @@ try {
   // Its layout (two spaces; one named like a space of the Hub's own core) and its settings.
   coreH = await CoreClient.open("hub");
   await coreH.setDoc("herdr-app", { spaces: [{ id: "sp" + "1".repeat(32), name: "API", tabs: [] }] });
-  await coreD.setDoc("herdr-app", JSON.parse(readFileSync(`${ROOT}/protocol/rea-protocol/fixtures/herdr-app/desktop-split.json`, "utf8")));
+  await coreD.setDoc("herdr-app", JSON.parse(readFileSync(`${ROOT}/protocol/optermix-protocol/fixtures/herdr-app/desktop-split.json`, "utf8")));
   const deskDoc = (await coreD.call("doc.get", { name: "herdr-app" })).value;
   await coreD.call("terminal.run", { argv: ["sh", "-c", "sleep 3600"], cwd: devEnv("d1").env.HERDR_APP_HOME, name: "s13live", keep: true, size: { cols: 80, rows: 24 } });
   const deskSpaces = (deskDoc.spaces ?? []).map((s) => s.name);

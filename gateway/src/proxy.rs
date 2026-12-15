@@ -113,7 +113,7 @@ pub fn parse_header(v: Option<&str>) -> Result<ClientIpHeader> {
     match v.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         None | Some("") | Some("x-forwarded-for") => Ok(ClientIpHeader::XForwardedFor),
         Some("cf-connecting-ip") => Ok(ClientIpHeader::CfConnectingIp),
-        Some(other) => bail!("REA_GW_CLIENT_IP_HEADER must be x-forwarded-for or cf-connecting-ip, not {other:?}"),
+        Some(other) => bail!("{} must be x-forwarded-for or cf-connecting-ip, not {other:?}", crate::config::label("REA_GW_CLIENT_IP_HEADER")),
     }
 }
 

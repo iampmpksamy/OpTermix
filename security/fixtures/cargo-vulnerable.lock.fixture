@@ -1,0 +1,7 @@
+# SEC-12 test fixture, never built: smallvec 1.6.0 has RUSTSEC-2021-0003. Scanned as a Cargo.lock.
+version = 3
+
+[[package]]
+name = "smallvec"
+version = "1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

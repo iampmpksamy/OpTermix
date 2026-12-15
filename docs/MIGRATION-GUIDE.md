@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.12.x to 0.13.0: pinned runtime, new setting names, Git safe mode](#012x-to-0130-pinned-runtime-new-setting-names-git-safe-mode): no
+  change of the database; the way back is the 0.12.0 image.
 - [0.11.x to 0.12.0: Android 10 and 32-bit phones, pages that scroll](#011x-to-0120-android-10-and-32-bit-phones-pages-that-scroll): no
   change of the database; the way back is the 0.11.0 image.
 - [0.10.x to 0.11.0: the pairing QR code, Get the apps](#010x-to-0110-the-pairing-qr-code-get-the-apps): no
@@ -13,6 +15,52 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.12.x to 0.13.0: pinned runtime, new setting names, Git safe mode
+
+0.13.0 pins herdr-core 0.1.22 by its checksum (and, on Windows, its signer) wherever it is installed
+or updated, lets the Hub read its settings under new names, and closes a way for a client to make
+Git run a program it wrote. Nothing of an installation's data changes.
+
+- **Hub**: the database stays schema 3; **going back is starting the 0.12.0 image on the same
+  data**, nothing is restored. Still take a backup first.
+  - Settings: the Hub reads `OPTERMIX_HUB_<X>` first, then the `REA_GW_<X>` / `REA_HUB_<X>` names
+    it read until now, so a kept `.env` or tile works unchanged. If both names of one setting are
+    set to **different** values the Hub does not start and names both: keep one. The templates of
+    this release still write the `REA_*` names (they switch in the next release).
+  - Git (Settings › Files and Git): Git is refused for a repository whose own settings run a
+    program from a folder the Hub can change (for example `filter.x.clean = sh tools/clean.sh`, or
+    a hooks folder inside the workspace); hooks never run from the Hub's Git. Change such settings
+    on the machine itself. Programs on the PATH (`git-lfs`) and under a dot folder are unaffected.
+  - The image's Debian packages are brought up to date at build time and its base images are
+    pinned by digest.
+- **Desktop apps** (Windows MSI, Linux packages): install over 0.12.x and older as usual;
+  settings, pairing, device keys and running terminals stay. The same Git rule applies to a
+  computer's shared folders (the desktop's Changes panel included). Settings › Updates shows the
+  pinned runtime.
+- **Android app**: install `OpTermix-0.13.0.apk` over 0.12.0; the pairing stays (the same signing
+  key). Checked on a Galaxy Tab A8: a tablet paired with the Hub reconnects across the Hub's
+  upgrade, a rollback and the upgrade again, without pairing again.
+
+Drilled on throwaway data (identity, key, sessions, sign-in, schema 3, no migration copy, back on
+the same data, forward again) with the settings given as `REA_*` only, `OPTERMIX_*` only and both:
+`scripts/m10-upgrade-drill.sh` with `REA_DRILL_ENV_STYLE` (record of the release image in the
+milestone report).
+
+Self-hosted Compose, from `deployment/self-host/` of the 0.13.0 release:
+
+```sh
+./backup.sh
+sed -i 's/^REA_VERSION=.*/REA_VERSION=0.13.0/' .env
+./install.sh                                  # builds optermix-hub:0.13.0-uid<REA_UID>, backs up again, starts it
+./healthcheck.sh
+curl -s http://127.0.0.1:8787/api/v2/hub      # the same id and key fingerprint, version 0.13.0
+```
+
+CasaOS tile: the 0.13.0 `deployment/casaos/docker-compose.yml` changes `image:
+optermix-hub:0.13.0-uid1000` and nothing else. The steps are those of 0.9.0 below (image, drill,
+backup, apply, checks), each live step with the person's approval; to go back, apply the 0.12.0
+file again (`git show v0.12.0:deployment/casaos/docker-compose.yml`).
 
 ## 0.11.x to 0.12.0: Android 10 and 32-bit phones, pages that scroll
 
@@ -304,7 +352,7 @@ purpose).
    builder, one heavy job at a time:
 
    ```sh
-   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/rea-protocol defaults/programs.json \
+   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/optermix-protocol defaults/programs.json \
      defaults/mods/files/ops.js distribution/core-version LICENSE NOTICE.md deployment/self-host | tar -x -C "$ctx"
    HEAVY_WAIT_LOCK=14400 scripts/heavy.sh 3600 docker buildx build --builder rea-capped --load \
      -f "$ctx/deployment/self-host/Dockerfile" --build-arg REA_UID=1000 \
@@ -645,7 +693,7 @@ Never run a plain `docker compose` command for the tile from `deployment/self-ho
    S19 changes) and is never the live image. Its revision label must name the release commit:
 
    ```sh
-   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/rea-protocol defaults/programs.json \
+   ctx=$(mktemp -d) && git archive HEAD web gateway protocol/optermix-protocol defaults/programs.json \
      defaults/mods/files/ops.js distribution/core-version LICENSE NOTICE-REA.md deployment/self-host | tar -x -C "$ctx"
    HEAVY_WAIT_LOCK=14400 scripts/heavy.sh 3600 docker buildx build --builder rea-capped --load \
      -f "$ctx/deployment/self-host/Dockerfile" --build-arg REA_UID=1000 \

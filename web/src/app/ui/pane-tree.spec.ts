@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import split from '../../../../protocol/rea-protocol/fixtures/herdr-app/desktop-split.json';
-import looks from '../../../../protocol/rea-protocol/fixtures/herdr-app/looks.json';
-import unknownType from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-unknown-node-type.json';
+import split from '../../../../protocol/optermix-protocol/fixtures/herdr-app/desktop-split.json';
+import looks from '../../../../protocol/optermix-protocol/fixtures/herdr-app/looks.json';
+import unknownType from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-unknown-node-type.json';
 import { decodeDoc } from '../core/workspace-doc';
 import { flexOf, paneLayout } from './pane-tree';
 

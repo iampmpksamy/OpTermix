@@ -31,8 +31,8 @@ android {
         minSdk = 29
         targetSdk = 37
         // The version as a number that only goes up: minor * 100 + patch (0.12.0 is 1200; 0.10.0 was 1).
-        versionCode = 1200
-        versionName = "0.12.0"
+        versionCode = 1300
+        versionName = "0.13.0"
         // 64-bit and 32-bit ARM (many phones of the Android 10 years run a 32-bit system).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // Device tests (the owner's phone or tablet over adb) against a sandbox Hub:
@@ -80,7 +80,19 @@ android {
 
 tasks.named("preBuild") { dependsOn(buildVt) }
 
+
+// SEC-12 (#104): every resolved configuration is pinned in app/gradle.lockfile, and every
+// downloaded artifact is checked against gradle/verification-metadata.xml (SHA-256). To change a
+// dependency: ./gradlew --write-locks --write-verification-metadata sha256 <the CI tasks>, then review.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
+    // SEC-12 (#104): guava in the APK at a fixed release (GHSA-xxph-c9ww-hj94; 33.3.1-android before).
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") { because("GHSA-xxph-c9ww-hj94") }
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

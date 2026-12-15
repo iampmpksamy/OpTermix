@@ -134,7 +134,7 @@ impl Response {
 
     /// The `{error:{code}}` of an error answer, if any.
     pub fn error_code(&self) -> Option<String> {
-        serde_json::from_slice::<rea_protocol::wire_pairing::ApiError>(&self.body).ok().map(|e| rea_protocol::sanitize::display(&e.error.code, 64))
+        serde_json::from_slice::<optermix_protocol::wire_pairing::ApiError>(&self.body).ok().map(|e| optermix_protocol::sanitize::display(&e.error.code, 64))
     }
 }
 

@@ -319,7 +319,7 @@ const secrets = []; // [label, Buffer|string] for the TM-26 scan (memory only)
 const markers = {}; // TM-27: unique strings typed during the run
 try {
   if (!existsSync(CONN_BIN)) throw new Error("build the connector first (connector/target/debug/optermix-connector)");
-  const vec = readJson(`${ROOT}/protocol/rea-protocol/fixtures/connector/auth-vectors.json`);
+  const vec = readJson(`${ROOT}/protocol/optermix-protocol/fixtures/connector/auth-vectors.json`);
   record("setup", "Ed25519 helper matches the crate's auth vectors", pubOf(keyFromSeed(Buffer.from(vec.keys.device.seed_hex, "hex"))) === vec.keys.device.pubkey);
 
   // ======================= static checks of code properties the threat table claims =======================
@@ -568,7 +568,7 @@ try {
   connector("b", ["stop"]);
   await until(async () => (await A.call("GET", `/api/v2/machines/${MB}`)).json?.state === "offline", 8000, 200);
   const keyB = deviceKey("b");
-  const helloFx = readJson(`${ROOT}/protocol/rea-protocol/fixtures/connector/c2h-hello.json`);
+  const helloFx = readJson(`${ROOT}/protocol/optermix-protocol/fixtures/connector/c2h-hello.json`);
   helloFx.core.id = CB; helloFx.core.session = sessionOf("b"); helloFx.key_store = "file";
   const rawAuth = async (key, deviceId, { hubId = HID, ts = () => Date.now() } = {}) => {
     const R = rawSocket(info.hub); sockets.push(R); await R.open;

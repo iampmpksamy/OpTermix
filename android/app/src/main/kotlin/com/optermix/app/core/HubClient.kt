@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit
 class HubError(val status: Int, val code: String, message: String, val body: JSONObject?) : IOException(message)
 
 /** `GET /api/v2/hub`, checked: a Hub id, a 32-byte key and that key's fingerprint. */
-data class HubIdentity(val hubId: String, val name: String, val version: String, val hubPubkey: String, val hubFpr: String, val mobileEnabled: Boolean, val pairingOpen: Boolean, val serverTimeMs: Long)
+/** M12-S7 (#102): `pinnedCore` is the herdr-core the Hub release pins (blank from an older Hub). */
+data class HubIdentity(val hubId: String, val name: String, val version: String, val hubPubkey: String, val hubFpr: String, val mobileEnabled: Boolean, val pairingOpen: Boolean, val serverTimeMs: Long, val pinnedCore: String = "")
 
 /** What signs for this device: the Keystore key on a phone, a plain key in a JVM test. */
 fun interface Signer {
@@ -53,6 +54,7 @@ class HubClient(private val baseUrl: String, private val http: OkHttpClient = de
             mobileEnabled = j.optBoolean("mobile_enabled", false),
             pairingOpen = j.optBoolean("pairing_open", false),
             serverTimeMs = j.optLong("server_time_ms", 0),
+            pinnedCore = j.optString("pinned_core").take(32),
         )
         val key = B64u.decode(id.hubPubkey)
         if (!Ids.isHub(id.hubId) || key?.size != 32 || Fingerprint.of(key) != id.hubFpr) {

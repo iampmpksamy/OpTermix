@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PREF_GROUPS, PREF_INFO, isFontName, isThemeName, parsePref, prefInput, prefText, validPref } from './prefs';
 
-// The Hub's allow-list (rea_protocol wire_sync PREFS_FROM_SETTINGS + favorites).
+// The Hub's allow-list (optermix_protocol wire_sync PREFS_FROM_SETTINGS + favorites).
 const ALLOW = ['theme', 'appearance', 'colors', 'font', 'font_weight', 'font_weight_bold', 'font_ligatures', 'terminal_line_height', 'terminal_cell_width', 'ui_font', 'copy_on_select', 'pane_scrollbars', 'minimum_contrast', 'favorites'];
 const LOCAL = ['zoom', 'core', 'font_size', 'sounds', 'option_as_alt', 'terminal_scroll_speed', 'telemetry', 'clipboard_write'];
 
@@ -40,7 +40,7 @@ describe('Shared preferences (S12)', () => {
     expect(validPref('favorites', null)).toBe(false);
   });
 
-  // Review S12 round 1: the same theme-name rule as rea_protocol::prefs::is_theme_name (any script).
+  // Review S12 round 1: the same theme-name rule as optermix_protocol::prefs::is_theme_name (any script).
   it('takes theme file names in any script and refuses what a file name or the Hub would not', () => {
     for (const ok of ['ink', 'atom-one-dark', 'Rosé Pine', 'Solarized (dark) v2', '東京 night', 'x'.repeat(64)]) expect(isThemeName(ok)).toBe(true);
     for (const bad of ['', '../x', 'a/b', 'a\\b', 'c:x', 'what?', 'a|b', 'x*', '<x>', 'say "hi"', '.hidden', 'trailing.', 'trailing ', ' leading', 'a..b', 'CON', 'com1.json', 'Lpt3', 'ink\u202ex', 'ink\u200b', 'tab\tname', 'x'.repeat(65)]) {
@@ -50,7 +50,7 @@ describe('Shared preferences (S12)', () => {
     expect(parsePref('theme', '{"light": "Rosé Pine Dawn", "dark": "Rosé Pine"}').ok).toBe(true);
   });
 
-  // Review S12 round 2: the same font-name rule as rea_protocol::prefs::is_font_name (nothing
+  // Review S12 round 2: the same font-name rule as optermix_protocol::prefs::is_font_name (nothing
   // sanitize strips: the invisible characters and the tag block too, not only controls and bidi).
   it('refuses font names holding anything the Hub strips, for font and ui_font', () => {
     for (const ok of ['JetBrains Mono', 'Noto Sans 日本語', 'Fira Code Retina', 'x'.repeat(128), 'Zero\u200dJoiner', 'Non\u200cJoiner']) {

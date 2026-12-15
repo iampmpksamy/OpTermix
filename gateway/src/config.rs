@@ -58,8 +58,77 @@ pub struct Config {
     pub client_ip_header: crate::proxy::ClientIpHeader,
 }
 
-fn env(key: &str) -> Option<String> {
+/// HERDR REA M12-S5 (#100, BRAND-MIGRATION-PLAN G4 step 1): every Hub setting also has an
+/// OpTermix name, `OPTERMIX_HUB_<X>` for `REA_GW_<X>` and `REA_HUB_<X>`. The new name is read first;
+/// the old one keeps working (every existing `.env` and the CasaOS tile use it). Both set to
+/// different values: the Hub refuses to start and names both (`check_names`).
+pub const SETTINGS: [&str; 20] = [
+    "REA_GW_BIND", "REA_GW_ORIGINS", "REA_GW_CORE_SESSION", "REA_GW_DATA", "REA_GW_WEB", "REA_GW_HC",
+    "REA_GW_ROOTS", "REA_GW_GIT_WRITE", "REA_GW_COOKIE_SECURE", "REA_GW_SESSION_HOURS", "REA_GW_IDLE_MINUTES",
+    "REA_GW_MAX_TERMINALS", "REA_GW_TRUSTED_PROXIES", "REA_GW_CLIENT_IP_HEADER", "REA_GW_LOG", "REA_GW_ALLOW_ROOT",
+    "REA_GW_LOG_SETUP_TOKEN", "REA_HUB_CONNECTORS", "REA_HUB_MOBILE", "REA_HUB_NAME",
+];
+
+/// `OPTERMIX_HUB_<X>` for `REA_GW_<X>` / `REA_HUB_<X>`.
+pub fn optermix_name(old: &str) -> String {
+    let x = old.strip_prefix("REA_GW_").or_else(|| old.strip_prefix("REA_HUB_")).unwrap_or(old);
+    format!("OPTERMIX_HUB_{x}")
+}
+
+/// A setting's name for messages: the new name, then the old one.
+pub fn label(old: &str) -> String {
+    format!("{} (or the old {old})", optermix_name(old))
+}
+
+fn raw(key: &str) -> Option<String> {
     std::env::var(key).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+/// Which name a setting was read from, if it is set: the new name wins.
+pub fn source(old: &str) -> Option<String> {
+    source_with(&raw, old)
+}
+
+fn source_with(get: &dyn Fn(&str) -> Option<String>, old: &str) -> Option<String> {
+    let new = optermix_name(old);
+    if get(&new).is_some() {
+        Some(new)
+    } else {
+        get(old).map(|_| old.to_owned())
+    }
+}
+
+/// A Hub setting's value: `OPTERMIX_HUB_<X>` first, then the old `REA_*` name.
+pub fn setting(old: &str) -> Option<String> {
+    setting_with(&raw, old)
+}
+
+fn setting_with(get: &dyn Fn(&str) -> Option<String>, old: &str) -> Option<String> {
+    get(&optermix_name(old)).or_else(|| get(old))
+}
+
+/// Refuses a start where both names of a setting are set to different values; Ok lists the names
+/// in use, for one log line.
+pub fn check_names() -> Result<Vec<String>> {
+    check_names_with(&raw)
+}
+
+fn check_names_with(get: &dyn Fn(&str) -> Option<String>) -> Result<Vec<String>> {
+    let mut used = Vec::new();
+    for old in SETTINGS {
+        let new = optermix_name(old);
+        match (get(&new), get(old)) {
+            (Some(a), Some(b)) if a != b => bail!("{new} and {old} are both set, to different values: keep one (OPTERMIX_HUB_* is the new name)"),
+            (Some(_), _) => used.push(new),
+            (None, Some(_)) => used.push(old.to_owned()),
+            (None, None) => {}
+        }
+    }
+    Ok(used)
+}
+
+fn env(key: &str) -> Option<String> {
+    setting(key)
 }
 
 pub fn parse_roots(spec: &str) -> Result<Vec<Root>> {
@@ -89,6 +158,7 @@ pub const HUB_MACHINE: &str = "@hub";
 
 /// `REA_GW_GIT_WRITE`: a comma-separated list of `@hub` and Hub-SSH aliases (S14 narrowing).
 pub fn parse_git_write(spec: &str) -> Result<Vec<Option<String>>> {
+    let key = label("REA_GW_GIT_WRITE");
     let mut out = Vec::new();
     for item in spec.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let m = if item == HUB_MACHINE {
@@ -96,7 +166,7 @@ pub fn parse_git_write(spec: &str) -> Result<Vec<Option<String>>> {
         } else if valid_name(item) {
             Some(item.to_owned())
         } else {
-            bail!("REA_GW_GIT_WRITE lists @hub and Hub-SSH aliases, not {item:?}");
+            bail!("{key} lists @hub and Hub-SSH aliases, not {item:?}");
         };
         if !out.contains(&m) {
             out.push(m);
@@ -115,7 +185,7 @@ impl Config {
     /// How to turn git writes on for `machine`, for a refusal's message.
     pub fn git_write_off_message(machine: Option<&str>) -> String {
         let name = machine.unwrap_or(HUB_MACHINE);
-        format!("Commits are off on this machine: Git is read-only on machines the Hub reaches itself until the Hub's REA_GW_GIT_WRITE names it (add {name} and restart the Hub)")
+        format!("Commits are off on this machine: Git is read-only on machines the Hub reaches itself until the Hub's {} names it (add {name} and restart the Hub)", label("REA_GW_GIT_WRITE"))
     }
 }
 
@@ -124,15 +194,15 @@ pub fn parse_flag(key: &str, v: Option<&str>) -> Result<bool> {
     match v {
         None | Some("0") | Some("false") => Ok(false),
         Some("1") | Some("true") => Ok(true),
-        Some(other) => bail!("{key} must be 0 or 1, not {other:?}"),
+        Some(other) => bail!("{} must be 0 or 1, not {other:?}", label(key)),
     }
 }
 
 /// `REA_HUB_NAME`: 1-64 characters, no control or bidi characters.
 pub fn parse_hub_name(v: &str) -> Result<String> {
     let n = v.trim();
-    if n.is_empty() || n.chars().count() > rea_protocol::limits::DEVICE_NAME_MAX_CHARS || rea_protocol::sanitize::has_controls(n) {
-        bail!("REA_HUB_NAME must be 1-64 printable characters");
+    if n.is_empty() || n.chars().count() > optermix_protocol::limits::DEVICE_NAME_MAX_CHARS || optermix_protocol::sanitize::has_controls(n) {
+        bail!("{} must be 1-64 printable characters", label("REA_HUB_NAME"));
     }
     Ok(n.to_owned())
 }
@@ -144,7 +214,7 @@ pub fn valid_name(s: &str) -> bool {
 
 impl Config {
     pub fn from_env() -> Result<Config> {
-        let bind: SocketAddr = env("REA_GW_BIND").unwrap_or_else(|| "127.0.0.1:8787".into()).parse().context("REA_GW_BIND")?;
+        let bind: SocketAddr = env("REA_GW_BIND").unwrap_or_else(|| "127.0.0.1:8787".into()).parse().with_context(|| label("REA_GW_BIND"))?;
         let port = bind.port();
         let origins = match env("REA_GW_ORIGINS") {
             Some(o) => o.split(',').map(|s| s.trim().trim_end_matches('/').to_owned()).filter(|s| !s.is_empty()).collect(),
@@ -152,14 +222,14 @@ impl Config {
         };
         for o in &origins {
             if !(o.starts_with("https://") || o.starts_with("http://")) || o.contains('*') {
-                bail!("REA_GW_ORIGINS entries are exact origins like https://rea.example.lan (no wildcards): {o}");
+                bail!("{} entries are exact origins like https://rea.example.lan (no wildcards): {o}", label("REA_GW_ORIGINS"));
             }
         }
         let core_session = env("REA_GW_CORE_SESSION").unwrap_or_else(|| "herdr-rea-web".into());
         if !valid_name(&core_session) {
-            bail!("REA_GW_CORE_SESSION must be a plain name");
+            bail!("{} must be a plain name", label("REA_GW_CORE_SESSION"));
         }
-        let num = |k: &str, d: u64| -> Result<u64> { env(k).map(|v| v.parse().with_context(|| k.to_owned())).transpose().map(|v| v.unwrap_or(d)) };
+        let num = |k: &str, d: u64| -> Result<u64> { env(k).map(|v| v.parse().with_context(|| label(k))).transpose().map(|v| v.unwrap_or(d)) };
         Ok(Config {
             bind,
             data_dir: env("REA_GW_DATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("data")),
@@ -176,7 +246,7 @@ impl Config {
             hub_connectors: parse_flag("REA_HUB_CONNECTORS", env("REA_HUB_CONNECTORS").as_deref())?,
             hub_mobile: parse_flag("REA_HUB_MOBILE", env("REA_HUB_MOBILE").as_deref())?,
             hub_name: env("REA_HUB_NAME").map(|n| parse_hub_name(&n)).transpose()?,
-            trusted_proxies: crate::proxy::parse_list(&env("REA_GW_TRUSTED_PROXIES").unwrap_or_default()).context("REA_GW_TRUSTED_PROXIES")?,
+            trusted_proxies: crate::proxy::parse_list(&env("REA_GW_TRUSTED_PROXIES").unwrap_or_default()).with_context(|| label("REA_GW_TRUSTED_PROXIES"))?,
             client_ip_header: crate::proxy::parse_header(env("REA_GW_CLIENT_IP_HEADER").as_deref())?,
         })
     }
@@ -189,6 +259,40 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M12-S5 (#100), BRAND-MIGRATION-PLAN G4 proofs: only old, only new, both equal, both different.
+    #[test]
+    fn optermix_names_come_first_old_names_still_work_and_a_conflict_refuses() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string());
+        assert_eq!(optermix_name("REA_GW_BIND"), "OPTERMIX_HUB_BIND");
+        assert_eq!(optermix_name("REA_HUB_NAME"), "OPTERMIX_HUB_NAME");
+        let mut news: Vec<String> = SETTINGS.iter().map(|o| optermix_name(o)).collect();
+        news.sort();
+        news.dedup();
+        assert_eq!(news.len(), SETTINGS.len(), "every setting has its own new name");
+
+        let only_old = env(&[("REA_HUB_NAME", "Home")]);
+        assert_eq!(setting_with(&only_old, "REA_HUB_NAME").as_deref(), Some("Home"));
+        assert_eq!(source_with(&only_old, "REA_HUB_NAME").as_deref(), Some("REA_HUB_NAME"));
+        assert_eq!(check_names_with(&only_old).unwrap(), ["REA_HUB_NAME"]);
+
+        let only_new = env(&[("OPTERMIX_HUB_NAME", "Home")]);
+        assert_eq!(setting_with(&only_new, "REA_HUB_NAME").as_deref(), Some("Home"));
+        assert_eq!(source_with(&only_new, "REA_HUB_NAME").as_deref(), Some("OPTERMIX_HUB_NAME"));
+
+        let both_equal = env(&[("OPTERMIX_HUB_BIND", "0.0.0.0:8787"), ("REA_GW_BIND", "0.0.0.0:8787")]);
+        assert_eq!(check_names_with(&both_equal).unwrap(), ["OPTERMIX_HUB_BIND"]);
+        assert_eq!(setting_with(&both_equal, "REA_GW_BIND").as_deref(), Some("0.0.0.0:8787"));
+
+        let both_different = env(&[("OPTERMIX_HUB_BIND", "0.0.0.0:8787"), ("REA_GW_BIND", "127.0.0.1:8787")]);
+        let err = check_names_with(&both_different).unwrap_err().to_string();
+        assert!(err.contains("OPTERMIX_HUB_BIND") && err.contains("REA_GW_BIND"), "{err}");
+
+        let none = env(&[]);
+        assert!(check_names_with(&none).unwrap().is_empty());
+        assert_eq!(setting_with(&none, "REA_GW_BIND"), None);
+        assert!(label("REA_GW_GIT_WRITE").contains("REA_GW_GIT_WRITE"), "old names stay in messages");
+    }
 
     /// S14 narrowing: Git is read-only on Hub-owned machines unless `REA_GW_GIT_WRITE` names them.
     #[test]

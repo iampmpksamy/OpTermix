@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import snapshotFx from '../../../../protocol/rea-protocol/fixtures/sync/h2c-snapshot.json';
+import snapshotFx from '../../../../protocol/optermix-protocol/fixtures/sync/h2c-snapshot.json';
 import { ApiError } from './api';
 import { ago, basename, displayText, elapsed, mmss } from './display';
 import { errorText } from './notices';

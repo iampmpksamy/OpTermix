@@ -11,8 +11,8 @@
 //!   first event its receiver sees can never disagree (no event is lost or duplicated between a
 //!   snapshot or a replay and the live stream).
 
-use rea_protocol::limits;
-use rea_protocol::wire_sync::{Cursor, Event, EventOp, HubMsg, ResyncReason, Topic};
+use optermix_protocol::limits;
+use optermix_protocol::wire_sync::{Cursor, Event, EventOp, HubMsg, ResyncReason, Topic};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};

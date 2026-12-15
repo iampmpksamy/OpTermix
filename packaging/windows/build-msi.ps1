@@ -18,6 +18,7 @@ Set-Location $app
 
 $coreVersion = '0.1.22'
 $coreZipSha = '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9'
+$coreExeSha = '9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b'  # M12-S2 (#97): the binary, measured by OpTermix
 $product = 'OpTermix'
 $appExe = 'optermix.exe'
 $connectorExe = 'optermix-connector.exe'
@@ -39,6 +40,20 @@ if (-not $probe.ok -or $probe.connector_version -ne $connectorVersion) { throw "
 if (-not (Test-Path "$coreDir\herdr-core.exe")) { throw "herdr-core $coreVersion is missing in $coreDir (docs/RELEASE.md)" }
 $zipHash = (Get-FileHash "$coreDir\hc.zip" -Algorithm SHA256).Hash.ToLower()
 if ($zipHash -ne $coreZipSha) { throw "herdr-core download checksum mismatch: $zipHash" }
+# M12-S2 (#97): the binary itself, and its Authenticode signer, chain and timestamp, before it is packaged.
+$exeHash = (Get-FileHash "$coreDir\herdr-core.exe" -Algorithm SHA256).Hash.ToLower()
+if ($exeHash -ne $coreExeSha) { throw "herdr-core.exe is not the pinned binary: $exeHash" }
+$sig = Get-AuthenticodeSignature -LiteralPath "$coreDir\herdr-core.exe"
+if ($sig.Status -ne 'Valid') { throw "herdr-core.exe is not validly signed: $($sig.Status)" }
+$rdn = @{}
+foreach ($part in ($sig.SignerCertificate.Subject -split ',\s*')) { $k, $v = $part -split '=', 2; $k = $k.Trim(); if ($k -eq 'S') { $k = 'ST' }; $rdn[$k] = "$v".Trim() }
+$signer = @{ CN = 'herdr'; O = 'herdr'; L = 'Wilmington'; ST = 'Delaware'; C = 'US' }
+if ($rdn.Count -ne $signer.Count -or @($signer.Keys | Where-Object { $rdn[$_] -cne $signer[$_] }).Count -gt 0) { throw "herdr-core.exe is signed by '$($sig.SignerCertificate.Subject)', not the pinned signer" }
+if (-not $sig.TimeStamperCertificate) { throw 'herdr-core.exe signature has no timestamp' }
+$chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+[void]$chain.Build($sig.SignerCertificate)
+$chainRoot = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Subject
+if ($chainRoot -notmatch '(^|,\s*)CN=Microsoft Identity Verification Root Certificate Authority 2020(,|$)') { throw "herdr-core.exe signature chains to '$chainRoot', not the pinned root" }
 
 $dist = Join-Path $app 'dist'
 $stage = Join-Path $dist 'stage'

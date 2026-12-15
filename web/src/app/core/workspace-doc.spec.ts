@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import basic from '../../../../protocol/rea-protocol/fixtures/herdr-app/desktop-basic.json';
-import split from '../../../../protocol/rea-protocol/fixtures/herdr-app/desktop-split.json';
-import empty from '../../../../protocol/rea-protocol/fixtures/herdr-app/empty.json';
-import looks from '../../../../protocol/rea-protocol/fixtures/herdr-app/looks.json';
-import unknownFields from '../../../../protocol/rea-protocol/fixtures/herdr-app/unknown-fields.json';
-import badId from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-bad-id.json';
-import boolNull from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-bool-null.json';
-import depth30 from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-node-depth-30.json';
-import dup from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-duplicate-ids.json';
-import lookalike from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-lookalike-content.json';
-import notObject from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-not-an-object.json';
-import oneHop from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-one-hop-terminal.json';
-import unknownContent from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-unknown-content.json';
-import unknownType from '../../../../protocol/rea-protocol/fixtures/malicious/herdr-app-unknown-node-type.json';
+import basic from '../../../../protocol/optermix-protocol/fixtures/herdr-app/desktop-basic.json';
+import split from '../../../../protocol/optermix-protocol/fixtures/herdr-app/desktop-split.json';
+import empty from '../../../../protocol/optermix-protocol/fixtures/herdr-app/empty.json';
+import looks from '../../../../protocol/optermix-protocol/fixtures/herdr-app/looks.json';
+import unknownFields from '../../../../protocol/optermix-protocol/fixtures/herdr-app/unknown-fields.json';
+import badId from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-bad-id.json';
+import boolNull from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-bool-null.json';
+import depth30 from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-node-depth-30.json';
+import dup from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-duplicate-ids.json';
+import lookalike from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-lookalike-content.json';
+import notObject from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-not-an-object.json';
+import oneHop from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-one-hop-terminal.json';
+import unknownContent from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-unknown-content.json';
+import unknownType from '../../../../protocol/optermix-protocol/fixtures/malicious/herdr-app-unknown-node-type.json';
 import { decodeDoc, leaves, terminalsUnder } from './workspace-doc';
 import { spaceName, tabName, tileColor } from './workspace-store';
 
-/** Decodes against the rea-protocol fixtures (contract web_changes TESTS: workspace-store). */
+/** Decodes against the optermix-protocol fixtures (contract web_changes TESTS: workspace-store). */
 describe('decodeDoc (herdr-app, tolerant)', () => {
   it('desktop-basic: one space, one tab, one terminal, by document ids', () => {
     const d = decodeDoc(basic);

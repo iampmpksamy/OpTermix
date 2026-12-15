@@ -16,7 +16,8 @@ fi
 head -c "$expected_len" "$work/input" > "$work/expected"
 tail -c "$text_len" "$work/input" > "$work/new"
 stale() {
-    echo 'The file changed outside Herdr. Reload before saving; your draft is still here.' >&2
+    # HERDR REA M12-S5 (#100, G10): this app is OpTermix.
+    echo 'The file changed outside OpTermix. Reload before saving; your draft is still here.' >&2
     exit 1
 }
 # A sentinel preserves trailing newlines in literal Linux filenames.

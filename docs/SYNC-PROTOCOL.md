@@ -5,7 +5,7 @@
 "As implemented" notes below); `rea-terminal.v1` moved onto the same lease book; the connector
 side of `rea-connector.v1` is S6, its Hub side S7 (2026-11-26: `gateway/src/link.rs`, `relay.rs`;
 see "As implemented (S7)" at the end of the rea-connector.v1 section).** The single definition is the
-`protocol/rea-protocol` crate (S3): serde types with `deny_unknown_fields` on inbound messages,
+`protocol/optermix-protocol` crate (S3): serde types with `deny_unknown_fields` on inbound messages,
 plus JSON fixtures. This document is the reference the crate must match. REST routes:
 [HUB-ARCHITECTURE.md](HUB-ARCHITECTURE.md#client-api-apiv2). Pairing and the handshake's
 cryptography: [DEVICE-PAIRING.md](DEVICE-PAIRING.md). Lease rules:
@@ -328,7 +328,7 @@ The connector builds every core call itself. Required capability from the local 
 |---|---|---|---|---|
 | `sync.snapshot` | `{}` | view | the snapshot sequence | `{snap}` |
 | `workspace.get` | `{}` | view | `doc.get{name:'herdr-app'}` | `{version, value}` |
-| `workspace.edit` | `{base_version\|null, edits:[WorkspaceEdit]}` | layout_edit; also end if any edit has `terminals:'end'` | up to 3 attempts of: `doc.get` herdr-app; removal pre-steps; `rea_protocol::edits::apply`; validate; `doc.set{name:'herdr-app', version, value}` | `{version, results:[{edit_index, outcome:'applied'\|'noop'}]}` |
+| `workspace.edit` | `{base_version\|null, edits:[WorkspaceEdit]}` | layout_edit; also end if any edit has `terminals:'end'` | up to 3 attempts of: `doc.get` herdr-app; removal pre-steps; `optermix_protocol::edits::apply`; validate; `doc.set{name:'herdr-app', version, value}` | `{version, results:[{edit_index, outcome:'applied'\|'noop'}]}` |
 | `terminal.start` | `{kind:'shell'\|'agent', agent_id?, task?, cwd?, name?, cols, rows, place}` | start | `terminal.run`; placement edit (CAS, up to 3 tries); `terminal.label{herdr.space, herdr.tab}` | `{address, pid, created_ms, placed:bool, space_id, tab_id}` |
 | `terminal.find` | `{op_id}` | view | `terminal.list{labels:{'rea.op':op_id}}` | the terminal started by that op, if any |
 | `terminal.end` | `{address, confirm:'end'}` | end | `terminal.kill` | |

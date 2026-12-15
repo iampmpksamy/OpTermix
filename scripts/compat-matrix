@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Compatibility matrix (M12-S3, #98; UPSTREAM-INTEGRATION-PLAN.md 4.2 step 7).
+
+    scripts/compat-matrix --cells DIR --component NAME --version V --pinned true|false
+        --run-url URL --out-json FILE --out-md FILE
+
+Merges the cell files of core-integration-tests.yml (`*.json` under DIR) into one matrix with a
+verdict per column: PASS, FAIL or UNTESTED. A candidate's run-time columns stay UNTESTED (OC-8:
+hosted runners never run a candidate); the pinned version's run-time columns point at ci.yml.
+Exit 1 when any verification cell FAILED, so the draft PR is still opened but marked.
+"""
+import argparse
+import datetime as dt
+import glob
+import json
+import sys
+
+RUNTIME = ["hub", "connector", "desktop-linux", "desktop-windows", "web", "core-swap"]
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/compat-matrix")
+    for k in ("--cells", "--component", "--version", "--run-url", "--out-json", "--out-md"):
+        p.add_argument(k, required=True)
+    p.add_argument("--pinned", choices=("true", "false"), required=True)
+    a = p.parse_args(argv[1:])
+    cells = []
+    for f in sorted(glob.glob(f"{a.cells}/**/*.json", recursive=True)):
+        with open(f, encoding="utf-8-sig") as h:
+            cells.append(json.load(h))
+    verify = {}
+    for c in cells:
+        checks = [c.get("archive"), c.get("signature") if c["cell"].startswith("windows") else "PASS"]
+        verify[c["cell"]] = "FAIL" if "FAIL" in checks or c.get("version_probe") == "FAIL" else "PASS"
+    for want in ("linux-x86_64", "windows-x86_64"):
+        verify.setdefault(want, "FAIL")
+    runtime = {k: ("ci.yml on this commit" if a.pinned == "true" else "UNTESTED (staging only, OC-8)") for k in RUNTIME}
+    matrix = {"component": a.component, "version": a.version, "pinned": a.pinned == "true",
+              "date": dt.date.today().isoformat(), "run": a.run_url, "verification": verify,
+              "runtime": runtime, "cells": cells}
+    with open(a.out_json, "w", encoding="utf-8") as f:
+        json.dump(matrix, f, indent=1)
+        f.write("\n")
+    failed = [k for k, v in verify.items() if v != "PASS"]
+    lines = [f"# Compatibility: {a.component} {a.version}", "",
+             f"Run: {a.run_url} ({matrix['date']}). {'Pinned version (re-check).' if a.pinned == 'true' else 'Candidate: never run on a hosted runner (OC-8).'}", "",
+             "| Column | Result |", "|---|---|"]
+    lines += [f"| verify {k} (archive hash{', Authenticode' if k.startswith('windows') else ''}) | {v} |" for k, v in sorted(verify.items())]
+    lines += [f"| {k} | {v} |" for k, v in runtime.items()]
+    for c in cells:
+        lines += ["", f"`{c['cell']}`: binary SHA-256 `{c.get('binary_sha256')}`" + (f"; {c['signature_detail']}" if c.get("signature_detail") else "")]
+    lines += ["", "Adopting a version marked UNTESTED or FAIL in any column needs the owner's written decision",
+              "(UPSTREAM-INTEGRATION-PLAN.md 4.5). This pull request is a draft and is never merged automatically."]
+    with open(a.out_md, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"compat-matrix: {a.component} {a.version}: verification {verify}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

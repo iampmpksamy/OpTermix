@@ -11,7 +11,7 @@
 //! ([`rename_noreplace`]).
 
 use super::{APP_HOME, DUP_MAX_BYTES, DUP_MAX_DEPTH, DUP_MAX_ENTRIES, Entry, Fail, GIT_DIR_MARKERS, HOLDS_GIT_DIR, HOLDS_PROTECTED, IN_GIT_DIR, IS_GIT_DIR, LINK, LIST_READ_MAX, OUTSIDE, Private, R, Read, SHARED_FOLDER, copy_name, dup_temp_name, exists, invalid, not_found, protected, protected_name, refused, shown, trash_url};
-use rea_protocol::wire_connector::ErrorCode;
+use optermix_protocol::wire_connector::ErrorCode;
 use rustix::fs::{self as rfs, AtFlags, FileType, Mode, OFlags, RenameFlags, ResolveFlags, Stat};
 use rustix::io::Errno;
 use std::ffi::OsStr;

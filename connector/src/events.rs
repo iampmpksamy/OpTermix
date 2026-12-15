@@ -1,6 +1,6 @@
 //! Event projection and pacing (contract connector_protocol "CONNECTOR → HUB, UNSOLICITED"):
 //!
-//! - core events are classified and sanitized by `rea_protocol::wire_connector::project_event`
+//! - core events are classified and sanitized by `optermix_protocol::wire_connector::project_event`
 //!   (other machines' events, '/' addresses and unknown kinds are dropped there);
 //! - `title`, `size` and `foreground` are coalesced to at most 4 per second per terminal and
 //!   kind (the latest value wins); every other kind goes at once, after any pending coalesced
@@ -11,8 +11,8 @@
 //!   2000): when the budget runs out, pending events are dropped and a `missed` snapshot follows
 //!   once the budget has refilled. Replies, snapshots and documents are never dropped.
 
-use rea_protocol::limits;
-use rea_protocol::wire_connector::{Ev, EvKind};
+use optermix_protocol::limits;
+use optermix_protocol::wire_connector::{Ev, EvKind};
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 

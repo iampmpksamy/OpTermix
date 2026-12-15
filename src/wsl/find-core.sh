@@ -27,6 +27,8 @@ fi
 case "$1" in [a-zA-Z]:*|\\\\*) set -- "$(wslpath -u "$1" 2>/dev/null)" ;; esac
 case "$1" in \~/*) check "$HOME/${1#\~/}" ;; ?*) check "$1" ;; esac
 [ "$mode" = version ] && exit 3
+# HERDR REA M12-S2 (#97): the pinned cores OpTermix installed ("Install it for me").
+for f in "$HOME"/.local/share/optermix/core/*/herdr-core; do check "$f"; done
 s=${SHELL:-/bin/sh}
 # Split command-v output on newlines only, without expanding glob characters.
 set -f

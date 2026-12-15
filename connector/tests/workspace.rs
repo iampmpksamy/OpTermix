@@ -6,10 +6,10 @@
 mod common;
 
 use common::*;
-use rea_protocol::wire_connector::LocalPolicy;
+use optermix_protocol::wire_connector::LocalPolicy;
 use serde_json::{Value, json};
 
-fn code(r: &rea_protocol::wire_connector::Response) -> String {
+fn code(r: &optermix_protocol::wire_connector::Response) -> String {
     r.error.as_ref().map(|e| e.code.as_str().to_owned()).unwrap_or_else(|| "ok".into())
 }
 
@@ -146,7 +146,7 @@ async fn a_detach_removal_parks_first_and_unkeeps_only_after_the_write() {
     assert!(at(&calls, before, "terminal.kill", |_| true).is_none(), "detach never kills");
     assert!(at(&calls, before, "terminal.label", |p| p["terminal"] == "t1").is_none(), "t1 is untouched");
     let (d, _) = env.core.doc("herdr-app");
-    assert_eq!(rea_protocol::herdr_app::spaces(&d).len(), 1);
+    assert_eq!(optermix_protocol::herdr_app::spaces(&d).len(), 1);
     env.stop().await;
 }
 
@@ -169,7 +169,7 @@ async fn a_removal_that_keeps_conflicting_restores_labels_and_ends_nothing() {
     let last = calls.iter().rposition(|(m, p)| m == "terminal.label" && p["terminal"] == "t9").expect("labels put back");
     assert_eq!(calls[last].1["labels"], json!({"herdr.space": SP2, "herdr.tab": TB2}), "t9 is labelled for its place again");
     let (d, _) = env.core.doc("herdr-app");
-    assert_eq!(rea_protocol::herdr_app::spaces(&d).len(), 2, "nothing written");
+    assert_eq!(optermix_protocol::herdr_app::spaces(&d).len(), 2, "nothing written");
     env.stop().await;
 }
 

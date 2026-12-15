@@ -25,9 +25,9 @@
 use optermix_connector::keystore::{Keys, Slot};
 use optermix_connector::paths::{self, Home};
 use optermix_connector::{autostart, policy};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::paths::check_path;
-use rea_protocol::wire_connector::{KeyStore, LocalPolicy};
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::paths::check_path;
+use optermix_protocol::wire_connector::{KeyStore, LocalPolicy};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -529,7 +529,7 @@ fn the_known_folders_are_found() {
 #[test]
 fn startup_profiles_and_app_data_are_never_written() {
     use optermix_connector::files::{self, Places, Private, Transfers};
-    use rea_protocol::wire_connector::{FilesParams, Root};
+    use optermix_protocol::wire_connector::{FilesParams, Root};
     let base = std::fs::canonicalize(scratch("b1")).unwrap();
     let home = base.join("home");
     let (roaming, local, docs) = (home.join("AppData").join("Roaming"), home.join("AppData").join("Local"), home.join("Documents"));
@@ -714,7 +714,7 @@ impl Drop for DaemonGuard {
 #[test]
 fn the_daemon_holds_no_handle_of_its_caller() {
     use optermix_connector::state::DeviceFile;
-    use rea_protocol::ids::{self, IdKind};
+    use optermix_protocol::ids::{self, IdKind};
     use std::io::Read;
     use std::time::{Duration, Instant};
     if !hosted_runner("the_daemon_holds_no_handle_of_its_caller") {

@@ -4,15 +4,16 @@
 //! machine, checks its sha256 and unpacks it next to itself (`<install>.new`).
 //! The frame then shows "Restart"; the swap happens on restart or the next
 //! quit, or before opening the next window after a crash. The first start
-//! after a swap runs `hc update` for the core.
+//! after a swap brings the core up to the pinned one (`core_bin::update`).
 //!
 //! A build from source never updates: only `scripts/package` (the release
 //! builds) sets `HERDR_APP_RELEASE`. `scripts/install-macos` makes a
 //! Herdr.app too, so the install's shape alone can't tell.
 //!
-//! The core is checked on the same clock (`core/latest.json`): a newer core
-//! of the same generation is offered (also applied after an app update), unless
-//! a package manager owns it. Within a generation a newer core only adds.
+//! HERDR REA M12-S2 (#97): the core is never checked against a release server.
+//! A core older than the one this build pins (`core_pin::VERSION`) is offered the
+//! pinned one (also applied after an app update), unless a package manager owns it;
+//! the core changes only with an OpTermix release.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -122,8 +123,9 @@ pub fn set_core(version: Option<String>, managed: Option<String>) {
 /// HERDR REA: never replaces itself with an official Herdr release from
 /// releases.herdr.dev. Only a test pointing HERDR_RELEASES_URL at its own
 /// server exercises the updater.
+/// HERDR REA M12-S2 (#97): a release build ignores HERDR_RELEASES_URL.
 fn checks_app() -> Option<PathBuf> {
-    root().filter(|_| std::env::var_os("HERDR_RELEASES_URL").is_some())
+    root().filter(|_| option_env!("HERDR_APP_RELEASE").is_none() && std::env::var_os("HERDR_RELEASES_URL").is_some())
 }
 
 /// A release build checks the core; a source build only when pointed at a test release server.
@@ -140,7 +142,53 @@ pub fn status() -> serde_json::Value {
         "checked": *CHECKED.lock().unwrap(),
         "checks": RUNNING.load(Ordering::Relaxed),
         "checking": CHECKING.load(Ordering::Relaxed),
+        "runtime": runtime(),
     })
+}
+
+/// HERDR REA M12-S7 (#102): the binary SHA-256 of the core in use, measured once per start
+/// (`update::start`); None until measured, or inside WSL (the file is the distribution's).
+static CORE_BINARY_SHA256: Mutex<Option<String>> = Mutex::new(None);
+
+fn measure_core_binary() {
+    if crate::wsl::active().is_some() {
+        return;
+    }
+    let path = crate::core_bin::path();
+    let path = if path.is_absolute() { Some(path) } else { crate::core_bin::find(None).ok().flatten() };
+    if let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) {
+        *CORE_BINARY_SHA256.lock().unwrap() = Some(sha256(&bytes));
+    }
+}
+
+/// HERDR REA M12-S7 (#102): Settings > Updates > Runtime & Dependencies. Every value from this
+/// build or the running core; nothing here asks a server.
+fn runtime() -> serde_json::Value {
+    let running = core().version;
+    let binary = CORE_BINARY_SHA256.lock().unwrap().clone();
+    let pin = crate::core_pin::host().ok();
+    let matches = runtime_match(running.as_deref(), binary.as_deref(), pin.as_ref().map(|p| p.binary_sha256.as_str()));
+    serde_json::json!({
+        "pinned": crate::core_pin::VERSION,
+        "pinned_binary_sha256": pin.as_ref().map(|p| p.binary_sha256.clone()),
+        "upstream_checked": crate::core_pin::LAST_CHECKED,
+        "running": running,
+        "running_binary_sha256": binary,
+        "matches": matches,
+    })
+}
+
+/// "yes", "other version", "other binary" or "unknown" (no core yet, or a hash not measured).
+fn runtime_match(running: Option<&str>, binary: Option<&str>, pinned_binary: Option<&str>) -> &'static str {
+    match running {
+        None => "unknown",
+        Some(v) if v.trim_start_matches("hc ") != crate::core_pin::VERSION => "other version",
+        Some(_) => match (binary, pinned_binary) {
+            (Some(b), Some(p)) if b != p => "other binary",
+            (Some(_), Some(_)) => "yes",
+            _ => "unknown",
+        },
+    }
 }
 
 pub fn check_now() {
@@ -159,6 +207,8 @@ fn sleep(d: Duration) {
 
 /// Starts checking in the background: the app if it's an installed release, the core too.
 pub fn start() {
+    // HERDR REA M12-S7 (#102): the core's binary hash for Runtime & Dependencies, in every build.
+    std::thread::spawn(measure_core_binary);
     let app = checks_app();
     let core = checks_core();
     if app.is_none() && !core {
@@ -205,38 +255,20 @@ fn checked_at(succeeded: bool, now: u64) -> Option<u64> {
     succeeded.then_some(now)
 }
 
-/// Looks for a newer core of this app's generation.
+/// HERDR REA M12-S2 (#97): offers the pinned core when the one running is older. No network.
 fn check_core() -> Result<(), String> {
     let have = CORE.lock().unwrap().version.clone();
     let Some(have) = have else { return Ok(()) };
-    let latest = latest_core()?;
-    let same = latest.generation == Some(crate::hc::GENERATION);
-    CORE.lock().unwrap().ready = (same && newer(&latest.version, &have)).then_some(latest.version);
+    CORE.lock().unwrap().ready = pinned_target(&have).map(str::to_owned);
     Ok(())
 }
 
-#[derive(serde::Deserialize)]
-struct CoreRelease {
-    version: String,
-    generation: Option<u64>,
+/// The pinned core, if `have` is older: the only version the app ever moves a core to.
+fn pinned_target(have: &str) -> Option<&'static str> {
+    newer(crate::core_pin::VERSION, have).then_some(crate::core_pin::VERSION)
 }
 
-fn latest_core() -> Result<CoreRelease, String> {
-    let text = curl_text(&format!("{}/core/latest.json", releases()))?;
-    serde_json::from_str(&text).map_err(|e| format!("core/latest.json: {e}"))
-}
-
-fn after_update_target<'a>(have: &str, latest: Option<&'a CoreRelease>, generation: u64, core_min: &'a str) -> Option<&'a str> {
-    if newer("0.1.5", have) {
-        return None;
-    }
-    Some(match latest {
-        Some(latest) if latest.generation == Some(generation) && newer(&latest.version, have) => &latest.version,
-        _ => core_min,
-    })
-}
-
-/// `hc update` (terminals keep running; the app reconnects when the core restarts).
+/// The pinned core by `hc update --from` (terminals keep running; the app reconnects when the core restarts).
 pub fn update_core() {
     {
         let mut c = CORE.lock().unwrap();
@@ -399,7 +431,14 @@ fn version_of(app: &Path) -> Option<String> {
     if !out.status.success() {
         return None;
     }
-    text.trim().strip_prefix("herdr-app ").map(str::to_owned)
+    version_text(&text)
+}
+
+/// HERDR REA M12-S5 (#100, G2): `herdr-app <v> (OpTermix)` today, `optermix-desktop <v> (OpTermix)`
+/// after the program rename (R2); both are read until 1.0, so an update across the rename works.
+fn version_text(text: &str) -> Option<String> {
+    let text = text.trim();
+    text.strip_prefix("herdr-app ").or_else(|| text.strip_prefix("optermix-desktop ")).map(str::to_owned)
 }
 
 /// `a` is a later version than `b` (semver; `0.2.0-rc.1` comes before `0.2.0`).
@@ -592,11 +631,9 @@ fn marker() -> PathBuf {
     crate::mods::app_dir().join(".updated")
 }
 
-/// The first start after an app update brings the core to the latest release
-/// of this app's generation (`hc update --version`, terminals kept). If the
-/// release check fails or offers another generation, keep the minimum pin.
-/// Cores before 0.1.5 lack `--version`: they keep their same-generation update
-/// path. A core a package manager owns is left alone.
+/// The first start after an app update brings an older core to the pinned one
+/// (`core_bin::update`, terminals kept). HERDR REA M12-S2 (#97): never to a
+/// release server's latest. A core a package manager owns is left alone.
 pub fn after_update(connected: std::sync::Arc<crate::hc::Core>) {
     if std::fs::remove_file(marker()).is_err() {
         return;
@@ -606,10 +643,11 @@ pub fn after_update(connected: std::sync::Arc<crate::hc::Core>) {
             return;
         }
         let have = crate::core_bin::version(&crate::core_bin::path()).unwrap_or_default();
+        if pinned_target(have.trim_start_matches("hc ")).is_none() {
+            return;
+        }
         CORE.lock().unwrap().updating = true;
-        let latest = latest_core().map_err(|e| tracing::warn!("core release check after app update: {e}")).ok();
-        let target = after_update_target(have.trim_start_matches("hc "), latest.as_ref(), crate::hc::GENERATION, crate::hc::core_min());
-        let result = crate::core_bin::update_to(target);
+        let result = crate::core_bin::update();
         let mut core = CORE.lock().unwrap();
         core.updating = false;
         match result {
@@ -662,7 +700,6 @@ mod tests {
         if std::env::var_os(CHILD).is_none() {
             let root = std::env::temp_dir().join(format!("herdr-managed-release-{}", std::process::id()));
             std::fs::create_dir_all(root.join("core")).unwrap();
-            std::fs::write(root.join("core/latest.json"), r#"{"version":"0.1.20","generation":1}"#).unwrap();
             let output = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "update::tests::managed_cores_report_new_releases_without_running_updates", "--nocapture"])
                 .env(CHILD, "1")
@@ -677,13 +714,13 @@ mod tests {
             CORE.lock().unwrap().error = Some("an earlier update failed".into());
             set_core(Some("0.1.18".into()), Some(manager.into()));
             check_core().unwrap();
-            assert_eq!(core().ready.as_deref(), Some("0.1.20"));
+            assert_eq!(core().ready.as_deref(), Some(crate::core_pin::VERSION));
             update_core();
             let state = core();
             assert_eq!(state.managed.as_deref(), Some(manager));
             assert!(!state.updating);
             assert!(state.error.is_none());
-            assert_eq!(state.ready.as_deref(), Some("0.1.20"));
+            assert_eq!(state.ready.as_deref(), Some(crate::core_pin::VERSION));
             assert!(after_update_managed(Ok(serde_json::json!({"version":"0.1.18", "installed_by":manager}))));
             assert!(!after_update_managed(Err("connection closed".into())), "a failed ownership lookup must still attempt the update");
         }
@@ -897,20 +934,33 @@ mod tests {
     }
 
     #[test]
-    fn after_app_update_targets_latest_only_in_our_generation() {
-        let release = |version: &str, generation| CoreRelease { version: version.into(), generation };
-        let latest = release("0.1.13", Some(1));
-        assert_eq!(after_update_target("0.1.12", Some(&latest), 1, "0.1.11"), Some("0.1.13"));
-        for have in ["0.1.13", "0.1.14"] {
-            assert_eq!(after_update_target(have, Some(&latest), 1, "0.1.11"), Some("0.1.11"));
-        }
-        for latest in [None, Some(release("0.2.0", Some(2))), Some(release("0.1.13", None))] {
-            assert_eq!(after_update_target("0.1.12", latest.as_ref(), 1, "0.1.11"), Some("0.1.11"));
-            assert_eq!(after_update_target("0.1.4", latest.as_ref(), 1, "0.1.11"), None);
-        }
-        assert_eq!(after_update_target("0.1.4", Some(&latest), 1, "0.1.11"), None);
-        assert_eq!(after_update_target("0.1.5", Some(&latest), 1, "0.1.11"), Some("0.1.13"));
-        assert_eq!(after_update_target("0.1.5", None, 1, "0.1.11"), Some("0.1.11"));
+    fn the_runtime_row_says_whether_the_core_in_use_is_the_pin() {
+        let pin = crate::core_pin::VERSION;
+        assert_eq!(runtime_match(None, None, Some("a")), "unknown");
+        assert_eq!(runtime_match(Some("0.0.1"), Some("a"), Some("a")), "other version");
+        assert_eq!(runtime_match(Some(pin), Some("b"), Some("a")), "other binary");
+        assert_eq!(runtime_match(Some(pin), Some("a"), Some("a")), "yes");
+        assert_eq!(runtime_match(Some(&format!("hc {pin}")), Some("a"), Some("a")), "yes");
+        assert_eq!(runtime_match(Some(pin), None, Some("a")), "unknown", "not measured yet");
+        let r = runtime();
+        assert_eq!(r["pinned"], pin);
+        assert_eq!(r["upstream_checked"], crate::core_pin::LAST_CHECKED);
+    }
+
+    #[test]
+    fn the_only_core_target_is_the_pinned_one() {
+        let pinned = crate::core_pin::VERSION;
+        assert_eq!(pinned_target("0.1.4"), Some(pinned));
+        assert_eq!(pinned_target("0.1.21"), Some(pinned));
+        assert_eq!(pinned_target(pinned), None, "the pinned core stays");
+        assert_eq!(pinned_target("9.0.0"), None, "a newer core is never moved back");
+    }
+
+    #[test]
+    fn version_answers_with_either_program_name_are_read() {
+        assert_eq!(version_text("herdr-app 0.12.0 (OpTermix)\n").as_deref(), Some("0.12.0 (OpTermix)"));
+        assert_eq!(version_text("optermix-desktop 0.13.0 (OpTermix)").as_deref(), Some("0.13.0 (OpTermix)"));
+        assert_eq!(version_text("hc 0.1.22"), None);
     }
 
     #[test]

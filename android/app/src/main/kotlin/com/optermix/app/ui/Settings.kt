@@ -35,6 +35,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.optermix.app.core.HubClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -317,6 +321,14 @@ fun SettingsTab(state: PairState.Paired, home: HomeState, onCheck: () -> Unit, o
             }
             Hairline()
             SettingRow(Icons.Shield, "Hub key") { Value(state.hubFingerprint, mono = true) }
+            Hairline()
+            // M12-S7 (#102): Runtime & Dependencies, the Hub's row, read-only (its public identity).
+            var runtime by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(state.hubUrl) {
+                runtime = withContext(Dispatchers.IO) { runCatching { HubClient(state.hubUrl).identity() }.getOrNull() }
+                    ?.let { id -> listOfNotNull("OpTermix Hub ${id.version}", id.pinnedCore.takeIf { it.isNotBlank() }?.let { "herdr-core $it (pinned)" }).joinToString(" · ") }
+            }
+            SettingRow(Icons.Info, "Hub runtime", sub = runtime ?: "Not read yet", subTag = "runtime_row")
             Hairline()
             SettingRow(Icons.Devices, "This device") { Value(state.deviceName) }
             Hairline()

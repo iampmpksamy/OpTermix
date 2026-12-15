@@ -1,0 +1,147 @@
+# OpTermix M12-S3 (#98): compatibility run for one upstream version, started by the owner
+# (design/upstream/UPSTREAM-INTEGRATION-PLAN.md 4.2 and 4.5). Runs behind the protected environment
+# `upstream-compatibility` (the owner approves each run; approved 2026-12-14). It reads the versioned
+# manifest twice (the two answers must agree), verifies both archives (core-integration-tests.yml;
+# a candidate is never run on a hosted runner, OC-8), writes the matrix and report, and opens a
+# DRAFT pull request from branch upstream/<component>-<version>. It never touches main and never
+# merges. For a version other than the pinned one, the lock and every pin are updated on that branch.
+name: upstream-compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Upstream component"
+        type: choice
+        options: [herdr-core]
+        required: true
+      version:
+        description: "Exact version, e.g. 0.1.23 (never 'latest')"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    environment: upstream-compatibility
+    timeout-minutes: 10
+    outputs:
+      linux_url: ${{ steps.m.outputs.linux_url }}
+      linux_sha256: ${{ steps.m.outputs.linux_sha256 }}
+      windows_url: ${{ steps.m.outputs.windows_url }}
+      windows_sha256: ${{ steps.m.outputs.windows_sha256 }}
+      pinned: ${{ steps.m.outputs.pinned }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the versioned manifest twice (both answers must agree)
+        id: m
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be x.y.z"; exit 1; }
+          url="https://releases.herdr.dev/core/$VERSION/manifest.json"
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/m1.json" "$url"
+          sleep 5
+          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/m2.json" "$url"
+          cmp "$RUNNER_TEMP/m1.json" "$RUNNER_TEMP/m2.json" || { echo "::error::the manifest changed between two reads"; exit 1; }
+          python3 -I - "$RUNNER_TEMP/m1.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys, tomllib
+          m = json.load(open(sys.argv[1]))
+          lock = tomllib.load(open("upstream/upstream-lock.toml", "rb"))
+          core = next(c for c in lock["component"] if c["name"] == "herdr-core")
+          v = os.environ["VERSION"]
+          if m.get("version") != v:
+              sys.exit(f"manifest says {m.get('version')}, asked {v}")
+          if m.get("generation") != core["api_generation"]:
+              print(f"::warning::generation {m.get('generation')} differs from the lock's {core['api_generation']}", file=sys.stderr)
+          for t, key in (("linux-x86_64", "linux"), ("windows-x86_64", "windows")):
+              a = m["targets"][t]
+              print(f"{key}_url={a['url']}")
+              print(f"{key}_sha256={a['sha256']}")
+          print(f"pinned={'true' if v == core['version'] else 'false'}")
+          PY
+
+  verify:
+    needs: prepare
+    uses: ./.github/workflows/core-integration-tests.yml
+    with:
+      version: ${{ inputs.version }}
+      linux_url: ${{ needs.prepare.outputs.linux_url }}
+      linux_sha256: ${{ needs.prepare.outputs.linux_sha256 }}
+      windows_url: ${{ needs.prepare.outputs.windows_url }}
+      windows_sha256: ${{ needs.prepare.outputs.windows_sha256 }}
+      pinned: ${{ needs.prepare.outputs.pinned }}
+
+  draft-pr:
+    needs: [prepare, verify]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      COMPONENT: ${{ inputs.component }}
+      VERSION: ${{ inputs.version }}
+      PINNED: ${{ needs.prepare.outputs.pinned }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: cell-*
+          path: ${{ runner.temp }}/cells
+      - name: Matrix and report
+        id: matrix
+        run: |
+          set +e
+          day=$(date -u +%F); mkdir -p upstream/reports
+          base="upstream/reports/$day-$COMPONENT-$VERSION"
+          python3 -I scripts/compat-matrix --cells "$RUNNER_TEMP/cells" --component "$COMPONENT" --version "$VERSION" \
+            --pinned "$PINNED" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --out-json "$base-compatibility-matrix.json" --out-md "$base.md"
+          echo "verified=$([ $? -eq 0 ] && echo PASS || echo FAIL)" >> "$GITHUB_OUTPUT"
+          echo "report=$base.md" >> "$GITHUB_OUTPUT"
+          cat "$base.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Lock and pins on the branch (a version other than the pinned one)
+        if: env.PINNED == 'false'
+        env:
+          REPORT: ${{ steps.matrix.outputs.report }}
+        run: |
+          set -euo pipefail
+          val() { python3 -I -c "import json,sys; print(json.load(open(sys.argv[1], encoding='utf-8-sig'))[sys.argv[2]])" "$1" "$2"; }
+          lin=$(ls "$RUNNER_TEMP"/cells/*/linux-x86_64.json); win=$(ls "$RUNNER_TEMP"/cells/*/windows-x86_64.json)
+          commit=$(gh api "repos/herdrdev/herdr-core/commits/v$VERSION" -q .sha)
+          python3 -I scripts/upstream-lock-set --version "$VERSION" --commit "$commit" --checked "$(date -u +%F)" \
+            --linux-sha256 "$(val "$lin" archive_sha256)" --linux-binary-sha256 "$(val "$lin" binary_sha256)" \
+            --windows-sha256 "$(val "$win" archive_sha256)" --windows-binary-sha256 "$(val "$win" binary_sha256)" \
+            --windows-authenticode "$(val "$win" signature): $(val "$win" signature_detail); run $GITHUB_RUN_ID"
+          python3 -I scripts/upstream-pins write
+          # GITHUB_TOKEN cannot push workflow files: their pins stay for the owner, and this PR's
+          # upstream-pins check stays red until they are written (`scripts/upstream-pins write`).
+          git checkout -- .github
+          printf '\n%s\n' "The pins inside .github/workflows are not updated by this run (the workflow token cannot change workflow files): run \`scripts/upstream-pins write\` on this branch and push. Until then the upstream-pins check of this pull request fails, as it should." >> "$REPORT"
+      - name: Branch and draft pull request (never merged automatically)
+        env:
+          VERIFIED: ${{ steps.matrix.outputs.verified }}
+          REPORT: ${{ steps.matrix.outputs.report }}
+        run: |
+          set -euo pipefail
+          branch="upstream/$COMPONENT-$VERSION-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add upstream
+          if [ "$PINNED" = false ]; then git add -A src packaging scripts deployment distribution protocol NOTICE.md docs; fi
+          git commit -m "upstream: $COMPONENT $VERSION compatibility ($VERIFIED)"
+          git push origin "$branch"
+          gh pr create --draft --base main --head "$branch" \
+            --title "[UPSTREAM] $COMPONENT $VERSION compatibility ($VERIFIED)" --body-file "$REPORT"

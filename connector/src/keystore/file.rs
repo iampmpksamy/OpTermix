@@ -6,7 +6,7 @@
 use super::{Secret, Slot};
 use crate::paths;
 use anyhow::{Result, bail};
-use rea_protocol::ids;
+use optermix_protocol::ids;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -69,7 +69,7 @@ pub fn delete(path: &Path, hub_id: &str, home_tag: &str, slot: Slot) -> Result<(
 mod tests {
     use super::*;
     use crate::keystore::Keys;
-    use rea_protocol::wire_connector::KeyStore;
+    use optermix_protocol::wire_connector::KeyStore;
 
     #[tokio::test]
     async fn file_slots_round_trip_and_stay_per_home() {

@@ -368,13 +368,13 @@ mod tests {
         assert_eq!(m.spaces.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["s2", "s", "a/s", "z/s"]);
     }
     /// HERDR REA M08 (R8): every herdr-app document of the shared contract
-    /// (protocol/rea-protocol/fixtures/herdr-app, what the Hub and the connector write) decodes
+    /// (protocol/optermix-protocol/fixtures/herdr-app, what the Hub and the connector write) decodes
     /// here, so a Hub-written document never makes a slot Undecodable; and the space and tab
     /// fields this build does not read survive a re-encode and a read-and-write through the model,
     /// on this core and on another machine.
     #[test]
     fn every_protocol_fixture_decodes_and_keeps_unknown_fields() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("protocol/rea-protocol/fixtures/herdr-app");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("protocol/optermix-protocol/fixtures/herdr-app");
         let mut paths: Vec<_> = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
         paths.sort();
         assert!(paths.len() >= 5, "{paths:?}");

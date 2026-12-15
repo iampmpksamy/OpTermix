@@ -1,6 +1,6 @@
 /**
  * Shared preferences (M08 S12; contract data_model "Prefs allow-list"): the keys the Hub keeps,
- * what a valid value of each looks like (the same checks as rea_protocol::prefs; the Hub decides),
+ * what a valid value of each looks like (the same checks as optermix_protocol::prefs; the Hub decides),
  * and how a typed value is read and shown. `null` means "not set": each desktop uses its own
  * default. Every other setting (zoom, font size, sounds, keys, window layout) stays on its device.
  */
@@ -46,7 +46,7 @@ export const PRESET_THEMES = ['graphite', 'ink', 'moss', 'paper'];
 
 export const prefInfo = (key: string): PrefInfo | undefined => PREF_INFO.find((p) => p.key === key);
 
-// rea_protocol::prefs::is_theme_name: a file name in any script (64 characters at most) with
+// optermix_protocol::prefs::is_theme_name: a file name in any script (64 characters at most) with
 // nothing sanitize strips (C0/C1 controls, bidi and invisible characters), none of
 // / \ : * ? " < > |, no `..`, no leading or trailing dot or space, and no DOS device name.
 const STRIPPED =
@@ -56,7 +56,7 @@ const STRIPPED =
 const THEME_CHARS = new RegExp(`^(?![. ])(?!.*\\.\\.)[^${STRIPPED}/\\\\:*?"<>|]{1,64}(?<![. ])$`, 'u');
 const DEVICE_NAME = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 export const isThemeName = (s: string): boolean => THEME_CHARS.test(s) && !DEVICE_NAME.test(s.split('.')[0].replace(/[ .]+$/, ''));
-// rea_protocol::prefs::is_font_name: 1 to 128 characters, not only spaces, with nothing sanitize
+// optermix_protocol::prefs::is_font_name: 1 to 128 characters, not only spaces, with nothing sanitize
 // strips (the same STRIPPED class; review S12 round 2: the font rule had only the controls and the
 // bidi characters, so the Hub answered 422 for a name the page let through).
 const FONT_STRIPPED = new RegExp(`[${STRIPPED}]`, 'u');

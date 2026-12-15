@@ -7,8 +7,8 @@
 
 use crate::paths::{self, Home};
 use anyhow::{Context, Result, bail};
-use rea_protocol::wire_connector::{LocalPolicy, Policy, Root};
-use rea_protocol::{ids, limits, paths as rpaths, sanitize};
+use optermix_protocol::wire_connector::{LocalPolicy, Policy, Root};
+use optermix_protocol::{ids, limits, paths as rpaths, sanitize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 

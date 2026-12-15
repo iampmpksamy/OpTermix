@@ -6,8 +6,8 @@
 //! and it is never logged. It is part of backups of the data folder (treat those as sensitive).
 
 use anyhow::{Context, Result, bail};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::ids;
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::ids;
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "hub.key";
@@ -184,11 +184,11 @@ mod tests {
         let (b, created) = HubKey::load_or_create(&d).unwrap();
         assert!(!created);
         assert_eq!(a.public_b64u, b.public_b64u);
-        assert!(rea_protocol::ids::is_fingerprint(&a.fingerprint));
+        assert!(optermix_protocol::ids::is_fingerprint(&a.fingerprint));
         assert_eq!(fingerprint_of(&a.public_bytes()), a.fingerprint);
         // Signatures verify with the published key (what connectors pin).
-        let msg = rea_protocol::auth::challenge("hb_x", "n", 1);
-        assert!(rea_protocol::auth::verify(&a.public_b64u, &msg, &b.sign(&msg)).is_ok());
+        let msg = optermix_protocol::auth::challenge("hb_x", "n", 1);
+        assert!(optermix_protocol::auth::verify(&a.public_b64u, &msg, &b.sign(&msg)).is_ok());
         assert_eq!(format!("{a:?}"), format!("HubKey({})", a.fingerprint), "Debug shows the fingerprint only");
         let _ = std::fs::remove_dir_all(d);
     }

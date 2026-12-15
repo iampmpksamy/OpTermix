@@ -124,7 +124,7 @@ detached with null stdio when `<app home>/connector/device.json` exists and `pol
 `remote_access: true`. Autostart at sign-in is opt-in (systemd user unit, XDG autostart or HKCU
 Run). `src/rea.rs` puts the executable's folder on `PATH`, after the bundled core folder, only
 when the connector exists there, so mods can `exec` it by name.
-Code layout: one shared crate `protocol/rea-protocol` with its own `[workspace]` and lockfile
+Code layout: one shared crate `protocol/optermix-protocol` with its own `[workspace]` and lockfile
 (features `crypto` and `hc`); `connector/` with its own workspace and lockfile; `gateway/` uses
 the protocol crate by path. The root desktop workspace is not touched.
 **Why.** No inbound ports, firewall changes or OpenSSH changes. Authorization is checked at the

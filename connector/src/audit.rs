@@ -29,7 +29,7 @@
 //! accounted for (TM-27) and a flood cannot rotate the earlier lines out.
 
 use crate::paths::{self, Home};
-use rea_protocol::{ids, limits, sanitize};
+use optermix_protocol::{ids, limits, sanitize};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -92,7 +92,7 @@ impl Line {
     }
 
     pub fn detail(mut self, d: impl Into<String>) -> Line {
-        self.detail = Some(rea_protocol::sanitize::display(&d.into(), limits::SHORT_TEXT_MAX_CHARS));
+        self.detail = Some(optermix_protocol::sanitize::display(&d.into(), limits::SHORT_TEXT_MAX_CHARS));
         self
     }
 }

@@ -318,7 +318,7 @@ impl Auth {
             audit_ip(&self.db.lock(), "reauth_failed", "", ip)?;
             return Ok(None);
         }
-        let until = db::now_ms() + rea_protocol::limits::REAUTH_MS;
+        let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
         let n = db.execute("UPDATE sessions SET reauth_until = ?1 WHERE id = ?2 AND revoked = 0", params![until as i64, session_id])?;
         if n == 0 {
             return Ok(None);
@@ -346,7 +346,7 @@ impl Auth {
             audit_as(&self.db.lock(), "reauth_failed")?;
             return Ok(None);
         }
-        let until = db::now_ms() + rea_protocol::limits::REAUTH_MS;
+        let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
         let db = self.db.lock();
         let n = db.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL", params![until as i64, device_id])?;
         if n == 0 {
@@ -567,7 +567,7 @@ mod tests {
         assert!(!a.session(&token).unwrap().unwrap().stepped_up(crate::db::now_ms()));
         let until = a.reauth(&s.id, "correct horse battery", ip).unwrap().unwrap();
         let now = crate::db::now_ms();
-        assert!(until > now && until <= now + rea_protocol::limits::REAUTH_MS);
+        assert!(until > now && until <= now + optermix_protocol::limits::REAUTH_MS);
         let live = a.session(&token).unwrap().unwrap();
         assert!(live.stepped_up(now) && !live.stepped_up(until));
         // Wrong step-up passwords count like failed logins.

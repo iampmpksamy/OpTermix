@@ -59,7 +59,7 @@ case "$OLD_SERIES>$NEW_SERIES" in
 esac
 case $NEW_IMAGE in optermix-hub:0.1[0-9].*-uid1000) ;; *) die "REA_DRILL_NEW_IMAGE must be optermix-hub:<version>-uid1000" ;; esac
 case $OLD_IMAGE in optermix-hub:0.9.*-uid1000|optermix-hub:0.1[0-9].*-uid1000) ;; *) die "REA_DRILL_OLD_IMAGE must be optermix-hub:<version>-uid1000" ;; esac
-[[ $(realpath -m "$EVID") =~ ^"$ROOT"/docs/evidence/m10/[a-z0-9-]+$ ]] || die "REA_DRILL_EVID must be a folder in docs/evidence/m10"
+[[ $(realpath -m "$EVID") =~ ^"$ROOT"/docs/evidence/m1[0-9]/[a-z0-9-]+$ ]] || die "REA_DRILL_EVID must be a folder in docs/evidence/m10 to m19"
 redact() { sed -e "s#$ROOT#<repo>#g" -e "s#$HOME#~#g"; }
 
 cmd_build() {
@@ -69,7 +69,7 @@ cmd_build() {
   # The tracked working tree as a commit object (no ref, stash list or index change); HEAD when clean.
   rev=$(git -C "$ROOT" stash create 2>/dev/null || true); rev=${rev:-$head}
   rm -rf "$ctx"; mkdir -p "$ctx"
-  git -C "$ROOT" archive "$rev" web gateway protocol/rea-protocol defaults/programs.json defaults/mods/files/ops.js \
+  git -C "$ROOT" archive "$rev" web gateway protocol defaults/programs.json defaults/mods/files/ops.js \
     distribution/core-version LICENSE NOTICE.md deployment/self-host | tar -x -C "$ctx"
   trap 'docker buildx stop rea-capped >/dev/null 2>&1 || true; rm -rf "'"$ctx"'"' EXIT
   echo "build $NEW_IMAGE from $rev (HEAD $head; builder rea-capped: 2 CPU, 4 GB)"
@@ -104,17 +104,33 @@ check() { # check <step> <detail> <test command...>
 schema_of() { od -An -tu1 -j60 -N4 "$1" | awk '{print $1*16777216 + $2*65536 + $3*256 + $4}'; }
 hub_field() { curl -fsS -m 5 "$BASE/api/v2/hub" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1],""))' "$1"; }
 
+# M12-S5 (#100, G4 step 1): how the NEW image gets its settings: `old` (REA_GW_*/REA_HUB_*, the
+# live tile's state, default), `new` (only OPTERMIX_HUB_*) or `both` (each under both names, the
+# same value). The old image always gets the old names (it knows no others).
+ENV_STYLE=${REA_DRILL_ENV_STYLE:-old}
+case $ENV_STYLE in old|new|both) ;; *) die "REA_DRILL_ENV_STYLE must be old, new or both" ;; esac
+renamed() { # renamed KEY=value: the OPTERMIX_HUB_ name of a REA_GW_/REA_HUB_ setting, same value
+  local k=${1%%=*} v=${1#*=}; k=${k#REA_GW_}; k=${k#REA_HUB_}; printf 'OPTERMIX_HUB_%s=%s' "$k" "$v"
+}
+
 start() { # start <image> <folder> [KEY=value ...]: the tile's container settings on a drill folder
   local image=$1 dir=$2; shift 2
-  local env=(); local kv; for kv in "$@"; do env+=(-e "$kv"); done
+  local base=(REA_GW_ORIGINS="$BASE" REA_GW_COOKIE_SECURE=0 REA_GW_SESSION_HOURS=12 REA_GW_IDLE_MINUTES=120
+    REA_GW_CORE_SESSION=rea-m10-drill REA_GW_LOG_SETUP_TOKEN=1 REA_HUB_CONNECTORS=0 "REA_HUB_NAME=OpTermix Hub" "$@")
+  local env=() kv
+  for kv in "${base[@]}"; do
+    case "$image:$ENV_STYLE:$kv" in
+      "$NEW_IMAGE":new:REA_GW_*|"$NEW_IMAGE":new:REA_HUB_*) env+=(-e "$(renamed "$kv")") ;;
+      "$NEW_IMAGE":both:REA_GW_*|"$NEW_IMAGE":both:REA_HUB_*) env+=(-e "$kv" -e "$(renamed "$kv")") ;;
+      *) env+=(-e "$kv") ;;
+    esac
+  done
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   docker run -d --name "$NAME" -p "127.0.0.1:$PORT:8787" --read-only --cap-drop ALL \
     --security-opt no-new-privileges:true --pids-limit 512 --memory 2g --cpus 2 --stop-timeout 20 \
     --tmpfs /tmp:size=256m,mode=1777 --tmpfs /run/rea:size=16m,mode=0700,uid=1000,gid=1000 \
     -v "$dir/data:/data" -v "$dir/home:/home/rea" -v "$dir/workspace:/workspace" \
-    -e REA_GW_ORIGINS="$BASE" -e REA_GW_COOKIE_SECURE=0 -e REA_GW_SESSION_HOURS=12 -e REA_GW_IDLE_MINUTES=120 \
-    -e REA_GW_CORE_SESSION=rea-m10-drill -e REA_GW_LOG_SETUP_TOKEN=1 -e REA_HUB_CONNECTORS=0 \
-    -e REA_HUB_NAME="OpTermix Hub" "${env[@]}" "$image" >/dev/null
+    "${env[@]}" "$image" >/dev/null
 }
 up() { # up <seconds>: the Hub answers its public identity
   local i; for ((i = 0; i < $1 * 2; i++)); do curl -fsS -m 2 "$BASE/api/v2/hub" >/dev/null 2>&1 && return 0; sleep 0.5; done; return 1
@@ -181,6 +197,11 @@ cmd_run() {
   local mobile; mobile=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("mobile_env"), d.get("mobile_enabled"))' "$WORK/last.json" 2>/dev/null || echo "? ?")
   check upgrade-mobile-off "phones are allowed by the environment and off until the owner turns them on (mobile_env, mobile_enabled: $mobile)" test "$mobile" = "True False"
   code=$(login "$WORK/new.jar"); check upgrade-login "the owner signs in on $NEW_SERIES with the same password ($code)" test "$code" = 200
+  # M12-S5 (G4): the settings in effect whichever names carried them.
+  code=$(authed "$WORK/new.jar" /api/v2/settings/ecosystem)
+  local named; named=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("hub_name"), "|", d.get("hub_name_env"))' "$WORK/last.json" 2>/dev/null || echo "? | ?")
+  local want_env=REA_HUB_NAME; [[ $ENV_STYLE == old ]] || want_env=OPTERMIX_HUB_NAME
+  check upgrade-env-names "settings given as '$ENV_STYLE' names are in effect: the Hub name and the variable that set it ($named)" test "$named" = "OpTermix Hub | $want_env"
   local health; health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no health check{{end}}' "$NAME")
   rec upgrade-health NOTE "container state $(docker inspect -f '{{.State.Status}}' "$NAME"), health: $health"
   stop
@@ -195,6 +216,14 @@ cmd_run() {
     code=$(authed "$WORK/old.jar" /api/v2/settings/ecosystem); check rollback-session "the first session is still valid under $OLD_SERIES ($code)" test "$code" = 200
     code=$(authed "$WORK/new.jar" /api/v2/settings/ecosystem); check rollback-new-session "a session made on $NEW_SERIES is valid under $OLD_SERIES too ($code)" test "$code" = 200
     stop
+    # M12-S5 (G4): both names set to different values: the Hub refuses to start and names both.
+    if [[ $ENV_STYLE == both ]]; then
+      ENV_STYLE=old start "$NEW_IMAGE" "$C" REA_HUB_MOBILE=1 "OPTERMIX_HUB_NAME=Another Hub"
+      local refused=no; up 15 || refused=yes
+      local said; said=$(docker logs "$NAME" 2>&1 | grep -o 'OPTERMIX_HUB_NAME and REA_HUB_NAME are both set' | head -1)
+      check env-conflict "both names set to different values: the Hub does not start (refused: $refused) and names both (\"$said\")" test "$refused:$said" = "yes:OPTERMIX_HUB_NAME and REA_HUB_NAME are both set"
+      stop
+    fi
     # 5. And forward again.
     start "$NEW_IMAGE" "$C" REA_HUB_MOBILE=1
     check again-up "the new image answers again" up 90
@@ -232,12 +261,12 @@ cmd_run() {
   check live-untouched "the live container is as it was ($(live_state | cut -c1-60))" test "$(live_state)" = "$live_before"
   docker rm -f "$NAME" >/dev/null 2>&1 || true
 
-  python3 -I - "$REC" "$EVID/drill.json" "$started" "$(date -Is)" "$OLD_IMAGE" "$NEW_IMAGE" "$(docker image inspect -f '{{.Id}}' "$NEW_IMAGE")" <<'PY'
+  python3 -I - "$REC" "$EVID/drill.json" "$started" "$(date -Is)" "$OLD_IMAGE" "$NEW_IMAGE" "$(docker image inspect -f '{{.Id}}' "$NEW_IMAGE")" "$ENV_STYLE" <<'PY'
 import json, sys
-rec, out, started, ended, old, new, new_id = sys.argv[1:8]
+rec, out, started, ended, old, new, new_id, env_style = sys.argv[1:9]
 steps = [json.loads(l) for l in open(rec)]
 json.dump({"label": "newly executed", "command": "scripts/heavy.sh 1200 scripts/m10-upgrade-drill.sh run", "started": started, "ended": ended,
-           "old_image": old, "new_image": new, "new_image_id": new_id,
+           "old_image": old, "new_image": new, "new_image_id": new_id, "env_style": env_style,
            "pass": sum(s["result"] == "PASS" for s in steps), "fail": sum(s["result"] == "FAIL" for s in steps), "steps": steps}, open(out, "w"), indent=1)
 PY
   echo "drill: $PASSES pass, $FAILS fail -> ${EVID#"$ROOT"/}/drill.json"

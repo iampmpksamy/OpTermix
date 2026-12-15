@@ -1,6 +1,6 @@
 /**
  * The web's view of the M08 wire types. The source of truth is the Rust contract crate
- * `protocol/rea-protocol` (src/wire_sync.rs, src/wire_terminal.rs, src/edits.rs); these are the
+ * `protocol/optermix-protocol` (src/wire_sync.rs, src/wire_terminal.rs, src/edits.rs); these are the
  * same shapes as TypeScript, checked against the crate's own fixtures in the unit tests
  * (`sync-model.spec.ts`, `workspace-doc.spec.ts`). Hub → client types are read leniently: a field
  * the Hub adds later is ignored, a missing optional one is null.
@@ -326,7 +326,7 @@ export interface StartedTerminal {
   tab_id: string | null;
 }
 
-// ---- machine import, duplicates, merge, forget, review (S13; rea_protocol::wire_sync) --------------
+// ---- machine import, duplicates, merge, forget, review (S13; optermix_protocol::wire_sync) --------------
 
 export type Classification = 'certain' | 'possible' | 'new';
 export type DuplicateReason = 'same_core_id' | 'same_hostname';

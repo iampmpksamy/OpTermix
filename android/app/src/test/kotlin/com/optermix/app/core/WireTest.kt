@@ -17,7 +17,7 @@ import java.security.spec.ECGenParameterSpec
 class WireTest {
     private fun unhex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
-    /** The same strings as `signed_strings_are_exact` in protocol/rea-protocol/src/auth_mobile.rs. */
+    /** The same strings as `signed_strings_are_exact` in protocol/optermix-protocol/src/auth_mobile.rs. */
     @Test
     fun signedStringsAreTheHubs() {
         assertEquals("rea-mobile-pair.v1\nhb_x\nab12\nn\n7\npk", Signed.pair("hb_x", "ab12", "n", 7, "pk"))

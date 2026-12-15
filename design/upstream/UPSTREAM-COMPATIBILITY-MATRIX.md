@@ -64,7 +64,7 @@ host. Record each run under `docs/evidence/` with date, versions and checksums.
 |---|---|---|---|
 | Hub | Build the Hub image with the 0.1.23 archive and its SHA-256 from the published manifest; Compose smoke test; `gateway/tests/e2e.mjs`; the M08 and M10 Hub suites | `self-host-image` job (`ci.yml:360-389`), `scripts/m07-gateway-run.sh`, `gateway/tests/*.mjs` | all pass; `hc` inside a Hub terminal resolves to `/opt/optermix/core/hc` |
 | Hub | Restart the container with a kept terminal running an OSC 7577 program, and one running a plain shell | new script | the shell terminal behaves as with 0.1.22; the resumed program is reported, not shown as lost by mistake |
-| Hub | Status event for a terminal on an SSH machine | `gateway/tests/ssh-e2e.mjs` | `status_ms` present and equal to `terminal.get` |
+| Hub | Status event for a terminal on an SSH machine | `gateway/tests/m08-machines.mjs` (the Hub-SSH machine; `ssh-e2e.mjs` was retired by OC-20), extended with this check | `status_ms` present and equal to `terminal.get` |
 | Connector | `scripts/ci/connector-harness.mjs` on Linux and Windows with 0.1.23 | `connector-linux`, `connector-windows` jobs | all pass |
 | Desktop Windows | Locked build with the 0.1.23 zip; the CI subset; open a terminal and run `where hc` | `desktop-windows` job, `scripts/m09/upgrade.ps1` | pass; `hc` is the bundled core |
 | Desktop Linux | `scripts/test-linux.sh` with 0.1.23 in `core/`; `command -v hc` in a new terminal | `desktop-linux` job | pass; bundled core first |

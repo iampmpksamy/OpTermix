@@ -51,7 +51,7 @@ export interface SocketOptions {
 /** Input frames are at most 64 KiB (TM-20); a long paste goes out as several frames at once. */
 export const INPUT_CHUNK = 32 * 1024;
 
-/** The PTY sizes the Hub accepts (rea-protocol limits.rs COLS_MIN..COLS_MAX, ROWS_MIN..ROWS_MAX);
+/** The PTY sizes the Hub accepts (optermix-protocol limits.rs COLS_MIN..COLS_MAX, ROWS_MIN..ROWS_MAX);
  *  a size outside closes the stream, so the client never sends one. */
 export const COLS = [10, 500] as const;
 export const ROWS = [4, 300] as const;

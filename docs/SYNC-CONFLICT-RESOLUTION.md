@@ -180,7 +180,7 @@ Additive notes; S19 folds them into the sections above.
 
 - **Removals.** Before the write only labels change (herdr.space/herdr.tab cleared, the desktop's
   Park labels); `keep=false` and `terminal.kill` run only after a successful `doc.set`; labels are
-  put back whenever the batch ends without writing (`rea_protocol::edits::edit_with_retries`).
+  put back whenever the batch ends without writing (`optermix_protocol::edits::edit_with_retries`).
 - **Side effects close with Detach.** A tab closed because its last pane closed, and a space closed
   because its last tab went (by `pane.close`, `tab.remove` or `tab.move`), close with `detach`
   whatever the edit asked for: `'end'` reaches only the confirmed pane's or tab's terminals (and,

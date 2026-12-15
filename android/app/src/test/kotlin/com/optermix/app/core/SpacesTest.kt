@@ -9,7 +9,7 @@ import java.io.File
 
 /** Spaces, tabs and agent states as the lists show them, fed with the contract's own fixtures. */
 class SpacesTest {
-    private fun fixture(path: String) = JSONObject(File("../../protocol/rea-protocol/fixtures/$path").readText())
+    private fun fixture(path: String) = JSONObject(File("../../protocol/optermix-protocol/fixtures/$path").readText())
     private val space = "sp1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
     private val tab = "tb3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
 

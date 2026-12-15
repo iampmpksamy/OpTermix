@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fx from '../../../../protocol/rea-protocol/fixtures/pairing-link/links.json';
+import fx from '../../../../protocol/optermix-protocol/fixtures/pairing-link/links.json';
 import { qrModules, qrPath } from '../ui/qr';
 import { pairingLink } from './pairing-link';
 

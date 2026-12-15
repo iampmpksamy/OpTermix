@@ -20,7 +20,7 @@ the desktop on a logged-in Windows PC is a separate, manual check.
 | Step | Linux (ubuntu-24.04) | Windows (windows-2022, pinned like ci-windows and release-windows) |
 |---|---|---|
 | herdr-core 0.1.22 | `.tar.gz` and `herdr-core`, SHA-256 pinned, as in ci-linux.yml | `.zip` `37cae9d6…` (release manifest) and `herdr-core.exe` `9ad0b288…` (as shipped since M02), copied to `hc.exe` |
-| rea-protocol | `cargo test --locked`, then `--all-features` | same |
+| optermix-protocol | `cargo test --locked`, then `--all-features` | same |
 | connector | `cargo test --locked` | same, plus `connector/tests/windows.rs` (below); one known issue runs as a reported, non-blocking step |
 | Hub | `cargo build --locked` (test fixture) | `cargo build --locked` (gateway.exe, **test only, never shipped**); its unit tests run reported, not blocking, with a 15-minute step limit (the known-issue step has 5) so a hang cannot skip the harness |
 | end to end | `scripts/ci/connector-harness.mjs` | same harness, plus the Job-object phase |
@@ -93,7 +93,7 @@ M08_SANDBOX_ROOT=$PWD/.tools/m08/s17 HEAVY_WAIT_LOCK=14400 scripts/heavy.sh 1800
 ## Blocking audits
 
 `security-check.yml` runs `cargo audit` on `gateway/Cargo.lock`, `connector/Cargo.lock` and
-`protocol/rea-protocol/Cargo.lock`, and any advisory in one of them fails the check. Warnings about
+`protocol/optermix-protocol/Cargo.lock`, and any advisory in one of them fails the check. Warnings about
 unmaintained crates are printed but do not fail. The connector has three: zbus_names, zvariant and
 zvariant_derive, all through oo7. The desktop `Cargo.lock` stays report-only. Every third-party
 action in the workflows is pinned by commit SHA.

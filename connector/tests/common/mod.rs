@@ -10,10 +10,10 @@ use optermix_connector::link::Control;
 use optermix_connector::paths::{self, Home};
 use optermix_connector::state::DeviceFile;
 use optermix_connector::status::{State, Status, StatusWriter};
-use rea_protocol::auth::{self, KeyPair};
-use rea_protocol::hc::{AttachOpts, Attached, CoreError, EventItem, Stream};
-use rea_protocol::ids::{self, IdKind};
-use rea_protocol::wire_connector::{AuthChallenge, ConnectorMsg, HubMsg, KeyStore, LinkLimits, LocalPolicy, Request, Response, Welcome, ClientRef, CoreLine};
+use optermix_protocol::auth::{self, KeyPair};
+use optermix_protocol::hc::{AttachOpts, Attached, CoreError, EventItem, Stream};
+use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::wire_connector::{AuthChallenge, ConnectorMsg, HubMsg, KeyStore, LinkLimits, LocalPolicy, Request, Response, Welcome, ClientRef, CoreLine};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -81,7 +81,7 @@ fn core_error(kind: &str, msg: &str) -> anyhow::Error {
 
 impl FakeCore {
     pub fn new() -> Arc<FakeCore> {
-        let methods: Vec<&str> = rea_protocol::wire_connector::CONNECTOR_CORE_USES.to_vec();
+        let methods: Vec<&str> = optermix_protocol::wire_connector::CONNECTOR_CORE_USES.to_vec();
         Arc::new(FakeCore {
             hello: json!({"version": "0.1.22", "generation": 1, "core": {"id": CORE_ID, "name": "desk\u{202E}top"}, "framed": true, "methods": methods, "features": ["framed", "attach", "events"]}),
             state: Mutex::new(FakeState::default()),
@@ -285,7 +285,7 @@ impl CoreApi for FakeCore {
     }
 
     async fn attach(&self, terminal: &str, cols: u16, rows: u16, opts: AttachOpts) -> anyhow::Result<Attached> {
-        let params = rea_protocol::hc::attach_params(terminal, cols, rows, opts);
+        let params = optermix_protocol::hc::attach_params(terminal, cols, rows, opts);
         self.calls.lock().unwrap().push(("terminal.attach".into(), params));
         let rec = self.state.lock().unwrap().terminals.get(terminal).cloned().ok_or_else(|| core_error("not_found", "no such terminal"))?;
         let (tx, rx) = mpsc::unbounded_channel();
@@ -474,7 +474,7 @@ impl HubConn {
     }
 
     /// The whole Hub side of authentication and hello, as a well-behaved Hub.
-    pub async fn handshake(&mut self, hub: &FakeHub, device_pubkey: &str) -> rea_protocol::wire_connector::Hello {
+    pub async fn handshake(&mut self, hub: &FakeHub, device_pubkey: &str) -> optermix_protocol::wire_connector::Hello {
         let c = self.challenge(&hub.key, &hub.hub_id, paths::now_ms()).await;
         let Some(ConnectorMsg::AuthProof(p)) = self.recv(10).await else { panic!("no auth.proof") };
         auth::verify_proof(device_pubkey, &hub.hub_id, &c.hub_nonce, &p, paths::now_ms()).expect("the proof verifies");
@@ -610,7 +610,7 @@ pub async fn start_with(hub: FakeHub, policy: LocalPolicy, tag: &str, settings: 
 
 impl Env {
     /// Accepts the connector and completes authentication, hello and the snapshot.
-    pub async fn online(&mut self) -> (HubConn, rea_protocol::wire_connector::Hello, Vec<ConnectorMsg>) {
+    pub async fn online(&mut self) -> (HubConn, optermix_protocol::wire_connector::Hello, Vec<ConnectorMsg>) {
         let mut conn = self.hub.accept().await;
         let hello = conn.handshake(&self.hub, &self.device_pubkey).await;
         let snap = conn.snapshot().await;

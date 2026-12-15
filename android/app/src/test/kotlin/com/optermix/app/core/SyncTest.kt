@@ -10,7 +10,7 @@ import java.io.File
 
 /** The app's copy of the Hub's state, fed with the contract's own fixtures (shared with the Hub and the web app). */
 class SyncTest {
-    private fun fixture(name: String) = JSONObject(File("../../protocol/rea-protocol/fixtures/sync/$name").readText())
+    private fun fixture(name: String) = JSONObject(File("../../protocol/optermix-protocol/fixtures/sync/$name").readText())
 
     @Test
     fun aSnapshotThenEventsKeepTheLists() {

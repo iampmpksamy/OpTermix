@@ -8,8 +8,8 @@ mod common;
 
 use common::*;
 use futures_util::SinkExt;
-use rea_protocol::lease::ControlDoc;
-use rea_protocol::wire_connector::{ClientRef, ConnectorMsg, HubMsg, LocalPolicy, ModeReason, StreamMode, StreamOpened, StreamRef, StreamResize, encode_data};
+use optermix_protocol::lease::ControlDoc;
+use optermix_protocol::wire_connector::{ClientRef, ConnectorMsg, HubMsg, LocalPolicy, ModeReason, StreamMode, StreamOpened, StreamRef, StreamResize, encode_data};
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
@@ -21,7 +21,7 @@ fn policy() -> LocalPolicy {
 }
 
 fn browser(n: u8, label: &str) -> ClientRef {
-    let id = rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Client, [n; 16]);
+    let id = optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Client, [n; 16]);
     ClientRef { client_id: id, session: "0011aabb".into(), device_id: None, label: label.into() }
 }
 
@@ -36,7 +36,7 @@ async fn opened(conn: &mut HubConn, id: u64) -> StreamOpened {
 }
 
 /// Every stream.mode message within `wait` (other messages skipped).
-async fn modes(conn: &mut HubConn, wait: Duration) -> Vec<rea_protocol::wire_connector::StreamModeMsg> {
+async fn modes(conn: &mut HubConn, wait: Duration) -> Vec<optermix_protocol::wire_connector::StreamModeMsg> {
     let mut out = Vec::new();
     let end = tokio::time::Instant::now() + wait;
     while let Ok(Some(Ok(m))) = tokio::time::timeout(end.saturating_duration_since(tokio::time::Instant::now()), futures_util::StreamExt::next(&mut conn.ws)).await {
@@ -50,7 +50,7 @@ async fn modes(conn: &mut HubConn, wait: Duration) -> Vec<rea_protocol::wire_con
 }
 
 /// The reply to `id` and the stream.mode messages that came before it.
-async fn res_and_modes(conn: &mut HubConn, id: u64) -> (rea_protocol::wire_connector::Response, Vec<rea_protocol::wire_connector::StreamModeMsg>) {
+async fn res_and_modes(conn: &mut HubConn, id: u64) -> (optermix_protocol::wire_connector::Response, Vec<optermix_protocol::wire_connector::StreamModeMsg>) {
     let msgs = conn.until(10, |m| matches!(m, ConnectorMsg::Res(r) if r.id == id)).await;
     let mut modes = Vec::new();
     let mut res = None;
@@ -346,7 +346,7 @@ async fn control_off_refuses_input_at_once_and_the_clear_is_retried() {
     assert_eq!(env.core.inputs.lock().unwrap().len(), 1);
 
     // Every write of rea.control conflicts for one whole CAS round: the first clear fails.
-    env.core.race_control_sets.store(rea_protocol::limits::LEASE_CAS_ATTEMPTS as u32, std::sync::atomic::Ordering::SeqCst);
+    env.core.race_control_sets.store(optermix_protocol::limits::LEASE_CAS_ATTEMPTS as u32, std::sync::atomic::Ordering::SeqCst);
     let mut off = policy();
     off.capabilities.control = false;
     optermix_connector::policy::save(&env.home, &off).unwrap();

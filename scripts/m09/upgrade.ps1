@@ -42,8 +42,8 @@ $legacyRun = 'HerdrREAConnector'       # name-check: keep (0.8.0 Run value)
 if ($Action -eq 'bump') {
     # 0.10.x too (M10): the rename upgrade is still tested from the published 0.8.0 to this tree.
     if ($Version -cnotmatch '^0\.(9|[1-9][0-9])\.[0-9]+$') { throw 'Version must be 0.9.x or a later 0.x' }
-    $ours = 'herdr-app', 'optermix-connector', 'optermix-hub', 'rea-protocol', 'optermix-migrate'
-    foreach ($f in 'Cargo.toml', 'connector/Cargo.toml', 'gateway/Cargo.toml', 'protocol/rea-protocol/Cargo.toml', 'crates/optermix-migrate/Cargo.toml') {
+    $ours = 'herdr-app', 'optermix-connector', 'optermix-hub', 'optermix-protocol', 'optermix-migrate'
+    foreach ($f in 'Cargo.toml', 'connector/Cargo.toml', 'gateway/Cargo.toml', 'protocol/optermix-protocol/Cargo.toml', 'crates/optermix-migrate/Cargo.toml') {
         $p = Join-Path $repo $f; $t = [IO.File]::ReadAllText($p)
         $n = [regex]::new('(?ms)^(\[package\][^\[]*?^version = )"0\.8\.0"').Replace($t, "`$1`"$Version`"", 1)
         if ($n -eq $t) { throw "bump: nothing changed in $f" }

@@ -15,10 +15,10 @@ use crate::state::{DeviceFile, PairingFile};
 use crate::status::{DeviceView, HubView, State, Status, StatusWriter};
 use crate::{policy, tls};
 use anyhow::{Result, anyhow, bail};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::wire_connector::{CoreRef, KeyStore, Os};
-use rea_protocol::wire_pairing::{DeviceKind, HubIdentity, PairCreated, PairPoll, PairRequest, PollAnswer, SelfRevoke};
-use rea_protocol::{ids, limits, sanitize};
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::wire_connector::{CoreRef, KeyStore, Os};
+use optermix_protocol::wire_pairing::{DeviceKind, HubIdentity, PairCreated, PairPoll, PairRequest, PollAnswer, SelfRevoke};
+use optermix_protocol::{ids, limits, sanitize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -217,8 +217,8 @@ async fn cleanup(home: &Home, keys: &Keys, request_id: &str) {
 /// The daemon's signed polls every 3 s until approval, denial or expiry.
 ///
 /// Every answer but `pending` carries the Hub's signature (`hub_sig`, open item S6R-11): over
-/// [`rea_protocol::auth::pair_approved`] for an approval (this Hub, this request, this pending key,
-/// the device and machine ids) and [`rea_protocol::auth::pair_final`] for denied, expired and
+/// [`optermix_protocol::auth::pair_approved`] for an approval (this Hub, this request, this pending key,
+/// the device and machine ids) and [`optermix_protocol::auth::pair_final`] for denied, expired and
 /// claimed, verified against the Hub key pinned in pairing.json. An approval is acted on only when
 /// it verifies (an unverified one is ignored, audited once, and polling goes on), so nothing on the
 /// path can hand the connector foreign ids. A final answer that verifies removes the pending key

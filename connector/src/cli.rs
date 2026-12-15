@@ -13,8 +13,8 @@ use crate::state::{DeviceFile, PairingFile};
 use crate::status::{State, Status};
 use crate::{autostart, policy};
 use anyhow::Result;
-use rea_protocol::limits;
-use rea_protocol::wire_connector::LocalPolicy;
+use optermix_protocol::limits;
+use optermix_protocol::wire_connector::LocalPolicy;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -210,7 +210,7 @@ fn print_result(json: bool, r: Result<Value>) -> i32 {
         }
         Err(e) => {
             let code = code_of(&e);
-            let message = rea_protocol::sanitize::msg(&e.downcast_ref::<pairing::Coded>().map(|c| c.message.clone()).unwrap_or_else(|| format!("{e:#}")));
+            let message = optermix_protocol::sanitize::msg(&e.downcast_ref::<pairing::Coded>().map(|c| c.message.clone()).unwrap_or_else(|| format!("{e:#}")));
             if json {
                 println!("{}", json!({"ok": false, "error": {"code": code, "message": message}}));
             } else {
@@ -352,7 +352,7 @@ async fn command(args: &Args) -> Result<Value> {
     match cmd {
         // `features`: what the desktop's Ecosystem pages may offer (S12: shared preferences and
         // their conflict commands).
-        "version" => Ok(json!({"ok": true, "connector_version": crate::VERSION, "protocol": rea_protocol::CONNECTOR_PROTOCOL, "min_core": rea_protocol::wire_connector::MIN_CORE_VERSION, "features": FEATURES})),
+        "version" => Ok(json!({"ok": true, "connector_version": crate::VERSION, "protocol": optermix_protocol::CONNECTOR_PROTOCOL, "min_core": optermix_protocol::wire_connector::MIN_CORE_VERSION, "features": FEATURES})),
         "probe" => {
             let hub = args.need("--hub")?;
             let (ca, loopback) = probe_tls(&home, hub, args.flag("--ca-file"), args.has("--allow-insecure-loopback"));
@@ -540,7 +540,7 @@ async fn prefs(home: &Home, args: &Args) -> Result<Value> {
         Some("resolve") => {
             let key = args.need("--key")?.to_owned();
             let use_ = crate::prefs::Use::parse(args.need("--use")?).ok_or_else(|| coded("usage", "--use takes server or local"))?;
-            if !rea_protocol::prefs::is_settings_key(&key) {
+            if !optermix_protocol::prefs::is_settings_key(&key) {
                 return Err(coded("invalid", format!("{key:?} is not a shared preference of this computer")));
             }
             let has_conflict = |h: &Home| shared_prefs(h).pending(&key).is_some_and(|p| p.conflict.is_some());
@@ -658,7 +658,7 @@ async fn forget(home: &Home) -> Result<Value> {
         let budget = left().saturating_sub(Duration::from_secs(3)).min(Duration::from_secs(5));
         hub_answer = match tokio::time::timeout(budget, pairing::self_revoke(d, keys)).await {
             Ok(Ok(status)) => json!({"revoked": status == 200, "status": status}),
-            Ok(Err(e)) => json!({"revoked": false, "error": rea_protocol::sanitize::msg(&format!("{e:#}"))}),
+            Ok(Err(e)) => json!({"revoked": false, "error": optermix_protocol::sanitize::msg(&format!("{e:#}"))}),
             Err(_) => json!({"revoked": false, "error": "timed out"}),
         };
     }
@@ -669,7 +669,7 @@ async fn forget(home: &Home) -> Result<Value> {
             Ok(Ok(())) => {}
             Ok(Err(e)) => {
                 keys_deleted = false;
-                key_error = json!(rea_protocol::sanitize::msg(&format!("{e:#}")));
+                key_error = json!(optermix_protocol::sanitize::msg(&format!("{e:#}")));
             }
             Err(_) => {
                 keys_deleted = false;
@@ -710,13 +710,13 @@ mod tests {
         let device = DeviceFile {
             v: 1,
             hub_url: "https://Hub.LAN:8443/".into(),
-            hub_id: rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Hub, [3; 16]),
-            hub_pubkey: rea_protocol::auth::KeyPair::generate().0.public_b64u(),
+            hub_id: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Hub, [3; 16]),
+            hub_pubkey: optermix_protocol::auth::KeyPair::generate().0.public_b64u(),
             hub_name: "Hub".into(),
-            device_id: rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Device, [4; 16]),
-            machine_id: rea_protocol::ids::encode_id(rea_protocol::ids::IdKind::Machine, [5; 16]),
+            device_id: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Device, [4; 16]),
+            machine_id: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Machine, [5; 16]),
             ca_file: Some("/etc/caddy/root.crt".into()),
-            key_store: rea_protocol::wire_connector::KeyStore::File,
+            key_store: optermix_protocol::wire_connector::KeyStore::File,
             paired_at: 1,
             device_name: None,
             key_created_at: None,

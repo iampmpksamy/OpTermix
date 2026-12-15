@@ -4,7 +4,7 @@
 (Hub routes), plus the rotation storage of step 8 (`gateway/src/{hubkey,pairing,devices,api_v2}.rs`;
 tests `gateway/tests/m08-pairing.mjs` and the `pairing.rs`/`devices.rs` unit tests). The
 connector side (CLI, keystore, daemon polling, the handshake on the link) is S6/S7 and still
-design. Request and answer bodies are `rea_protocol::wire_pairing`. Decisions: ADR-13 and ADR-14 in
+design. Request and answer bodies are `optermix_protocol::wire_pairing`. Decisions: ADR-13 and ADR-14 in
 [ARCHITECTURE-DECISIONS.md](ARCHITECTURE-DECISIONS.md). Connector side:
 [DESKTOP-CONNECTOR.md](DESKTOP-CONNECTOR.md). Handshake frames:
 [SYNC-PROTOCOL.md](SYNC-PROTOCOL.md#rea-connectorv1). Threats: [ECOSYSTEM-SECURITY.md](ECOSYSTEM-SECURITY.md).
@@ -280,7 +280,7 @@ Hub's Ed25519 signature with its identity key (the key pinned in `pairing.json`)
 | `approved` | `rea-pair-approved.v1`, hub_id, request_id, device pubkey (b64u), device_id, machine_id |
 | `denied`, `expired`, `claimed` | `rea-pair-final.v1`, hub_id, request_id, device pubkey (b64u), state |
 
-(`rea_protocol::auth::pair_approved` / `pair_final`; `PollAnswer::signed` on the Hub,
+(`optermix_protocol::auth::pair_approved` / `pair_final`; `PollAnswer::signed` on the Hub,
 `PollAnswer::verify` on the connector.) Ed25519 is deterministic, so a re-served approval
 carries the same signature. The connector acts on an approval only when it verifies against the
 pinned key for this Hub, this request and its own pending key: an unverified approval (for example
@@ -435,9 +435,9 @@ match, with these differences:
   - The same text handed over by another app on the device (a QR scanner; `VIEW`, not
     `BROWSABLE`, so no web page can open it) is treated as a scan.
   - The format is pinned for the web app and the app by
-    `protocol/rea-protocol/fixtures/pairing-link/links.json`.
+    `protocol/optermix-protocol/fixtures/pairing-link/links.json`.
 
-Signed strings (`protocol/rea-protocol/src/auth_mobile.rs`), parts joined with `\n`:
+Signed strings (`protocol/optermix-protocol/src/auth_mobile.rs`), parts joined with `\n`:
 
 | String | Signer | Parts |
 |---|---|---|
@@ -461,7 +461,7 @@ Signed strings (`protocol/rea-protocol/src/auth_mobile.rs`), parts joined with `
 | Rotation | `rea-rotate.v1`, hub_id, device_id, new_pubkey, ts | old key and new key |
 | Self-revoke | `rea-self-revoke.v1`, hub_id, device_id, ts | device key |
 
-The exact strings and sign/verify helpers live in `rea_protocol::auth` (feature `crypto`), with
+The exact strings and sign/verify helpers live in `optermix_protocol::auth` (feature `crypto`), with
 signature test vectors (S3).
 
 ## Connector states shown to the user

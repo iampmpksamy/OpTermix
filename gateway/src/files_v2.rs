@@ -14,10 +14,10 @@
 //!   listing, a status or a diff the core cut at 8 MB says `truncated` (S14 review round 2).
 //!
 //! Paths are relative to a root and follow the crate's one rule set
-//! ([`rea_protocol::paths::check_path`]) on every route; a write's paths also the denylist
-//! [`rea_protocol::paths::check_protected_path`] (S14 narrowing 2026-11-28: no dotfile or
+//! ([`optermix_protocol::paths::check_path`]) on every route; a write's paths also the denylist
+//! [`optermix_protocol::paths::check_protected_path`] (S14 narrowing 2026-11-28: no dotfile or
 //! dot-folder, `git~1` or 8.3 short name: `422 protected_path`) and
-//! [`rea_protocol::paths::check_write_path`] (never into `.git`: S14 review, TM-19). Git writes
+//! [`optermix_protocol::paths::check_write_path`] (never into `.git`: S14 review, TM-19). Git writes
 //! (stage, unstage, commit, new worktrees) need the desktop's `git_write` capability, and on
 //! Hub-owned machines the Hub's `REA_GW_GIT_WRITE` naming that machine (`403
 //! capability_disabled` otherwise; S14 narrowing); `files/roots` answers `git_write`. Reads are
@@ -44,8 +44,8 @@ use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rea_protocol::wire_connector::ClientRef;
-use rea_protocol::{ids, limits, paths};
+use optermix_protocol::wire_connector::ClientRef;
+use optermix_protocol::{ids, limits, paths};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::net::SocketAddr;
@@ -158,13 +158,13 @@ fn refused(e: anyhow::Error) -> Response {
 
 /// The core said the machine cannot be reached (nothing ran there).
 fn machine_unreachable(e: &anyhow::Error) -> bool {
-    matches!(rea_protocol::hc::error_kind(e), Some("unavailable" | "machine_unknown" | "needs_update"))
+    matches!(optermix_protocol::hc::error_kind(e), Some("unavailable" | "machine_unknown" | "needs_update"))
 }
 
 /// A failure of a read on the M07 scripts or of the Hub core that runs them (a read is safe to
 /// ask again: a lost reply is a failed read).
 fn script_err(e: anyhow::Error) -> Response {
-    if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() || machine_unreachable(&e) {
+    if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() || machine_unreachable(&e) {
         return hub_down(e);
     }
     if e.downcast_ref::<workspace::OutcomeUnknown>().is_some() {
@@ -184,7 +184,7 @@ fn hub_down(e: anyhow::Error) -> Response {
 /// retried). The core saying the machine is unreachable: `503 machine_offline` (nothing ran).
 /// Otherwise the script's own refusal.
 pub fn hub_write_err(e: anyhow::Error, op_id: &str) -> (StatusCode, Value) {
-    if e.downcast_ref::<rea_protocol::hc::Unavailable>().is_some() || e.downcast_ref::<workspace::OutcomeUnknown>().is_some() {
+    if e.downcast_ref::<optermix_protocol::hc::Unavailable>().is_some() || e.downcast_ref::<workspace::OutcomeUnknown>().is_some() {
         tracing::warn!("files/git write {op_id} on the Hub core: outcome unknown: {e:#}");
         return (StatusCode::ACCEPTED, json!({"status": "unknown", "op_id": op_id}));
     }
@@ -796,7 +796,7 @@ async fn git_write(st: AppState, peer: SocketAddr, headers: HeaderMap, id: Strin
 /// The answer to a git write for a desktop whose reported policy has `git_write` off (S14
 /// narrowing review B7): `403 capability_disabled`, the connector's own words.
 fn desk_git_write_off() -> (StatusCode, Value) {
-    (StatusCode::FORBIDDEN, json!({"error": {"code": "capability_disabled", "message": rea_protocol::wire_connector::GIT_WRITE_OFF}}))
+    (StatusCode::FORBIDDEN, json!({"error": {"code": "capability_disabled", "message": optermix_protocol::wire_connector::GIT_WRITE_OFF}}))
 }
 
 /// The Hub-owned arm of the git write routes (S14 narrowing): Git is read-only on a Hub-owned
@@ -856,7 +856,7 @@ mod tests {
     }
 
     use crate::workspace_ops::tests::desk;
-    use rea_protocol::wire_connector::{ErrorCode, Response as Res};
+    use optermix_protocol::wire_connector::{ErrorCode, Response as Res};
     use rusqlite::params;
 
     fn op() -> String {
@@ -871,7 +871,7 @@ mod tests {
         let base = format!("/api/v2/machines/{}", d.mid);
         let mut p = d.link.policy();
         p.capabilities.files = true;
-        p.roots = vec![rea_protocol::wire_connector::Root { id: "r1".into(), label: "Work".into(), path: "/home/u/work".into() }];
+        p.roots = vec![optermix_protocol::wire_connector::Root { id: "r1".into(), label: "Work".into(), path: "/home/u/work".into() }];
         d.link.set_policy_for_tests(p);
         let (status, _, v) = d.send("GET", format!("{base}/files/roots"), vec![], None).await.unwrap();
         assert_eq!((status, v["roots"][0]["id"].as_str(), v["files"].as_bool(), v["git"].as_bool()), (StatusCode::OK, Some("r1"), Some(true), Some(false)), "{v}");
@@ -1107,7 +1107,7 @@ mod tests {
     }
 
     fn lost() -> anyhow::Result<Value> {
-        Err(rea_protocol::hc::Unavailable("machine.exec: no reply from the core".into()).into())
+        Err(optermix_protocol::hc::Unavailable("machine.exec: no reply from the core".into()).into())
     }
 
     fn timed_out() -> anyhow::Result<Value> {
@@ -1115,7 +1115,7 @@ mod tests {
     }
 
     fn core_err(kind: &str) -> anyhow::Result<Value> {
-        Err(rea_protocol::hc::CoreError(json!({"code": -32000, "message": kind, "data": {"kind": kind}})).into())
+        Err(optermix_protocol::hc::CoreError(json!({"code": -32000, "message": kind, "data": {"kind": kind}})).into())
     }
 
     /// S14 review: on Hub-core and Hub-SSH machines a write whose reply was lost (the Hub core's
@@ -1329,7 +1329,7 @@ mod tests {
         // The desktop's refusal of a git write (git_write off there): 403 capability_disabled.
         let call = d.send("POST", format!("{base}/git/stage"), vec![], Some(json!({"op_id": op(), "issued_at": db::now_ms(), "root": "r1", "paths": ["a.txt"]})));
         let r = d.next().await;
-        d.link.answer_for_tests(Res::err(r.id, ErrorCode::CapabilityDisabled, rea_protocol::wire_connector::GIT_WRITE_OFF));
+        d.link.answer_for_tests(Res::err(r.id, ErrorCode::CapabilityDisabled, optermix_protocol::wire_connector::GIT_WRITE_OFF));
         let (status, _, v) = call.await.unwrap();
         assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("capability_disabled")), "{v}");
         assert!(v["error"]["message"].as_str().unwrap().starts_with("Commits are off"));
@@ -1380,8 +1380,8 @@ mod tests {
         p.capabilities.files = true;
         p.capabilities.git = true;
         p.roots = vec![
-            rea_protocol::wire_connector::Root { id: "r1".into(), label: "Work".into(), path: "/home/u/work".into() },
-            rea_protocol::wire_connector::Root { id: "r2".into(), label: "Cfg".into(), path: "/home/u/.config/x".into() },
+            optermix_protocol::wire_connector::Root { id: "r1".into(), label: "Work".into(), path: "/home/u/work".into() },
+            optermix_protocol::wire_connector::Root { id: "r2".into(), label: "Cfg".into(), path: "/home/u/.config/x".into() },
         ];
         p.read_only.insert("r2".into(), "this shared folder is or lies in a dot-folder of the home folder".into());
         d.link.set_policy_for_tests(p.clone());
@@ -1393,7 +1393,7 @@ mod tests {
         ] {
             let (status, _, v) = d.send("POST", format!("{base}/{route}"), vec![], Some(body)).await.unwrap();
             assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::FORBIDDEN, Some("capability_disabled")), "{route}: {v}");
-            assert_eq!(v["error"]["message"].as_str(), Some(rea_protocol::wire_connector::GIT_WRITE_OFF), "{route}");
+            assert_eq!(v["error"]["message"].as_str(), Some(optermix_protocol::wire_connector::GIT_WRITE_OFF), "{route}");
         }
         assert!(d.nothing_sent(), "no git write reached the desktop");
         let (_, _, v) = d.send("GET", format!("{base}/files/roots"), vec![], None).await.unwrap();

@@ -238,8 +238,8 @@ const sockets = [];
 const started = new Date().toISOString();
 try {
   if (!existsSync(CONN_BIN)) throw new Error("build the connector first (connector/target/debug/optermix-connector)");
-  // Ed25519 self-check against the crate's vectors (protocol/rea-protocol/fixtures).
-  const vec = readJson(`${ROOT}/protocol/rea-protocol/fixtures/connector/auth-vectors.json`);
+  // Ed25519 self-check against the crate's vectors (protocol/optermix-protocol/fixtures).
+  const vec = readJson(`${ROOT}/protocol/optermix-protocol/fixtures/connector/auth-vectors.json`);
   record("Ed25519 helper matches the crate's auth vectors", pubOf(keyFromSeed(Buffer.from(vec.keys.device.seed_hex, "hex"))) === vec.keys.device.pubkey);
 
   try { sandbox(["destroy", RUN]); } catch {}
@@ -518,7 +518,7 @@ try {
   const pB = makeProof(keyB, HID, ch.hub_nonce, DB, Date.now());
   R.send(pB);
   const wB = await R.msg("welcome");
-  const helloFx = readJson(`${ROOT}/protocol/rea-protocol/fixtures/connector/c2h-hello.json`);
+  const helloFx = readJson(`${ROOT}/protocol/optermix-protocol/fixtures/connector/c2h-hello.json`);
   helloFx.core.id = CB; helloFx.core.session = sessionOf("b"); helloFx.key_store = "file";
   R.send(helloFx);
   const ack = await R.msg("hello.ack");

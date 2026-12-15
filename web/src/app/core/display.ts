@@ -2,7 +2,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 
 /**
  * Display strings from cores, agents and devices (TM-15). The Hub sanitizes them already
- * (rea-protocol sanitize.rs); the web does it again before showing them, as text only (Angular
+ * (optermix-protocol sanitize.rs); the web does it again before showing them, as text only (Angular
  * interpolation, never innerHTML):
  * - C0 and C1 controls and DEL become a space (a newline too: one line of text);
  * - bidi embeddings, overrides and isolates (U+202A-U+202E, U+2066-U+2069), the marks U+200E,

@@ -1072,9 +1072,14 @@ mod tests {
 
     #[test]
     fn cores_without_the_new_child_lifetime_default_can_still_serve_the_app() {
-        for have in ["0.1.11", "0.1.12"] {
+        // HERDR REA M12-S2 (#97): the desktop minimum is the pinned core (lock desktop_min_supported,
+        // 0.1.22, raised from 0.1.11 with the pinned install); a core older than it gets the pinned update.
+        assert_eq!(core_min(), "0.1.22");
+        for have in ["0.1.22", "0.1.23"] {
             assert_eq!(check(&hello(GENERATION, have, USES)), Ok(()));
         }
-        assert!(matches!(check(&hello(GENERATION, "0.1.10", USES)), Err(Mismatch::TooOld { .. })));
+        for have in ["0.1.11", "0.1.21"] {
+            assert!(matches!(check(&hello(GENERATION, have, USES)), Err(Mismatch::TooOld { .. })), "{have}");
+        }
     }
 }

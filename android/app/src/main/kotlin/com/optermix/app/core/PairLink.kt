@@ -6,7 +6,7 @@ import java.net.URLDecoder
  * What a pairing QR code says (0.11.0): the Hub's address, the one-time code of its open pairing
  * window, and the fingerprint of the Hub's key. The web app's Pair a device page draws it
  * (web core/pairing-link.ts); the format is pinned for both sides by
- * protocol/rea-protocol/fixtures/pairing-link/links.json.
+ * protocol/optermix-protocol/fixtures/pairing-link/links.json.
  *
  * It only fills the form. The fingerprint is the one thing a typed code does not have: the app
  * pairs only with a Hub whose key has it, so an address that answers as another Hub gets nothing.

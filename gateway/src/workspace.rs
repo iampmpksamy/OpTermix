@@ -21,7 +21,7 @@
 //! diff drivers, includes the person set up) still run as they would for the person (open item
 //! 27 (h)); what keeps a client from planting one is that Files never writes into a git directory
 //! ([`change`]: no `.git`, no `HEAD`, nothing in a folder that holds one, never through a link
-//! into one; `rea_protocol::paths::check_write_path` on the v2 routes) and never moves a
+//! into one; `optermix_protocol::paths::check_write_path` on the v2 routes) and never moves a
 //! workspace root (or a folder holding one) of that machine.
 //!
 //! A program that runs out of time (the core ends it) or is ended by a signal is
@@ -246,16 +246,16 @@ impl std::error::Error for Protected {}
 pub const PROTECTED_EXIT: i64 = 4;
 
 /// The crate's rules for a write's path below the root: first the denylist
-/// (`rea_protocol::paths::check_protected_path`, S14 narrowing: [`Protected`]), then
-/// `rea_protocol::paths::check_write_path` (no `.git` component in any spelling, no `HEAD` as its
+/// (`optermix_protocol::paths::check_protected_path`, S14 narrowing: [`Protected`]), then
+/// `optermix_protocol::paths::check_write_path` (no `.git` component in any spelling, no `HEAD` as its
 /// last name, no upload temporary mark).
 pub fn check_write(root: &Root, path: &str) -> Result<()> {
     let rel = rel_to(root, path);
     if rel.is_empty() {
         return Ok(());
     }
-    rea_protocol::paths::check_protected_path(rel).map_err(Protected)?;
-    rea_protocol::paths::check_write_path(rel).map_err(|e| anyhow!("refused: {e}"))
+    optermix_protocol::paths::check_protected_path(rel).map_err(Protected)?;
+    optermix_protocol::paths::check_write_path(rel).map_err(|e| anyhow!("refused: {e}"))
 }
 
 /// Runs in the same `sh` before the desktop's REMOTE script (S14 review round 2, TM-19), on the
@@ -479,8 +479,9 @@ pub async fn change<C: CoreCalls>(core: &C, root: &Root, roots: &[Root], op: &st
 }
 
 // ---- Git: fixed commands, run where the repository is (only the root's own repository; external
-// diff, textconv, fsmonitor and the pager switched off; hooks and filter drivers the person
-// configured still run, and Files never writes into `.git`, so a client cannot plant one).
+// diff, textconv, fsmonitor, hooks and the pager switched off; filter drivers the person configured
+// still run, Files never writes into `.git`, and a repository whose settings name a program in a
+// workspace root is refused (SEC-13, open item 27(h)), so a client can neither plant nor replace one).
 
 /// The git wrapper run on the machine that owns the repository: `$1` the root, `$2` `ro` or `rw`,
 /// `$3` how many workspace roots of that machine follow (a linked worktree's or submodule's
@@ -530,9 +531,32 @@ elif [ -f "$r/.git" ] && [ ! -L "$r/.git" ]; then
 else
   die "$nr"
 fi
+# SEC-13 (#105, open item 27(h)): no git op on a repository whose settings run a program from a
+# workspace root (where the Hub's Files writes), outside a dot name; and no hook ever runs.
+wr() {
+  q=$(printf '%s' "$1" | sed 's#/\./#/#g; s#/\.$##')
+  ifs=$IFS; IFS=$nl
+  for a in $allowed; do
+    IFS=$ifs
+    case "$q" in "$a"/*) case "/${q#"$a"/}" in */.*) ;; *) return 0;; esac;; esac
+  done
+  IFS=$ifs; return 1
+}
+if git --git-dir="$g" --work-tree="$r" config --get-regexp '^(filter\..*\.(clean|smudge|process)|diff\..*\.(textconv|command)|merge\..*\.driver|gpg\.(.*\.)?program|core\.(fsmonitor|hookspath|sshcommand|editor)|sequence\.editor)$' 2>/dev/null | while IFS= read -r l; do
+  k=${l%% *}; v=${l#"$k"}; v=${v# }
+  hp=; if [ "$k" = core.hookspath ]; then hp=1; set -- "$v"; else set -- $(printf '%s' "$v" | tr -d "\"'" | tr ';&|()<>`' '       '); fi
+  for w in "$@"; do
+    [ -n "$hp" ] || w=${w#*=}
+    case "$hp$w" in 1?*|*/*) ;; *) continue;; esac
+    case "$w" in /*) q=$w;; "~/"*) q=${HOME:-/nonexistent}/${w#"~/"};; *) q=$r/$w;; esac
+    if wr "$q"; then exit 9; fi
+  done
+done; then :; else
+  die "refused: this repository's git settings run a program from a folder that can be changed from the Hub, so Git is off here (open item 27(h)); change those settings on the machine itself"
+fi
 GIT_DIR=$g GIT_WORK_TREE=$r
 export GIT_DIR GIT_WORK_TREE
-exec git -C "$r" -c core.fsmonitor=false -c core.pager=cat -c diff.external= -c core.quotePath=false -c color.ui=false -c safe.bareRepository=explicit -c diff.submodule=short -c diff.ignoreSubmodules=dirty -c status.submoduleSummary=false -c submodule.recurse=false -c fetch.recurseSubmodules=false --no-pager --literal-pathspecs "$@"
+exec git -C "$r" -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c diff.external= -c core.quotePath=false -c color.ui=false -c safe.bareRepository=explicit -c diff.submodule=short -c diff.ignoreSubmodules=dirty -c status.submoduleSummary=false -c submodule.recurse=false -c fetch.recurseSubmodules=false --no-pager --literal-pathspecs "$@"
 "#;
 
 /// The wrapper's argv: the root, the mode, the workspace roots of the same machine, git's args.
@@ -1502,6 +1526,52 @@ mod tests {
         let _ = std::process::Command::new("git").arg("-C").arg(&ws).args(["-c", "core.fsmonitor=false", "-c", "diff.external=", "diff", "--no-ext-diff"]).env("HOME", &home).env("GIT_CONFIG_NOSYSTEM", "1").output().unwrap();
         let control = ran();
         assert!(control.iter().any(|c| c == "textconv" || c == "clean" || c == "smudge"), "the control: plain git runs the submodule's drivers ({control:?})");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// SEC-13 (#105, open item 27(h)): the wrapper's list of program keys is the shared one.
+    #[test]
+    fn the_git_wrapper_reads_the_shared_program_keys() {
+        assert!(GIT.contains(&format!("config --get-regexp '{}'", optermix_protocol::gitprog::PROGRAM_KEYS)), "the wrapper's regex differs from gitprog::PROGRAM_KEYS");
+        assert!(GIT.contains("-c core.hooksPath=/dev/null"), "no hook ever runs from the Hub's git");
+    }
+
+    /// SEC-13 (#105, open item 27(h); owner decision 2026-12-15): a repository whose own settings
+    /// (written by the person) run a program from the workspace folder is refused by the Hub's git,
+    /// and nothing runs; a program on PATH, or one under a dot folder (Files never writes there),
+    /// leaves Git on.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_git_wrapper_refuses_a_repository_that_runs_a_workspace_program() {
+        let base = std::env::temp_dir().join(format!("rea-gw-27h-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("data")).unwrap();
+        let base = std::fs::canonicalize(&base).unwrap();
+        let home = test_home(&base.join("data"));
+        let ws = base.join("ws");
+        std::fs::create_dir_all(ws.join("tools")).unwrap();
+        let fx = |args: &[&str]| {
+            let o = std::process::Command::new("git").arg("-C").arg(&ws).args(args).env("HOME", &home).env("GIT_CONFIG_NOSYSTEM", "1").env("XDG_CONFIG_HOME", home.join(".config")).output().unwrap();
+            assert!(o.status.success(), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+        };
+        fx(&["init", "-q", "-b", "main"]);
+        std::fs::write(ws.join("tools/clean.sh"), format!("touch {}/PWNED; cat\n", base.display())).unwrap();
+        std::fs::write(ws.join(".gitattributes"), "* filter=x\n").unwrap();
+        std::fs::write(ws.join("a.txt"), "a\n").unwrap();
+        fx(&["config", "filter.x.clean", "sh tools/clean.sh"]);
+        let core = LocalExec { trash: base.join("data"), delay: Duration::ZERO, inflight: Default::default() };
+        let root = Root { machine: None, path: ws.to_string_lossy().into_owned() };
+        let roots = vec![root.clone()];
+        let e = format!("{:#}", git_status(&core, &root, &roots).await.unwrap_err());
+        assert!(e.contains("open item 27(h)"), "{e}");
+        assert!(!base.join("PWNED").exists(), "nothing ran");
+        // A hooks folder in the workspace: refused too.
+        fx(&["config", "filter.x.clean", "cat"]);
+        fx(&["config", "core.hooksPath", "githooks"]);
+        assert!(format!("{:#}", git_status(&core, &root, &roots).await.unwrap_err()).contains("open item 27(h)"));
+        // Controls: a program on PATH, and a hooks folder under a dot folder, leave Git on.
+        fx(&["config", "core.hooksPath", ".githooks"]);
+        git_status(&core, &root, &roots).await.unwrap();
         let _ = std::fs::remove_dir_all(&base);
     }
 

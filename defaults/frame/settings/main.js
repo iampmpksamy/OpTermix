@@ -1214,7 +1214,92 @@ export default class Settings extends View {
           .child(this.rel?.state === "checking"
             ? div().px(12).py(5).text_size(13).text_color(t.dim).child("Checking…")
             : this.button(t, "st-rel-check", "Check GitHub", (_e, cx) => this.checkReleases(u.app.version, cx)))),
-      ], `Only when you press Check GitHub, OpTermix asks ${REA_RELEASES} for its published releases. It never downloads or installs anything by itself: you download the MSI, check it against SHA256SUMS.txt and install it.`));
+      ], `Only when you press Check GitHub, OpTermix asks ${REA_RELEASES} for its published releases. It never downloads or installs anything by itself: you download the MSI, check it against SHA256SUMS.txt and install it.`))
+      .child(this.runtimeGroup(t, u));
+  }
+
+  // HERDR REA M12-S7 (#102): Runtime & Dependencies (design/upstream/UPSTREAM-INTEGRATION-PLAN.md
+  // section 6). Values come from this build and the running core; Check asks only OpTermix's own
+  // repository for its published compatibility report, never an upstream server.
+  runtimeGroup(t, u) {
+    const rt = u.runtime ?? {};
+    const match = {
+      yes: "It is the pinned core: same version, same binary SHA-256.",
+      "other version": `It is not the pinned version (${rt.pinned}).`,
+      "other binary": "Same version as the pin, but another binary (its SHA-256 differs from the pinned one).",
+    }[rt.matches] ?? "Not measured yet (or the core runs inside WSL).";
+    return this.group(t, "Runtime & Dependencies", [
+      this.row(t, `OpTermix ${u.app.version}`, "This app: the version this build was made as.", div()),
+      this.row(t, `herdr-core in use ${rt.running ?? ""}`, `The core this window talks to. ${match}`, div()),
+      this.row(t, `Pinned herdr-core ${rt.pinned ?? ""}`, `What this release was built and tested with (upstream/upstream-lock.toml). OpTermix last checked upstream on ${rt.upstream_checked ?? "an unknown date"}.`, div()),
+      this.row(t, "Upstream candidate", this.candidateText(), h_flex().max_w_full().flex_wrap().gap(8)
+        .when(Boolean(this.cand?.report), (el) => el.child(this.button(t, "st-cand-open", "Open report", () => this.openRepo(this.cand.report))))
+        .child(this.cand?.state === "checking"
+          ? div().px(12).py(5).text_size(13).text_color(t.dim).child("Checking\u2026")
+          : this.button(t, "st-cand-check", "Check", (_e, cx) => this.checkCandidate(cx)))),
+      this.row(t, "Rollback", this.rollbackText(u.app.version), div()),
+    ], `Check asks only ${REA_REPO} on GitHub for OpTermix's published compatibility report, never Herdr's servers; nothing is downloaded or installed. A candidate is adopted only in an OpTermix release.`);
+  }
+
+  // The newest upstream/reports/<date>-<component>-<version>-compatibility-matrix.json on main.
+  checkCandidate(cx) {
+    this.cand = { state: "checking" };
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const headers = { Accept: "application/vnd.github+json", "User-Agent": "OpTermix" };
+      try {
+        const r = await fetch(`https://api.github.com/repos/${REA_REPO}/contents/upstream/reports`, { headers });
+        if (r.status === 404) this.cand = { state: "none" };
+        else if (r.status === 403 || r.status === 429) this.cand = { state: "error", error: "GitHub's rate limit was reached; try again in an hour." };
+        else if (!r.ok) this.cand = { state: "error", error: `GitHub answered ${r.status}.` };
+        else {
+          const name = /^\d{4}-\d{2}-\d{2}-[a-z-]+-\d+\.\d+\.\d+-compatibility-matrix\.json$/;
+          const files = JSON.parse(await r.text()).filter((f) => f && typeof f.name === "string" && name.test(f.name)).sort((a, b) => (a.name < b.name ? 1 : -1));
+          const file = files[0];
+          const raw = `https://raw.githubusercontent.com/${REA_REPO}/`;
+          if (!file) this.cand = { state: "none" };
+          else if (typeof file.download_url !== "string" || !file.download_url.startsWith(raw)) this.cand = { state: "error", error: "The report's address is not OpTermix's repository." };
+          else {
+            const m = JSON.parse(await (await fetch(file.download_url, { headers: { "User-Agent": "OpTermix" } })).text());
+            this.cand = { state: "found", m, report: `upstream/reports/${file.name.replace(/-compatibility-matrix\.json$/, ".md")}` };
+          }
+        }
+      } catch (e) {
+        this.cand = { state: "error", error: `Couldn't reach GitHub: ${e?.message ?? e}` };
+      }
+      this.cand.at = Date.now();
+      cx.notify();
+    });
+  }
+
+  candidateText() {
+    const c = this.cand;
+    const at = c?.at ? ` Checked at ${new Date(c.at).toTimeString().slice(0, 5)}.` : "";
+    if (!c) return "Not checked.";
+    if (c.state === "checking") return "Asking GitHub\u2026";
+    if (c.state === "none") return `No compatibility report is published: no candidate under review.${at}`;
+    if (c.state !== "found") return c.error ?? "The check failed.";
+    const m = c.m ?? {};
+    const v = Object.entries(m.verification ?? {}).map(([k, r]) => `${k} ${r}`).join(", ");
+    const runtime = Object.values(m.runtime ?? {})[0] ?? "UNTESTED";
+    const stage = m.pinned ? "a re-check of the pinned version" : Object.values(m.verification ?? {}).every((r) => r === "PASS") ? "under review: verified, run-time tests pending" : "under review: verification failed";
+    return `${m.component ?? "?"} ${m.version ?? "?"} (${m.date ?? "?"}): ${stage}. Verification: ${v || "none"}. Run-time: ${runtime}.${at}`;
+  }
+
+  rollbackText(version) {
+    const r = this.rel;
+    if (!r || r.state === "checking") return "Press Check GitHub above to see the release before this one.";
+    if (r.prev) return `${r.prev.tag} is published: to go back, install it from its release page over this one.`;
+    if (r.state === "error" || r.state === "missing") return "Unknown: the release check did not answer.";
+    return `No release before ${version} is published.`;
+  }
+
+  openRepo(path) {
+    if (typeof path !== "string" || !/^upstream\/reports\/[A-Za-z0-9.-]+\.md$/.test(path)) return;
+    const url = `https://github.com/${REA_REPO}/blob/main/${path}`;
+    const p = window()?.platform;
+    const [cmd, args] = p === "windows" ? ["rundll32", ["url.dll,FileProtocolHandler", url]] : p === "macos" ? ["open", [url]] : ["xdg-open", [url]];
+    exec(cmd, args).catch(() => {});
   }
 
   // HERDR REA: a manual, read-only look at the fork's GitHub releases (drafts and
@@ -1232,11 +1317,14 @@ export default class Settings extends View {
           const list = JSON.parse(await r.text()).filter((x) => x && !x.draft && !x.prerelease && typeof x.tag_name === "string");
           if (!list.length) this.rel = { state: "none" };
           else {
-            const best = list.map((x) => ({ tag: x.tag_name, v: semver(x.tag_name), url: x.html_url })).filter((x) => x.v).sort((a, b) => cmpVersion(b.v, a.v))[0];
+            const sorted = list.map((x) => ({ tag: x.tag_name, v: semver(x.tag_name), url: x.html_url })).filter((x) => x.v).sort((a, b) => cmpVersion(b.v, a.v));
+            const best = sorted[0];
+            // M12-S7: the newest release older than this one, for Rollback.
+            const prev = sorted.find((x) => cmpVersion(x.v, semver(version) ?? [0, 0, 0]) < 0);
             const url = typeof best?.url === "string" && best.url.startsWith(`https://github.com/${REA_REPO}/releases/`) ? best.url : REA_RELEASES;
             this.rel = !best ? { state: "none" }
-              : cmpVersion(best.v, semver(version) ?? [0, 0, 0]) > 0 ? { state: "newer", tag: best.tag, url }
-              : { state: "current", tag: best.tag, url };
+              : cmpVersion(best.v, semver(version) ?? [0, 0, 0]) > 0 ? { state: "newer", tag: best.tag, url, prev }
+              : { state: "current", tag: best.tag, url, prev };
           }
         }
       } catch (e) {

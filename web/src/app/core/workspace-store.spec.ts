@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import basic from '../../../../protocol/rea-protocol/fixtures/herdr-app/desktop-basic.json';
-import empty from '../../../../protocol/rea-protocol/fixtures/herdr-app/empty.json';
+import basic from '../../../../protocol/optermix-protocol/fixtures/herdr-app/desktop-basic.json';
+import empty from '../../../../protocol/optermix-protocol/fixtures/herdr-app/empty.json';
 import { Api } from './api';
 import { SyncService } from './sync';
 import { Machine, TerminalView, WorkspaceSummary } from './wire';

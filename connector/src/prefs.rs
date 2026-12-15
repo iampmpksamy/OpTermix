@@ -27,7 +27,7 @@
 //! Device-local keys (zoom, core, font_size, sounds, option_as_alt, terminal_scroll_speed,
 //! telemetry, clipboard_write) are never read, written or published. `favorites` is the Hub's own:
 //! it is kept in `prefs-applied.json` for the desktop's Shared preferences page, never written to
-//! settings.json. A value the Hub sends that the desktop would refuse (`rea_protocol::prefs::
+//! settings.json. A value the Hub sends that the desktop would refuse (`optermix_protocol::prefs::
 //! check_value`, TM-11) is never written or listed, wherever it comes from (a push, a refusal's
 //! `current`, a stored conflict); a value here that the Hub would refuse is not shared and status
 //! says so (`prefs_unsupported`). What a push names outside the allow-list (or with a refused
@@ -38,9 +38,9 @@ use crate::audit::{Audit, Line};
 use crate::paths::{self, Home};
 use crate::settings_file;
 use crate::status::Conflict;
-use rea_protocol::limits;
-use rea_protocol::prefs as rp;
-use rea_protocol::wire_connector::{LocalPolicy, PrefChange, PrefResult, PrefsPush};
+use optermix_protocol::limits;
+use optermix_protocol::prefs as rp;
+use optermix_protocol::wire_connector::{LocalPolicy, PrefChange, PrefResult, PrefsPush};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};

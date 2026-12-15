@@ -3,7 +3,7 @@
  * code of the open pairing window, and the fingerprint of the Hub's key. The OpTermix app reads it
  * with its camera (android core/PairLink.kt), fills its form and refuses a Hub whose key has
  * another fingerprint. The format is pinned for both sides by
- * protocol/rea-protocol/fixtures/pairing-link/links.json.
+ * protocol/optermix-protocol/fixtures/pairing-link/links.json.
  *
  * It holds the same secret as the code on the page (one device, ten minutes), and nothing more:
  * no session, no password, no key.

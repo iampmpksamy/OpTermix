@@ -21,10 +21,10 @@
 use crate::AppState;
 use crate::core::Core;
 use crate::machines;
-use rea_protocol::edits::{TerminalOps, TerminalStep};
+use optermix_protocol::edits::{TerminalOps, TerminalStep};
 use crate::leases::store_error;
-use rea_protocol::hc::CoreDoc;
-use rea_protocol::{StoreError, ids, labels, limits};
+use optermix_protocol::hc::CoreDoc;
+use optermix_protocol::{StoreError, ids, labels, limits};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
@@ -326,7 +326,7 @@ mod tests {
         }
         // The line-lost kinds of a core error are machine_offline (503), not internal.
         for kind in ["unavailable", "machine_unknown", "needs_update"] {
-            let e = anyhow::Error::new(rea_protocol::hc::CoreError(serde_json::json!({"code": -32000, "message": "x", "data": {"kind": kind}})));
+            let e = anyhow::Error::new(optermix_protocol::hc::CoreError(serde_json::json!({"code": -32000, "message": "x", "data": {"kind": kind}})));
             assert!(matches!(store_error(e), StoreError::Unavailable(_)), "{kind}");
         }
         let _ = std::fs::remove_dir_all(dir);

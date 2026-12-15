@@ -208,7 +208,7 @@ fn name_text(name: &[u8]) -> String {
                 0x1e => String::from_utf16_lossy(&val.chunks(2).filter(|c| c.len() == 2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
                 _ => String::from_utf8_lossy(val).into_owned(),
             };
-            parts.push(format!("{key}={}", rea_protocol::sanitize::display(&text, 128)));
+            parts.push(format!("{key}={}", optermix_protocol::sanitize::display(&text, 128)));
         }
     }
     parts.join(", ")
@@ -232,7 +232,7 @@ fn time_text(tag: u8, v: &[u8]) -> String {
 
 /// Standard base64 with padding (the pin format people compare with openssl output).
 fn base64_std(data: &[u8]) -> String {
-    let mut s: String = rea_protocol::ids::b64u_encode(data).chars().map(|c| match c {
+    let mut s: String = optermix_protocol::ids::b64u_encode(data).chars().map(|c| match c {
         '-' => '+',
         '_' => '/',
         c => c,
@@ -265,7 +265,7 @@ pub fn parse_certificate(der: &[u8]) -> Option<PeerInfo> {
         issuer: name_text(issuer),
         subject: name_text(subject),
         not_after: time_text(ntag, nval),
-        spki_sha256: base64_std(&rea_protocol::ids::sha256(spki)),
+        spki_sha256: base64_std(&optermix_protocol::ids::sha256(spki)),
     })
 }
 

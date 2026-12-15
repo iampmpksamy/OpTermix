@@ -2,7 +2,7 @@ package com.optermix.app.core
 
 /**
  * Where every OpTermix app is downloaded from (0.11.0): the files of one release on GitHub. The
- * names are the packagers' own; protocol/rea-protocol/fixtures/downloads/files.json pins them for
+ * names are the packagers' own; protocol/optermix-protocol/fixtures/downloads/files.json pins them for
  * the web app (web core/apps.ts), this app and the desktop app alike.
  */
 object Downloads {

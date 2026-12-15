@@ -5,7 +5,7 @@
 //! docs/DESKTOP-CONNECTOR.md). It dials out only, never listens, executes
 //! only the allow-listed ops of rea-connector.v1 under a local default-deny policy, and builds
 //! every core call itself. Wire types, limits, edits, leases and signed strings come from the
-//! shared `rea-protocol` crate.
+//! shared `optermix-protocol` crate.
 //!
 //! - [`cli`]: the commands (every one with `--json`, within 15 s);
 //! - [`daemon`]: lock, detach, signals, pairing wait, sessions with backoff, the core supervisor;

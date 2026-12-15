@@ -3,34 +3,36 @@
 # Build from the repository root: docker build -f deployment/self-host/Dockerfile .
 # Base images are version-pinned; the Linux core is fetched and SHA-256-checked.
 
-FROM node:22.23.5-bookworm-slim AS web
+FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npx ng build --configuration production
 
-FROM rust:1.95.0-slim-bookworm AS gateway
+FROM rust:1.95.0-slim-bookworm@sha256:d7482085ff5b415f84dba5647ae71606650bdef00db7aeb69f4b3d170c3e4082 AS gateway
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev pkg-config && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # The gateway embeds the desktop's registry, Files script and core minimum at build time.
 COPY defaults/programs.json defaults/programs.json
 COPY defaults/mods/files/ops.js defaults/mods/files/ops.js
 COPY distribution/core-version distribution/core-version
-COPY protocol/rea-protocol/ protocol/rea-protocol/
+COPY protocol/optermix-protocol/ protocol/optermix-protocol/
 COPY gateway/ gateway/
 RUN cd gateway && cargo build --release --locked
 
-FROM debian:bookworm-slim AS core
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS core
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL --retry 3 -o /tmp/core.tar.gz https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz \
  && echo "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df  /tmp/core.tar.gz" | sha256sum -c \
  && mkdir /core && tar -xzf /tmp/core.tar.gz -C /core --no-same-owner \
  && echo "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f  /core/herdr-core" | sha256sum -c
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # What terminals and the Files/Git operations need inside the container; no compilers, no sudo.
-RUN apt-get update && apt-get install -y --no-install-recommends bash git openssh-client ca-certificates procps less vim-tiny locales \
+# SEC-12 (#104): bookworm's security updates on top of the pinned base (a base image lags them);
+# the image scan (scripts/image-scan) fails on any finding with a bookworm fix left in.
+RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends bash git openssh-client ca-certificates procps less vim-tiny locales \
  && sed -i 's/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen && rm -rf /var/lib/apt/lists/*
 ARG REA_UID=10001
 RUN useradd --create-home --uid "${REA_UID}" --shell /bin/bash rea && install -d -o rea -g rea -m 0700 /data /workspace /run/rea

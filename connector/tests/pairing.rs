@@ -15,10 +15,10 @@ use optermix_connector::pairing::{self, Collected, PairArgs};
 use optermix_connector::paths;
 use optermix_connector::state::{DeviceFile, PairingFile};
 use optermix_connector::status::{State, Status, StatusWriter};
-use rea_protocol::auth::KeyPair;
-use rea_protocol::ids::{self, IdKind};
-use rea_protocol::wire_connector::KeyStore;
-use rea_protocol::wire_pairing::{PairPoll, PairRequest, PollAnswer, SelfRevoke};
+use optermix_protocol::auth::KeyPair;
+use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::wire_connector::KeyStore;
+use optermix_protocol::wire_pairing::{PairPoll, PairRequest, PollAnswer, SelfRevoke};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -277,7 +277,7 @@ async fn a_newer_pair_ends_the_old_wait_without_touching_the_new_request() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_approval_whose_key_promote_failed_is_finished_at_the_next_start() {
     let hub = FakeHub::new().await;
-    let (home, pubkey, _) = paired_home(&hub, &rea_protocol::wire_connector::LocalPolicy::default(), "promote").await;
+    let (home, pubkey, _) = paired_home(&hub, &optermix_protocol::wire_connector::LocalPolicy::default(), "promote").await;
     let keys = Keys::new(KeyStore::File, &hub.hub_id, &home);
     keys.promote(Slot::Current, Slot::Pending).await.unwrap();
     let (ctl, mut rx) = tokio::sync::mpsc::channel(16);
