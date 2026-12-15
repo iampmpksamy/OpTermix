@@ -1,8 +1,8 @@
 # Command registry (M02)
 
-There is one command system: the app's registry (`src/commands.rs`, `optermix commands` lists
+There is one command system: the app's registry (`src/commands.rs`, `optermix-desktop commands` lists
 every command and its arguments). Keys (`keys.json`), the palette, menus, mods (`run(name, args)`)
-and the CLI (`optermix do …`) all use it. Mods add `<mod>.<command>` commands, delivered to a
+and the CLI (`optermix-desktop do …`) all use it. Mods add `<mod>.<command>` commands, delivered to a
 shown copy through `nextCommand()`, and palette entries through their `mod.json`.
 
 ## Commands OpTermix M02 relies on / adds

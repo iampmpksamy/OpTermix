@@ -5,4 +5,5 @@ services:
     volumes:
       - ${REA_TEST_WS:?}:${REA_TEST_WS:?}
     environment:
-      REA_GW_ROOTS: ${REA_TEST_WS:?}
+      OPTERMIX_HUB_ROOTS: &optermix_hub_roots ${REA_TEST_WS:?}
+      REA_GW_ROOTS: *optermix_hub_roots  # old name (a Hub of 0.12.x or older reads only it)

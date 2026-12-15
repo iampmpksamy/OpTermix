@@ -277,9 +277,11 @@ try {
     $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpTermix.lnk'
     $oldLnk = Join-Path ([Environment]::GetFolderPath('Programs')) "$legacyProduct.lnk"
     $lnk = if (Test-Path $menu) { (New-Object -ComObject WScript.Shell).CreateShortcut($menu) } else { $null }
+    # M12-S5 R2 (#100, G2): from R2 on the program is optermix-desktop.exe; optermix.exe its launcher.
+    $newApp = if (Test-Path "$newDir\optermix-desktop.exe") { "$newDir\optermix-desktop.exe" } else { "$newDir\optermix.exe" }
     $iconFile = if ($lnk) { ($lnk.IconLocation -split ',')[0] } else { '' }
     $iconSame = $iconFile -and (Test-Path $iconFile) -and ((Get-FileHash $iconFile).Hash -eq (Get-FileHash "$repo\assets\icons\optermix.ico").Hash)
-    Rec 3 'Start menu: OpTermix.lnk opens the new optermix.exe with the OpTermix icon (the brand ICO); the 0.8.0 shortcut is gone' ([bool]$lnk -and $lnk.TargetPath -eq "$newDir\optermix.exe" -and $iconSame -and -not (Test-Path $oldLnk)) "target $($lnk.TargetPath); icon $iconFile; same icon $iconSame"
+    Rec 3 "Start menu: OpTermix.lnk opens the new $(Split-Path -Leaf $newApp) with the OpTermix icon (the brand ICO); the 0.8.0 shortcut is gone" ([bool]$lnk -and $lnk.TargetPath -eq $newApp -and $iconSame -and -not (Test-Path $oldLnk)) "target $($lnk.TargetPath); icon $iconFile; same icon $iconSame"
     $leftOld = if (Test-Path $oldDir) { (Get-ChildItem $oldDir -Recurse -File | ForEach-Object { $_.FullName.Substring($oldDir.Length) }) -join ' ' } else { '' }
     Rec 6 'the 0.8.0 folder is removed (core files of a running core may stay until the next restart, design M4)' (-not (Test-Path $oldDir) -or -not ($leftOld -split ' ' | Where-Object { $_ -and $_ -notmatch '^\\core\\' })) "left: $leftOld"
     Rec 6 "HKCU\Software\$legacyProduct removed, HKCU\Software\OpTermix written" (-not (Test-Path "HKCU:\Software\$legacyProduct") -and (Test-Path 'HKCU:\Software\OpTermix')) ''
@@ -294,7 +296,13 @@ try {
 
     # ---- the app opens (gate 6) ---------------------------------------------------------------------
     $newConn = "$newDir\optermix-connector.exe"; $newHc = "$newDir\core\hc.exe"
-    $app = Start-Process "$newDir\optermix.exe" -PassThru
+    # M12-S5 R2 (G2; E2E-25): the old and the new program name start the same build.
+    if (Test-Path "$newDir\optermix-desktop.exe") {
+        $vOld = (& "$newDir\optermix.exe" --version | Out-String).Trim(); $codeOld = $LASTEXITCODE
+        $vNew = (& "$newDir\optermix-desktop.exe" --version | Out-String).Trim()
+        Rec 3 "optermix.exe (the launcher until 1.0) and optermix-desktop.exe start the same build: the same --version, optermix-desktop $Version" ($vOld -eq $vNew -and $codeOld -eq 0 -and $vNew.StartsWith("optermix-desktop $Version ")) "optermix.exe: $vOld (exit $codeOld) | optermix-desktop.exe: $vNew"
+    }
+    $app = Start-Process $newApp -PassThru
     foreach ($i in 1..60) { if (Test-Path "$newHome\migrated-from.json") { break }; Start-Sleep -Milliseconds 500 }
     if (-not (Test-Path "$newHome\migrated-from.json")) {
         # The window could not start on the runner: its connector start, which runs the same move.

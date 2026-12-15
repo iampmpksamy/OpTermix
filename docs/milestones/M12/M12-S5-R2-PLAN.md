@@ -86,3 +86,27 @@ launcher until 1.0; Q3 `opx` in a later slice; Q4 ask, back up, never automatic.
 
 Removing the old names or links (1.0), the CasaOS app id (G7, owner's choice with a drill), the
 `opx` CLI (if Q3 is accepted), anything in section "Never for branding" of the brand plan.
+
+## 7. Progress (branch `milestone/m12-r2`)
+
+- 2026-12-15, part A (A1-A5): `--version`/`--help`/stderr say `optermix-desktop` (`src/rea.rs`
+  `PROGRAM`); Linux: `/opt/optermix/optermix-desktop`, `optermix` a link (deb) or a two-line launcher
+  (tar.gz), `/usr/bin/optermix-desktop` added, `Exec=` the new file, app id and `StartupWMClass`
+  unchanged; Windows: `optermix-desktop.exe`, the Start-menu shortcut targets it, `CloseApplication`
+  lists both, and `optermix.exe` is the new launcher crate `crates/optermix-launcher` (same icon and
+  names; it attaches to the caller's console, passes arguments and the exit code); the upgrade
+  harnesses check that both names start the same build (E2E-25). Local: desktop CLI tests, packaging
+  tests 12 / 0, a test package's deb links, tar.gz launcher and `Exec=` checked, the launcher on
+  Linux (arguments, exit code, missing program). Windows parts run in CI only.
+- 2026-12-15, part B (B1-B4): the self-host compose files read every setting as
+  `${OPTERMIX_<X>:-${REA_<X>:-default}}` and give the Hub **both** container names with one value
+  (a YAML anchor), so a rollback to a 0.12.x image (`./install.sh --no-build`) keeps its settings;
+  `.env.example` and `docs/SELF-HOST-DEPLOYMENT.md` name only `OPTERMIX_*`; new
+  `deployment/self-host/env-rename.sh` (backup `.env.rea-backup` 0600, values and other lines kept,
+  refuses a mix of names or an existing backup), offered by `install.sh` only when it builds and only
+  at a terminal (default no); `healthcheck.sh` and `backup.sh` read the new names first. The CasaOS
+  file gives the Hub only `OPTERMIX_HUB_*` (CasaOS rewrites the file when a setting is edited in its
+  UI, so a second name could drift); it needs an R1 or later image, and going back is applying the
+  older release's file, as before. The live tile is unchanged. Tests: `scripts/compose-names.test.py`
+  (old, new, both; `docker compose config` only) 3 / 0, `scripts/env-rename.test.py` 5 / 0, both in
+  the `self-host-image` job; its smoke test now starts the Hub with both names.

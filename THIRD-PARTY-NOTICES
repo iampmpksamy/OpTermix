@@ -3,7 +3,7 @@ OpTermix third-party notices
 Regenerate with just notices. See licenses/README.md.
 
 Input-SHA256: ebf04ab460aac23f1066d42127f3d14b32f888da3a0d36bfe011348142d057b7 Cargo.lock
-Input-SHA256: 0360bdf24cc241068604cea8aae6728274dd301e634a21b43b91711613e1178b Cargo.toml
+Input-SHA256: 490de44865e46a6c7b4508e0df9a9fee24ac1218ecb4db0f260c7a9f05f72b66 Cargo.toml
 Input-SHA256: c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4 LICENSE
 Input-SHA256: e58cb0de2dde300bcda769ca993fde2737f42c0274082f038621ab22975a49e2 about.toml
 Input-SHA256: 84a7a98c82140fb12c37fe42b93805baa16024cb3e5acc599b7ffe612c55d847 assets/fonts/LICENSE-SymbolsNerdFont.txt

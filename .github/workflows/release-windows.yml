@@ -53,6 +53,7 @@ jobs:
         run: |
           $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
           cargo build --locked --release
+          cargo build --locked --release -p optermix-launcher
       # M08: the connector (M09: optermix-connector.exe) ships beside the app in the MSI and ZIP (its own
       # workspace and Cargo.lock; build-msi.ps1 checks its version and lists it in the manifest).
       - name: Build the desktop connector
@@ -122,8 +123,8 @@ jobs:
           python3 scripts/package-linux.py --core-dir .tools/vendor-core-linux/0.1.22 \
             --core-sha256 b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f \
             --connector connector/target/release/optermix-connector --output dist/linux
-          app_sha=$(python3 -c 'import glob, json; print(json.load(open(glob.glob("dist/linux/*.manifest.json")[0]))["files"]["optermix"])')
-          grep -q "^$app_sha " docs/evidence/m06/linux-binary.log || { echo "::error::packaged optermix $app_sha is not the release build"; exit 1; }
+          app_sha=$(python3 -c 'import glob, json; print(json.load(open(glob.glob("dist/linux/*.manifest.json")[0]))["files"]["optermix-desktop"])')
+          grep -q "^$app_sha " docs/evidence/m06/linux-binary.log || { echo "::error::packaged optermix-desktop $app_sha is not the release build"; exit 1; }
           (cd dist/linux && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -26,6 +26,10 @@ pub const LEGACY_HOME_FOLDER: &str = "herdr-rea"; // name-check: keep (0.8.0 hom
 /// The window class / app id the OS groups windows by (taskbar, dock), and the Linux `.desktop`
 /// id and icon name. The owner chose `optermix` over a reverse-DNS id (2026-11-29).
 pub const APP_ID: &str = "optermix";
+/// M12-S5 R2 (#100, G2): the installed desktop program's file name and the name its messages
+/// use. The cargo package stays `herdr-app` (upstream); packaging stages the file under this name,
+/// and `optermix` (`APP_ID`, the 0.9.0-0.13 program) stays a link or launcher to it until 1.0.
+pub const PROGRAM: &str = "optermix-desktop";
 /// The 0.8.0 window class / app id (pinned dock launchers of 0.8.0 point to it). Only the
 /// identity test names it: 0.9.0 sets `APP_ID`, and the deb installs no `herdr-rea.desktop`.
 #[allow(dead_code)] // HERDR REA M09 (S5): recorded for the migration docs and tests
@@ -76,7 +80,7 @@ pub fn migrate_home() {
     let mut report = optermix_migrate::migrate(&optermix_migrate::Env::from_process(), &opts);
     report.hold_in_use();
     if let Some(notice) = report.notice() {
-        eprintln!("herdr-app: {notice}");
+        eprintln!("{PROGRAM}: {notice}");
     }
     let _ = HOME_MOVE.set(report);
 }

@@ -44,7 +44,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // HERDR REA: its own icon and version information (Explorer → Properties → Details).
         // M09 (S4): the OpTermix icon (design/brand/icons/OpTermix.ico) and names; the MSI
-        // installs this program as optermix.exe.
+        // installs this program as optermix-desktop.exe (M12-S5 R2; optermix.exe is the launcher).
         println!("cargo:rerun-if-changed=assets/icons/optermix.ico");
         winresource::WindowsResource::new()
             .set_icon("assets/icons/optermix.ico")
@@ -52,8 +52,8 @@ fn main() {
             .set("FileDescription", "OpTermix - terminals and coding agents")
             .set("CompanyName", "OpTermix project")
             .set("LegalCopyright", "Apache-2.0. Based on herdr-app (c) Herdr contributors. Not an official Herdr release.")
-            .set("OriginalFilename", "optermix.exe")
-            .set("InternalName", "optermix")
+            .set("OriginalFilename", "optermix-desktop.exe")
+            .set("InternalName", "optermix-desktop")
             .compile()
             .expect("cannot embed the icon");
     }

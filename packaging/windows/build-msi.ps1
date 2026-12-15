@@ -20,7 +20,10 @@ $coreVersion = '0.1.22'
 $coreZipSha = '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9'
 $coreExeSha = '9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b'  # M12-S2 (#97): the binary, measured by OpTermix
 $product = 'OpTermix'
-$appExe = 'optermix.exe'
+$appExe = 'optermix-desktop.exe'
+# M12-S5 R2 (#100, G2; owner decision Q2): optermix.exe, the program of 0.9.0-0.13, is a small
+# launcher of optermix-desktop.exe until 1.0 (crates/optermix-launcher).
+$launcherExe = 'optermix.exe'
 $connectorExe = 'optermix-connector.exe'
 $coreSession = 'herdr-rea'  # name-check: keep (core session, owner decision)
 $legacyProduct = 'Herdr REA'  # name-check: keep (0.8.0 name, upgrade note in README.txt)
@@ -35,6 +38,8 @@ $connectorVersion = (Select-String -Path connector\Cargo.toml -Pattern '^version
 $coreDir = Join-Path $app ".tools\vendor-core\$coreVersion"
 if (-not (Test-Path $exe)) { throw "build the app first: $exe is missing" }
 if (-not (Test-Path $connector)) { throw "build the connector first: $connector is missing" }
+$launcher = Join-Path $app "target\release\$launcherExe"
+if (-not (Test-Path $launcher)) { throw "build the launcher first (cargo build --locked --release -p optermix-launcher): $launcher is missing" }
 $probe = & $connector version --json | Select-Object -Last 1 | ConvertFrom-Json
 if (-not $probe.ok -or $probe.connector_version -ne $connectorVersion) { throw "$connectorExe version $($probe.connector_version) does not match connector\Cargo.toml $connectorVersion" }
 if (-not (Test-Path "$coreDir\herdr-core.exe")) { throw "herdr-core $coreVersion is missing in $coreDir (docs/RELEASE.md)" }
@@ -65,6 +70,7 @@ if (Test-Path $stage) {
 New-Item -ItemType Directory -Force $stage, "$stage\core", "$stage\licenses" | Out-Null
 
 Copy-Item $exe "$stage\$appExe"
+Copy-Item $launcher "$stage\$launcherExe"
 Copy-Item $connector "$stage\$connectorExe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\herdr-core.exe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\hc.exe"
@@ -82,7 +88,7 @@ Terminals and coding agents in spaces, tabs and split panes. Built from the
 Apache-2.0 herdr-app source with herdr-core $coreVersion. Not an official Herdr
 release. See NOTICE.md, LICENSE and THIRD-PARTY-NOTICES.
 
-Start: Start menu > $product (or $appExe).
+Start: Start menu > $product (or $appExe; $launcherExe starts it too, until 1.0).
 Settings: %USERPROFILE%\.config\optermix
 Core session: HC_SESSION=$coreSession (separate from an official Herdr install).
 Remote access (optional): $connectorExe links this computer to an $product Hub
@@ -111,7 +117,7 @@ dotnet tool run wix build packaging\windows\OpTermix.wxs -arch x64 -d "Version=$
     -bindpath "stage=$stage" -bindpath "assets=$(Join-Path $app 'assets\icons')" -o $msi
 if ($LASTEXITCODE) { throw "wix build failed ($LASTEXITCODE)" }
 
-# Portable zip of the same files (no installer; unzip and run optermix.exe).
+# Portable zip of the same files (no installer; unzip and run optermix-desktop.exe).
 $zip = Join-Path $dist "$product-$version-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal

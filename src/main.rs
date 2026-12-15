@@ -48,27 +48,30 @@ mod wsl;
 
 use gpui::*;
 
-// HERDR REA M12-S5 (#100, G10): the installed program is `optermix` (since 0.9.0).
+// HERDR REA M12-S5 R2 (#100, G2): the installed program is `optermix-desktop`; `optermix` stays a
+// link to it until 1.0.
 const HELP: &str = "\
-optermix: OpTermix, a desktop app for terminals and coding agents built from the
+optermix-desktop: OpTermix, a desktop app for terminals and coding agents built from the
 Apache-2.0 herdr-app source (not an official Herdr release). With no arguments it
 opens the window.
 
 Usage:
-  optermix                        open the window
-  optermix ls                     spaces, their tabs and terminals, in the open window
-  optermix do <command> [args]    run a command: --name api --argv '[\"pi\"]', or one JSON object
-  optermix feedback <text>        draft feedback for the person to review and send
-  optermix commands               every command, its arguments, what it does
-  optermix status                 what the window shows, and any errors
-  optermix shot [file.png]        save the current window frame (default: herdr-shot.png)
-  optermix check <mod folder>     load a mod once and report what's wrong
-  optermix --skill                Agent Skill: driving the window, and where hc fits
-  optermix --version
+  optermix-desktop                        open the window
+  optermix-desktop ls                     spaces, their tabs and terminals, in the open window
+  optermix-desktop do <command> [args]    run a command: --name api --argv '[\"pi\"]', or one JSON object
+  optermix-desktop feedback <text>        draft feedback for the person to review and send
+  optermix-desktop commands               every command, its arguments, what it does
+  optermix-desktop status                 what the window shows, and any errors
+  optermix-desktop shot [file.png]        save the current window frame (default: herdr-shot.png)
+  optermix-desktop check <mod folder>     load a mod once and report what's wrong
+  optermix-desktop --skill                Agent Skill: driving the window, and where hc fits
+  optermix-desktop --version
 
 The terminals run in herdr-core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and
 agents. The app shows them and arranges them in spaces and tabs.
+
+`optermix` starts the same program (until 1.0).
 
 Home: ~/.config/optermix (HERDR_APP_HOME picks another).
 Core session: HC_SESSION=herdr-rea unless HC_SESSION is set.
@@ -137,7 +140,7 @@ fn main() {
     // `herdr-app check <mod>` / `herdr-app types <mod>`: gpui-shell's own checker, with Herdr's module installed.
     if matches!(args.get(1).map(String::as_str), Some("check" | "types")) {
         if args[1] == "check" && let Err(error) = prepare_wsl_check() {
-            eprintln!("herdr-app check: {error}");
+            eprintln!("{} check: {error}", rea::PROGRAM); // HERDR REA M12-S5 R2 (G2)
             std::process::exit(1);
         }
         mods::install_check_policy();
@@ -150,7 +153,7 @@ fn main() {
                 }
                 Ok(_) => {}
                 Err(error) => {
-                    eprintln!("herdr-app check: {error:#}");
+                    eprintln!("{} check: {error:#}", rea::PROGRAM); // HERDR REA M12-S5 R2 (G2)
                     std::process::exit(1);
                 }
             }
@@ -169,9 +172,9 @@ fn main() {
         // HERDR REA: a closed stdout pipe (PowerShell capturing a variable) must not panic.
         Some("-h" | "--help" | "help") => return quiet_print(HELP),
         Some("--skill") => return quiet_print(include_str!("SKILL.md")),
-        Some("-V" | "--version" | "version") => return quiet_print(&format!("herdr-app {} ({})\n", env!("CARGO_PKG_VERSION"), rea::shown_product())),
+        Some("-V" | "--version" | "version") => return quiet_print(&format!("{} {} ({})\n", rea::PROGRAM, env!("CARGO_PKG_VERSION"), rea::shown_product())), // HERDR REA M12-S5 R2 (G2)
         Some(other) => {
-            eprint!("herdr-app: unknown argument {other:?}\n\n{HELP}");
+            eprint!("{}: unknown argument {other:?}\n\n{HELP}", rea::PROGRAM); // HERDR REA M12-S5 R2 (G2)
             std::process::exit(2);
         }
     }
@@ -208,7 +211,7 @@ fn main() {
                 // One that can't serve this app gets the screen that fixes it.
                 Ok(core) => hc::check(&core.hello).map(|()| core).map_err(setup::Need::Fix),
                 Err(e) => {
-                    eprintln!("herdr-app: {e:#}");
+                    eprintln!("{}: {e:#}", rea::PROGRAM); // HERDR REA M12-S5 R2 (G2)
                     Err(setup::Need::connection(e))
                 }
             }
@@ -225,7 +228,7 @@ fn main() {
     telemetry::start(settings::telemetry_setting(&person));
     bench::start();
     if let Err(e) = mods::write_workspace() {
-        eprintln!("herdr-app: cannot write {}: {e}", mods::app_dir().display());
+        eprintln!("{}: cannot write {}: {e}", rea::PROGRAM, mods::app_dir().display()); // HERDR REA M12-S5 R2 (G2)
     }
 
     gpui_platform::application()

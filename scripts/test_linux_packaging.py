@@ -1,6 +1,7 @@
 """HERDR REA: packaging refusal checks; fixtures are never product artifacts."""
 import importlib.util
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -26,7 +27,7 @@ class LinuxPackagingTests(unittest.TestCase):
     def test_independent_identity_and_runtime_dependencies(self):
         desktop = package.desktop_entry()
         self.assertIn('Name=OpTermix\n', desktop)
-        self.assertIn('Exec=/opt/optermix/optermix\n', desktop)
+        self.assertIn('Exec=/opt/optermix/optermix-desktop\n', desktop)
         self.assertIn('Icon=optermix\n', desktop)
         self.assertIn('StartupWMClass=optermix\n', desktop)
         self.assertIn('python3', package.DEPENDENCIES)
@@ -38,6 +39,9 @@ class LinuxPackagingTests(unittest.TestCase):
         # HERDR REA M09 (S4): src/rea.rs holds the names; the package uses the same ones.
         rea = (package.ROOT / 'src/rea.rs').read_text()
         self.assertEqual((package.APP_ID, package.CONNECTOR_ID, package.PRODUCT), ('optermix', 'optermix-connector', 'OpTermix'))
+        # M12-S5 R2 (G2): the program file, the same name in the desktop's own messages.
+        self.assertEqual(package.PROGRAM, 'optermix-desktop')
+        self.assertIn('pub const PROGRAM: &str = "optermix-desktop";', rea)
         self.assertIn('pub const APP_ID: &str = "optermix";', rea)
         self.assertIn('pub const PRODUCT: &str = "OpTermix";', rea)
         self.assertIn('pub const CONNECTOR_NAME: &str = "optermix-connector";', rea)
@@ -52,11 +56,11 @@ class LinuxPackagingTests(unittest.TestCase):
     def test_compat_links_point_from_the_080_paths_to_the_new_programs(self):
         # Design M5: one release of links, every one into /opt/optermix, none in the tar.gz.
         self.assertEqual(package.COMPAT_LINKS, {
-            '/opt/herdr-rea/herdr-rea': '/opt/optermix/optermix',  # name-check: keep (0.8.0 compat link, design M5)
+            '/opt/herdr-rea/herdr-rea': '/opt/optermix/optermix-desktop',  # name-check: keep (0.8.0 compat link, design M5)
             '/opt/herdr-rea/herdr-rea-connector': '/opt/optermix/optermix-connector',  # name-check: keep (0.8.0 compat link, design M5)
             '/opt/herdr-rea/core/hc': '/opt/optermix/core/hc',  # name-check: keep (0.8.0 core path, S4 review)
             '/opt/herdr-rea/core/herdr-core': '/opt/optermix/core/herdr-core',  # name-check: keep (0.8.0 core path, S4 review)
-            '/usr/bin/herdr-rea': '/opt/optermix/optermix',  # name-check: keep (0.8.0 compat link, design M5)
+            '/usr/bin/herdr-rea': '/opt/optermix/optermix-desktop',  # name-check: keep (0.8.0 compat link, design M5)
             '/usr/bin/herdr-rea-connector': '/opt/optermix/optermix-connector',  # name-check: keep (0.8.0 compat link, design M5)
         })
         self.assertEqual(package.LEGACY_PACKAGE, 'herdr-rea')  # name-check: keep (0.8.0 package, design M5)
@@ -96,6 +100,37 @@ class LinuxPackagingTests(unittest.TestCase):
             self.skipTest('Windows-specific refusal; native packaging must be integration-tested')
         with self.assertRaisesRegex(ValueError, 'native Linux'):
             package.package('missing', 'missing', '0' * 64, 'dist/should-not-exist')
+
+
+
+class OldProgramLauncher(unittest.TestCase):
+    """M12-S5 R2 (#100, G2): the tar.gz's `optermix` runs `optermix-desktop` beside it, with the
+    same arguments, also when started through a link from elsewhere."""
+
+    def test_launcher_runs_the_program_beside_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / 'app').mkdir()
+            (d / 'app' / package.PROGRAM).write_text('#!/bin/sh\necho "ran $0 $*"\n')
+            (d / 'app' / package.APP_ID).write_text(package.OLD_PROGRAM_LAUNCHER)
+            for f in (package.PROGRAM, package.APP_ID):
+                (d / 'app' / f).chmod(0o755)
+            (d / 'bin').mkdir()
+            (d / 'bin' / 'optermix').symlink_to(d / 'app' / package.APP_ID)
+            for path in (d / 'app' / package.APP_ID, d / 'bin' / 'optermix'):
+                out = subprocess.run([str(path), '--version', 'a b'], capture_output=True, text=True, check=True).stdout
+                self.assertEqual(out, f'ran {d.resolve() / "app" / package.PROGRAM} --version a b\n')
+
+
+class LauncherVersion(unittest.TestCase):
+    """M12-S5 R2: the Windows optermix.exe launcher is released with the app: the same version."""
+
+    def test_launcher_version_is_the_app_version(self):
+        import tomllib
+        app = tomllib.loads((package.ROOT / 'Cargo.toml').read_text())['package']['version']
+        launcher = tomllib.loads((package.ROOT / 'crates/optermix-launcher/Cargo.toml').read_text())['package']['version']
+        self.assertEqual(launcher, app)
+
 
 if __name__ == '__main__':
     unittest.main()
