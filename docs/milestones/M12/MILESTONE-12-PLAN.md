@@ -30,7 +30,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | **part 1 implemented 2026-12-14** ([M12-S5-R1-PART1.md](M12-S5-R1-PART1.md)); the release needs the owner's word |
 | M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | **implemented 2026-12-14** ([M12-S7-RUNTIME-SETTINGS.md](M12-S7-RUNTIME-SETTINGS.md)) |
-| M12-S8 Hand-run Hub and desktop suites in CI | #103 | **implemented 2026-12-14** ([M12-S8-HUB-SUITES-CI.md](M12-S8-HUB-SUITES-CI.md)); `ssh-e2e`, `agents-e2e` wait for OC-20 |
+| M12-S8 Hand-run Hub and desktop suites in CI | #103 | **implemented 2026-12-14** ([M12-S8-HUB-SUITES-CI.md](M12-S8-HUB-SUITES-CI.md)); OC-20 decided 2026-12-15: fake-agent suite in CI, `ssh-e2e` retired ([OC-20-AGENT-AND-SSH-SUITES.md](OC-20-AGENT-AND-SSH-SUITES.md)) |
 | SEC-13 Decide open item 27(h) | #105 | **decided and implemented 2026-12-15: Git safe mode** ([SEC-13-GIT-SAFE-MODE.md](SEC-13-GIT-SAFE-MODE.md)) |
 | #27 Uninstall, DPI and reboot checks | #27 | with R1/R2 renames |
 | E2E-23, E2E-24, E2E-25 (priority 7) | #232, #233, #234 | in sandboxes; never the live Hub |
@@ -91,3 +91,6 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: M12-S5 (#100) part 3: the G4 Hub drill with old, new and both env names (24, 24, 25
   pass, 0 fail); E2E-25 (#234) recorded: 5 of 6 results PASS (the phone drill on the owner's
   tablet: 15 pass, 0 fail); the two program names wait for R2 ([M12-S5-R1-PART3.md](M12-S5-R1-PART3.md)).
+- 2026-12-15: OC-20 (owner decision): `agents-suite` CI job runs the fake-agent suite (local 15 / 0);
+  the real-agent suite stays a manual release check; `ssh-e2e.mjs` retired, its missing checks added to
+  `m08-machines`.

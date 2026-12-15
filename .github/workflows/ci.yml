@@ -177,6 +177,15 @@ jobs:
             scripts/sbom check "$f.cdx.json" --artifact "$f" --cargo Cargo.lock --cargo connector/Cargo.lock --core linux-x86_64
           done
       # Run whenever the build succeeded, also when packaging failed (the job stays red).
+      # M12 OC-20 (owner decision 2026-12-15): the release desktop, as built (before the test
+      # re-link below), for the agents-suite job. One day, this run only.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ success() }}
+        with:
+          name: desktop-linux-app
+          path: target/linux/x86_64-unknown-linux-gnu/release/herdr-app
+          if-no-files-found: error
+          retention-days: 1
       - name: Headless regression tests (same 5 known upstream failures as ci-windows allow-listed)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
@@ -578,7 +587,9 @@ jobs:
   # connector, files, security, M10 mobile, session lifetime, both database migrations against real
   # 0.7.0 and 0.9.1 builds (built from their tags, cached), and the machine registry against the sshd
   # fixture container. Every suite on 127.0.0.1 in its own sandbox; no secret. Also weekly (schedule).
-  # Not here: agents-e2e (real signed-in agent CLIs) and ssh-e2e (M07 v1 routes), see the plan 3.7.
+  # Not here (OC-20, owner decision 2026-12-15): agents-e2e (real signed-in agent CLIs) stays a manual
+  # release check, its fake-agent equivalent runs in agents-suite; ssh-e2e was retired, its checks
+  # live in m08-machines.
   hub-suites:
     needs: changes
     if: needs.changes.outputs.web == 'true' || needs.changes.outputs.connector == 'true' || github.event_name == 'schedule'
@@ -662,6 +673,81 @@ jobs:
         with:
           name: hub-suites
           path: ${{ runner.temp }}/hub-suites/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # M12 OC-20 (owner decision 2026-12-15): Agents and Needs You end to end with the fake agent
+  # (scripts/m08/s11-agents-e2e.mjs): the release desktop from desktop-linux on Xvfb, two connectors
+  # built with the test-only feature `test-adapters`, the Hub and its core in a sandbox. The suite
+  # with real, signed-in agent CLIs (gateway/tests/agents-e2e.mjs) stays a manual release check: no
+  # agent credentials are given to CI.
+  agents-suite:
+    needs: [changes, desktop-linux]
+    if: ${{ !cancelled() && needs.desktop-linux.result == 'success' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.connector == 'true' || needs.changes.outputs.desktop == 'true' || github.event_name == 'schedule') }}
+    env:
+      RUST_TOOLCHAIN: 1.95.0
+      NODE_VERSION: 22.23.5
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: never
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Restore build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            connector/target
+            gateway/target
+          key: rea-agents-suite-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('connector/Cargo.lock', 'gateway/Cargo.lock') }}
+          restore-keys: rea-agents-suite-${{ env.RUST_TOOLCHAIN }}-
+      - name: X server and runtime libraries for the desktop window (disposable runner only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xdotool libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers libfontconfig1 fonts-dejavu-core
+      - name: Fetch and verify Linux herdr-core 0.1.22
+        run: |
+          dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
+          curl -fsSL --retry 3 -o "$dir/core.tar.gz" https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz
+          echo "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df  $dir/core.tar.gz" | sha256sum -c
+          tar -xzf "$dir/core.tar.gz" -C "$dir/0.1.22" --no-same-owner
+          echo "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f  $dir/0.1.22/herdr-core" | sha256sum -c
+          ln -sf herdr-core "$dir/0.1.22/hc"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-linux-app
+          path: ${{ runner.temp }}/app
+      - name: Build the Hub and a test-adapters connector (debug)
+        run: |
+          (cd gateway && cargo build --locked)
+          (cd connector && cargo build --locked --features test-adapters --target-dir target/test-adapters)
+      - name: Agents and Needs You with the fake agent (scripts/m08/s11-agents-e2e.mjs)
+        run: |
+          chmod +x "$RUNNER_TEMP/app/herdr-app"
+          mkdir -p "$RUNNER_TEMP/agents-suite" .tools/m08/s11
+          M08_SANDBOX_ROOT="$PWD/.tools/m08/s11" GUI_APP="$RUNNER_TEMP/app/herdr-app" \
+            GUI_CONNECTOR="$PWD/connector/target/test-adapters/debug/optermix-connector" \
+            node scripts/m08/s11-agents-e2e.mjs 18980 97 "$RUNNER_TEMP/agents-suite/s11-agents-e2e.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: agents-suite
+          path: ${{ runner.temp }}/agents-suite/
           if-no-files-found: warn
           retention-days: 7
 

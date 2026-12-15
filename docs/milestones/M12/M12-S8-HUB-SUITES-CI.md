@@ -31,6 +31,9 @@ section 4, steps 1-3 and 5 (GAP-ANALYSIS risk 9).
 
 Still outside CI, as the plan says (3.7): `agents-e2e.mjs` (real, signed-in coding-agent CLIs) and
 `ssh-e2e.mjs` (M07 v1 routes and two sshd containers): an owner or lead decision, OC-20.
+**Decided 2026-12-15** ([OC-20-AGENT-AND-SSH-SUITES.md](OC-20-AGENT-AND-SSH-SUITES.md)): the fake-agent
+suite runs in the new `agents-suite` job; `ssh-e2e.mjs` is retired and its checks moved to
+`m08-machines`.
 
 First CI run (`d5c576ae`): 11 of 12 suites PASS on the hosted runner, including the machine registry
 against the sshd fixture container (128 s) and both migrations against the 0.7.0 and 0.9.1 builds made
