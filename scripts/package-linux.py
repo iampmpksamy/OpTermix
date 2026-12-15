@@ -33,6 +33,7 @@ APP_ID = "optermix"  # src/rea.rs APP_ID: .desktop id, icon name, StartupWMClass
 # 0.9.0-0.13, stays until 1.0: a link to it in the deb, a two-line launcher in the tar.gz (no links).
 PROGRAM = "optermix-desktop"
 OLD_PROGRAM_LAUNCHER = '#!/bin/sh\n# OpTermix: the program is optermix-desktop; this name works until 1.0.\nexec "$(dirname "$(readlink -f "$0")")/optermix-desktop" "$@"\n'
+OPX = "opx"  # M12-S6 (#101; owner decision 2026-12-16): the command line, beside the app; /usr/bin/opx in the deb
 CONNECTOR_ID = "optermix-connector"  # src/rea.rs CONNECTOR: found beside the app's executable
 PRODUCT = "OpTermix"
 PACKAGE = "optermix"
@@ -140,14 +141,15 @@ def connector_version(connector, scratch):
         raise ValueError(f'{CONNECTOR_ID} version --json did not answer')
     return value
 
-def package(app, core_dir, expected_core_hash, output, connector=f'connector/target/release/{CONNECTOR_ID}'):
+def package(app, core_dir, expected_core_hash, output, connector=f'connector/target/release/{CONNECTOR_ID}',
+            opx=f'target/linux/x86_64-unknown-linux-gnu/release/{OPX}'):
     if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'amd64'):
         raise ValueError('Packaging requires native Linux x86-64; no Windows binary substitution')
-    app, core_dir, output, connector = confined(app), confined(core_dir), confined(output), confined(connector)
+    app, core_dir, output, connector, opx = confined(app), confined(core_dir), confined(output), confined(connector), confined(opx)
     if not re.fullmatch('[0-9a-fA-F]{64}', expected_core_hash):
         raise ValueError('Supply the independently reviewed core executable SHA-256')
     core = core_dir / 'herdr-core'
-    for binary in (app, core, connector):
+    for binary in (app, core, connector, opx):
         linux_binary(binary)
     if sha256(core) != expected_core_hash.lower():
         raise ValueError('Core checksum mismatch')
@@ -166,6 +168,9 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
     # M12-S5 (#100, G2): both program names until 1.0 (optermix-desktop after the R2 rename).
     if app_version not in (f'{n} {version} ({p})' for n in ('herdr-app', 'optermix-desktop') for p in VERSION_PRODUCTS):
         raise ValueError('Application version/identity does not match the source manifest')
+    opx_version = subprocess.check_output([str(opx), '--version'], text=True, timeout=10).strip()
+    if opx_version != f'{OPX} {version} ({PRODUCT})':
+        raise ValueError(f'{OPX} --version says {opx_version!r}, not {OPX} {version} ({PRODUCT})')
     icons = brand_icons()
     connector_declared = tomllib.loads((ROOT / 'connector/Cargo.toml').read_text())['package']['version']
     name = f'{PRODUCT}-{version}-linux-x86_64'  # same family as OpTermix-<v>-x64.msi
@@ -194,6 +199,8 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
         # Beside the app (src/rea.rs connector_path), so `core/hc` is beside it too.
         shutil.copy2(connector, stage / CONNECTOR_ID)
         (stage / CONNECTOR_ID).chmod(0o755)
+        shutil.copy2(opx, stage / OPX)
+        (stage / OPX).chmod(0o755)
         (stage / 'core').mkdir()
         for executable in ('herdr-core', 'hc'):
             shutil.copy2(core, stage / 'core' / executable)
@@ -216,7 +223,9 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
             f'the package, turn that off (Settings > Ecosystem, or {CONNECTOR_ID} autostart disable).\n'
             f'Upgrading from {LEGACY_PRODUCT} 0.8.0: the .deb replaces the {LEGACY_PACKAGE} package.\n'
             f'On first start the settings move from ~/.config/{LEGACY_APP_ID} to ~/.config/{APP_ID}, and\n'
-            'the connector keeps its pairing and its keys and rewrites its sign-in entry.\n')
+            'the connector keeps its pairing and its keys and rewrites its sign-in entry.\n'
+            f'Command line: ./{OPX} (opx --help); the .deb puts it on PATH as /usr/bin/{OPX}. It runs\n'
+            f'{PROGRAM} and {CONNECTOR_ID} from its own folder.\n')
         manifest = {
             'product': PRODUCT, 'version': version, 'target': 'x86_64-unknown-linux-gnu',
             'app_id': APP_ID, 'program': PROGRAM, 'deb': {'package': PACKAGE, 'conflicts_replaces_provides': LEGACY_PACKAGE,
@@ -226,7 +235,7 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
             'ghostty_gitlink': git('ls-tree', 'HEAD', 'vendor/ghostty').split()[2],
             'cargo_lock_sha256': sha256(ROOT / 'Cargo.lock'),
             'core_version_declared': CORE_VERSION, 'core_sha256': sha256(core),
-            'version_probes': {'app': app_version, 'core': core_version},
+            'version_probes': {'app': app_version, 'core': core_version, 'opx': opx_version},
             'connector': {
                 'file': CONNECTOR_ID, 'version': connector_probe['connector_version'],
                 'protocol': connector_probe.get('protocol'), 'sha256': sha256(connector),
@@ -260,6 +269,9 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
         # For the terminal-only connector commands (access set, status); the program resolves
         # /proc/self/exe, so it still finds /opt/optermix/core/hc.
         (deb / f'usr/bin/{CONNECTOR_ID}').symlink_to(f'{INSTALL_DIR}/{CONNECTOR_ID}')
+        # M12-S6: an opx a person installed elsewhere (~/.cargo/bin, /usr/local/bin) comes first on
+        # PATH and is left alone; no Debian package ships /usr/bin/opx (checked 2026-12-16).
+        (deb / f'usr/bin/{OPX}').symlink_to(f'{INSTALL_DIR}/{OPX}')
         for link, target in COMPAT_LINKS.items():
             path = deb / link.lstrip('/')
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -300,9 +312,10 @@ if __name__ == '__main__':
     parser.add_argument('--core-sha256', required=True)
     parser.add_argument('--output', default='dist/linux')
     parser.add_argument('--connector', default=f'connector/target/release/{CONNECTOR_ID}')
+    parser.add_argument('--opx', default=f'target/linux/x86_64-unknown-linux-gnu/release/{OPX}')
     args = parser.parse_args()
     try:
-        for result in package(args.app, args.core_dir, args.core_sha256, args.output, args.connector):
+        for result in package(args.app, args.core_dir, args.core_sha256, args.output, args.connector, args.opx):
             print(result.relative_to(ROOT))
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         parser.exit(1, f'BLOCKED: {e}\n')

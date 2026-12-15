@@ -217,5 +217,5 @@ Extensions, per group (each one a new check that fails before the change and pas
 - Whether Docker Compose on the target hosts supports nested defaults (`${A:-${B:-x}}`).
 - How the tunnel in front of the CasaOS tile addresses the Hub (host port or container name).
 - Whether herdr-core can rename or alias a session.
-- Whether `opx` collides with another program on the target systems.
+- ~~Whether `opx` collides with another program on the target systems.~~ Checked 2026-12-16 (M12-S6): no `opx` in Ubuntu 24.04, Arch or Homebrew; only tools a person installs share the name (a crates.io 1Password helper, an old PyPI OpenSwitch tool). The owner kept `opx`; the packages never put it ahead of another `opx` on PATH.
 - Which jobs made up "13 of 13 green" for 0.12.0 (inferred from the job list, not stated).

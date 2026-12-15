@@ -53,6 +53,17 @@ class LinuxPackagingTests(unittest.TestCase):
         self.assertEqual(package.CONNECTOR_ID, 'optermix-connector')
         self.assertIn('else { CONNECTOR_NAME }', (package.ROOT / 'src/rea.rs').read_text())
 
+    def test_opx_is_the_launcher_crates_program_and_finds_the_programs_by_these_names(self):
+        # M12-S6 (#101): opx ships beside the app; it runs these two names from its folder.
+        self.assertEqual(package.OPX, 'opx')
+        launcher = package.ROOT / 'crates/optermix-launcher'
+        self.assertIn('name = "opx"\npath = "src/opx.rs"', (launcher / 'Cargo.toml').read_text())
+        opx = (launcher / 'src/opx.rs').read_text()
+        self.assertIn(f'const DESKTOP: &str = "{package.PROGRAM}";', opx)
+        self.assertIn(f'const CONNECTOR: &str = "{package.CONNECTOR_ID}";', opx)
+        # build-linux.sh builds it where package-linux.py looks by default.
+        self.assertIn('-p optermix-launcher --bin opx', (package.ROOT / 'scripts/build-linux.sh').read_text())
+
     def test_compat_links_point_from_the_080_paths_to_the_new_programs(self):
         # Design M5: one release of links, every one into /opt/optermix, none in the tar.gz.
         self.assertEqual(package.COMPAT_LINKS, {

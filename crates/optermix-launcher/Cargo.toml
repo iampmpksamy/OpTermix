@@ -12,5 +12,10 @@ publish.workspace = true
 name = "optermix"
 path = "src/main.rs"
 
+# M12-S6 (#101; owner decision 2026-12-16): the `opx` command line, a launcher for now.
+[[bin]]
+name = "opx"
+path = "src/opx.rs"
+
 [build-dependencies]
 winresource = "0.1"

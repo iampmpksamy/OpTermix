@@ -24,6 +24,9 @@ $appExe = 'optermix-desktop.exe'
 # M12-S5 R2 (#100, G2; owner decision Q2): optermix.exe, the program of 0.9.0-0.13, is a small
 # launcher of optermix-desktop.exe until 1.0 (crates/optermix-launcher).
 $launcherExe = 'optermix.exe'
+# M12-S6 (#101; owner decision 2026-12-16): the opx command line, alone in bin\ (the folder the MSI
+# adds to the user's PATH); it runs optermix-desktop.exe and optermix-connector.exe one folder up.
+$opxExe = 'opx.exe'
 $connectorExe = 'optermix-connector.exe'
 $coreSession = 'herdr-rea'  # name-check: keep (core session, owner decision)
 $legacyProduct = 'Herdr REA'  # name-check: keep (0.8.0 name, upgrade note in README.txt)
@@ -40,6 +43,8 @@ if (-not (Test-Path $exe)) { throw "build the app first: $exe is missing" }
 if (-not (Test-Path $connector)) { throw "build the connector first: $connector is missing" }
 $launcher = Join-Path $app "target\release\$launcherExe"
 if (-not (Test-Path $launcher)) { throw "build the launcher first (cargo build --locked --release -p optermix-launcher): $launcher is missing" }
+$opx = Join-Path $app "target\release\$opxExe"
+if (-not (Test-Path $opx)) { throw "build opx first (cargo build --locked --release -p optermix-launcher): $opx is missing" }
 $probe = & $connector version --json | Select-Object -Last 1 | ConvertFrom-Json
 if (-not $probe.ok -or $probe.connector_version -ne $connectorVersion) { throw "$connectorExe version $($probe.connector_version) does not match connector\Cargo.toml $connectorVersion" }
 if (-not (Test-Path "$coreDir\herdr-core.exe")) { throw "herdr-core $coreVersion is missing in $coreDir (docs/RELEASE.md)" }
@@ -67,10 +72,11 @@ if (Test-Path $stage) {
     if (-not ((Resolve-Path $stage).Path.StartsWith((Join-Path $app 'dist')))) { throw 'refusing to clear an unexpected folder' }
     Get-ChildItem -LiteralPath $stage -Force | Remove-Item -Recurse -Force
 }
-New-Item -ItemType Directory -Force $stage, "$stage\core", "$stage\licenses" | Out-Null
+New-Item -ItemType Directory -Force $stage, "$stage\core", "$stage\licenses", "$stage\bin" | Out-Null
 
 Copy-Item $exe "$stage\$appExe"
 Copy-Item $launcher "$stage\$launcherExe"
+Copy-Item $opx "$stage\bin\$opxExe"
 Copy-Item $connector "$stage\$connectorExe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\herdr-core.exe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\hc.exe"
@@ -89,6 +95,8 @@ Apache-2.0 herdr-app source with herdr-core $coreVersion. Not an official Herdr
 release. See NOTICE.md, LICENSE and THIRD-PARTY-NOTICES.
 
 Start: Start menu > $product (or $appExe; $launcherExe starts it too, until 1.0).
+Command line: opx (opx --help), in bin\, which the installer adds to your PATH (after what is
+there, so another program named opx keeps its place); new terminals find it.
 Settings: %USERPROFILE%\.config\optermix
 Core session: HC_SESSION=$coreSession (separate from an official Herdr install).
 Remote access (optional): $connectorExe links this computer to an $product Hub

@@ -101,7 +101,7 @@ renames. Which component the owner means by "shell integration" (the upstream mo
 | `herdr-core`, `hc` / `hc.exe` (bundled runtime) | 907 / 45 (`hc.exe`) | 229 / 19 | 55 / 6 | `deployment/self-host/Dockerfile:37-39`, `build-msi.ps1:54-55`, `scripts/package-linux.py:191` | not checked | **keep**: upstream release, verified by SHA-256 (`Dockerfile:29`); users type `hc` in terminals |
 | `herdr-rea-connector` (0.8.0 connector) | 131 | 35 | 9 | `connector/src/paths.rs:30`, `src/rea.rs:146` | allowed: inline marks "0.8.0 binary, autostart migration"; token rule for the key-store id (`allow.json:213-218`) | gone as a program since 0.9.0; the name remains for links, migration and key stores |
 | `herdr-rea-gateway` (0.8.0 Hub program and image) | 176 | 38 | 7 | `Dockerfile:46`; `allow.json:227-244` | allowed: "the CasaOS container name (kept, owner decision)"; "the 0.8.0 Hub program and core paths" | program renamed `optermix-hub`; the string survives as the container name (section 9) |
-| CLI `opx` | 0 | 0 | 0 | — | — | new (NOT IMPLEMENTED); `hc` stays the core's CLI |
+| CLI `opx` | 0 | 0 | 0 | — | — | new: a launcher of the desktop and the connector since M12-S6 (#101); its own commands M24-S4; `hc` stays the core's CLI |
 
 ## 6. Install paths and compatibility links
 
@@ -348,4 +348,4 @@ the layout names "Herdr" and "Herdr 98", updater toasts (updater never runs), th
 - Which component "shell integration" (`optermix-shell`) means.
 - herdr-core's socket and pipe names on Windows.
 - Whether `assets/icons/herdr-rea.{ico,png}` are still read by any build path.
-- Whether `opx` collides with another program commonly installed on the target systems.
+- ~~Whether `opx` collides with another program commonly installed on the target systems.~~ Checked 2026-12-16 (see BRAND-MIGRATION-PLAN.md section 7).
