@@ -155,6 +155,8 @@ jobs:
           grep -q ' ./opt/optermix/optermix-connector$' contents.txt
           grep -q ' ./usr/bin/optermix -> /opt/optermix/optermix-desktop$' contents.txt
           grep -q ' ./usr/bin/optermix-connector -> /opt/optermix/optermix-connector$' contents.txt
+          grep -q ' ./opt/optermix/opx$' contents.txt  # M12-S6 (#101): the opx command line
+          grep -q ' ./usr/bin/opx -> /opt/optermix/opx$' contents.txt
           grep -q ' ./usr/share/applications/optermix.desktop$' contents.txt
           grep -q ' ./usr/share/icons/hicolor/256x256/apps/optermix.png$' contents.txt
           grep -q ' ./usr/share/icons/hicolor/scalable/apps/optermix.svg$' contents.txt
@@ -167,7 +169,17 @@ jobs:
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix-connector$'
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix$'
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix-desktop$'
+          tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/opx$'
           rm contents.txt fields.txt
+          # M12-S6 (#101): opx (and a link to it, as /usr/bin/opx) runs the programs beside it,
+          # passes the arguments and the exit code; nothing is installed on the runner.
+          t=$(mktemp -d); tar -xzf ./OpTermix-*.tar.gz -C "$t"; d=$(echo "$t"/OpTermix-*); ln -s "$d/opx" "$t/opx-link"
+          export HOME="$t/home" HERDR_APP_HOME="$t/home/app"; mkdir -p "$HOME"
+          test "$("$d/opx" --version)" = "opx $(sed -n 's/^version = "\(.*\)"$/\1/p' "$GITHUB_WORKSPACE/Cargo.toml" | head -1) (OpTermix)"
+          test "$("$t/opx-link" desktop --version)" = "$("$d/optermix-desktop" --version)"
+          "$t/opx-link" connector version --json | grep -q '"connector_version"'
+          rc=0; "$d/opx" connector no-such-command 2>/dev/null || rc=$?; test "$rc" = 2
+          rm -rf "$t"
       # SEC-12 (#104): a CycloneDX SBOM beside each Linux package (uploaded with it), then the content
       # check: the package's SHA-256, every lockfile package with its version, herdr-core 0.1.22.
       - name: SBOMs for the Linux packages (CycloneDX, content checked)
@@ -274,7 +286,7 @@ jobs:
         run: cargo build --locked --release
       # M12-S5 R2 (#100, G2; owner decision Q2): optermix.exe, the launcher of optermix-desktop.exe
       # until 1.0, passes the arguments and the exit code, and its output reaches the caller.
-      - name: The optermix.exe launcher starts optermix-desktop.exe
+      - name: The optermix.exe launcher and opx.exe start optermix-desktop.exe
         shell: pwsh
         run: |
           # A native program's nonzero exit must not end this step: the launcher's exit codes are checked here.
@@ -291,6 +303,16 @@ jobs:
           $p = Start-Process "$d\optermix.exe" -ArgumentList '--no-such-flag' -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$d\out.txt" -RedirectStandardError "$d\err.txt"
           "optermix.exe --no-such-flag: exit $($p.ExitCode); stderr: $((Get-Content "$d\err.txt" -Raw) -split "`n" | Select-Object -First 1)"
           if ($p.ExitCode -ne 2) { "exit code not passed through: $($p.ExitCode)"; exit 1 }
+          # M12-S6 (#101): opx.exe, in the MSI's bin folder, runs optermix-desktop.exe one folder up.
+          New-Item -ItemType Directory -Force "$d\bin" | Out-Null
+          Copy-Item target\release\opx.exe "$d\bin\opx.exe"
+          $opx = (& "$d\bin\opx.exe" --version | Out-String).Trim(); $code = $LASTEXITCODE
+          $v = (Select-String Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $viaOpx = (& "$d\bin\opx.exe" desktop --version | Out-String).Trim()
+          "opx.exe: $opx (exit $code); opx.exe desktop --version: $viaOpx"
+          if ($code -ne 0 -or $opx -ne "opx $v (OpTermix)" -or $viaOpx -ne $new) { exit 1 }
+          $p = Start-Process "$d\bin\opx.exe" -ArgumentList 'desktop', '--no-such-flag' -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$d\out.txt" -RedirectStandardError "$d\err.txt"
+          if ($p.ExitCode -ne 2) { "opx.exe: exit code not passed through: $($p.ExitCode)"; exit 1 }
       - name: Tests (locked, headless)
         # The 5 upstream Windows failures (find bar x3, popup edge x2) are tracked in
         # docs/MILESTONE-03-TEST-REPORT.md and reported, not hidden.

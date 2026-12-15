@@ -123,7 +123,7 @@ A security fix may shorten any window. The owner decides, and the release notes 
 | Desktop connector (device) | Ed25519 mutual authentication inside the socket (`docs/SYNC-PROTOCOL.md:204-222`); device routes refuse any cookie or `Origin` and take 4 KiB bodies (`api_v2.rs:186-200`) | exists | unchanged; enrollment as a machine adds a machine record, not a new key (SC-6) |
 | Headless agent | machine key; the connector handshake with an enrollment token used once (M16) | NOT IMPLEMENTED | `POST /api/v2/enrollment/claim` then the link |
 | Desktop app as a client | — (the desktop binary has no Hub client: `docs/ECOSYSTEM-SECURITY.md:182`) | NOT IMPLEMENTED | a signed-request scheme modelled on `rea-mobile.v1` with its own prefix and key; decided in M24 |
-| `opx` CLI | — | NOT IMPLEMENTED | paired like a device; signed requests; decided in M24 |
+| `opx` CLI | — | launcher only (M12-S6): runs `optermix-desktop` and `optermix-connector`; no API of its own | paired like a device; signed requests; decided in M24 |
 | Service identity (Second Brain, MCP) | — | NOT IMPLEMENTED | `Authorization: Bearer <token>` accepted **only** on a listed set of read routes, as phones are limited today; refused everywhere else as `/api/v2` refuses `Bearer` today (`api_v2.rs:140-147`) |
 
 A credential of one kind is refused on the routes of another (today: `api.rs:107-133`, TM-34,

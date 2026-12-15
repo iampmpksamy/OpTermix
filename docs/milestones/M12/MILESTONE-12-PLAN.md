@@ -28,7 +28,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S3 Monitor, compatibility, core-integration and release-validation workflows (priority 3) | #98 | **implemented 2026-12-14** ([M12-S3-UPSTREAM-WORKFLOWS.md](M12-S3-UPSTREAM-WORKFLOWS.md)); first dispatch after merge; a candidate never runs on hosted runners (OC-8) |
 | SEC-12 Dependency scanning and SBOM (priorities 3, 4) | #104 | **implemented 2026-12-14/15** ([SEC-12-SCAN-AND-SBOM.md](SEC-12-SCAN-AND-SBOM.md)); permissions and policies approved by the owner |
 | M12-S5 Backend rebranding release R1 (priorities 5, 6) | #100 | **part 1 implemented 2026-12-14** ([M12-S5-R1-PART1.md](M12-S5-R1-PART1.md)); the release needs the owner's word |
-| M12-S6 Release R2 and `opx` | #101 | after R1 shipped and the owner approves R2 |
+| M12-S6 Release R2 and `opx` | #101 | R2 released in 0.14.0 ([M12-S6-R2.md](M12-S6-R2.md)); **`opx` implemented 2026-12-16** ([M12-S6-OPX.md](M12-S6-OPX.md)), name kept by the owner |
 | M12-S7 Settings > Updates > Runtime & Dependencies | #102 | **implemented 2026-12-14** ([M12-S7-RUNTIME-SETTINGS.md](M12-S7-RUNTIME-SETTINGS.md)) |
 | M12-S8 Hand-run Hub and desktop suites in CI | #103 | **implemented 2026-12-14** ([M12-S8-HUB-SUITES-CI.md](M12-S8-HUB-SUITES-CI.md)); OC-20 decided 2026-12-15: fake-agent suite in CI, `ssh-e2e` retired ([OC-20-AGENT-AND-SSH-SUITES.md](OC-20-AGENT-AND-SSH-SUITES.md)) |
 | SEC-13 Decide open item 27(h) | #105 | **decided and implemented 2026-12-15: Git safe mode** ([SEC-13-GIT-SAFE-MODE.md](SEC-13-GIT-SAFE-MODE.md)) |
@@ -99,3 +99,4 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: M12-S6 (#101): R2 merged (#258); checks, threat review and secret scan recorded ([M12-S6-R2.md](M12-S6-R2.md)); the R2 release waits for the owner.
 - 2026-12-15: 0.14.0 (R2) prepared on `release/0.14.0`: version, deployment files, changelog, migration guide; owner's go-ahead ("3-um pannu") for the release, the live Hub upgrade and the APK installs.
 - 2026-12-15: 0.14.1 prepared on `release/0.14.1`: the Hub image starts terminals and agents in bash (#263, found by the tablet suite); owner's go-ahead ("Sari pannu") for the release and the live Hub upgrade.
+- 2026-12-16: M12-S6 `opx` (#101) on `milestone/m12-s6-opx`: name checked and kept by the owner ("opx-aave podu"); a launcher in the deb, tar.gz and MSI (user PATH); ships in the next release.

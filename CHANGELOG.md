@@ -1,5 +1,10 @@
 # Herdr changelog
 
+## [Unreleased]
+
+### New
+- **`opx`, the OpTermix command line.** `opx <command>` runs a desktop command (`opx ls`, `opx status`, `opx do …`), `opx connector <command>` the desktop connector (`opx connector status`); `opx --help` lists them. For now it starts the programs installed beside it and passes their output and exit code; its own commands come later. The deb installs `/usr/bin/opx`, the tar.gz has `opx` beside the app, and the Windows installer puts `opx.exe` in a `bin` folder it adds to the end of your user PATH (removed again on uninstall). An `opx` you installed earlier keeps its place on PATH.
+
 ## [0.14.1] - 2026-12-15
 
 ### Fixed

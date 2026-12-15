@@ -59,6 +59,14 @@
       <RegistryValue Root="HKCU" Key="Software\OpTermix" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
+    <!-- M12-S6 (#101; owner decision 2026-12-16): the opx command line on the user's PATH. Only
+         bin\ (opx.exe alone) is added, at the end, so an opx installed before keeps its place;
+         uninstall removes the entry. -->
+    <Component Id="OpxOnPath" Directory="INSTALLFOLDER" Guid="2A8DD20F-5C3F-4171-8F95-575C09BF7241">
+      <Environment Id="OpxPath" Name="PATH" Value="[INSTALLFOLDER]bin" Part="last" Action="set" System="no" Permanent="no" />
+      <RegistryValue Root="HKCU" Key="Software\OpTermix" Name="OpxOnPath" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
     <Component Id="InstallFolderCleanup" Directory="INSTALLFOLDER" Guid="*">
       <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
       <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />

@@ -302,6 +302,14 @@ try {
         $vNew = (& "$newDir\optermix-desktop.exe" --version | Out-String).Trim()
         Rec 3 "optermix.exe (the launcher until 1.0) and optermix-desktop.exe start the same build: the same --version, optermix-desktop $Version" ($vOld -eq $vNew -and $codeOld -eq 0 -and $vNew.StartsWith("optermix-desktop $Version ")) "optermix.exe: $vOld (exit $codeOld) | optermix-desktop.exe: $vNew"
     }
+    # M12-S6 (#101): bin\opx.exe, its folder last on the user's PATH, runs the programs one folder up.
+    if (Test-Path "$newDir\bin\opx.exe") {
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $opxOnPath = @($userPath -split ';' | Where-Object { $_.TrimEnd('\') -eq "$newDir\bin" }).Count -eq 1
+        $vOpx = (& "$newDir\bin\opx.exe" --version | Out-String).Trim()
+        $vVia = (& "$newDir\bin\opx.exe" desktop --version | Out-String).Trim()
+        Rec 3 "opx.exe: opx $Version, its bin folder once on the user's PATH, and opx desktop runs the same build" ($opxOnPath -and $vOpx -eq "opx $Version (OpTermix)" -and $vVia -eq (& "$newDir\optermix-desktop.exe" --version | Out-String).Trim()) "on PATH $opxOnPath; $vOpx; opx desktop --version: $vVia"
+    }
     $app = Start-Process $newApp -PassThru
     foreach ($i in 1..60) { if (Test-Path "$newHome\migrated-from.json") { break }; Start-Sleep -Milliseconds 500 }
     if (-not (Test-Path "$newHome\migrated-from.json")) {
@@ -335,6 +343,8 @@ try {
     Hc $newHc 'server', 'stop' | Out-Null
     $code = ($arp | Where-Object { $_.name -eq 'OpTermix' }).code
     $rcx = Msi '/x' $code '/qn' "$Work\logs\msi-uninstall.log"
+    $leftOnPath = @(([Environment]::GetEnvironmentVariable('Path', 'User') ?? '') -split ';' | Where-Object { $_.TrimEnd('\') -eq "$newDir\bin" }).Count
+    Rec 9 'uninstall removes the opx folder from the user''s PATH' ($leftOnPath -eq 0) "entries left: $leftOnPath"
     Move-Item $newHome $legacyHome
     Remove-Item "$legacyHome\connector\home_tag.pinned"
     $rc = Msi '/i' $OldMsi '/qn' "$Work\logs\msi-0.8.0-again.log"

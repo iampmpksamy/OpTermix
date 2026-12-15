@@ -101,7 +101,8 @@ cmd_build() {
   echo "$(date -Is) hub built" | tee -a "$log/steps.txt"
   # .tools/env.sh (not committed) puts this checkout's zig and libclang on PATH, as for M06-M09.
   ( [[ -f .tools/env.sh ]] && source .tools/env.sh; source scripts/rea-env.sh; unset HERDR_APP_RELEASE
-    cargo build --locked --release -j 2 --target x86_64-unknown-linux-gnu ) > "$log/desktop.log" 2>&1
+    cargo build --locked --release -j 2 --target x86_64-unknown-linux-gnu &&
+    cargo build --locked --release -j 2 --target x86_64-unknown-linux-gnu -p optermix-launcher --bin opx ) > "$log/desktop.log" 2>&1  # M12-S6: opx is packaged too
   echo "$(date -Is) desktop built" | tee -a "$log/steps.txt"
   python3 scripts/package-linux.py --core-dir .tools/vendor-core-linux/0.1.22 --core-sha256 "$CORE_SHA" \
     --connector connector/target/release/optermix-connector --output .tools/m09/s8/new > "$log/package.log" 2>&1
@@ -473,6 +474,10 @@ scenario_upgrade_u() {
     "$(is test "$left" = "./core ./core/hc ./core/herdr-core ./$LEGACY ./$LEGACY_CONN " -a -x "$D/root/opt/optermix/optermix-connector")" "$left"
   local nv; nv=$(inroot u /opt/optermix/optermix-connector --json version | tail -n1)
   rec 5 "u: the new connector reports $S8_VERSION" "$(is test "$(jq_ connector_version <<<"$nv")" = "$S8_VERSION")" "$nv"
+  # M12-S6 (#101): the package's opx runs the new programs (this root replaces /opt only; /usr/bin/opx is checked in CI).
+  local ox; ox=$(inroot u /opt/optermix/opx --version 2>&1 | tail -n1)
+  local oc; oc=$(inroot u /opt/optermix/opx connector --json version 2>&1 | tail -n1)
+  rec 5 "u: /opt/optermix/opx is opx $S8_VERSION and runs the new connector" "$(is test "$ox" = "opx $S8_VERSION (OpTermix)" -a "$(jq_ connector_version <<<"$oc")" = "$S8_VERSION")" "$ox | $oc"
   rec 5 "u: the 0.8.0 daemon keeps running across the package upgrade (old program, old folder)" "$(is kill -0 "$old_pid")" "pid $old_pid exe $(exe_of "$old_pid" | sed "s#$SB#<sb>#")"
 
   # The person opens OpTermix: the window runs `optermix-connector ensure-running` (src/rea.rs

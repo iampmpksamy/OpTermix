@@ -18,5 +18,7 @@ mkdir -p docs/evidence/m06
 # Do not mark this as an upstream self-updating release.
 unset HERDR_APP_RELEASE
 cargo build --locked --release --target x86_64-unknown-linux-gnu 2>&1 | tee docs/evidence/m06/linux-build.log
+# M12-S6 (#101): the opx command line, shipped beside the app.
+cargo build --locked --release --target x86_64-unknown-linux-gnu -p optermix-launcher --bin opx 2>&1 | tee -a docs/evidence/m06/linux-build.log
 file "$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release/herdr-app" | tee docs/evidence/m06/linux-binary.log
 sha256sum "$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release/herdr-app" >> docs/evidence/m06/linux-binary.log
