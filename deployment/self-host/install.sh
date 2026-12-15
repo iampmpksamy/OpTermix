@@ -28,6 +28,10 @@ done
 command -v docker >/dev/null || { echo "Docker is required" >&2; exit 1; }
 docker compose version >/dev/null || { echo "Docker Compose v2 is required" >&2; exit 1; }
 [[ -f .env ]] || { cp .env.example .env; echo "created .env from .env.example (review it)"; }
+# The project name is required (compose.yaml can no longer say so itself, see there).
+if [[ -z ${COMPOSE_PROJECT_NAME:-}${OPTERMIX_PROJECT:-}${REA_PROJECT:-} ]] && ! grep -qE '^[[:space:]]*(export[[:space:]]+)?(OPTERMIX|REA)_PROJECT=[^[:space:]#]' .env; then
+  die "set OPTERMIX_PROJECT in .env (see .env.example); nothing was changed"
+fi
 # M12-S5 R2 (#100, G4 step 3; owner decision Q4): an .env with the REA_* names of 0.12.x and older
 # keeps working. Asked once per run, and only when this run builds (never with --no-build, a
 # rollback): a yes rewrites it to OPTERMIX_* with ./env-rename.sh, keeping .env.rea-backup.

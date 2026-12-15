@@ -288,8 +288,9 @@ jobs:
           $new = (& "$d\optermix-desktop.exe" --version | Out-String).Trim()
           "optermix.exe: $old (exit $code); optermix-desktop.exe: $new"
           if ($code -ne 0 -or $old -ne $new -or -not $new.StartsWith('optermix-desktop ')) { exit 1 }
-          & "$d\optermix.exe" --no-such-flag 2>$null | Out-Null
-          if ($LASTEXITCODE -ne 2) { "exit code not passed through: $LASTEXITCODE"; exit 1 }
+          $p = Start-Process "$d\optermix.exe" -ArgumentList '--no-such-flag' -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$d\out.txt" -RedirectStandardError "$d\err.txt"
+          "optermix.exe --no-such-flag: exit $($p.ExitCode); stderr: $((Get-Content "$d\err.txt" -Raw) -split "`n" | Select-Object -First 1)"
+          if ($p.ExitCode -ne 2) { "exit code not passed through: $($p.ExitCode)"; exit 1 }
       - name: Tests (locked, headless)
         # The 5 upstream Windows failures (find bar x3, popup edge x2) are tracked in
         # docs/MILESTONE-03-TEST-REPORT.md and reported, not hidden.

@@ -46,6 +46,10 @@ class ComposeNames(unittest.TestCase):
     def test_new_names_only(self):
         self.check("OPTERMIX_PROJECT=p2\nOPTERMIX_PORT=9002\nOPTERMIX_HUB_NAME=New\nOPTERMIX_HUB_CONNECTORS=1\nOPTERMIX_UID=1000\n", "p2", 9002, "New", "1", 1000)
 
+    def test_no_project_name_is_refused(self):
+        with self.assertRaises(AssertionError):
+            config("OPTERMIX_PORT=9005\n")
+
     def test_new_name_wins_and_defaults_apply(self):
         self.check("OPTERMIX_PROJECT=p3\nREA_PORT=9003\nOPTERMIX_PORT=9004\n", "p3", 9004, "", "0", 10001)
 

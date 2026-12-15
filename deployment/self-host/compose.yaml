@@ -13,7 +13,9 @@
 # M12-S5 R2 (#100, G4 step 3): settings are OPTERMIX_* (OPTERMIX_HUB_* for the Hub); the REA_*
 # names of 0.12.x and older are still read when the new one is not set. The Hub gets both names
 # with one value, so a rollback to a 0.12.x image keeps its settings.
-name: ${OPTERMIX_PROJECT:-${REA_PROJECT:-${COMPOSE_PROJECT_NAME:?set OPTERMIX_PROJECT in .env (see .env.example)}}}
+# No `:?` inside a nested default: Docker Compose 2.x evaluates it even when an outer name is set
+# (seen on 2.38.2, 2026-12-15). install.sh, backup.sh and restore.sh refuse an empty project name.
+name: ${OPTERMIX_PROJECT:-${REA_PROJECT:-${COMPOSE_PROJECT_NAME:-}}}
 
 services:
   gateway:
