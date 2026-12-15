@@ -218,7 +218,7 @@ pub fn save_shot<C: gpui::AppContext>(
 }
 
 fn fail(message: &str) -> i32 {
-    eprintln!("herdr-app: {message}");
+    eprintln!("{}: {message}", crate::rea::PROGRAM); // HERDR REA M12-S5 R2 (G2)
     2
 }
 

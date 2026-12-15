@@ -540,10 +540,20 @@ scenario_window_w() {
   local mf=""; for _ in $(seq 120); do mf=$(cat "$N/migrated-from.json" 2>/dev/null) && [[ -n $mf ]] && break; sleep 0.25; done
   C_W=(inroot w /opt/optermix/optermix-connector)
   local st; st=$(wait_state 30 online "${C_W[@]}")
-  local wpid; wpid=$(for q in $(dev_procs w); do [[ $(exe_of "$q") == /opt/optermix/optermix ]] && echo "$q"; done | head -1)
+  # M12-S5 R2 (#100, G2): /opt/optermix/optermix is a link to optermix-desktop from R2 on, so the
+  # window's executable is the file it resolves to (either name, by the package under test).
+  local wpid; wpid=$(for q in $(dev_procs w); do [[ $(exe_of "$q") =~ ^/opt/optermix/optermix(-desktop)?$ ]] && echo "$q"; done | head -1)
   rec 5 "w: the 0.9.0 window (optermix, bare launch on a private Xvfb) starts after the package upgrade" "$(is test -n "$wpid")" "pid ${wpid:-none}; log: $(tail -c 200 "$D/window.log" 2>/dev/null | tr '\n' ' ' | sed "s#$SB#<sb>#g")"
   rec 5 "w: the window moved the folder itself (migrated-from.json by herdr-app, rename, pinned tag = the 0.8.0 path tag) and the 0.8.0 daemon is gone" \
     "$(is python3 -I -c 'import json,sys; m=json.loads(sys.argv[1]); assert m["by"]=="herdr-app" and m["method"]=="rename" and m["pinned_home_tag"]==sys.argv[2]' "$mf" "$tag_old")" "$(sed "s#$SB#<sb>#g" <<<"$mf"); old daemon $( [[ -e /proc/$old_pid ]] && echo running || echo gone)"
+  # M12-S5 R2 (#100, G2; E2E-25): the old and the new program name start the same build.
+  if inroot w test -e /opt/optermix/optermix-desktop; then
+    local v_old v_new r_old r_new
+    v_old=$(inroot w /opt/optermix/optermix --version 2>&1); v_new=$(inroot w /opt/optermix/optermix-desktop --version 2>&1)
+    r_old=$(inroot w readlink -f /opt/optermix/optermix); r_new=$(inroot w readlink -f /opt/optermix/optermix-desktop)
+    rec 5 "w: optermix and optermix-desktop start the same build (one file; the same --version, optermix-desktop $S8_VERSION)" \
+      "$(is test "$r_old" = "$r_new" -a "$v_old" = "$v_new" -a "${v_new#optermix-desktop $S8_VERSION }" != "$v_new")" "$r_old | $r_new | $v_old | $v_new"
+  fi
   files_sum "$N" > "$D/files.after"
   rec 5 "w: the fixture files are byte-identical after the window's move" "$(is diff "$D/files.before" "$D/files.after")" "$(diff "$D/files.before" "$D/files.after" | head -c 200)"
   secrets "$D/secrets.after.json" > /dev/null

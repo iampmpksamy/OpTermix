@@ -86,3 +86,15 @@ launcher until 1.0; Q3 `opx` in a later slice; Q4 ask, back up, never automatic.
 
 Removing the old names or links (1.0), the CasaOS app id (G7, owner's choice with a drill), the
 `opx` CLI (if Q3 is accepted), anything in section "Never for branding" of the brand plan.
+
+## 7. Progress (branch `milestone/m12-r2`)
+
+- 2026-12-15, part A (A1-A5): `--version`/`--help`/stderr say `optermix-desktop` (`src/rea.rs`
+  `PROGRAM`); Linux: `/opt/optermix/optermix-desktop`, `optermix` a link (deb) or a two-line launcher
+  (tar.gz), `/usr/bin/optermix-desktop` added, `Exec=` the new file, app id and `StartupWMClass`
+  unchanged; Windows: `optermix-desktop.exe`, the Start-menu shortcut targets it, `CloseApplication`
+  lists both, and `optermix.exe` is the new launcher crate `crates/optermix-launcher` (same icon and
+  names; it attaches to the caller's console, passes arguments and the exit code); the upgrade
+  harnesses check that both names start the same build (E2E-25). Local: desktop CLI tests, packaging
+  tests 12 / 0, a test package's deb links, tar.gz launcher and `Exec=` checked, the launcher on
+  Linux (arguments, exit code, missing program). Windows parts run in CI only.

@@ -53,6 +53,7 @@ jobs:
         run: |
           $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
           cargo build --locked --release
+          cargo build --locked --release -p optermix-launcher
       # M08: the connector (M09: optermix-connector.exe) ships beside the app in the MSI and ZIP (its own
       # workspace and Cargo.lock; build-msi.ps1 checks its version and lists it in the manifest).
       - name: Build the desktop connector

@@ -53,7 +53,7 @@
       <Shortcut Id="OpTermixShortcut"
                 Name="OpTermix"
                 Description="Terminals and coding agents"
-                Target="[INSTALLFOLDER]optermix.exe"
+                Target="[INSTALLFOLDER]optermix-desktop.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="OpTermix.ico" />
       <RegistryValue Root="HKCU" Key="Software\OpTermix" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
@@ -133,6 +133,8 @@
     <util:CloseApplication Id="CloseLegacyApp" Target="herdr-rea.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="15" /> <!-- name-check: keep (0.8.0 program, design M4) -->
     <util:CloseApplication Id="CloseLegacyConnector" Target="herdr-rea-connector.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="15" /> <!-- name-check: keep (0.8.0 connector, design M4) -->
     <util:CloseApplication Id="CloseApp" Target="optermix.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="15" />
+    <!-- M12-S5 R2 (G2): the desktop program's file from R2 on; optermix.exe above is its launcher. -->
+    <util:CloseApplication Id="CloseDesktop" Target="optermix-desktop.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="15" />
     <util:CloseApplication Id="CloseConnector" Target="optermix-connector.exe" CloseMessage="yes" TerminateProcess="1" RebootPrompt="no" Timeout="15" />
 
     <Feature Id="Main" Title="OpTermix" Level="1">

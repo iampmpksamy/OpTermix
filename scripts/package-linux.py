@@ -28,7 +28,11 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_ID = "optermix"  # src/rea.rs APP_ID: program, .desktop id, icon name, StartupWMClass; not herdr-app
+APP_ID = "optermix"  # src/rea.rs APP_ID: .desktop id, icon name, StartupWMClass; not herdr-app
+# M12-S5 R2 (#100, G2): the program file (src/rea.rs PROGRAM). `optermix` (APP_ID), the program of
+# 0.9.0-0.13, stays until 1.0: a link to it in the deb, a two-line launcher in the tar.gz (no links).
+PROGRAM = "optermix-desktop"
+OLD_PROGRAM_LAUNCHER = '#!/bin/sh\n# OpTermix: the program is optermix-desktop; this name works until 1.0.\nexec "$(dirname "$(readlink -f "$0")")/optermix-desktop" "$@"\n'
 CONNECTOR_ID = "optermix-connector"  # src/rea.rs CONNECTOR: found beside the app's executable
 PRODUCT = "OpTermix"
 PACKAGE = "optermix"
@@ -49,11 +53,11 @@ LEGACY_CONNECTOR_ID = "herdr-rea-connector"  # name-check: keep (0.8.0 connector
 # PATH. File links, not a directory link: without maintainer scripts dpkg cannot turn the 0.8.0
 # core folder into a link.
 COMPAT_LINKS = {
-    f"{LEGACY_INSTALL_DIR}/{LEGACY_APP_ID}": f"{INSTALL_DIR}/{APP_ID}",
+    f"{LEGACY_INSTALL_DIR}/{LEGACY_APP_ID}": f"{INSTALL_DIR}/{PROGRAM}",
     f"{LEGACY_INSTALL_DIR}/{LEGACY_CONNECTOR_ID}": f"{INSTALL_DIR}/{CONNECTOR_ID}",
     f"{LEGACY_INSTALL_DIR}/core/hc": f"{INSTALL_DIR}/core/hc",
     f"{LEGACY_INSTALL_DIR}/core/herdr-core": f"{INSTALL_DIR}/core/herdr-core",
-    f"/usr/bin/{LEGACY_APP_ID}": f"{INSTALL_DIR}/{APP_ID}",
+    f"/usr/bin/{LEGACY_APP_ID}": f"{INSTALL_DIR}/{PROGRAM}",
     f"/usr/bin/{LEGACY_CONNECTOR_ID}": f"{INSTALL_DIR}/{CONNECTOR_ID}",
 }
 # The `--version` suffixes accepted: since S5 the build shows only the new name (src/rea.rs
@@ -93,7 +97,7 @@ def desktop_entry():
 Type=Application
 Name={PRODUCT}
 Comment=Persistent terminals and coding agents
-Exec={INSTALL_DIR}/{APP_ID}
+Exec={INSTALL_DIR}/{PROGRAM}
 Icon={APP_ID}
 Terminal=false
 Categories=Development;TerminalEmulator;
@@ -183,7 +187,9 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
             raise ValueError('Connector version does not match connector/Cargo.toml')
         stage = work / name
         stage.mkdir()
-        shutil.copy2(app, stage / APP_ID)
+        shutil.copy2(app, stage / PROGRAM)
+        (stage / PROGRAM).chmod(0o755)
+        (stage / APP_ID).write_text(OLD_PROGRAM_LAUNCHER)
         (stage / APP_ID).chmod(0o755)
         # Beside the app (src/rea.rs connector_path), so `core/hc` is beside it too.
         shutil.copy2(connector, stage / CONNECTOR_ID)
@@ -200,11 +206,11 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
         shutil.copy2(icons[STAGED_ICON_SIZE], stage / f'{APP_ID}.png')
         (stage / f'{APP_ID}.desktop').write_text(desktop_entry())
         (stage / 'INSTALL.txt').write_text(
-            f'{PRODUCT} {version}. Unsigned development package. Portable: extract and run ./{APP_ID}.\n'
+            f'{PRODUCT} {version}. Unsigned development package. Portable: extract and run ./{PROGRAM} (./{APP_ID} works too, until 1.0).\n'
             'Debian: install the companion .deb using your package manager.\n'
             f'Uninstall: apt remove {PACKAGE}; user settings and core sessions are retained.\n'
             'Uninstall never terminates programs. Explicitly close terminals when desired.\n'
-            f'Remote access (optional): {CONNECTOR_ID}, beside {APP_ID}, links this computer to\n'
+            f'Remote access (optional): {CONNECTOR_ID}, beside {PROGRAM}, links this computer to\n'
             f'an {PRODUCT} Hub only after you pair it (Settings > Ecosystem). Nothing is installed to\n'
             'start it: "Keep remote access after sign-in" writes a per-user entry. Before removing\n'
             f'the package, turn that off (Settings > Ecosystem, or {CONNECTOR_ID} autostart disable).\n'
@@ -213,7 +219,7 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
             'the connector keeps its pairing and its keys and rewrites its sign-in entry.\n')
         manifest = {
             'product': PRODUCT, 'version': version, 'target': 'x86_64-unknown-linux-gnu',
-            'app_id': APP_ID, 'deb': {'package': PACKAGE, 'conflicts_replaces_provides': LEGACY_PACKAGE,
+            'app_id': APP_ID, 'program': PROGRAM, 'deb': {'package': PACKAGE, 'conflicts_replaces_provides': LEGACY_PACKAGE,
                                       'install_dir': INSTALL_DIR, 'compat_links': COMPAT_LINKS},
             'source_commit': git('rev-parse', 'HEAD'),
             'source_dirty': bool(git('status', '--porcelain')),
@@ -246,7 +252,11 @@ def package(app, core_dir, expected_core_hash, output, connector=f'connector/tar
             shutil.copy2(source, icon)
             icon.chmod(0o644)
         (deb / 'usr/bin').mkdir(parents=True)
-        (deb / f'usr/bin/{APP_ID}').symlink_to(f'{INSTALL_DIR}/{APP_ID}')
+        # M12-S5 R2: in the deb the old program name is a link, not the tar.gz's launcher script.
+        (install / APP_ID).unlink()
+        (install / APP_ID).symlink_to(PROGRAM)
+        (deb / f'usr/bin/{PROGRAM}').symlink_to(f'{INSTALL_DIR}/{PROGRAM}')
+        (deb / f'usr/bin/{APP_ID}').symlink_to(f'{INSTALL_DIR}/{PROGRAM}')
         # For the terminal-only connector commands (access set, status); the program resolves
         # /proc/self/exe, so it still finds /opt/optermix/core/hc.
         (deb / f'usr/bin/{CONNECTOR_ID}').symlink_to(f'{INSTALL_DIR}/{CONNECTOR_ID}')

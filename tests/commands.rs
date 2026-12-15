@@ -89,7 +89,7 @@ fn check_rejects_wsl(distro: &str) -> String {
 #[test]
 fn check_stops_before_loading_a_mod_if_its_distro_is_unreachable() {
     let error = check_rejects_wsl(&format!("HerdrMissingTest-{}", std::process::id()));
-    assert!(error.contains("herdr-app check:") && error.contains("WSL"), "{error}");
+    assert!(error.contains("optermix-desktop check:") && error.contains("WSL"), "{error}");
 }
 
 #[cfg(windows)]

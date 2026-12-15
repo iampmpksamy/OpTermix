@@ -137,8 +137,8 @@ jobs:
           python3 scripts/package-linux.py --core-dir .tools/vendor-core-linux/0.1.22 \
             --core-sha256 b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f \
             --connector connector/target/release/optermix-connector --output dist/linux
-          app_sha=$(python3 -c 'import glob, json; print(json.load(open(glob.glob("dist/linux/*.manifest.json")[0]))["files"]["optermix"])')
-          grep -q "^$app_sha " docs/evidence/m06/linux-binary.log || { echo "packaged optermix $app_sha is not the release build"; exit 1; }
+          app_sha=$(python3 -c 'import glob, json; print(json.load(open(glob.glob("dist/linux/*.manifest.json")[0]))["files"]["optermix-desktop"])')
+          grep -q "^$app_sha " docs/evidence/m06/linux-binary.log || { echo "packaged optermix-desktop $app_sha is not the release build"; exit 1; }
           cd dist/linux
           sha256sum -c SHA256SUMS.txt
           dpkg-deb --info ./optermix_*_amd64.deb
@@ -149,21 +149,24 @@ jobs:
           grep -qx 'Provides: herdr-rea' fields.txt  # name-check: keep (0.8.0 package, design M5)
           if dpkg-deb --ctrl-tarfile ./optermix_*_amd64.deb | tar -t | grep -E 'preinst|postinst|prerm|postrm'; then echo 'maintainer scripts found'; exit 1; fi
           dpkg-deb --contents ./optermix_*_amd64.deb > contents.txt
-          grep -q ' ./opt/optermix/optermix$' contents.txt
+          grep -q ' ./opt/optermix/optermix-desktop$' contents.txt
+          grep -q ' ./opt/optermix/optermix -> optermix-desktop$' contents.txt  # M12-S5 R2: the old program name until 1.0
+          grep -q ' ./usr/bin/optermix-desktop -> /opt/optermix/optermix-desktop$' contents.txt
           grep -q ' ./opt/optermix/optermix-connector$' contents.txt
-          grep -q ' ./usr/bin/optermix -> /opt/optermix/optermix$' contents.txt
+          grep -q ' ./usr/bin/optermix -> /opt/optermix/optermix-desktop$' contents.txt
           grep -q ' ./usr/bin/optermix-connector -> /opt/optermix/optermix-connector$' contents.txt
           grep -q ' ./usr/share/applications/optermix.desktop$' contents.txt
           grep -q ' ./usr/share/icons/hicolor/256x256/apps/optermix.png$' contents.txt
           grep -q ' ./usr/share/icons/hicolor/scalable/apps/optermix.svg$' contents.txt
-          grep -q ' ./opt/herdr-rea/herdr-rea -> /opt/optermix/optermix$' contents.txt  # name-check: keep (0.8.0 compat link)
+          grep -q ' ./opt/herdr-rea/herdr-rea -> /opt/optermix/optermix-desktop$' contents.txt  # name-check: keep (0.8.0 compat link)
           grep -q ' ./opt/herdr-rea/herdr-rea-connector -> /opt/optermix/optermix-connector$' contents.txt  # name-check: keep (0.8.0 compat link)
           grep -q ' ./opt/herdr-rea/core/hc -> /opt/optermix/core/hc$' contents.txt  # name-check: keep (0.8.0 core path, S4 review)
           grep -q ' ./opt/herdr-rea/core/herdr-core -> /opt/optermix/core/herdr-core$' contents.txt  # name-check: keep (0.8.0 core path, S4 review)
-          grep -q ' ./usr/bin/herdr-rea -> /opt/optermix/optermix$' contents.txt  # name-check: keep (0.8.0 compat link)
+          grep -q ' ./usr/bin/herdr-rea -> /opt/optermix/optermix-desktop$' contents.txt  # name-check: keep (0.8.0 compat link)
           grep -q ' ./usr/bin/herdr-rea-connector -> /opt/optermix/optermix-connector$' contents.txt  # name-check: keep (0.8.0 compat link)
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix-connector$'
           tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix$'
+          tar -tzf ./OpTermix-*.tar.gz | grep -q '^OpTermix-[^/]*/optermix-desktop$'
           rm contents.txt fields.txt
       # SEC-12 (#104): a CycloneDX SBOM beside each Linux package (uploaded with it), then the content
       # check: the package's SHA-256, every lockfile package with its version, herdr-core 0.1.22.
@@ -261,7 +264,7 @@ jobs:
           grep -q '^pub const CONNECTOR: &str = if cfg!(windows) { "optermix-connector.exe" } else { CONNECTOR_NAME };' src/rea.rs
           grep -q '^name = "optermix-connector"$' connector/Cargo.toml
           grep -q 'UpgradeCode="8AED3FF3-41EA-4313-A2B6-4A0A803D9E62"' packaging/windows/OpTermix.wxs
-          grep -q 'Target="\[INSTALLFOLDER\]optermix.exe"' packaging/windows/OpTermix.wxs
+          grep -q 'Target="\[INSTALLFOLDER\]optermix-desktop.exe"' packaging/windows/OpTermix.wxs
           # S4 review: the 0.8.0 core holds the terminals: never closed, no Restart Manager dialog, no reboot prompt.
           grep -q '<Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />' packaging/windows/OpTermix.wxs
           grep -q '<Property Id="REBOOT" Value="ReallySuppress" />' packaging/windows/OpTermix.wxs
@@ -269,6 +272,22 @@ jobs:
           ! grep -R --include=*.json -l '"telemetry": *true' defaults
       - name: Build (locked)
         run: cargo build --locked --release
+      # M12-S5 R2 (#100, G2; owner decision Q2): optermix.exe, the launcher of optermix-desktop.exe
+      # until 1.0, passes the arguments and the exit code, and its output reaches the caller.
+      - name: The optermix.exe launcher starts optermix-desktop.exe
+        shell: pwsh
+        run: |
+          cargo build --locked --release -p optermix-launcher
+          if ($LASTEXITCODE) { exit 1 }
+          $d = "$env:RUNNER_TEMP\launcher"; New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item target\release\optermix.exe "$d\optermix.exe"
+          Copy-Item target\release\herdr-app.exe "$d\optermix-desktop.exe"
+          $old = (& "$d\optermix.exe" --version | Out-String).Trim(); $code = $LASTEXITCODE
+          $new = (& "$d\optermix-desktop.exe" --version | Out-String).Trim()
+          "optermix.exe: $old (exit $code); optermix-desktop.exe: $new"
+          if ($code -ne 0 -or $old -ne $new -or -not $new.StartsWith('optermix-desktop ')) { exit 1 }
+          & "$d\optermix.exe" --no-such-flag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 2) { "exit code not passed through: $LASTEXITCODE"; exit 1 }
       - name: Tests (locked, headless)
         # The 5 upstream Windows failures (find bar x3, popup edge x2) are tracked in
         # docs/MILESTONE-03-TEST-REPORT.md and reported, not hidden.
@@ -997,6 +1016,8 @@ jobs:
         run: |
           $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
           cargo build --locked --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release -p optermix-launcher
           if ($LASTEXITCODE) { exit 1 }
           cargo build --locked --release --manifest-path connector/Cargo.toml
           if ($LASTEXITCODE) { exit 1 }

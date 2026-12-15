@@ -1,0 +1,16 @@
+# OpTermix M12-S5 R2 (#100, G2; owner decision Q2, 2026-12-15): on Windows the desktop program is
+# optermix-desktop.exe, and this small optermix.exe beside it keeps the old name working until 1.0
+# (taskbar pins made from the running window, scripts and agents that call optermix.exe).
+[package]
+name = "optermix-launcher"
+version = "0.12.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "optermix"
+path = "src/main.rs"
+
+[build-dependencies]
+winresource = "0.1"

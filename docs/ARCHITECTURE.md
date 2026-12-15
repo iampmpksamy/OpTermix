@@ -71,7 +71,7 @@ Pinned inputs:
   `files`, `changes`, `menu`, `confirm`, `machine-add`, and frame screens (`palette`, `settings`,
   `welcome`). Layouts (`defaults/layouts/*.json`) place them.
 - **Command registry**: every action is a named command with typed arguments (`src/commands.rs`);
-  keys (`keys.json`), palette, menus, mods and the CLI (`optermix do <command>`) all go through it,
+  keys (`keys.json`), palette, menus, mods and the CLI (`optermix-desktop do <command>`) all go through it,
   so custom keybindings and plugins (mods) are already supported.
 
 ## Agents

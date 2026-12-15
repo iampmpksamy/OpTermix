@@ -261,7 +261,7 @@ capture or permissions. It needs a running window that has drawn a frame;
 
 ## Problems and safety
 
-If OpTermix misbehaves, `optermix feedback "<what happened>"` drafts a report.
+If OpTermix misbehaves, `optermix-desktop feedback "<what happened>"` drafts a report.
 The person reviews and sends it; it does not silently send feedback.
 
 Never experiment with pointer/key automation on the person's real display.
