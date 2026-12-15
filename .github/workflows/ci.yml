@@ -1224,11 +1224,13 @@ jobs:
         # The release build is unsigned here: the release key is not in the repository or in CI.
         # Maven Central now and then answers a runner with 429 (too many requests) and the build
         # fails before it starts (2026-12-09, twice). Only such a failure is tried again, after a
-        # wait; any other failure ends the job at once.
+        # wait; any other failure ends the job at once. Also tried again (2026-12-15, twice on a cold
+        # Gradle cache): the plugin portal not answering for a plugin, which Gradle reports as
+        # "could not resolve plugin artifact".
         run: |
           for try in 1 2 3 4; do
             if ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
-            grep -qE 'Too Many Requests|Could not GET|Connection reset|Read timed out|Connect timed out' "$RUNNER_TEMP/gradle.log" || exit 1
+            grep -qE 'Too Many Requests|Could not GET|Connection reset|Read timed out|Connect timed out|could not resolve plugin artifact' "$RUNNER_TEMP/gradle.log" || exit 1
             echo "::warning::a library could not be fetched (try $try of 4); waiting"
             sleep $((try * 60))
           done
