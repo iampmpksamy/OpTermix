@@ -1,5 +1,11 @@
 # Herdr changelog
 
+## [0.14.0] - 2026-12-15
+
+### Changed
+- **The desktop program is `optermix-desktop`** (`optermix-desktop.exe` on Windows). The old name keeps working until 1.0: on Windows a small `optermix.exe` starts it (same arguments, same exit code), on Linux `optermix` is a link (deb) or a two-line script (tar.gz). The app id, the menu entry, the Start-menu shortcut and dock pins stay as they were; `--version` and `--help` say `optermix-desktop`.
+- **Self-hosted Hub: the settings are `OPTERMIX_*`** (`OPTERMIX_HUB_*` for the Hub) in `.env.example`, the Compose files and the CasaOS file. A kept `.env` with the `REA_*` names works unchanged; `./install.sh` offers to rewrite it (it asks, keeps `.env.rea-backup`, and never rewrites by itself), or run `deployment/self-host/env-rename.sh .env`. `healthcheck.sh` and `backup.sh` read the new names first.
+
 ## [0.13.0] - 2026-12-15
 
 ### New

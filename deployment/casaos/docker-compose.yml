@@ -1,4 +1,4 @@
-# OpTermix Hub (web gateway) as a single-tile 6DAiNAS-OS / CasaOS app. Release 0.13.0.
+# OpTermix Hub (web gateway) as a single-tile 6DAiNAS-OS / CasaOS app. Release 0.14.0.
 # Install or upgrade: sudo 6dainas-cli app-management apply herdr-rea -f deployment/casaos/docker-compose.yml
 # The app id, container name, data folders, port, network and core session keep their 0.8.0
 # names (herdr-rea; owner decisions 2026-11-29), so 0.8.0 -> 0.9.0 is an image change on the same
@@ -17,8 +17,9 @@
 # herdr-core 0.1.22 by its checksum, refuses Git where the repository runs a program from the
 # workspace, and its Debian packages are up to date): schema 3, and going back is applying the
 # 0.12.0 file again.
-# M12-S5 R2 (#100, G4 step 3): the Hub's settings use the OPTERMIX_HUB_* names, read by the Hub
-# from 0.13.0 on. Apply this file only with a 0.13.0 or later image: a 0.12.x or older Hub
+# 0.13.0 -> 0.14.0 changes the image and gives the Hub's settings under the OPTERMIX_HUB_* names,
+# read by the Hub from 0.13.0 on (M12-S5 R2, #100): schema 3, and going back is applying the
+# 0.13.0 file again. Apply this file only with a 0.13.0 or later image: a 0.12.x or older Hub
 # reads only the REA_GW_* / REA_HUB_* names, so going back to it is applying that
 # release's file again (as for every rollback above). Only the new names are given here: CasaOS
 # rewrites this file when a setting is edited in its UI, and two names for one setting could then
@@ -29,7 +30,7 @@ name: herdr-rea
 services:
   gateway:
     container_name: herdr-rea-gateway
-    image: optermix-hub:0.13.0-uid1000
+    image: optermix-hub:0.14.0-uid1000
     pull_policy: never
     restart: unless-stopped
     ports:
