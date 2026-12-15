@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.13.x to 0.14.0: the desktop program and the setting names in the templates](#013x-to-0140-the-desktop-program-and-the-setting-names-in-the-templates):
+  no change of the database; the way back is the 0.13.0 image (and the 0.13.0 packages).
 - [0.12.x to 0.13.0: pinned runtime, new setting names, Git safe mode](#012x-to-0130-pinned-runtime-new-setting-names-git-safe-mode): no
   change of the database; the way back is the 0.12.0 image.
 - [0.11.x to 0.12.0: Android 10 and 32-bit phones, pages that scroll](#011x-to-0120-android-10-and-32-bit-phones-pages-that-scroll): no
@@ -15,6 +17,51 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.13.x to 0.14.0: the desktop program and the setting names in the templates
+
+0.14.0 renames the desktop program to `optermix-desktop` and writes the Hub's settings under the
+`OPTERMIX_*` names in every template. Nothing of an installation's data changes, and the old
+names keep working.
+
+- **Desktop apps** (Windows MSI and zip, Linux deb and tar.gz): install over 0.13.x and older as
+  usual; settings, pairing, device keys and running terminals stay. The program is now
+  `optermix-desktop` (`optermix-desktop.exe`); `optermix` still starts it until 1.0 (Windows: a
+  small `optermix.exe` launcher that passes the arguments and the exit code on; Linux deb: a link
+  in `/usr/bin` and `/opt/optermix`; tar.gz: a two-line script). The Start-menu shortcut, the
+  `.desktop` entry, the app id and dock pins are unchanged. Scripts that read `--version` should
+  accept `optermix-desktop <version> (OpTermix)` as well as the old prefix. Going back: install
+  the 0.13.0 package, which puts `optermix` back as the program.
+- **Hub, self-hosted Compose**: the image changes; the database stays schema 3 and **going back is
+  starting the 0.13.0 image on the same data**, nothing is restored. Still take a backup first.
+  `.env.example` names `OPTERMIX_*` only (`OPTERMIX_HUB_*` for the Hub, `OPTERMIX_VERSION`,
+  `OPTERMIX_PROJECT`, ...). A kept `.env` with the `REA_*` names works unchanged: the Compose
+  files read `OPTERMIX_<X>` first, then `REA_<X>`. `./install.sh` (a build, in a terminal) notices
+  the old names and asks whether to rewrite them; a yes keeps `.env.rea-backup` (mode 0600) and
+  writes the same values under the new names, a no (the default) changes nothing.
+  `deployment/self-host/env-rename.sh .env` does the same by hand. It refuses a file that already
+  has an `OPTERMIX_*` name: sort a mix out by hand (the Hub refuses to start when the two names
+  of one setting differ). Going back to 0.12.x or older, whose Hub reads only `REA_*`, means
+  restoring `.env.rea-backup` first.
+- **Hub, CasaOS tile**: the 0.14.0 `deployment/casaos/docker-compose.yml` changes `image:
+  optermix-hub:0.14.0-uid1000` and gives the same settings under the `OPTERMIX_HUB_*` names
+  (only those: CasaOS rewrites the file when a setting is edited, and two names could then
+  differ). The steps are those of 0.9.0 below (image, drill, backup, apply, checks), each live
+  step with the person's approval; to go back, apply the 0.13.0 file again (`git show
+  v0.13.0:deployment/casaos/docker-compose.yml`). Apply the 0.14.0 file only with a 0.13.0 or
+  later image.
+- **Android app**: install `OpTermix-0.14.0.apk` over 0.13.0; the pairing stays (the same signing
+  key). Only the version changes.
+
+Self-hosted Compose, from `deployment/self-host/` of the 0.14.0 release:
+
+```sh
+./backup.sh
+sed -i 's/^\(OPTERMIX\|REA\)_VERSION=.*/\1_VERSION=0.14.0/' .env
+./install.sh                                  # asks about the new names, builds optermix-hub:0.14.0-uid<UID>, backs up again, starts it
+./healthcheck.sh
+curl -s http://127.0.0.1:8787/api/v2/hub      # the same id and key fingerprint, version 0.14.0
+```
 
 ## 0.12.x to 0.13.0: pinned runtime, new setting names, Git safe mode
 
