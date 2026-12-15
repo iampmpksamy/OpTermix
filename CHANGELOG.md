@@ -1,5 +1,22 @@
 # Herdr changelog
 
+## [0.13.0] - 2026-12-15
+
+### New
+- **Settings › Updates › Runtime & Dependencies** (desktop, web and Android): the herdr-core version this release pins, the one each machine runs, and the other runtime parts, from one source.
+- The Hub reads its settings under the new names `OPTERMIX_HUB_*` as well as the `REA_GW_*` / `REA_HUB_*` names; both set to different values stop the start with a message naming both.
+- Mods can import the host module as `"optermix"` as well as `"herdr"`.
+- Releases come with a CycloneDX software bill of materials for every package and a build-provenance attestation.
+
+### Changed
+- herdr-core 0.1.22 is checked by its SHA-256 (and on Windows by its signer, chain and timestamp) wherever it is installed or updated; anything else is refused.
+- **Git safe mode.** Hooks never run from Git started by the Hub or a connector, and Git is off for a repository whose own settings run a program from a folder that Files can change; Files never writes such a program. Change those settings on the machine itself.
+- The Hub image's Debian packages are brought up to date when it is built, and its base images are pinned by digest.
+- Help and agent texts name OpTermix.
+
+### Fixed
+- A dependency with a known vulnerability (`ecdsa`, RUSTSEC-2026-0675) is updated.
+
 ## [0.12.0] - 2026-12-10
 
 ### New
