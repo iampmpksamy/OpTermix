@@ -95,3 +95,4 @@ release that changes a name, each live change and each GitHub write needs the ow
   the real-agent suite stays a manual release check; `ssh-e2e.mjs` retired, its missing checks added to
   `m08-machines`.
 - 2026-12-15: 0.13.0 (R1) prepared on this branch: version, deployment files, changelog, migration guide; owner's go-ahead for merge and release.
+- 2026-12-15: **0.13.0 (R1) released** ([RELEASE-0.13.0.md](RELEASE-0.13.0.md)); the live Hub is not upgraded yet (the owner's step).
