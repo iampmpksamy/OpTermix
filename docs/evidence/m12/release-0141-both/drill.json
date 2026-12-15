@@ -1,0 +1,144 @@
+{
+ "label": "newly executed",
+ "command": "scripts/heavy.sh 1200 scripts/m10-upgrade-drill.sh run",
+ "started": "2026-12-15T19:31:21+05:30",
+ "ended": "2026-12-15T19:31:42+05:30",
+ "old_image": "optermix-hub:0.14.0-uid1000",
+ "new_image": "optermix-hub:0.14.1-uid1000",
+ "new_image_id": "sha256:61e5e907bcfaf0c52a3312bb627fd00c0e32aacafcce296481390f7c84f8f789",
+ "env_style": "both",
+ "pass": 25,
+ "fail": 0,
+ "steps": [
+  {
+   "step": "fixture-up",
+   "result": "PASS",
+   "detail": "the 0.14 image answers on 127.0.0.1:18896"
+  },
+  {
+   "step": "fixture-owner",
+   "result": "PASS",
+   "detail": "the owner account is created with the setup token (200)"
+  },
+  {
+   "step": "fixture-session",
+   "result": "PASS",
+   "detail": "the owner signs in on 0.14 (200)"
+  },
+  {
+   "step": "fixture-version",
+   "result": "PASS",
+   "detail": "the fixture Hub is 0.14.x (version 0.14.0, hb_5d3p7aaqh0dgmx855qcw39wx4d, key A5BD-05F6-8D71-12B5)"
+  },
+  {
+   "step": "fixture-schema",
+   "result": "PASS",
+   "detail": "the fixture database is schema 3 (3)"
+  },
+  {
+   "step": "upgrade-up",
+   "result": "PASS",
+   "detail": "the new image answers on the 0.14 data"
+  },
+  {
+   "step": "upgrade-version",
+   "result": "PASS",
+   "detail": "it reports version 0.14.x (0.14.1)"
+  },
+  {
+   "step": "upgrade-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint (hb_5d3p7aaqh0dgmx855qcw39wx4d, A5BD-05F6-8D71-12B5)"
+  },
+  {
+   "step": "upgrade-key",
+   "result": "PASS",
+   "detail": "hub.key is byte-identical"
+  },
+  {
+   "step": "upgrade-no-migration",
+   "result": "PASS",
+   "detail": "the database is not migrated: no pre-upgrade copy is written"
+  },
+  {
+   "step": "upgrade-session",
+   "result": "PASS",
+   "detail": "the session made on 0.14 is still valid (200)"
+  },
+  {
+   "step": "upgrade-mobile-off",
+   "result": "PASS",
+   "detail": "phones are allowed by the environment and off until the owner turns them on (mobile_env, mobile_enabled: True False)"
+  },
+  {
+   "step": "upgrade-login",
+   "result": "PASS",
+   "detail": "the owner signs in on 0.14 with the same password (200)"
+  },
+  {
+   "step": "upgrade-env-names",
+   "result": "PASS",
+   "detail": "settings given as 'both' names are in effect: the Hub name and the variable that set it (OpTermix Hub | OPTERMIX_HUB_NAME)"
+  },
+  {
+   "step": "upgrade-health",
+   "result": "NOTE",
+   "detail": "container state running, health: starting"
+  },
+  {
+   "step": "upgrade-schema",
+   "result": "PASS",
+   "detail": "the database is schema 3 once the Hub stopped (3)"
+  },
+  {
+   "step": "rollback-up",
+   "result": "PASS",
+   "detail": "the 0.14 image answers on the data the new image ran on"
+  },
+  {
+   "step": "rollback-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint"
+  },
+  {
+   "step": "rollback-session",
+   "result": "PASS",
+   "detail": "the first session is still valid under 0.14 (200)"
+  },
+  {
+   "step": "rollback-new-session",
+   "result": "PASS",
+   "detail": "a session made on 0.14 is valid under 0.14 too (200)"
+  },
+  {
+   "step": "env-conflict",
+   "result": "PASS",
+   "detail": "both names set to different values: the Hub does not start (refused: yes) and names both (\"OPTERMIX_HUB_NAME and REA_HUB_NAME are both set\")"
+  },
+  {
+   "step": "again-up",
+   "result": "PASS",
+   "detail": "the new image answers again"
+  },
+  {
+   "step": "again-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint"
+  },
+  {
+   "step": "again-schema",
+   "result": "PASS",
+   "detail": "schema 3 once the Hub stopped (3)"
+  },
+  {
+   "step": "fixture-untouched",
+   "result": "PASS",
+   "detail": "the fixture's files are as they were"
+  },
+  {
+   "step": "live-untouched",
+   "result": "PASS",
+   "detail": "the live container is as it was (sha256:2136828c42a9906de2e67913829fcf9fab646e5403c601d26835c)"
+  }
+ ]
+}
