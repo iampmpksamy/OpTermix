@@ -75,8 +75,69 @@ jobs:
             dist/build-manifest.json
           retention-days: 30
 
+  # M12 (R1 release, 2026-12-15): the Linux packages are built here too, so the draft release
+  # carries them with their SBOMs and a build-provenance attestation (release-validate requires both
+  # for every .deb and .tar.gz). The same steps as ci.yml desktop-linux, without its tests.
+  build-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Version matches Cargo.toml
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be x.y.z"; exit 1; }
+          v=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [[ "$v" == "$VERSION" ]] || { echo "::error::Cargo.toml has $v"; exit 1; }
+      - name: Ubuntu native build libraries (disposable runner only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config clang-18 libclang-18-dev \
+            libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev python3
+      - name: Fetch and verify Linux herdr-core 0.1.22
+        run: |
+          dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
+          curl -fsSL --retry 3 -o "$dir/core.tar.gz" https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz
+          echo "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df  $dir/core.tar.gz" | sha256sum -c
+          tar -xzf "$dir/core.tar.gz" -C "$dir/0.1.22" --no-same-owner
+          echo "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f  $dir/0.1.22/herdr-core" | sha256sum -c
+      - name: Locked native build
+        env:
+          LIBCLANG_PATH: /usr/lib/llvm-18/lib
+        run: bash scripts/build-linux.sh
+      - name: Desktop connector (locked release build)
+        run: cargo build --locked --release --manifest-path connector/Cargo.toml
+      - name: Linux packages (.deb, portable tar.gz, manifest, SHA256SUMS.txt)
+        run: |
+          python3 scripts/package-linux.py --core-dir .tools/vendor-core-linux/0.1.22 \
+            --core-sha256 b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f \
+            --connector connector/target/release/optermix-connector --output dist/linux
+          app_sha=$(python3 -c 'import glob, json; print(json.load(open(glob.glob("dist/linux/*.manifest.json")[0]))["files"]["optermix-desktop"])')
+          grep -q "^$app_sha " docs/evidence/m06/linux-binary.log || { echo "::error::packaged optermix-desktop $app_sha is not the release build"; exit 1; }
+          (cd dist/linux && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: optermix-${{ inputs.version }}-linux-x86_64
+          path: |
+            dist/linux/*.deb
+            dist/linux/*.tar.gz
+            dist/linux/*.manifest.json
+            dist/linux/SHA256SUMS.txt
+          retention-days: 30
+
   draft-release:
-    needs: build
+    needs: [build, build-linux]
     runs-on: ubuntu-24.04
     # SEC-12 (#104): id-token and attestations for the build-provenance attestation (owner approved,
     # 2026-12-14); contents: write only for the draft release.
@@ -93,6 +154,14 @@ jobs:
         with:
           name: optermix-${{ inputs.version }}-windows-x64
           path: out
+      # The Windows checksums keep their name of 0.12.0 (SHA256SUMS-windows.txt); the Linux file's
+      # is SHA256SUMS.txt.
+      - name: Windows checksums renamed
+        run: mv out/SHA256SUMS.txt out/SHA256SUMS-windows.txt
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: optermix-${{ inputs.version }}-linux-x86_64
+          path: out
       # A CycloneDX SBOM per installer (MSI, ZIP), content checked: the file's SHA-256, every package
       # of the app's and connector's lockfiles with its version, herdr-core with the lock's exe hash.
       - name: SBOMs (CycloneDX, content checked)
@@ -105,6 +174,12 @@ jobs:
             python3 -I src/scripts/sbom check "$f.cdx.json" --artifact "$f" \
               --cargo src/Cargo.lock --cargo src/connector/Cargo.lock --core windows-x86_64
           done
+          for f in out/*.deb out/*.tar.gz; do
+            python3 -I src/scripts/sbom make --name "$(basename "$f")" --version "$VERSION" --artifact "$f" \
+              --cargo src/Cargo.lock --cargo src/connector/Cargo.lock --core linux-x86_64 -o "$f.cdx.json"
+            python3 -I src/scripts/sbom check "$f.cdx.json" --artifact "$f" \
+              --cargo src/Cargo.lock --cargo src/connector/Cargo.lock --core linux-x86_64
+          done
       # Build provenance: verify with
       #   gh attestation verify <file> --repo iampmpksamy/OpTermix
       - name: Build-provenance attestation (installers and their SBOMs)
@@ -113,6 +188,8 @@ jobs:
           subject-path: |
             out/*.msi
             out/*.zip
+            out/*.deb
+            out/*.tar.gz
             out/*.cdx.json
       # M12-S3 (#98): release validation before the draft exists: the ZIP's core is the lock's exe,
       # each installer has its SBOM and attestation, build-manifest.json names the lock, pins hold.
@@ -128,4 +205,4 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be x.y.z"; exit 1; }
           gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" \
             --draft --target "$GITHUB_SHA" --title "OpTermix $VERSION" \
-            --notes "Unsigned Windows x64 build of OpTermix $VERSION (the installer replaces an installed 0.8.0). See CHANGELOG.md and SHA256SUMS.txt. Not an official Herdr release."
+            --notes "Unsigned Windows x64 and Linux x86-64 builds of OpTermix $VERSION (the installer replaces an installed 0.8.0). See CHANGELOG.md and SHA256SUMS.txt. Not an official Herdr release."

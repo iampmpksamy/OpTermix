@@ -94,3 +94,4 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: OC-20 (owner decision): `agents-suite` CI job runs the fake-agent suite (local 15 / 0);
   the real-agent suite stays a manual release check; `ssh-e2e.mjs` retired, its missing checks added to
   `m08-machines`.
+- 2026-12-15: 0.13.0 (R1) prepared on this branch: version, deployment files, changelog, migration guide; owner's go-ahead for merge and release.
