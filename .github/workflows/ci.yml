@@ -277,6 +277,8 @@ jobs:
       - name: The optermix.exe launcher starts optermix-desktop.exe
         shell: pwsh
         run: |
+          # A native program's nonzero exit must not end this step: the launcher's exit codes are checked here.
+          $PSNativeCommandUseErrorActionPreference = $false
           cargo build --locked --release -p optermix-launcher
           if ($LASTEXITCODE) { exit 1 }
           $d = "$env:RUNNER_TEMP\launcher"; New-Item -ItemType Directory -Force $d | Out-Null
@@ -496,6 +498,7 @@ jobs:
       # value (compose config only), and the .env rewrite install.sh offers (owner decision Q4).
       - name: Settings by both names, and the .env rewrite
         run: |
+          docker compose version
           python3 -I scripts/compose-names.test.py -v
           python3 -I scripts/env-rename.test.py -v
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)

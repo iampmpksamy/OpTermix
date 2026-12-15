@@ -122,6 +122,11 @@ try {
   record("the daemon's signed poll collects the approval: device.json within 15 s (polls every 3 s)",
     !!device && device.device_id === ap.device_id && device.machine_id === ap.machine_id && device.hub_id === hub.hub_id && device.hub_pubkey === hub.hub_pubkey && device.key_store === "file",
     `${Date.now() - t0} ms ${JSON.stringify(device)}`);
+  // The daemon writes device.json, then removes pairing.json and writes policy.json: give those
+  // two steps up to 5 s after device.json appears (a CI run read in between, 2026-12-15).
+  const tPolicy = Date.now();
+  const policyReady = () => !existsSync(join(CONN, "pairing.json")) && readJson(join(CONN, "policy.json"));
+  while (Date.now() - tPolicy < 5000 && !policyReady()) await sleep(100);
   record("pairing.json removed; the default policy written (remote access, view, layout_edit on; the rest off)",
     !existsSync(join(CONN, "pairing.json")) && (() => { const p = readJson(join(CONN, "policy.json")); return p?.remote_access === true && p.capabilities.view && p.capabilities.layout_edit && !p.capabilities.control && !p.capabilities.start; })());
   const keyFile = join(CONN, "device.key");

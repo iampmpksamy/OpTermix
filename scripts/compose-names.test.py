@@ -2,7 +2,7 @@
 new OPTERMIX_* name or the REA_* name of 0.12.x and older (the new one wins), and gives the Hub
 both container names with one value (a rollback to a 0.12.x image keeps its settings).
 Runs `docker compose config` on a copy in a temporary folder: nothing is started."""
-import json, shutil, subprocess, tempfile, unittest
+import json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
 SELF_HOST = Path(__file__).resolve().parent.parent / "deployment/self-host"
@@ -13,8 +13,12 @@ def config(env_text):
         for f in ("compose.yaml", "Caddyfile"):
             shutil.copy2(SELF_HOST / f, d)
         (Path(d) / ".env").write_text(env_text)
+        # No REA_* or OPTERMIX_* from the caller's shell: only PATH, HOME and Docker's own settings.
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME") or k.startswith("DOCKER_")}
         out = subprocess.run(["docker", "compose", "-f", "compose.yaml", "config", "--format", "json"], cwd=d,
-                             capture_output=True, text=True, check=True, env={"PATH": "/usr/bin:/bin:/usr/local/bin"})
+                             capture_output=True, text=True, env=env)
+        if out.returncode != 0:
+            raise AssertionError(f"docker compose config failed ({out.returncode}): {out.stderr.strip()}")
         return json.loads(out.stdout)
 
 
