@@ -661,7 +661,7 @@ jobs:
           OLD_GATEWAY_070: .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
           OLD_HUB_09X: .tools/old-hubs/optermix-hub-0.9.1
         run: |
-          scripts/ci/hub-suites.sh "$RUNNER_TEMP/hub-suites" selftest gateway-pairing pairing sync connector mobile files security lifetime migrate-08 migrate-10 machines
+          scripts/ci/hub-suites.sh "$RUNNER_TEMP/hub-suites" selftest gateway-pairing pairing sync connector mobile files-ssh security lifetime migrate-08 migrate-10 machines
       - name: Summary
         if: ${{ !cancelled() }}
         run: |

@@ -32,7 +32,7 @@ already covers the v2 routes with the sshd fixture. Coverage check, ssh-e2e's 20
 | wrong user refused | m08-machines ("a user the machine refuses", line taken back) |
 | machine list holds only the good one; remove (with confirmation) | m08-machines (forget, tombstone; v2 has no unconfirmed remove) |
 | remote terminal created, shell runs | m08-machines (terminal on the Hub-SSH machine) |
-| remote files list, preview, symlink escapes | `m08-files` Hub-SSH leg; **not run in CI yet** (the `files` suite is started without the fixture); a follow-up |
+| remote files list, preview, symlink escapes | `m08-files` Hub-SSH leg: in CI since the follow-up below (suite `files-ssh`) |
 | remote resize | `m08-sync` (resize through the Hub; the route is the same for every machine) |
 | remote agent detection | `agents-suite` A10 (agent detection through the Hub core) |
 | **wrong port refused** | **added to m08-machines** |
@@ -44,3 +44,13 @@ not started on this host).
 
 Still open, not part of this decision: the `/api/v1` machine routes themselves (open item 26(f),
 DEPRECATED in `design/audit/FEATURE-EVIDENCE-MATRIX.md`).
+
+## Follow-up: m08-files with its Hub-SSH leg in CI
+
+`scripts/ci/hub-suites.sh` gains the suite `files-ssh`: a fresh sshd fixture container
+(`scripts/m08/s13-machines-e2e.sh up`), an isolated ssh wrapper with an empty known_hosts, then
+`m08-files.mjs` with `REA_S14_SSH_*` (the fixture added with its host key confirmed, the same v2 files
+and git routes on it, dotfiles refused, git writes off then on), and the fixture taken down however the
+suite ends. The `hub-suites` CI job runs `files-ssh` in place of `files`; `files` stays for local runs
+(no Docker container is started on this host). If the Hub's ssh is not the isolated wrapper the leg
+records a FAIL rather than being skipped.

@@ -13,7 +13,8 @@
 # Exit 0 only when every suite asked for passed.
 #
 # Suites: selftest gateway-pairing pairing sync connector mobile files security lifetime
-#         migrate-08 (needs OLD_GATEWAY_070), migrate-10 (needs OLD_HUB_09X), machines (needs Docker)
+#         migrate-08 (needs OLD_GATEWAY_070), migrate-10 (needs OLD_HUB_09X), machines (needs Docker),
+#         files-ssh (files with its Hub-SSH leg; needs Docker)
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
@@ -64,6 +65,19 @@ lifetime() {
   return $rc
 }
 
+# M12 (OC-20 follow-up): m08-files with its Hub-SSH leg, against a fresh sshd fixture container
+# (scripts/m08/s13-machines-e2e.sh up, an isolated ssh wrapper with an empty known_hosts), taken
+# down again however the suite ends. CI only: the fixture is a Docker container.
+files_ssh() {
+  local rc w s13=scripts/m08/s13-machines-e2e.sh
+  bash "$s13" up > /dev/null || { bash "$s13" down > /dev/null 2>&1; return 1; }
+  if ! w=$(bash "$s13" wrapper hubf | tail -n 1); then bash "$s13" down > /dev/null 2>&1; return 1; fi
+  M08_SANDBOX_ROOT="$(sandbox hf)" REA_S14_SSH_DIR="$w" REA_S14_SSH_TARGET="rea@127.0.0.1:${FIXTURE_PORT:-22313}" \
+    REA_S14_SSH_CONTAINER="${FIXTURE:-rea-m06-s13}" node gateway/tests/m08-files.mjs 18961 "$OUT/m08-files.json"; rc=$?
+  bash "$s13" down > /dev/null 2>&1 || true
+  return $rc
+}
+
 for suite in "${SUITES[@]}"; do
   case $suite in
     selftest) run "$suite" env M08_SANDBOX_ROOT="$(sandbox hst)" bash scripts/m08-sandbox.sh self-test st ;;
@@ -73,6 +87,7 @@ for suite in "${SUITES[@]}"; do
     connector) mkdir -p "$OUT/logs/connector"; run "$suite" env M08_SANDBOX_ROOT="$(sandbox hc)" S7_LOG_DIR="$OUT/logs/connector" node gateway/tests/m08-connector.mjs 18957 "$OUT/m08-connector.json" ;;
     mobile) run "$suite" env M08_SANDBOX_ROOT="$(sandbox hm)" REA_GW_BIN="$HUB" node gateway/tests/m10-mobile.mjs 18958 "$OUT/m10-mobile.json" ;;
     files) run "$suite" env M08_SANDBOX_ROOT="$(sandbox hf)" node gateway/tests/m08-files.mjs 18961 "$OUT/m08-files.json" ;;
+    files-ssh) run "$suite" files_ssh ;;
     security) mkdir -p "$OUT/logs/security"; run "$suite" env M08_SANDBOX_ROOT="$(sandbox hx)" SEC_LOG_DIR="$OUT/logs/security" node gateway/tests/m08-security.mjs 18962 "$OUT/m08-security.json" ;;
     lifetime) run "$suite" lifetime ;;
     migrate-08)
