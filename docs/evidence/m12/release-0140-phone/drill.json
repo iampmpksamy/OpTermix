@@ -1,0 +1,99 @@
+{
+ "label": "newly executed",
+ "command": "scripts/heavy.sh 1800 scripts/m12/phone-upgrade-drill.sh run",
+ "started": "2026-12-15T16:09:31+05:30",
+ "ended": "2026-12-15T16:10:21+05:30",
+ "head": "d8260c095c8f41efd322915ec475f50ee8ed8f96",
+ "old_image": "optermix-hub:0.13.0-uid1000",
+ "new_image": "optermix-hub:0.14.0-uid1000",
+ "new_image_id": "sha256:2136828c42a9906de2e67913829fcf9fab646e5403c601d26835cfb559d0e7b0",
+ "pass": 15,
+ "fail": 0,
+ "steps": [
+  {
+   "step": "device",
+   "result": "NOTE",
+   "detail": "SM-X205, Android 14"
+  },
+  {
+   "step": "old-up",
+   "result": "PASS",
+   "detail": "the old image (optermix-hub:0.13.0-uid1000) answers on 127.0.0.1:18897"
+  },
+  {
+   "step": "owner",
+   "result": "PASS",
+   "detail": "the owner account is created (200)"
+  },
+  {
+   "step": "hub",
+   "result": "NOTE",
+   "detail": "version 0.13.0, hb_75yp5pe8vcvnnmqyrqkt27gy2e, key 7BEC-7EBE-9C21-7F07"
+  },
+  {
+   "step": "pair",
+   "result": "PASS",
+   "detail": "the device pairs with the old Hub after the owner approves; Connected; listed online"
+  },
+  {
+   "step": "upgrade-up",
+   "result": "PASS",
+   "detail": "optermix-hub:0.14.0-uid1000 answers on the same data"
+  },
+  {
+   "step": "upgrade-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint (version 0.14.0)"
+  },
+  {
+   "step": "upgrade-device",
+   "result": "PASS",
+   "detail": "the app, started anew, is the same device with the same key, Connected with the pinned Hub key checked, listed online; no new pairing request"
+  },
+  {
+   "step": "rollback-up",
+   "result": "PASS",
+   "detail": "optermix-hub:0.13.0-uid1000 answers on the same data"
+  },
+  {
+   "step": "rollback-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint (version 0.13.0)"
+  },
+  {
+   "step": "rollback-device",
+   "result": "PASS",
+   "detail": "the app, started anew, is the same device with the same key, Connected with the pinned Hub key checked, listed online; no new pairing request"
+  },
+  {
+   "step": "again-up",
+   "result": "PASS",
+   "detail": "optermix-hub:0.14.0-uid1000 answers on the same data"
+  },
+  {
+   "step": "again-identity",
+   "result": "PASS",
+   "detail": "the same hub_id and Hub key fingerprint (version 0.14.0)"
+  },
+  {
+   "step": "again-device",
+   "result": "PASS",
+   "detail": "the app, started anew, is the same device with the same key, Connected with the pinned Hub key checked, listed online; no new pairing request"
+  },
+  {
+   "step": "forget",
+   "result": "PASS",
+   "detail": "the drill's pairing removed from the device"
+  },
+  {
+   "step": "device-clean",
+   "result": "PASS",
+   "detail": "the debug app is gone again unless it was there before (it was there: 0); the person's own app is still installed"
+  },
+  {
+   "step": "live-untouched",
+   "result": "PASS",
+   "detail": "the live container is as it was"
+  }
+ ]
+}
