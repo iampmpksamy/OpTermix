@@ -98,3 +98,4 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: **0.13.0 (R1) released** ([RELEASE-0.13.0.md](RELEASE-0.13.0.md)); the live Hub is not upgraded yet (the owner's step).
 - 2026-12-15: M12-S6 (#101): R2 merged (#258); checks, threat review and secret scan recorded ([M12-S6-R2.md](M12-S6-R2.md)); the R2 release waits for the owner.
 - 2026-12-15: 0.14.0 (R2) prepared on `release/0.14.0`: version, deployment files, changelog, migration guide; owner's go-ahead ("3-um pannu") for the release, the live Hub upgrade and the APK installs.
+- 2026-12-15: 0.14.1 prepared on `release/0.14.1`: the Hub image starts terminals and agents in bash (#263, found by the tablet suite); owner's go-ahead ("Sari pannu") for the release and the live Hub upgrade.

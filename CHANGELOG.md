@@ -1,5 +1,10 @@
 # Herdr changelog
 
+## [0.14.1] - 2026-12-15
+
+### Fixed
+- **Hub terminals start in bash.** A terminal or agent started by the self-hosted Hub (Compose or the CasaOS tile) ran in `/bin/sh`, which keeps no history: Up did not bring back the last line. The Hub image now sets `SHELL=/bin/bash`, the login shell of its user.
+
 ## [0.14.0] - 2026-12-15
 
 ### Changed

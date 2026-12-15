@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.14.0 to 0.14.1: terminals start in bash](#0140-to-0141-terminals-start-in-bash): the Hub
+  image only; the way back is the 0.14.0 image.
 - [0.13.x to 0.14.0: the desktop program and the setting names in the templates](#013x-to-0140-the-desktop-program-and-the-setting-names-in-the-templates):
   no change of the database; the way back is the 0.13.0 image (and the 0.13.0 packages).
 - [0.12.x to 0.13.0: pinned runtime, new setting names, Git safe mode](#012x-to-0130-pinned-runtime-new-setting-names-git-safe-mode): no
@@ -17,6 +19,15 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.14.0 to 0.14.1: terminals start in bash
+
+0.14.1 changes the Hub image only: terminals and agents started by the Hub now run in bash (with
+history, so Up brings back the last line), not in `/bin/sh`. Nothing of the data and none of the
+settings change. Self-hosted Compose: set `OPTERMIX_VERSION=0.14.1` in `.env` (or keep the
+default of the new `compose.yaml`) and run `./install.sh`. CasaOS tile: apply the 0.14.1
+`deployment/casaos/docker-compose.yml`. The desktop and Android apps change only their version.
+Going back is the 0.14.0 image (the 0.14.0 file on CasaOS).
 
 ## 0.13.x to 0.14.0: the desktop program and the setting names in the templates
 
