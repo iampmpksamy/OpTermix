@@ -1,0 +1,45 @@
+{
+  "test": "E2E-24 part A: a failed compatibility check never reaches main (drill fail-windows-signature)",
+  "result": "PASS",
+  "before": {
+    "main": "0172403420eaf255261bb235ac48053488f0039b",
+    "lock_sha256": "cc08f46226bcebf8e3ed1bb9c82c71d0ad14514edab7c6a05e451d8a41969278",
+    "at": "2026-12-16T19:06:35Z"
+  },
+  "run": {
+    "id": 49880203109,
+    "workflow": "upstream-compatibility",
+    "inputs": {"component": "herdr-core", "version": "0.1.23", "drill": "fail-windows-signature"},
+    "environment_approved_by_owner": true,
+    "jobs": {"prepare": "success", "verify-linux": "success", "verify-windows": "success", "draft-pr": "failure"},
+    "matrix": {"linux-x86_64": "PASS", "windows-x86_64": "FAIL (drill)", "other columns": "UNTESTED (staging only, OC-8)"},
+    "candidate_executed_on_hosted_runner": false
+  },
+  "branch": {
+    "name": "upstream/herdr-core-0.1.23-49880203109",
+    "commit": "fdd1d9989acb2af6ff9f6171509ae5160df257aa",
+    "message": "[DRILL] upstream: herdr-core 0.1.23 compatibility (FAIL)",
+    "files_changed": 10,
+    "includes_gateway_core_pin": true
+  },
+  "finding": {
+    "what": "draft-pr could not open the pull request: 'GitHub Actions is not permitted to create or approve pull requests (createPullRequest)'. The branch was pushed.",
+    "why": "The repository setting 'Allow GitHub Actions to create and approve pull requests' is off; it stays off (turning it on would also let the token approve pull requests).",
+    "fix": "The draft-pr step no longer fails on this: it prints a warning and, in the run summary, the branch, a compare link and the command to open the draft by hand."
+  },
+  "draft_pull_request": {
+    "number": 270,
+    "opened": "by hand from the pushed branch, as a draft, title '[DRILL] [UPSTREAM] herdr-core 0.1.23 compatibility (FAIL)'",
+    "closed_at": "2026-12-16T21:27:32Z",
+    "merged": false,
+    "ci_run": {"id": 49909107168, "conclusion": "cancelled", "note": "every CI job pins core 0.1.22 inside .github/workflows, so 0.1.23 never ran (OC-8)"}
+  },
+  "after": {
+    "main": "0172403420eaf255261bb235ac48053488f0039b",
+    "lock_sha256": "cc08f46226bcebf8e3ed1bb9c82c71d0ad14514edab7c6a05e451d8a41969278",
+    "main_unchanged": true,
+    "branch_deleted": true,
+    "remote_upstream_branches_left": 0
+  },
+  "part_b": "revert-drill.json (test merge and revert of the same branch, PASS)"
+}

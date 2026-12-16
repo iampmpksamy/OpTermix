@@ -144,3 +144,28 @@ names 0.1.99 and `upstream-pins check` fails only on the `.github/workflows` pin
 token cannot write them, as documented); after the revert `upstream-pins check` passes (55 rules),
 the tree equals `main`, the lock hash equals `main`'s, `main` is unchanged, no worktree is left:
 PASS. A branch that is not `upstream/...` is refused (exit 2).
+
+## 8. Step 2, the E2E-24 run (2026-12-16): parts A and B PASS
+
+Evidence: [`docs/evidence/m12/e2e24/part-a.json`](../../evidence/m12/e2e24/part-a.json) and
+[`revert-drill.json`](../../evidence/m12/e2e24/revert-drill.json).
+
+| Check (4.1, 4.2) | Result |
+|---|---|
+| Before: `main` and lock hash | `01724034`, lock `cc08f462…` |
+| Run 49880203109 (herdr-core 0.1.23, `drill=fail-windows-signature`, environment approved by the owner) | prepare, verify-linux and verify-windows passed; matrix Linux PASS, Windows FAIL (the drill), every other column UNTESTED (OC-8) |
+| Candidate branch | `upstream/herdr-core-0.1.23-49880203109`, `[DRILL] upstream: herdr-core 0.1.23 compatibility (FAIL)`, 10 files, `gateway/src/core.rs` included (the step 1 fix holds) |
+| Draft PR | **not opened by the run** (finding below); opened by hand as draft #270, closed without merge, branch deleted; its CI run (49909107168) cancelled. Every CI job pins core 0.1.22 inside `.github/workflows`, so the candidate never ran |
+| Part B on the real branch | test merge `7e68fcfe`: lock names 0.1.23, `upstream-pins check` fails only on the `.github/workflows` pins; revert `2decb35b`: `upstream-pins check` PASS (55 rules), tree equals `main`, lock hash unchanged |
+| After | `main` still `01724034`, lock `cc08f462…`, no `upstream/*` branch left, local test branch deleted |
+
+**Finding:** the draft-pr job failed with "GitHub Actions is not permitted to create or approve pull
+requests". The repository setting that allows it stays **off**, because it would also let the
+workflow token approve pull requests. The step now prints a warning and, in the run summary, the
+pushed branch, a compare link and the `gh pr create --draft` command; the owner opens the draft by
+hand. Tested with a `gh` that refuses: exit 0, warning and summary written.
+
+**Changed from 4.2 step 5:** the test branch was not pushed. A push to a branch other than `main`
+starts no CI, and the JSON record holds both `upstream-pins` results, so the record replaces it.
+
+Part C (reinstall the previous release) runs with the E2E-23 jobs (steps 3 to 5).

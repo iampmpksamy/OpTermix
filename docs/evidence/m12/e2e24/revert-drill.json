@@ -1,0 +1,51 @@
+{
+ "test": "E2E-24 part B: test merge and revert",
+ "result": "PASS",
+ "main": "0172403420eaf255261bb235ac48053488f0039b",
+ "main_unchanged": true,
+ "upstream_branch": "upstream/herdr-core-0.1.23-49880203109",
+ "test_branch": "e2e24/merge-drill-20261216T191425Z",
+ "core_version": {
+  "main": "0.1.22",
+  "candidate": "0.1.23",
+  "after_merge": "0.1.23"
+ },
+ "merge_commit": "7e68fcfe73bc9d4182d3fbb2c26598c849d88a5e",
+ "revert_commit": "2decb35b85699ea993217c1a00472abf721e6983",
+ "upstream_pins_after_merge": {
+  "exit": 1,
+  "last_lines": [
+   "upstream-pins: .github/workflows/ci.yml:655: core.linux.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz'",
+   "upstream-pins: .github/workflows/ci.yml:819: core.linux.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz'",
+   "upstream-pins: .github/workflows/ci.yml:561: core.linux.sha256 is '3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df', the lock says 'c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d'",
+   "upstream-pins: .github/workflows/ci.yml:656: core.linux.sha256 is '3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df', the lock says 'c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d'",
+   "upstream-pins: .github/workflows/ci.yml:820: core.linux.sha256 is '3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df', the lock says 'c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d'",
+   "upstream-pins: .github/workflows/ci.yml:562: core.linux.binary_sha256 is 'b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f', the lock says '10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee'",
+   "upstream-pins: .github/workflows/ci.yml:657: core.linux.binary_sha256 is 'b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f', the lock says '10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee'",
+   "upstream-pins: .github/workflows/ci.yml:821: core.linux.binary_sha256 is 'b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f', the lock says '10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee'",
+   "upstream-pins: .github/workflows/ci.yml:563: core.windows.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip'",
+   "upstream-pins: .github/workflows/ci.yml:822: core.windows.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip'",
+   "upstream-pins: .github/workflows/ci.yml:564: core.windows.sha256 is '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9', the lock says '453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723'",
+   "upstream-pins: .github/workflows/ci.yml:823: core.windows.sha256 is '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9', the lock says '453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723'",
+   "upstream-pins: .github/workflows/ci.yml:565: core.windows.binary_sha256 is '9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b', the lock says '8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a'",
+   "upstream-pins: .github/workflows/ci.yml:824: core.windows.binary_sha256 is '9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b', the lock says '8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a'",
+   "upstream-pins: .github/workflows/ci.yml:338: core.windows.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip'",
+   "upstream-pins: .github/workflows/ci.yml:1042: core.windows.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip'",
+   "upstream-pins: .github/workflows/release-windows.yml:48: core.windows.url is 'https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip', the lock says 'https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip'",
+   "upstream-pins: .github/workflows/ci.yml:1043: core.windows.sha256 is '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9', the lock says '453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723'",
+   "upstream-pins: .github/workflows/release-windows.yml:49: core.windows.sha256 is '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9', the lock says '453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723'",
+   "upstream-pins: 55 rules, FAIL (65)"
+  ]
+ },
+ "upstream_pins_after_revert": {
+  "exit": 0,
+  "last_lines": [
+   "upstream-pins: 55 rules, PASS"
+  ]
+ },
+ "tree_equals_main_after_revert": true,
+ "lock_sha256": {
+  "main": "cc08f46226bcebf8e3ed1bb9c82c71d0ad14514edab7c6a05e451d8a41969278",
+  "after_revert": "cc08f46226bcebf8e3ed1bb9c82c71d0ad14514edab7c6a05e451d8a41969278"
+ }
+}
