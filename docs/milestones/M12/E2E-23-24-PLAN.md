@@ -1,0 +1,146 @@
+# E2E-23 (#232) and E2E-24 (#233): plan on GitHub-hosted runners
+
+**Status: PLANNED 2026-12-16; step 1 implemented 2026-12-16 (section 7).** It records where the two
+end-to-end tests run, what each check is, what can run now and what waits for M12-S4.
+
+## 1. Decision: hosted runners, not homelab VMs (owner, 2026-12-16)
+
+The tests ask for "a VM per platform". The owner decided (answer "Sari pannu", 2026-12-16) that
+these are **GitHub-hosted runners** (fresh `ubuntu-24.04` and `windows-2022` machines, thrown away
+after each job) and not VMs on the homelab host:
+
+| | Homelab host (6DAiNAS-ASUS-Server) | GitHub-hosted runner |
+|---|---|---|
+| Free resources, 2026-12-16 | i7-7700K 4C/8T, 31 GB RAM (~19 GB available, 4 GB swap full), 165 GB on `/` | a fresh machine per job |
+| Risk | runs production containers and the live Hub; froze on 2026-11-25 under a 4 vCPU/6 GB desktop VM plus a build (memory note "homelab testing, no VM") | none for the host |
+| Windows | needs an image, a licence and ~64 GB | `windows-2022` |
+| Already used for | — | `upgrade-linux`, `upgrade-windows` (0.8.0 -> tree install, upgrade, rollback) |
+
+The Hub fixture stays a sandbox container (`scripts/m10-upgrade-drill.sh`), never the live Hub
+(MILESTONE-12-PLAN section 2).
+
+## 2. Limits that do not change
+
+- **OC-8:** a core candidate (0.1.23) is never executed on a hosted runner. On a hosted runner
+  `upstream-compatibility` only downloads, hashes, unpacks and reads the signature.
+- **E2E-23 against 0.1.23 waits for M12-S4** (B1 staging, OWN-05 #241). What runs now is the same
+  test with the pinned core 0.1.22: previous OpTermix release -> this tree. When M12-S4 adopts a
+  new core, the same harness runs again in the staging of OC-7 with the candidate. Until then the
+  issue's first box is recorded as "PASS on 0.1.22; candidate run pending S4", not as a full PASS.
+- **The `upstream-compatibility` environment allows only `main`** (branch policy `main`, required
+  reviewer; checked 2026-12-16). A run "on a test branch" is not possible as configured; see 4.1.
+
+## 3. E2E-23: upgrade without destructive configuration changes
+
+### 3.1 Where
+
+New CI jobs `e2e23-linux` (`ubuntu-24.04`) and `e2e23-windows` (`windows-2022`). They reuse the
+sandbox and recording helpers of `scripts/m09/upgrade.sh` and `scripts/m09/upgrade.ps1`, but
+start from the **latest published release** (today 0.14.1, assets checked against its
+`SHA256SUMS*.txt`) instead of 0.8.0. A third part runs `scripts/m10-upgrade-drill.sh` with
+`REA_DRILL_OLD_IMAGE` = the latest release image and `REA_DRILL_NEW_IMAGE` = the tree's image.
+They run on `workflow_dispatch` and on release branches, not on every pull request (about
+30 minutes each).
+
+### 3.2 Setup on the previous release
+
+1. Install the previous release (deb on Linux, MSI on Windows) in the runner's sandbox user.
+2. Write known settings: the desktop settings file, the connector config, the runtime settings
+   of M12-S7, and an environment that sets `REA_*` values only (no `OPTERMIX_*`).
+3. Start the Hub fixture from the previous image and pair the sandbox connector to it.
+4. Start a kept terminal in the bundled core, print a marker of 2,000 lines, and record its
+   address, pid and the hash of its scrollback.
+5. Record the SHA-256 of every configuration file below the OpTermix config, data and state
+   folders, and of the Hub `.env` and data folder (only the `hub_id`, `hub.key` hash and schema).
+
+### 3.3 Upgrade and checks
+
+| Expected (issue #232) | Check | Recorded as |
+|---|---|---|
+| Every settings file is byte-identical except fields the release notes name | before and after hashes; a file that differs must be listed in `docs/evidence/m12/e2e23/allowed-changes.json` with the release-notes line that names the field; the diff is shown field by field | `config-hashes.json` |
+| Kept terminals and scrollback survive (T3) | the same terminal address and pid after the upgrade; scrollback hash equal; new output still arrives | `t3.log` |
+| `hc` in a new terminal is the bundled core (T1) | a decoy `hc` first on the user's `PATH`; in a new terminal, `hc --version` and the resolved path are the bundled core's, on Linux, Windows and the Hub image | `t1.log` |
+| No `REA_*` value is lost | after the upgrade the connector and Hub report the same effective values; the Hub `.env` is unchanged; `hub_id` and `hub.key` bytes equal | `env.json` |
+| Paired sandbox connector | the connector is online on the same Hub without pairing again | `drill.json` |
+
+Evidence: the JSON files above with the tree's commit and the CI run id, in
+`docs/evidence/m12/e2e23/`. Cleanup: the runner is thrown away; the Hub drill removes its
+container and volume by name (`m10-upgrade-drill.sh clean`).
+
+## 4. E2E-24: roll back a failed upstream integration
+
+### 4.1 Part A: a failing candidate, before merge
+
+The expected run is `upstream-compatibility` with a candidate that fails one matrix cell. Two
+ways; the owner chose A1 (section 6):
+
+| Way | What changes | Note |
+|---|---|---|
+| **A1 (recommended)** a `drill` input on `upstream-compatibility` (`none` by default; `fail-windows-signature` makes that cell FAIL on purpose and titles the draft PR `[DRILL]`) | workflow code on `main`, reviewed like any change | it can only make a run fail; the environment rule stays `main`-only |
+| A2 allow a test branch `e2e24/*` in the environment's branch policy for the drill, then remove it | a repository setting, twice | the setting is security-relevant; the drill's failure lives only on the test branch |
+
+Run with version 0.1.23 (downloads, hashes and signature only, OC-8). Checks:
+
+1. Record `main`'s commit and the SHA-256 of `upstream/upstream-lock.toml` before the run.
+2. The run opens a draft PR marked FAIL, with the failing cell in its report.
+3. Close the draft PR and delete its branch.
+4. `main` is the same commit and the lock has the same hash.
+
+### 4.2 Part B: a test merge, then revert
+
+A new script `scripts/m12/e2e24-revert-drill.sh` (local or CI, in a temporary worktree, never on
+`main`):
+
+1. Branch `e2e24/merge-drill` from `main`; merge the draft PR's branch into it (before part A's
+   step 3 deletes it).
+2. `scripts/upstream-pins check` shows the candidate's pins (the merge changed them).
+3. Revert the one merge commit.
+4. `scripts/upstream-pins check` passes and `git diff main -- upstream` is empty.
+5. Push the test branch so CI records the run; then delete it.
+
+### 4.3 Part C: reinstall the previous release (T6)
+
+- Desktop: the E2E-23 jobs get a last phase: reinstall the previous release over the tree build
+  (deb downgrade, MSI of the previous version after uninstall), then the connector is online on
+  the same Hub and the kept terminal is still listed.
+- Hub: `m10-upgrade-drill.sh` in both directions (tree image, then the previous image on the same
+  volume): the same `hub_id`, the owner session still valid.
+- T6 (state written by the newer core read by the older one) is trivially met while both sides
+  ship core 0.1.22; the real T6 run belongs to M12-S4 staging.
+
+Evidence: the workflow run ids, the revert commit, the drill log in `docs/evidence/m12/e2e24/`.
+Cleanup: delete the test branches, the draft PR's branch and any test release draft.
+
+## 5. Order, size and the owner's steps
+
+| Step | Size | Needs the owner's word |
+|---|---|---|
+| 1. E2E-24 part A1 (`drill` input) and part B script | S | the PR and merge; each `upstream-compatibility` run (environment reviewer) |
+| 2. E2E-24 run: dispatch, close the draft PR, revert drill | S | dispatch, closing the PR, pushing and deleting the test branch |
+| 3. E2E-23 Linux job | M | the PR and merge |
+| 4. E2E-23 Windows job | M | the PR and merge |
+| 5. E2E-23 Hub part and part C reinstall | S | the PR and merge |
+| 6. Record PASS on the release tree; issues #232, #233 | S | issue and board edits |
+
+## 6. Owner decisions (2026-12-16, answer "Sari continue pannu")
+
+- **Q1:** E2E-24 part A uses **A1**, the `drill` input on `upstream-compatibility`; the
+  environment's branch rule stays `main` only.
+- **Q2:** E2E-23's first box is recorded as "PASS on 0.1.22; candidate run pending M12-S4" until
+  M12-S4 runs it with the candidate in staging.
+
+## 7. Step 1, implemented 2026-12-16
+
+| File | Change |
+|---|---|
+| `scripts/compat-matrix` | `--drill` (`none` or `fail-windows-signature`): the drill turns only the Windows verification cell into FAIL, keeps the cell files as recorded, writes `drill` into the matrix and a DRILL line into the report |
+| `scripts/compat-matrix.test.py` (new, run by the `upstream-pins` CI job) | 5 tests: both cells pass; a failed signature fails; a missing cell fails; the drill fails only the Windows cell and says so; an unknown drill is refused (exit 2, nothing written) |
+| `.github/workflows/upstream-compatibility.yml` | input `drill` (choice, default `none`); the commit and the draft PR title start with `[DRILL]`. **Fix found by the drill test:** the branch step added `src packaging scripts deployment distribution protocol NOTICE.md docs` but `scripts/upstream-pins write` also changes `gateway/src/core.rs` (the Hub's minimum core version), so a candidate branch kept the old Hub pin; `gateway` is now added |
+| `scripts/m12/e2e24-revert-drill.sh` (new) | part B (4.2) in a temporary worktree: fetch, test merge, revert, checks, one JSON record; never pushes |
+
+Checked locally on a throwaway bare clone with a fake candidate 0.1.99 written by
+`upstream-lock-set` and `upstream-pins write` (as the workflow does): after the test merge the lock
+names 0.1.99 and `upstream-pins check` fails only on the `.github/workflows` pins (the workflow
+token cannot write them, as documented); after the revert `upstream-pins check` passes (55 rules),
+the tree equals `main`, the lock hash equals `main`'s, `main` is unchanged, no worktree is left:
+PASS. A branch that is not `upstream/...` is refused (exit 2).

@@ -389,10 +389,11 @@ jobs:
       - name: upstream-pins check (every shipping pin equals upstream/upstream-lock.toml)
         run: python3 -I scripts/upstream-pins check
       # M12-S3 (#98): the scripts behind the upstream workflows, offline (fixtures only).
-      - name: upstream workflow script tests (monitor, lock-set, release validation)
+      - name: upstream workflow script tests (monitor, lock-set, compatibility matrix, release validation)
         run: |
           python3 -I scripts/upstream-monitor.test.py
           python3 -I scripts/upstream-lock-set.test.py
+          python3 -I scripts/compat-matrix.test.py
           python3 -I scripts/release-validate.test.py
   # SEC-12 (#104): blocking OSV-Scanner over every shipped lockfile (owner's choice, 2026-12-14),
   # exceptions only in security/osv-scanner.toml (each with an expiry and the owner's approval);

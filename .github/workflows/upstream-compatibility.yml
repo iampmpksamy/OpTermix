@@ -18,6 +18,13 @@ on:
       version:
         description: "Exact version, e.g. 0.1.23 (never 'latest')"
         required: true
+      drill:
+        # E2E-24 (#233, owner 2026-12-16, plan A1): a failure made on purpose. It can only turn the
+        # Windows verification cell into FAIL; the draft PR is titled [DRILL] and is closed, never merged.
+        description: "E2E-24 drill (none for a real run)"
+        type: choice
+        options: [none, fail-windows-signature]
+        default: none
 
 permissions:
   contents: read
@@ -89,6 +96,7 @@ jobs:
       COMPONENT: ${{ inputs.component }}
       VERSION: ${{ inputs.version }}
       PINNED: ${{ needs.prepare.outputs.pinned }}
+      DRILL: ${{ inputs.drill }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +114,7 @@ jobs:
           day=$(date -u +%F); mkdir -p upstream/reports
           base="upstream/reports/$day-$COMPONENT-$VERSION"
           python3 -I scripts/compat-matrix --cells "$RUNNER_TEMP/cells" --component "$COMPONENT" --version "$VERSION" \
-            --pinned "$PINNED" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --pinned "$PINNED" --drill "$DRILL" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --out-json "$base-compatibility-matrix.json" --out-md "$base.md"
           echo "verified=$([ $? -eq 0 ] && echo PASS || echo FAIL)" >> "$GITHUB_OUTPUT"
           echo "report=$base.md" >> "$GITHUB_OUTPUT"
@@ -140,8 +148,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add upstream
-          if [ "$PINNED" = false ]; then git add -A src packaging scripts deployment distribution protocol NOTICE.md docs; fi
-          git commit -m "upstream: $COMPONENT $VERSION compatibility ($VERIFIED)"
+          if [ "$PINNED" = false ]; then git add -A src gateway packaging scripts deployment distribution protocol NOTICE.md docs; fi
+          tag=""; [ "$DRILL" = none ] || tag="[DRILL] "
+          git commit -m "${tag}upstream: $COMPONENT $VERSION compatibility ($VERIFIED)"
           git push origin "$branch"
           gh pr create --draft --base main --head "$branch" \
-            --title "[UPSTREAM] $COMPONENT $VERSION compatibility ($VERIFIED)" --body-file "$REPORT"
+            --title "${tag}[UPSTREAM] $COMPONENT $VERSION compatibility ($VERIFIED)" --body-file "$REPORT"
