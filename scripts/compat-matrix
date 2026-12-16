@@ -8,6 +8,10 @@ Merges the cell files of core-integration-tests.yml (`*.json` under DIR) into on
 verdict per column: PASS, FAIL or UNTESTED. A candidate's run-time columns stay UNTESTED (OC-8:
 hosted runners never run a candidate); the pinned version's run-time columns point at ci.yml.
 Exit 1 when any verification cell FAILED, so the draft PR is still opened but marked.
+
+E2E-24 (#233, owner 2026-12-16, plan A1): `--drill fail-windows-signature` marks the Windows
+verification cell FAIL on purpose, whatever its file says, and names the drill in the report. It
+can only turn a verdict into FAIL; the cell files are recorded as they are.
 """
 import argparse
 import datetime as dt
@@ -16,6 +20,7 @@ import json
 import sys
 
 RUNTIME = ["hub", "connector", "desktop-linux", "desktop-windows", "web", "core-swap"]
+DRILLS = ("none", "fail-windows-signature")
 
 
 def main(argv):
@@ -23,6 +28,7 @@ def main(argv):
     for k in ("--cells", "--component", "--version", "--run-url", "--out-json", "--out-md"):
         p.add_argument(k, required=True)
     p.add_argument("--pinned", choices=("true", "false"), required=True)
+    p.add_argument("--drill", choices=DRILLS, default="none")
     a = p.parse_args(argv[1:])
     cells = []
     for f in sorted(glob.glob(f"{a.cells}/**/*.json", recursive=True)):
@@ -34,10 +40,12 @@ def main(argv):
         verify[c["cell"]] = "FAIL" if "FAIL" in checks or c.get("version_probe") == "FAIL" else "PASS"
     for want in ("linux-x86_64", "windows-x86_64"):
         verify.setdefault(want, "FAIL")
+    if a.drill == "fail-windows-signature":
+        verify["windows-x86_64"] = "FAIL"
     runtime = {k: ("ci.yml on this commit" if a.pinned == "true" else "UNTESTED (staging only, OC-8)") for k in RUNTIME}
     matrix = {"component": a.component, "version": a.version, "pinned": a.pinned == "true",
               "date": dt.date.today().isoformat(), "run": a.run_url, "verification": verify,
-              "runtime": runtime, "cells": cells}
+              "runtime": runtime, "drill": a.drill, "cells": cells}
     with open(a.out_json, "w", encoding="utf-8") as f:
         json.dump(matrix, f, indent=1)
         f.write("\n")
@@ -45,6 +53,8 @@ def main(argv):
     lines = [f"# Compatibility: {a.component} {a.version}", "",
              f"Run: {a.run_url} ({matrix['date']}). {'Pinned version (re-check).' if a.pinned == 'true' else 'Candidate: never run on a hosted runner (OC-8).'}", "",
              "| Column | Result |", "|---|---|"]
+    if a.drill != "none":
+        lines[2:2] = [f"**DRILL ({a.drill}):** a failure made on purpose for E2E-24 (#233). Close this pull request; never merge it.", ""]
     lines += [f"| verify {k} (archive hash{', Authenticode' if k.startswith('windows') else ''}) | {v} |" for k, v in sorted(verify.items())]
     lines += [f"| {k} | {v} |" for k, v in runtime.items()]
     for c in cells:

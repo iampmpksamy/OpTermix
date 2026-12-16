@@ -1,6 +1,6 @@
 # E2E-23 (#232) and E2E-24 (#233): plan on GitHub-hosted runners
 
-**Status: PLANNED 2026-12-16.** Nothing in this file is implemented yet. It records where the two
+**Status: PLANNED 2026-12-16; step 1 implemented 2026-12-16 (section 7).** It records where the two
 end-to-end tests run, what each check is, what can run now and what waits for M12-S4.
 
 ## 1. Decision: hosted runners, not homelab VMs (owner, 2026-12-16)
@@ -128,3 +128,19 @@ Cleanup: delete the test branches, the draft PR's branch and any test release dr
   environment's branch rule stays `main` only.
 - **Q2:** E2E-23's first box is recorded as "PASS on 0.1.22; candidate run pending M12-S4" until
   M12-S4 runs it with the candidate in staging.
+
+## 7. Step 1, implemented 2026-12-16
+
+| File | Change |
+|---|---|
+| `scripts/compat-matrix` | `--drill` (`none` or `fail-windows-signature`): the drill turns only the Windows verification cell into FAIL, keeps the cell files as recorded, writes `drill` into the matrix and a DRILL line into the report |
+| `scripts/compat-matrix.test.py` (new, run by the `upstream-pins` CI job) | 5 tests: both cells pass; a failed signature fails; a missing cell fails; the drill fails only the Windows cell and says so; an unknown drill is refused (exit 2, nothing written) |
+| `.github/workflows/upstream-compatibility.yml` | input `drill` (choice, default `none`); the commit and the draft PR title start with `[DRILL]`. **Fix found by the drill test:** the branch step added `src packaging scripts deployment distribution protocol NOTICE.md docs` but `scripts/upstream-pins write` also changes `gateway/src/core.rs` (the Hub's minimum core version), so a candidate branch kept the old Hub pin; `gateway` is now added |
+| `scripts/m12/e2e24-revert-drill.sh` (new) | part B (4.2) in a temporary worktree: fetch, test merge, revert, checks, one JSON record; never pushes |
+
+Checked locally on a throwaway bare clone with a fake candidate 0.1.99 written by
+`upstream-lock-set` and `upstream-pins write` (as the workflow does): after the test merge the lock
+names 0.1.99 and `upstream-pins check` fails only on the `.github/workflows` pins (the workflow
+token cannot write them, as documented); after the revert `upstream-pins check` passes (55 rules),
+the tree equals `main`, the lock hash equals `main`'s, `main` is unchanged, no worktree is left:
+PASS. A branch that is not `upstream/...` is refused (exit 2).
