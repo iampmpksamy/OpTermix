@@ -64,21 +64,23 @@ die() { echo "m09-upgrade: $*" >&2; exit 3; }
 
 # ---- build ------------------------------------------------------------------------------------------
 MANIFESTS=(Cargo.toml Cargo.lock connector/Cargo.toml connector/Cargo.lock gateway/Cargo.toml gateway/Cargo.lock
-  protocol/optermix-protocol/Cargo.toml crates/optermix-migrate/Cargo.toml)
+  protocol/optermix-protocol/Cargo.toml crates/optermix-migrate/Cargo.toml crates/optermix-launcher/Cargo.toml)  # launcher: opx (M12-S6)
 
 bump() {  # the version of our own crates, in their manifests and the lock files' entries
   python3 -I - "$ROOT" "$S8_VERSION" "${MANIFESTS[@]}" <<'PY'
 import re, sys, pathlib
 root, v, *files = sys.argv[1:]
-ours = ("herdr-app", "optermix-connector", "optermix-hub", "optermix-protocol", "optermix-migrate")
+# M12 E2E-23: from the tree's own version (0.8.0 when this was written), so a later tree builds as a test version too.
+cur = re.search(r'(?ms)^\[package\][^\[]*?^version = "([^"]+)"', pathlib.Path(root, "Cargo.toml").read_text()).group(1)
+ours = ("herdr-app", "optermix-connector", "optermix-hub", "optermix-protocol", "optermix-migrate", "optermix-launcher")
 for f in files:
     p = pathlib.Path(root, f); t = p.read_text()
     if f.endswith("Cargo.toml"):
-        n = re.sub(r'(?m)^(\[package\][^\[]*?^version = )"0\.8\.0"', lambda m: m.group(1) + f'"{v}"', t, count=1, flags=re.S | re.M)
+        n = re.sub(r'(?m)^(\[package\][^\[]*?^version = )"' + re.escape(cur) + '"', lambda m: m.group(1) + f'"{v}"', t, count=1, flags=re.S | re.M)
     else:
         n = t
         for name in ours:
-            n = n.replace(f'name = "{name}"\nversion = "0.8.0"', f'name = "{name}"\nversion = "{v}"')
+            n = n.replace(f'name = "{name}"\nversion = "{cur}"', f'name = "{name}"\nversion = "{v}"')
     # The release commit already says the test version: nothing to bump there.
     if n == t and f'version = "{v}"' not in t: raise SystemExit(f"bump: nothing changed in {f}")
     p.write_text(n)

@@ -103,3 +103,4 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-16: E2E-23 (#232) and E2E-24 (#233) planned ([E2E-23-24-PLAN.md](E2E-23-24-PLAN.md)): GitHub-hosted
   runners instead of homelab VMs (owner); E2E-24 uses a `drill` input (A1); E2E-23 records "PASS on 0.1.22" until M12-S4.
 - 2026-12-16: E2E-24 (#233) parts A and B PASS (run 49880203109, draft #270 closed, revert drill on the real 0.1.23 branch; [E2E-23-24-PLAN.md](E2E-23-24-PLAN.md) section 8). Actions may not open pull requests here (setting kept off): the workflow now says how to open the draft by hand. Part C waits for the E2E-23 jobs.
+- 2026-12-17: E2E-23 (#232) Linux job (`scripts/m12/e2e23-upgrade.sh`, CI `e2e23-linux`): local run 0.14.1 -> 0.15.0-dev PASS; it found that the connector started the core without the bundled core first on PATH (T1), fixed in the connector ([E2E-23-24-PLAN.md](E2E-23-24-PLAN.md) section 9).

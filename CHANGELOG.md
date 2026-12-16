@@ -5,6 +5,9 @@
 ### New
 - **`opx`, the OpTermix command line.** `opx <command>` runs a desktop command (`opx ls`, `opx status`, `opx do …`), `opx connector <command>` the desktop connector (`opx connector status`); `opx --help` lists them. For now it starts the programs installed beside it and passes their output and exit code; its own commands come later. The deb installs `/usr/bin/opx`, the tar.gz has `opx` beside the app, and the Windows installer puts `opx.exe` in a `bin` folder it adds to the end of your user PATH (removed again on uninstall). An `opx` you installed earlier keeps its place on PATH.
 
+### Fixed
+- **`hc` in a terminal is the bundled core, also when the connector started it.** When the desktop connector started the core first (at log-in, before any window), the core and its terminals kept your PATH as it was, so an older `hc` earlier on PATH (in `~/.local/bin`, say) was the one terminals and agents ran. The connector now puts the bundled core's folder first, as the window always did. A core already running keeps its PATH until it restarts (log-in or reboot).
+
 ## [0.14.1] - 2026-12-15
 
 ### Fixed
