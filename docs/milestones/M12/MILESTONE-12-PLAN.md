@@ -33,7 +33,7 @@ GitHub plan applied 2026-12-14 (OC-2): M12 issues exist and are the tracking car
 | M12-S8 Hand-run Hub and desktop suites in CI | #103 | **implemented 2026-12-14** ([M12-S8-HUB-SUITES-CI.md](M12-S8-HUB-SUITES-CI.md)); OC-20 decided 2026-12-15: fake-agent suite in CI, `ssh-e2e` retired ([OC-20-AGENT-AND-SSH-SUITES.md](OC-20-AGENT-AND-SSH-SUITES.md)) |
 | SEC-13 Decide open item 27(h) | #105 | **decided and implemented 2026-12-15: Git safe mode** ([SEC-13-GIT-SAFE-MODE.md](SEC-13-GIT-SAFE-MODE.md)) |
 | #27 Uninstall, DPI and reboot checks | #27 | with R1/R2 renames |
-| E2E-23, E2E-24, E2E-25 (priority 7) | #232, #233, #234 | in sandboxes; never the live Hub |
+| E2E-23, E2E-24, E2E-25 (priority 7) | #232, #233, #234 | in sandboxes; never the live Hub. E2E-23 and E2E-24 **planned 2026-12-16 on GitHub-hosted runners** ([E2E-23-24-PLAN.md](E2E-23-24-PLAN.md)); the 0.1.23 run of E2E-23 waits for M12-S4 |
 | M12-S4 Adopt herdr-core 0.1.23 behind T1-T6, W1 (priorities 8, 9) | #99 | **BLOCKED** by B1, B2 (OWN-05 #241) |
 
 ## 3. Working order
@@ -100,3 +100,5 @@ release that changes a name, each live change and each GitHub write needs the ow
 - 2026-12-15: 0.14.0 (R2) prepared on `release/0.14.0`: version, deployment files, changelog, migration guide; owner's go-ahead ("3-um pannu") for the release, the live Hub upgrade and the APK installs.
 - 2026-12-15: 0.14.1 prepared on `release/0.14.1`: the Hub image starts terminals and agents in bash (#263, found by the tablet suite); owner's go-ahead ("Sari pannu") for the release and the live Hub upgrade.
 - 2026-12-16: M12-S6 `opx` (#101) on `milestone/m12-s6-opx`: name checked and kept by the owner ("opx-aave podu"); a launcher in the deb, tar.gz and MSI (user PATH); ships in the next release.
+- 2026-12-16: E2E-23 (#232) and E2E-24 (#233) planned ([E2E-23-24-PLAN.md](E2E-23-24-PLAN.md)): GitHub-hosted
+  runners instead of homelab VMs (owner); E2E-24 uses a `drill` input (A1); E2E-23 records "PASS on 0.1.22" until M12-S4.
