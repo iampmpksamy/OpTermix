@@ -1259,6 +1259,13 @@ jobs:
             if ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
             grep -qE 'Too Many Requests|Could not GET|Connection reset|Read timed out|Connect timed out|could not resolve plugin artifact' "$RUNNER_TEMP/gradle.log" || exit 1
             echo "::warning::a library could not be fetched (try $try of 4); waiting"
+            # Gradle names only the plugin, not why it was not fetched (2026-12-16: four tries on main,
+            # while a cold-cache PR build passed). The repository answers are logged at --info.
+            echo "::group::why (gradlew help --info, try $try)"
+            ./gradlew --no-daemon help --info 2>&1 \
+              | grep -iE 'status code|could not (get|head|resolve)|timed out|refused|reset|handshake|ssl|certificate|verification|proxy|unknown host' \
+              | head -n 60 || true
+            echo "::endgroup::"
             sleep $((try * 60))
           done
           exit 1
