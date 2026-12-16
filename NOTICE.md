@@ -11,7 +11,7 @@ https://github.com/iampmpksamy/OpTermix/blob/main/docs/MIGRATION-GUIDE.md).
 |---|---|---|
 | Desktop app (GPUI client) | https://github.com/herdrdev/herdr-app @ `4db83ff8e282aa4fb2fbfb35b7b3b9b302dd525e` | Apache-2.0 (`LICENSE`) |
 | Terminal emulation (libghostty-vt) | https://github.com/ghostty-org/ghostty @ `291fd050b9e9c293c8adb6a140742649b7e42d3a` (submodule) | MIT (see `THIRD-PARTY-NOTICES`) |
-| Runtime (herdr-core 0.1.22, bundled in `core\`) | https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip (SHA-256 `37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9`) | Apache-2.0 (`core\LICENSE`, `core\THIRD-PARTY-NOTICES`) |
+| Runtime (herdr-core 0.1.23, bundled in `core\`) | https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip (SHA-256 `453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723`) | Apache-2.0 (`core\LICENSE`, `core\THIRD-PARTY-NOTICES`) |
 | ConPTY (bundled with herdr-core) | Microsoft Windows Console | MIT (`core\THIRD-PARTY-NOTICES`) |
 | Crates, fonts, sounds, icons | listed in `THIRD-PARTY-NOTICES` and `licenses\` | as listed |
 

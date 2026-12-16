@@ -11,33 +11,33 @@ schema = 1
 name = "herdr-core"
 role = "runtime binary, bundled unmodified"
 repo = "https://github.com/herdrdev/herdr-core"
-version = "0.1.22"
-tag = "v0.1.22"
-commit = "6e2984629fcd600b0165f69b2e5b0bda5985ec1c"   # tag commit, 2026-11-22, not GPG-signed
+version = "0.1.23"
+tag = "v0.1.23"
+commit = "d21484342a1431b018f41e753b328ad049983649"   # tag commit, 2026-11-22, not GPG-signed
 source_reference = "300a455b8cfa91f8f068b49bb9d78b94d3bd4f0e"   # v0.1.22-1-g300a455, the source read for the protocol (build manifest)
 api_generation = 1
-manifest = "https://releases.herdr.dev/core/0.1.22/manifest.json"
+manifest = "https://releases.herdr.dev/core/0.1.23/manifest.json"
 license = "Apache-2.0"
 signature = "none published"            # manifest unsigned; no .sig/.minisig/.asc; no GitHub attestation (404)
 compatibility = "COMPATIBLE"            # design/upstream/UPSTREAM-COMPATIBILITY-MATRIX.md E1-E8
 min_supported = "0.1.22"                # Hub and connector (MIN_CORE_VERSION)
 desktop_min_supported = "0.1.22"        # desktop (distribution/core-version); raised to min_supported with the
                                         # pinned install of M12-S2 (#97): the desktop installs exactly this core
-last_checked = 2026-12-14
+last_checked = 2026-12-16
 last_integrated = 2026-11-24            # first bundled, docs/MILESTONE-02-RELEASE.md
 downstream_patches = []                 # the binary is used as published
 
   [component.artifact.linux-x86_64]
-  url = "https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz"
-  sha256 = "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df"        # published in manifest
-  binary_sha256 = "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f" # measured by OpTermix
+  url = "https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz"
+  sha256 = "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"        # published in manifest
+  binary_sha256 = "10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee" # measured by OpTermix
   used_by = ["hub-image", "deb", "tar.gz", "ci"]
 
   [component.artifact.windows-x86_64]
-  url = "https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip"
-  sha256 = "37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9"        # published in manifest
-  binary_sha256 = "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b" # measured by OpTermix
-  authenticode = "valid offline 2026-12-11: signer CN=herdr (Microsoft ID Verified), timestamp 2026-11-22T20:13:38Z; W1 pending"
+  url = "https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip"
+  sha256 = "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723"        # published in manifest
+  binary_sha256 = "8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a" # measured by OpTermix
+  authenticode = "PASS: status Valid; signer CN=herdr, O=herdr, L=Wilmington, S=Delaware, C=US; root CN=Microsoft Identity Verification Root Certificate Authority 2020, O=Microsoft Corporation, C=US; timestamped True; run 49880203109"
   used_by = ["msi", "zip", "ci"]
 
 [[candidate]]

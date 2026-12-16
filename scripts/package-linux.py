@@ -69,7 +69,7 @@ BRAND = "design/brand"
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
 STAGED_ICON_SIZE = 256
 HOMEPAGE = "https://github.com/iampmpksamy/OpTermix"  # the repository after the M8 rename
-CORE_VERSION = "0.1.22"
+CORE_VERSION = "0.1.23"
 # Measured on Ubuntu 24.04 (M06): ELF NEEDED entries plus the libraries the running app
 # dlopen()s under X11 and Wayland (/proc/<pid>/maps). fontconfig/freetype/wayland-cursor/egl
 # were never loaded, so they are not declared. GLIBC_2.39 is the newest symbol version used.

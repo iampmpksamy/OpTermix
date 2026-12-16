@@ -16,9 +16,9 @@ $ErrorActionPreference = 'Stop'
 $app = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $app
 
-$coreVersion = '0.1.22'
-$coreZipSha = '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9'
-$coreExeSha = '9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b'  # M12-S2 (#97): the binary, measured by OpTermix
+$coreVersion = '0.1.23'
+$coreZipSha = '453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723'
+$coreExeSha = '8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a'  # M12-S2 (#97): the binary, measured by OpTermix
 $product = 'OpTermix'
 $appExe = 'optermix-desktop.exe'
 # M12-S5 R2 (#100, G2; owner decision Q2): optermix.exe, the program of 0.9.0-0.13, is a small

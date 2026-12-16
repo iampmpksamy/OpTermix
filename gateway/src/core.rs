@@ -38,7 +38,7 @@ pub const USES: [&str; 16] = [
 pub const MIN_CORE_VERSION: &str = optermix_protocol::wire_connector::MIN_CORE_VERSION;
 /// M12-S7 (#102): the herdr-core this Hub release is built and tested with (upstream/upstream-lock.toml;
 /// `scripts/upstream-pins` checks it), shown in Runtime & Dependencies.
-pub const PINNED_CORE: &str = "0.1.22";
+pub const PINNED_CORE: &str = "0.1.23";
 
 /// The Hub's requirements. Only the production container session `herdr-rea-web` is allowed of
 /// the reserved names; `default` (the person's own core) and `herdr-rea` (the desktop's) never.

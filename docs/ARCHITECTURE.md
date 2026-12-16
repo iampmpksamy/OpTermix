@@ -18,7 +18,7 @@ Pinned inputs:
 |---|---|
 | herdr-app | `4db83ff8e282aa4fb2fbfb35b7b3b9b302dd525e` (package version 0.1.20) |
 | ghostty (libghostty-vt) | `291fd050b9e9c293c8adb6a140742649b7e42d3a` |
-| herdr-core runtime (bundled) | 0.1.22 release zip, SHA-256 `37cae9d6…66c9`; source reference `300a455b…` |
+| herdr-core runtime (bundled) | 0.1.23 release zip, SHA-256 `37cae9d6…66c9`; source reference `300a455b…` |
 | Rust | 1.95.0 (`RUSTUP_TOOLCHAIN`, same as upstream CI) |
 | Zig | 0.16.0 (zip SHA-256 `68659eb5…7a7e`) |
 | libclang (bindgen) | 18.1.1 from the `libclang` PyPI wheel |

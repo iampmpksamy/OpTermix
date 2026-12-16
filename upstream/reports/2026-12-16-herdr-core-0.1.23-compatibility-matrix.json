@@ -1,0 +1,43 @@
+{
+ "component": "herdr-core",
+ "version": "0.1.23",
+ "pinned": false,
+ "date": "2026-12-16",
+ "run": "https://github.com/iampmpksamy/OpTermix/actions/runs/49880203109",
+ "verification": {
+  "linux-x86_64": "PASS",
+  "windows-x86_64": "FAIL"
+ },
+ "runtime": {
+  "hub": "UNTESTED (staging only, OC-8)",
+  "connector": "UNTESTED (staging only, OC-8)",
+  "desktop-linux": "UNTESTED (staging only, OC-8)",
+  "desktop-windows": "UNTESTED (staging only, OC-8)",
+  "web": "UNTESTED (staging only, OC-8)",
+  "core-swap": "UNTESTED (staging only, OC-8)"
+ },
+ "drill": "fail-windows-signature",
+ "cells": [
+  {
+   "cell": "linux-x86_64",
+   "version": "0.1.23",
+   "archive_sha256": "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d",
+   "archive": "PASS",
+   "binary_sha256": "10efdba04b80f46be9c13a68fc28f9293084456f778f60c49f1ed0e4e6eedbee",
+   "signature": "none published (Linux)",
+   "version_probe": "UNTESTED",
+   "run_id": "49880203109"
+  },
+  {
+   "cell": "windows-x86_64",
+   "version": "0.1.23",
+   "archive_sha256": "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723",
+   "archive": "PASS",
+   "binary_sha256": "8694237ae5e205e4c625aa1dbb8d3eb232f4d14e8b718ef7015f276c53d0a50a",
+   "signature": "PASS",
+   "signature_detail": "status Valid; signer CN=herdr, O=herdr, L=Wilmington, S=Delaware, C=US; root CN=Microsoft Identity Verification Root Certificate Authority 2020, O=Microsoft Corporation, C=US; timestamped True",
+   "version_probe": "UNTESTED",
+   "run_id": "49880203109"
+  }
+ ]
+}
