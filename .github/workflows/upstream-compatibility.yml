@@ -152,5 +152,19 @@ jobs:
           tag=""; [ "$DRILL" = none ] || tag="[DRILL] "
           git commit -m "${tag}upstream: $COMPONENT $VERSION compatibility ($VERIFIED)"
           git push origin "$branch"
-          gh pr create --draft --base main --head "$branch" \
-            --title "${tag}[UPSTREAM] $COMPONENT $VERSION compatibility ($VERIFIED)" --body-file "$REPORT"
+          title="${tag}[UPSTREAM] $COMPONENT $VERSION compatibility ($VERIFIED)"
+          # The repository keeps "Allow GitHub Actions to create and approve pull requests" off (it would also
+          # let the token approve). Then the branch is pushed and the owner opens the draft by hand
+          # (E2E-24, run 49880203109): the job says how, and does not fail.
+          if ! gh pr create --draft --base main --head "$branch" --title "$title" --body-file "$REPORT"; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
+            echo "::warning::draft pull request not created (Actions may not create pull requests here); branch $branch is pushed: open it as a draft by hand"
+            {
+              echo; echo "## Open the draft pull request by hand"; echo
+              echo "Branch \`$branch\` is pushed. Open it as a **draft**: $url"; echo
+              echo '```'
+              echo "gh pr create -R $GITHUB_REPOSITORY --draft --base main --head $branch --title \"$title\" --body-file <report>"
+              echo '```'
+              echo "Report on the branch: \`$REPORT\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
