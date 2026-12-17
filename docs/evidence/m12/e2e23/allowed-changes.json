@@ -70,6 +70,20 @@
    "why": "not a setting: the core's live terminal list (T3 checks the terminals themselves)"
   },
   {
+   "path": "localappdata/herdr-core/*/terminals.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: the core's live terminal list (T3 checks the terminals themselves) (Windows: the core keeps its state below %LOCALAPPDATA%)"
+  },
+  {
+   "path": "appdata/herdr-core/*/terminals.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: the core's live terminal list (T3 checks the terminals themselves) (Windows: the core keeps its state below %APPDATA%)"
+  },
+  {
    "path": "home/.config/optermix/AGENTS.md",
    "kinds": [
     "changed"

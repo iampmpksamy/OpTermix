@@ -212,3 +212,28 @@ process left.
 PR #272, ubuntu-24.04, v0.14.1 -> 0.15.0-dev, core 0.1.22): **PASS, 24 passed, 0 failed, 1 INFO**,
 the same result as the local run. The job's artifact is kept here as `ci-linux.json`,
 `ci-config-hashes.json` and `ci-processes.txt`; the local run is the check before the push.
+
+## 10. Step 4, E2E-23 Windows (2026-12-17): implemented, first run on the pull request
+
+| File | Change |
+|---|---|
+| `scripts/m12/e2e23-upgrade.ps1` (new) | the Windows twin of the Linux harness: `fetch` the latest release's MSI (checked against `SHA256SUMS-windows.txt`), `bump` the tree's own version to a numeric test version above the release (an MSI needs x.y.z), `run` on a disposable runner only |
+| `.github/workflows/ci.yml` | job `e2e23-windows` (`windows-2022`), the same bucket `e2e23`; the harness's `.ps1` joins the files that start it; the evidence is uploaded either way (artifact `e2e23-windows`) |
+| `docs/evidence/m12/e2e23/allowed-changes.json` | the core's terminal list below `%LOCALAPPDATA%` or `%APPDATA%` (Windows) |
+
+What `run` does, as on Linux: the previous MSI per user, the tree's Hub on 127.0.0.1, the previous
+connector paired (Credential Manager, autostart on), the previous window, the person's files, a kept
+terminal (2,000 marker lines, then a tick every 2 s) and a decoy `hc.cmd` first on PATH; every file
+below `~/.config/optermix` and the app's and the core's local folders hashed; then the new MSI with
+`/qb` over the running window, connector and core. Checks: config (the same allow-list; paths in
+the Linux form), T3, the MSI (exit 0 or 3010, no restart request, no file of the install folder
+left for the next restart, one Programs and Features entry, the old programs closed, the core not),
+the connector (same machine, no new pairing, Credential Manager items, devices and Hub identity
+unchanged, the Run value), T1 (after a log-in a new terminal finds the bundled `core\hc.exe`, not
+the decoy, core 0.1.22; the previous core's finding is INFO).
+
+Differences from Linux: the MSI closes the previous connector (the deb restarts nothing), so the
+"old daemon runs on" check has no Windows form; a process's PATH cannot be read from outside on
+Windows, so T1 is checked only by what a new terminal finds. This host has no PowerShell: the
+script was read by a second reviewer before the push (two faults fixed: the core zip has no
+`hc.exe`, and `Get-Command hc` found the script's own function); the first CI run is the test.
