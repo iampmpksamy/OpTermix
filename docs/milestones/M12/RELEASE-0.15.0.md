@@ -32,9 +32,17 @@ Files (SHA-256, first 16 hex digits; the full values are in the release's checks
 | `OpTermix-0.15.0-linux-x86_64.tar.gz` | `3469162e9723dcc1…` |
 | `OpTermix-0.15.0.apk` | `7f45355ecca504f9…` |
 
+## Done the same day (the owner's go-ahead, "Yes pannu")
+
+- **The live Hub to 0.15.0** (CasaOS tile, 16:19 UTC): the live file was the v0.14.1 file exactly;
+  the 0.15.0 file changes nothing but the image. Backup before (database, key, workspace, the live
+  tile file; checksums verified) and after; the v0.15.0 tile file applied. Healthy on
+  `optermix-hub:0.15.0-uid1000`; the same hub id and key fingerprint; phones still on; the public
+  address answers; nothing refused in the log; `SHELL` is `/bin/bash` with history on. The way
+  back is the v0.14.1 tile file.
+
 ## Not done yet (each needs the owner's word)
 
-- **The live Hub to 0.15.0** (the CasaOS tile file of this release; backup before and after).
 - **The tablet and the phone**: install the 0.15.0 APK over 0.14.1 (same key, the pairing stays).
 - Issues #232 and #233: record the release-tree PASS.
 
