@@ -27,6 +27,9 @@
 #           terminal gets the user's own PATH (not the connector's), where the MSI adds only bin\ at the
 #           end (owner decision 2026-12-17): so a decoy hc put first on the user's PATH wins, and that
 #           is recorded as an observation (INFO), as is what a terminal of the previous core finds.
+#   partC   (E2E-24 part C) the core stopped, OpTermix uninstalled, the previous MSI installed, then a
+#           log-in: the previous connector online on the same Hub, devices and credentials unchanged,
+#           the kept terminal listed, no file left for the next restart.
 # Results: e2e23-windows.json (checks PASS/FAIL/INFO), config-hashes.json and terminals.txt in -Out;
 # exit 1 when anything FAILs.
 [CmdletBinding()]
@@ -356,6 +359,31 @@ try {
     Rec config 'every config and app-local file is byte-identical, or named in allowed-changes.json (added files listed)' ($bad.Count -eq 0 -and $rows.Count -gt 0) ($sum | ConvertTo-Json -Compress)
     $fix = 'settings.json', 'keys.json', 'layouts/e23.json', 'mods/e23-note/main.js' | Where-Object { $filesBefore["home/.config/optermix/$_"] -ne $filesAfter["home/.config/optermix/$_"] -or -not $filesAfter["home/.config/optermix/$_"] }
     Rec config "the person's settings, keys, layout and mod are byte-identical" (@($fix).Count -eq 0) "differ: $($fix -join ' ')"
+
+    # ---- 8. part C of E2E-24 (#233): the previous release reinstalled over this one ----------------------
+    # As the release notes say for going back: the core is stopped first (its kept terminals come back
+    # when it starts again), OpTermix is uninstalled, the previous MSI installed; then a log-in.
+    StopWindows
+    Conn 'stop' | Out-Null
+    Hc 'server', 'stop', '--json' | Out-Null
+    foreach ($i in 1..40) { if (-not (CoreUp)) { break }; Start-Sleep -Milliseconds 250 }
+    $code = (@(Arp) | Select-Object -First 1).code
+    $rcx = Msi '/x' $code '/qn' "$Work\logs\msi-uninstall.log"
+    $rco = Msi '/i' $OldMsi '/qn' "$Work\logs\msi-old-again.log"
+    $v = J (Conn 'version')
+    Rec partC "OpTermix $newV uninstalled and $oldV installed again (no prompt); its connector answers $oldV" ($rcx -eq 0 -and $rco -eq 0 -and $v.connector_version -eq $oldV) "uninstall $rcx, install $rco; $($v | ConvertTo-Json -Compress)"
+    $pending = @((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations |
+        Where-Object { $_ -and $_.ToLower().Contains($dir.ToLower()) })
+    Rec partC 'no file of the install folder is left for the next restart' ($pending.Count -eq 0) ($pending -join '; ')
+    Conn 'ensure-running' | Out-Null
+    foreach ($i in 1..60) { if (CoreUp) { break }; Start-Sleep -Milliseconds 500 }
+    $wc = J (Hub 'wait-conn', $machine, $oldV, '30000')
+    Rec partC "after a log-in the $oldV connector is online on the same Hub as the same machine, not paired again" ([bool]$wc.ok) ($wc | ConvertTo-Json -Compress)
+    $devsC = DevIds (Hub 'devices'); $credsC = @(Creds)
+    Rec partC "the Hub lists the same devices; the connector's Credential Manager items are unchanged" ($devsC -eq $devsBefore -and ($credsC -join "`n") -eq ($credsBefore -join "`n")) "devices $devsC"
+    $cT = J (Hc 'get', '--json', 'e23mark')
+    Rec partC "the kept terminal is still listed by the core the $oldV connector started (same address $markAddr)" ($cT -and $cT.address -eq $beforeT.address) ($cT | ConvertTo-Json -Compress)
+    Rec partC 'autostart after the reinstall (the Run value)' 'INFO' "$(RunValue 'OpTermixConnector')"
 }
 catch {
     Rec run "the run stopped: $($_.Exception.Message)" $false "$($_.ScriptStackTrace)"

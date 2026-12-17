@@ -31,6 +31,8 @@
 #           connector starts has the bundled core first on its PATH, and a new terminal finds the
 #           bundled hc (not the decoy), the pinned core. The core the old connector started runs on
 #           across the upgrade with the PATH it was given: recorded as an observation (INFO).
+#   partC   (E2E-24 part C) the previous deb reinstalled over this one, then a log-in: the previous
+#           connector is online on the same Hub, devices and secrets unchanged, the kept terminal listed.
 # Options: E23_KEEP=1 keeps the sandbox (then `clean`), E23_PORT (47960-47979), E23_DISPLAY (default
 # 196), E23_MIN_FREE_MB (default 10240), E23_NODE.
 #
@@ -434,6 +436,25 @@ PY
        $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]))' "$SB/files.after.json" "home/.config/optermix/$f") ]] || fix=1
   done
   rec config "the person's settings, keys, layout and mod are byte-identical" "$fix" "settings.json keys.json layouts/e23.json mods/e23-note/main.js"
+
+  # Part C of E2E-24 (#233): the previous release reinstalled over this one (a deb downgrade), then a
+  # log-in: the previous connector starts the core again, online on the same Hub, the kept terminal listed.
+  "${C[@]}" --json stop > /dev/null 2>&1
+  hcd u server stop --json > /dev/null 2>&1
+  for _ in $(seq 40); do [[ -z $(core_server) ]] && break; sleep 0.25; done
+  pkg_remove u "$NEW_DEB"; pkg_install u "$OLD_DEB"
+  v=$("${C[@]}" --json version | tail -n1)
+  rec partC "u: the $old_v deb reinstalled over $new_v; its connector answers $old_v" "$(is test "$(jq_ connector_version <<<"$v")" = "$old_v")" "$v"
+  "${C[@]}" --json ensure-running > /dev/null 2>&1
+  for _ in $(seq 120); do [[ -n $(core_server) ]] && break; sleep 0.25; done
+  wc=$(hub wait-conn "$mach" "$old_v" 30000)
+  rec partC "after a log-in the $old_v connector is online on the same Hub as the same machine, not paired again" "$(is test "$(jq_ ok <<<"$wc")" = true)" "$wc"
+  devs_after=$(hub devices); secrets "$SB/secrets.c.json"
+  rec partC "the Hub lists the same devices; the Secret Service items are unchanged" \
+    "$(is python3 -I -c 'import json,sys; f=lambda s: sorted(d["device_id"] for d in json.loads(s)); assert f(sys.argv[1])==f(sys.argv[2]); a,b=(json.load(open(p)) for p in sys.argv[3:]); assert a and a==b' "$devs_before" "$devs_after" "$SB/secrets.before.json" "$SB/secrets.c.json")" "$(head -c 200 <<<"$devs_after")"
+  local c_t; c_t=$(term_get "$addr")
+  rec partC "the kept terminal is still listed by the core the $old_v connector started (same address $addr)" \
+    "$(is python3 -I -c 'import json,sys; a,b=json.loads(sys.argv[1]),json.loads(sys.argv[2]); assert b.get("address")==a.get("address")' "$before_t" "$c_t")" "$(head -c 200 <<<"$c_t")"
 }
 
 teardown() {

@@ -1,0 +1,11 @@
+{
+ "label": "newly executed",
+ "command": "scripts/heavy.sh 3600 scripts/m10-upgrade-drill.sh build",
+ "started": "2026-12-17T11:40:28+05:30",
+ "ended": "2026-12-17T11:44:21+05:30",
+ "exit": 0,
+ "image": "optermix-hub:0.15.0-dev-uid1000",
+ "image_id": "sha256:920ee0c952f4b3a2d38d6bee56d5ecf82aafa1d9492c486775a85e8e0db100ee",
+ "head": "d52c4e3c1a3f93ccae8a950f2ed922e7ed91906c",
+ "tree": "48b2d73919bdbf639a7d2357edd33d93f0aa0fe8"
+}
