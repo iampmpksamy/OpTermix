@@ -7,6 +7,8 @@
 
 ### Fixed
 - **`hc` in a terminal is the bundled core, also when the connector started it.** When the desktop connector started the core first (at log-in, before any window), the core and its terminals kept your PATH as it was, so an older `hc` earlier on PATH (in `~/.local/bin`, say) was the one terminals and agents ran. The connector now puts the bundled core's folder first, as the window always did. A core already running keeps its PATH until it restarts (log-in or reboot).
+- **Windows: `hc` works in every terminal.** Windows terminals get your own PATH, where the core's folder never was, so `hc` was "not recognized". The installer's `bin` folder (already at the end of your user PATH) now has an `hc` that runs the bundled core. An `hc` earlier on your PATH keeps its place.
+- **Windows: upgrading with OpTermix open no longer stops at a "files in use" box.** The installer now asks the connector to stop and the window to close before it checks for files in use, so an upgrade over a running OpTermix needs no answer. The core and its terminals keep running.
 
 ## [0.14.1] - 2026-12-15
 

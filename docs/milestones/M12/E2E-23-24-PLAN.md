@@ -237,3 +237,21 @@ Differences from Linux: the MSI closes the previous connector (the deb restarts 
 Windows, so T1 is checked only by what a new terminal finds. This host has no PowerShell: the
 script was read by a second reviewer before the push (two faults fixed: the core zip has no
 `hc.exe`, and `Get-Command hc` found the script's own function); the first CI run is the test.
+
+**First run (CI 49965035390, PR #273): FAIL, 17 passed, 7 failed, 3 INFO; two product findings.**
+- **The MSI waited at a "files in use" box.** An upgrade of this product over its own running window
+  and connector reached its InstallValidate with `optermix-desktop.exe` and `optermix-connector.exe`
+  in use (message 1603 in the log); util:CloseApplication and StopConnector run later, inside the
+  install script. With `/qb` the box waited until the harness ended msiexec after 300 s, then the
+  install failed (1603) and 0.14.1 stayed. The 0.8.0 upgrade never met it (another folder).
+  **Fix (owner, 2026-12-17):** an immediate action `CloseOursEarly` just before InstallValidate runs
+  the connector's `stop`, closes the window with `taskkill` without `/F` (a normal close) and waits
+  5 s. The core is never closed (its files do not change while the pinned core does not).
+- **`hc` was "not recognized" in a Windows terminal** (0.14.1 and this tree): a Windows terminal
+  gets the user's own PATH, not the connector's (the decoy on the harness's PATH was not seen
+  either), and the core's folder is not on it. **Fix (owner, 2026-12-17):** `bin\hc.cmd`, a shim
+  that runs `core\hc.exe`, in the `bin` folder the MSI already adds to the end of the user's PATH.
+  The person's PATH order is kept, so T1 on Windows checks that `hc` is `bin\hc.cmd` and core
+  0.1.22; a decoy put first on the user's PATH is recorded as INFO.
+- Passed in that run: install, pairing, T3 (2,000 lines and ticks across the failed upgrade),
+  Credential Manager, devices and Hub identity unchanged, config (579 files, 4 changed, all allowed).

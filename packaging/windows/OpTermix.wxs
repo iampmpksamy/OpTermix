@@ -60,8 +60,8 @@
     </Component>
 
     <!-- M12-S6 (#101; owner decision 2026-12-16): the opx command line on the user's PATH. Only
-         bin\ (opx.exe alone) is added, at the end, so an opx installed before keeps its place;
-         uninstall removes the entry. -->
+         bin\ (opx.exe, and hc.cmd, the shim of the bundled core, E2E-23 2026-12-17) is added, at the
+         end, so an opx or hc installed before keeps its place; uninstall removes the entry. -->
     <Component Id="OpxOnPath" Directory="INSTALLFOLDER" Guid="2A8DD20F-5C3F-4171-8F95-575C09BF7241">
       <Environment Id="OpxPath" Name="PATH" Value="[INSTALLFOLDER]bin" Part="last" Action="set" System="no" Permanent="no" />
       <RegistryValue Root="HKCU" Key="Software\OpTermix" Name="OpxOnPath" Type="integer" Value="1" KeyPath="yes" />
@@ -122,9 +122,19 @@
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="StopConnector" Directory="LocalAppDataFolder" ExeCommand="&quot;[CURRENTCONNECTOR]&quot; stop"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
+    <!-- E2E-23 (CI, 2026-12-17; owner decision): an upgrade of this product over its own running window
+         and connector showed Windows Installer's "files in use" box from this package's InstallValidate,
+         which runs before util:CloseApplication and StopConnector (both are in the install script). So,
+         just before InstallValidate: the connector is asked to stop with its own `stop`, the window is
+         asked to close (taskkill without /F: a normal close), and a few seconds are given. The core is
+         never closed: its files are the same while the pinned core does not change. -->
+    <CustomAction Id="CloseOursEarly" Directory="LocalAppDataFolder"
+                  ExeCommand="&quot;[SystemFolder]cmd.exe&quot; /d /s /c &quot;&quot;[CURRENTCONNECTOR]&quot; stop &amp; &quot;[SystemFolder]taskkill.exe&quot; /IM optermix-desktop.exe /IM optermix.exe &amp; &quot;[SystemFolder]PING.EXE&quot; -n 6 127.0.0.1 &gt;nul&quot;"
+                  Execute="immediate" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="StopLegacyConnector" After="InstallInitialize" Condition="WIX_UPGRADE_DETECTED AND LEGACYCONNECTOR" />
       <Custom Action="StopConnector" After="StopLegacyConnector" Condition="WIX_UPGRADE_DETECTED AND CURRENTCONNECTOR" />
+      <Custom Action="CloseOursEarly" Before="InstallValidate" Condition="CURRENTCONNECTOR" />
       <Custom Action="ParkLegacyCore" Before="InstallValidate" Condition="WIX_UPGRADE_DETECTED AND LEGACYCORE AND NOT REMOVE" />
       <Custom Action="UnparkLegacyCore" After="InstallInitialize" Condition="WIX_UPGRADE_DETECTED AND LEGACYCORE AND NOT REMOVE" />
       <Custom Action="CleanLegacyCorePark" After="StopConnector" Condition="NOT LEGACYCORE" />

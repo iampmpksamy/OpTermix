@@ -15,17 +15,18 @@
 #
 # Steps of `run`, as on Linux: the previous release's MSI, a Hub on 127.0.0.1 (this tree's test
 # build), the previous connector paired (Credential Manager, autostart on), the previous window, the
-# person's files, a kept terminal (2,000 marker lines, then a tick every 2 s), a decoy hc.cmd first
-# on PATH; every file below the config and the app's local folders hashed. Then the new MSI with /qb
+# person's files, a kept terminal (2,000 marker lines, then a tick every 2 s); every file below the config and the app's local folders hashed. Then the new MSI with /qb
 # over the running core, the new window, and the checks:
 #   config  every file is byte-identical, unless docs/evidence/m12/e2e23/allowed-changes.json names it
 #   T3      the kept terminal has the same address and pid, the same 2,000 lines, and still ticks
 #   msi     no prompt, no reboot request, no file of the new install left for the next restart
 #   conn    the new connector is online on the same Hub as the same device without pairing again;
 #           Credential Manager items, the Hub's device list and its identity unchanged
-#   T1      after the next log-in (everything stopped, then the new connector started), a new terminal
-#           finds the bundled hc (not the decoy) and it is the pinned core. What a terminal of the
-#           core the previous connector started finds is recorded as an observation (INFO).
+#   T1      after the next log-in (everything stopped, then the new connector started), `hc` in a new
+#           terminal is bin\hc.cmd, the shim of the bundled core, and it is the pinned core. A Windows
+#           terminal gets the user's own PATH (not the connector's), where the MSI adds only bin\ at the
+#           end (owner decision 2026-12-17): so a decoy hc put first on the user's PATH wins, and that
+#           is recorded as an observation (INFO), as is what a terminal of the previous core finds.
 # Results: e2e23-windows.json (checks PASS/FAIL/INFO), config-hashes.json and terminals.txt in -Out;
 # exit 1 when anything FAILs.
 [CmdletBinding()]
@@ -102,9 +103,9 @@ $cfg = Join-Path $env:USERPROFILE '.config\optermix'
 foreach ($p in $dir, $cfg) { if (Test-Path $p) { throw "the runner is not clean: $p exists" } }
 $hub = "http://127.0.0.1:$Port"
 $env:HISTFILE = ''
-# T1: a decoy hc first on PATH for everything started from here (programs, connector, core).
+# T1: a decoy hc, put first on the user's PATH at the end of the run (INFO).
 Set-Content "$Work\decoy\hc.cmd" "@echo DECOY-HC %*`r`n@exit /b 0" -NoNewline
-$env:PATH = "$Work\decoy;$env:PATH"
+$userPathKept = $null  # the user's PATH as the MSI left it, while the decoy is in it
 $env:HC_SESSION = $session
 
 $checks = [System.Collections.Generic.List[object]]::new()
@@ -232,8 +233,6 @@ try {
     $rc = Msi '/i' $OldMsi '/qn' "$Work\logs\msi-old.log"
     $v = J (Conn 'version')
     Rec setup "the $oldV MSI installed per user; its connector answers $oldV" ($rc -eq 0 -and $v.connector_version -eq $oldV) "exit $rc; $($v | ConvertTo-Json -Compress)"
-    $firstHc = (Get-Command hc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-    Rec T1 'the decoy hc.cmd is first on PATH' ($firstHc -eq "$Work\decoy\hc.cmd") "$firstHc"
     $win = J (Hub 'window')
     $pair = J (Conn 'pair', '--hub', $hub, '--code', $win.code, '--name', 'E2E-23 Windows desk', '--allow-insecure-loopback')
     $ap = J (Hub 'approve', $pair.request_id)
@@ -325,8 +324,14 @@ try {
     $core2 = J (Hc 'server', 'status', '--json')
     Rec T1 "after a log-in the $newV connector is online and has started the core (pid $($core2.pid))" ($gone -and [bool]$core2.core -and $wc.ok) "stopped first: $gone; hub $($wc | ConvertTo-Json -Compress)"
     $p1 = T1Probe 'e23t1new'
-    $ok = $p1.first -and ([IO.Path]::GetFullPath($p1.first) -ieq [IO.Path]::GetFullPath("$dir\core\hc.exe")) -and ($p1.text -match '0\.1\.22') -and ($p1.text -notmatch 'DECOY') -and ($p1.text -match 'T1-END')
-    Rec T1 'a new terminal of that core finds the bundled hc (core\hc.exe), not the decoy, and it is core 0.1.22' $ok (($p1.all -join '; ') + ' | ' + ($p1.text -replace "`r?`n", ' '))
+    $ok = $p1.first -and ([IO.Path]::GetFullPath($p1.first) -ieq [IO.Path]::GetFullPath("$dir\bin\hc.cmd")) -and ($p1.text -match '0\.1\.22') -and ($p1.text -notmatch 'DECOY') -and ($p1.text -match 'T1-END')
+    Rec T1 'a new terminal of that core finds hc = bin\hc.cmd (the shim of the bundled core) and it is core 0.1.22' $ok (($p1.all -join '; ') + ' | ' + ($p1.text -replace "`r?`n", ' '))
+    # A person's own hc first on the user's PATH: the PATH order is theirs (INFO).
+    $userPathKept = [Environment]::GetEnvironmentVariable('Path', 'User')
+    [Environment]::SetEnvironmentVariable('Path', "$Work\decoy;$userPathKept", 'User')
+    $p2 = T1Probe 'e23t1decoy'
+    [Environment]::SetEnvironmentVariable('Path', $userPathKept, 'User'); $userPathKept = $null
+    Rec T1 "with another hc first on the user's PATH, a new terminal finds '$($p2.first)' first (the person's PATH order is kept)" 'INFO' ($p2.all -join '; ')
 
     # ---- 7. config: every file byte-identical unless allowed -------------------------------------------
     Start-Sleep -Seconds 1
@@ -356,6 +361,7 @@ catch {
     Rec run "the run stopped: $($_.Exception.Message)" $false "$($_.ScriptStackTrace)"
 }
 finally {
+    if ($null -ne $userPathKept) { [Environment]::SetEnvironmentVariable('Path', $userPathKept, 'User') }
     StopWindows
     if (Test-Path "$dir\optermix-connector.exe") { Conn 'stop' | Out-Null }
     if (Test-Path "$Work\ucore\hc.exe") { Hc 'server', 'stop' | Out-Null }
