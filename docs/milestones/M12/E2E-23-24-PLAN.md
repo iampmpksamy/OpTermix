@@ -170,7 +170,7 @@ starts no CI, and the JSON record holds both `upstream-pins` results, so the rec
 
 Part C (reinstall the previous release) runs with the E2E-23 jobs (steps 3 to 5).
 
-## 9. Step 3, E2E-23 Linux (2026-12-17): implemented, local PASS, a T1 bug fixed
+## 9. Step 3, E2E-23 Linux (2026-12-17): local and CI PASS, a T1 bug fixed
 
 | File | Change |
 |---|---|
@@ -208,5 +208,7 @@ process left.
   value (only the Hub does).
 - The M12-S7 runtime settings have no file of their own (they are read from the build and the core).
 
-The CI run of `e2e23-linux` on the pull request is the evidence of record; this local run is the
-check before the push.
+**CI run of record** ([`ci-linux.json`](../../evidence/m12/e2e23/ci-linux.json), run 49926336520 on
+PR #272, ubuntu-24.04, v0.14.1 -> 0.15.0-dev, core 0.1.22): **PASS, 24 passed, 0 failed, 1 INFO**,
+the same result as the local run. The job's artifact is kept here as `ci-linux.json`,
+`ci-config-hashes.json` and `ci-processes.txt`; the local run is the check before the push.

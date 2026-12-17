@@ -1,0 +1,37 @@
+== old window open, core up (window)
+25198 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+25203 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+25366 ppid=25203 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+25423 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+25434 ppid=25423 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+== kept terminal started
+25198 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+25203 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+25366 ppid=25203 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+25423 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+25434 ppid=25423 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+25602 ppid=25198 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.8d53202a.sock 
+25609 ppid=25602 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+25615 ppid=25609 exe=/usr/bin/sleep path0=<sb>/u/decoy cmd=sleep 2 
+== old window closed
+25198 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+25203 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+25366 ppid=25203 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+25602 ppid=25198 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.8d53202a.sock 
+25609 ppid=25602 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+25750 ppid=25609 exe=/usr/bin/sleep path0=<sb>/u/decoy cmd=sleep 2 
+== after the upgrade, new window open
+25198 ppid=1 exe=/opt/optermix/core/hc (deleted) path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+25602 ppid=25198 exe=/opt/optermix/core/hc (deleted) path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.8d53202a.sock 
+25609 ppid=25602 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+26009 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+26020 ppid=26009 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+26032 ppid=1 exe=/opt/optermix/optermix-connector path0=/opt/optermix/core cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+26044 ppid=26032 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc connect 
+26155 ppid=25609 exe=/usr/bin/sleep path0=<sb>/u/decoy cmd=sleep 2 
+== after the log-in restart
+26351 ppid=1 exe=/opt/optermix/optermix-connector path0=/opt/optermix/core cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+26355 ppid=26351 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc connect 
+26356 ppid=26355 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc serve 
+26360 ppid=26356 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.53c73560.sock 
+26368 ppid=26360 exe=/usr/bin/bash path0=/opt/optermix/core cmd=/bin/bash --norc --noprofile 
