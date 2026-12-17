@@ -1,0 +1,213 @@
+{
+ "test": "E2E-23 (#232) Windows: upgrade without destructive configuration changes",
+ "core": "0.1.22 (pinned); candidate run pending M12-S4",
+ "GITHUB_RUN_ID": "49990577665",
+ "GITHUB_SHA": "b9e37fc3be39a660a7e38d4242cf717ef328d488",
+ "from": {
+  "release": "v0.14.1",
+  "msi": "OpTermix-0.14.1-x64.msi",
+  "sha256": "6016193842c7ee8050ea3acfe921fd98cbf66474a5976caac414ca25cae71cbf"
+ },
+ "to": {
+  "msi": "OpTermix-0.15.0-x64.msi",
+  "sha256": "0e8e7efba2d2fa0846162ddac5c10fa21a37aeeb5e9dd1a0f4b5275e3f752bb7"
+ },
+ "passed": 29,
+ "failed": 0,
+ "observed": 3,
+ "checks": [
+  {
+   "part": "setup",
+   "check": "the v0.14.1 MSI matches its SHA256SUMS-windows.txt",
+   "result": "PASS",
+   "detail": "OpTermix-0.14.1-x64.msi -> OpTermix-0.15.0-x64.msi"
+  },
+  {
+   "part": "setup",
+   "check": "Hub (this tree) up on 127.0.0.1: owner, step-up, desktop connections on",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"setup\":200,\"login\":200,\"reauth\":200,\"connectors\":200,\"hub_id\":\"hb_2131pa6bezcxvpdh2rkh8jw5wv\",\"hub_fpr\":\"3E99-578B-A720-3EA3\",\"version\":\"0.15.0\"}"
+  },
+  {
+   "part": "setup",
+   "check": "the 0.14.1 MSI installed per user; its connector answers 0.14.1",
+   "result": "PASS",
+   "detail": "exit 0; {\"ok\":true,\"connector_version\":\"0.14.1\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "conn",
+   "check": "the 0.14.1 connector pairs (Credential Manager), is approved and online",
+   "result": "PASS",
+   "detail": "key store credman; state online"
+  },
+  {
+   "part": "setup",
+   "check": "the 0.14.1 window opens (alive: True); the core runs (pid 6568)",
+   "result": "PASS",
+   "detail": "window exit: running; {\"core\":{\"id\":\"20f83a1d619054f8b1ef6f9513b0d0a9\",\"name\":\"runnervm7itno\"},\"finished\":0,\"holder\":null,\"holders\":[],\"installed_by\":null,\"keeps_running_after_logout\":null,\"live\":0,\"logout_linger_user\":null,\"pid\":6568,\"uptime_ms\":12518,\"version\":\"0.1.22\"}"
+  },
+  {
+   "part": "T1",
+   "check": "a terminal of the core the 0.14.1 programs started finds '' first (it runs on across the upgrade)",
+   "result": "INFO",
+   "detail": ""
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal printed 2,000 marker lines and ticks",
+   "result": "PASS",
+   "detail": "t2 {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":4.0}"
+  },
+  {
+   "part": "msi",
+   "check": "the 0.15.0 MSI completes without a prompt (/qb): exit 0 or 3010",
+   "result": "PASS",
+   "detail": "exit 0 in 9 s"
+  },
+  {
+   "part": "msi",
+   "check": "no restart request (exit 0)",
+   "result": "PASS",
+   "detail": "exit 0"
+  },
+  {
+   "part": "msi",
+   "check": "one Programs and Features entry: OpTermix 0.15.0",
+   "result": "PASS",
+   "detail": "{\"name\":\"OpTermix\",\"version\":\"0.15.0\",\"code\":\"{7DF2A721-D46D-45F5-B909-BADC670FAC49}\"}"
+  },
+  {
+   "part": "msi",
+   "check": "no file of the install folder is left for the next restart",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "msi",
+   "check": "the MSI closed the previous window and connector (the core is never closed)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "setup",
+   "check": "the installed connector answers 0.15.0",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"connector_version\":\"0.15.0\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "conn",
+   "check": "the 0.15.0 connector is online on the same Hub as the same machine, not paired again (started by the window)",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal survives the upgrade: same address and pid",
+   "result": "PASS",
+   "detail": "before {\"address\":\"t2\",\"argv\":[\"pwsh\",\"-NoProfile\",\"-EncodedCommand\",\"MQAuAC4AMgAwADAAMAAgAHwAIABGAG8AcgBFAGEAYwBoAC0ATwBiAGoAZQBjAHQAIAB7ACAAIgBFADIAMwBNAEEAUgBLAC0AJABfACIAIAB9ADsAIAAkAGkAIAA9ACAAMAA7ACAAdwBoAGkAbABlACAAKAAkAHQAcgB1AGUAKQAgAHsAIAAkAGkAKwArADsAIAAiAFQASQBDAEsALQAkAGkAIgA7ACAAUwB0AGEAcgB0AC0AUwBsAGUAZQBwACAALQBTAGUAYwBvAG4AZABzACAAMgAgAH0A\"],\"cols\":200,\"created_ms\":1797489522406,\"cwd\":\"D:\\\\a\\\\OpTermix\\\\OpTermix\",\"die_with_parent\":false,\"exit_code\":null,\"finished_ms\":null,\"foreground\":{\"argv\":[\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.EXE\",\"-NoProfile\",\"-EncodedCommand\",\"MQAuAC4AMgAwADAAMAAgAHwAIABGAG8AcgBFAGEAYwBoAC0ATwBiAGoAZQBjAHQAIAB7ACAAIgBFADIAMwBNAEEAUgBLAC0AJABfACIAIAB9ADsAIAAkAGkAIAA9ACAAMAA7ACAAdwBoAGkAbABlACAAKAAkAHQAcgB1AGUAKQAgAHsAIAAkAGkAKwArADsAIAAiAFQASQBDAEsALQAkAGkAIgA7ACAAUwB0AGEAcgB0AC0AUwBsAGUAZQBwACAALQBTAGUAYwBvAG4AZABzACAAMgAgAH0A\"],\"cwd\":\"D:\\\\a\\\\OpT"
+  },
+  {
+   "part": "T3",
+   "check": "its 2,000 marker lines are unchanged and new output still arrives",
+   "result": "PASS",
+   "detail": "before {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":4.0}; after {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":18.0}"
+  },
+  {
+   "part": "T1",
+   "check": "the bundled core of the 0.15.0 MSI is the pinned 0.1.22 binary",
+   "result": "PASS",
+   "detail": "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub lists the same devices (no new pairing)",
+   "result": "PASS",
+   "detail": "before dv_7jw7yev9snqev9b8c8f2547qyd; after dv_7jw7yev9snqev9b8c8f2547qyd"
+  },
+  {
+   "part": "conn",
+   "check": "the connector's Credential Manager items are unchanged (targets, last written, secrets)",
+   "result": "PASS",
+   "detail": "herdr-rea-connector/hb_2131pa6bezcxvpdh2rkh8jw5wv/953e22af7c717d15/current"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub's identity is unchanged",
+   "result": "PASS",
+   "detail": "hub_id hb_2131pa6bezcxvpdh2rkh8jw5wv"
+  },
+  {
+   "part": "conn",
+   "check": "autostart: the Run value starts the installed connector",
+   "result": "PASS",
+   "detail": "before: \"%LOCALAPPDATA%\\Programs\\OpTermix\\optermix-connector.exe\" run --home \"~\\.config\\optermix\" --session \"e23-u\"; after: \"%LOCALAPPDATA%\\Programs\\OpTermix\\optermix-connector.exe\" run --home \"~\\.config\\optermix\" --session \"e23-u\""
+  },
+  {
+   "part": "T1",
+   "check": "after a log-in the 0.15.0 connector is online and has started the core (pid 7312)",
+   "result": "PASS",
+   "detail": "stopped first: True; hub {\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T1",
+   "check": "a new terminal of that core finds hc = bin\\hc.cmd (the shim of the bundled core) and it is core 0.1.22",
+   "result": "PASS",
+   "detail": "%LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd | %LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd hc 0.1.22 T1-END "
+  },
+  {
+   "part": "T1",
+   "check": "with another hc first on the user's PATH, a new terminal finds 'D:\\a\\_temp\\e2e23\\decoy\\hc.cmd' first (the person's PATH order is kept)",
+   "result": "INFO",
+   "detail": "<work>\\decoy\\hc.cmd; %LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd"
+  },
+  {
+   "part": "config",
+   "check": "every config and app-local file is byte-identical, or named in allowed-changes.json (added files listed)",
+   "result": "PASS",
+   "detail": "{\"files\":579,\"same\":573,\"changed\":[\"home/.config/optermix/connector/connector.log\",\"home/.config/optermix/connector/registry.json\",\"home/.config/optermix/connector/status.json\",\"home/.config/optermix/update-notes.json\",\"localappdata/herdr-core/e23-u/terminals.json\"],\"added\":[\"localappdata/herdr-core/e23-u/screens/t1.snap\"],\"removed\":[],\"not_allowed\":[]}"
+  },
+  {
+   "part": "config",
+   "check": "the person's settings, keys, layout and mod are byte-identical",
+   "result": "PASS",
+   "detail": "differ: "
+  },
+  {
+   "part": "partC",
+   "check": "OpTermix 0.15.0 uninstalled and 0.14.1 installed again (no prompt); its connector answers 0.14.1",
+   "result": "PASS",
+   "detail": "uninstall 0, install 0; {\"ok\":true,\"connector_version\":\"0.14.1\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "partC",
+   "check": "no file of the install folder is left for the next restart",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "partC",
+   "check": "after a log-in the 0.14.1 connector is online on the same Hub as the same machine, not paired again",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.14.1\"}"
+  },
+  {
+   "part": "partC",
+   "check": "the Hub lists the same devices; the connector's Credential Manager items are unchanged",
+   "result": "PASS",
+   "detail": "devices dv_7jw7yev9snqev9b8c8f2547qyd"
+  },
+  {
+   "part": "partC",
+   "check": "the kept terminal is still listed by the core the 0.14.1 connector started (same address t2)",
+   "result": "PASS",
+   "detail": "{\"address\":\"t2\",\"argv\":[\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\",\"-NoExit\",\"-Command\",\"$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }\"],\"cols\":200,\"created_ms\":1797489522406,\"cwd\":\"D:\\\\a\\\\OpTermix\\\\OpTermix\",\"die_with_parent\":false,\"exit_code\":null,\"finished_ms\":null,\"foreground\":{\"argv\":[\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\",\"-NoExit\",\"-Command\",\"$global:__hc_prompt = $function:prompt; function global:prompt { $p = & $global:__hc_prompt; $l = $ExecutionContext.SessionState.Path.CurrentLocation; if ($l.Provider.Name -eq 'FileSystem') { try { [Environment]::CurrentDirectory = $l.ProviderPath } catch {} }; $p }\"],\"cwd\":\"D:\\\\a\\\\OpTermix\\\\OpTermix\",\"name\":\"pwsh.exe"
+  },
+  {
+   "part": "partC",
+   "check": "autostart after the reinstall (the Run value)",
+   "result": "INFO",
+   "detail": "\"%LOCALAPPDATA%\\Programs\\OpTermix\\optermix-connector.exe\" run --home \"~\\.config\\optermix\" --session \"e23-u\""
+  }
+ ],
+ "result": "PASS"
+}

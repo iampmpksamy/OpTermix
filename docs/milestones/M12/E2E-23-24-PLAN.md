@@ -270,3 +270,35 @@ all pass locally, the `cli` test 9 times in a row.
 PASS, 24 passed, 0 failed, 2 INFO ([`ci-windows.json`](../../evidence/m12/e2e23/ci-windows.json),
 `ci-windows-config-hashes.json`, `ci-windows-terminals.txt`); `e2e23-linux` PASS, 24 passed, 0 failed,
 1 INFO in the same run; the connector `cli` test passed.
+
+## 11. Step 5, E2E-23 Hub part and E2E-24 part C (2026-12-17): PASS (Hub local, desktop CI)
+
+**Hub** ([`e2e23-hub/drill.json`](../../evidence/m12/e2e23-hub/drill.json)): `scripts/m10-upgrade-drill.sh`
+with the published `optermix-hub:0.14.1-uid1000` and this tree built as `optermix-hub:0.15.0-dev-uid1000`
+(the manifests bumped in the working tree for the build only, restored after; `drill-build.json`),
+settings under their `REA_*` names as the live tile has them, on throwaway data, 127.0.0.1:18896:
+**24 pass, 0 fail.** The upgrade keeps `hub_id`, the Hub key fingerprint and `hub.key` byte for byte,
+the owner's session stays valid, the database is not migrated, and `REA_HUB_NAME` is the setting in
+effect (no `REA_*` value lost). Part C, both ways on the same volume: 0.14.1 answers on the data
+0.15 ran on with the same identity and both sessions, and 0.15 again after it. The fixture and the
+live container were not touched. The Hub `.env` is never written by an upgrade (only the image
+changes); that is the tile's file, not part of the image.
+
+**Desktop part C**, added to both harnesses as their last phase (`partC`): the core stopped, the
+previous release reinstalled over this one (Linux: the deb replaced; Windows: OpTermix uninstalled,
+the previous MSI installed, no file left for the next restart), then a log-in: the previous connector
+online on the same Hub as the same machine without pairing again, devices and secrets unchanged, and
+the kept terminal still listed by the core it started (a kept terminal comes back at the same address
+when the core starts again). Local Linux run
+([`local-linux-partc.json`](../../evidence/m12/e2e23/local-linux-partc.json)): **PASS, 28 passed,
+0 failed**, the four part C checks included.
+
+**CI run of record (49990577665, PR #274):** `e2e23-windows` **PASS 29/0/3** (part C: OpTermix
+uninstalled and 0.14.1 installed again, both exit 0, no file left for the next restart, the 0.14.1
+connector online as the same machine, credentials and devices unchanged, the kept terminal listed
+at `t2`), `e2e23-linux` **PASS 28/0/1** ([`ci-windows-partc.json`](../../evidence/m12/e2e23/ci-windows-partc.json),
+[`ci-linux-partc.json`](../../evidence/m12/e2e23/ci-linux-partc.json)). The same run's `desktop-linux`
+job failed on a zig dependency download (`HttpConnectionClosing` from github.com) and passed on rerun.
+
+T6 (state written by the newer core read by the older one) is met trivially while both sides ship
+core 0.1.22; its real run belongs to M12-S4 staging (section 4.3).
