@@ -1,0 +1,3485 @@
+{
+ "files": [
+  {
+   "path": "home/.config/optermix/AGENTS.md",
+   "kind": "same",
+   "before": "1a0d60f7f77adb2dbf282362fea16b7a59f4c292c19b0be3ecc22b3238a6bb8a",
+   "after": "1a0d60f7f77adb2dbf282362fea16b7a59f4c292c19b0be3ecc22b3238a6bb8a"
+  },
+  {
+   "path": "home/.config/optermix/connector/audit.jsonl",
+   "kind": "same",
+   "before": "440701f035386ab4f03b600d4eba423d7ffcf1b7ed5b0b8ab324f89f8350d50a",
+   "after": "440701f035386ab4f03b600d4eba423d7ffcf1b7ed5b0b8ab324f89f8350d50a"
+  },
+  {
+   "path": "home/.config/optermix/connector/connector.lock",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "home/.config/optermix/connector/connector.log",
+   "kind": "changed",
+   "before": "e429b5e704f395d53d578c1894e2fcc6595c309ecd7804a6683e7147e8d4c688",
+   "after": "c9804dbb726b889c4b785985e59db3b073b0a57fefcdfc2e379d42fa31fd621f",
+   "allowed_by": "not a setting: the connector's log"
+  },
+  {
+   "path": "home/.config/optermix/connector/device.json",
+   "kind": "same",
+   "before": "87e9d6d754dd4701859ebc10fdae73f6b0590f6db51cd3100c9a4643e8517c73",
+   "after": "87e9d6d754dd4701859ebc10fdae73f6b0590f6db51cd3100c9a4643e8517c73"
+  },
+  {
+   "path": "home/.config/optermix/connector/policy.json",
+   "kind": "same",
+   "before": "7614973ba3f76fa3d596d0ab85810d3e731cac02c1fc86f03c479b67ece0e359",
+   "after": "7614973ba3f76fa3d596d0ab85810d3e731cac02c1fc86f03c479b67ece0e359"
+  },
+  {
+   "path": "home/.config/optermix/connector/registry.json",
+   "kind": "changed",
+   "before": "f987df619fac10c0a64b9f4c9a94f838ad7da440e57fd07211ac335edb29f2c8",
+   "after": "634255cd0b97cb15eb7f77e16e2fb50ca647991efd644219ea34be0d3697e810",
+   "allowed_by": "not a setting: the connector's copy of the Hub's machine and device lists"
+  },
+  {
+   "path": "home/.config/optermix/connector/status.json",
+   "kind": "changed",
+   "before": "77f13eb0d52be5b1e1c0904cc52b30ed03d19702c817c39bc3ff58212010fd8f",
+   "after": "916aee1134c993417ba8ea917d413baad3ea5c6c5a80bb9725e866d0b998cf71",
+   "allowed_by": "not a setting: the connector's live status (state, sync times, pid, version)"
+  },
+  {
+   "path": "home/.config/optermix/connector/uploads.json",
+   "kind": "same",
+   "before": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+   "after": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  {
+   "path": "home/.config/optermix/frame/feedback/main.js",
+   "kind": "same",
+   "before": "847fbd3affcc36f2861f676b3144b461621d155c90fb2ce7e3bd8e34b608983a",
+   "after": "847fbd3affcc36f2861f676b3144b461621d155c90fb2ce7e3bd8e34b608983a"
+  },
+  {
+   "path": "home/.config/optermix/frame/feedback/mod.json",
+   "kind": "same",
+   "before": "f05f4bef45d48f8ae96aca6e767a376e748aa35554c31b93171785905c9d4c33",
+   "after": "f05f4bef45d48f8ae96aca6e767a376e748aa35554c31b93171785905c9d4c33"
+  },
+  {
+   "path": "home/.config/optermix/frame/palette/command.svg",
+   "kind": "same",
+   "before": "d0517d658bd49d8e7acfb3e5b9d7efbd1b73efd7624e65a1c87bf6355429bdd8",
+   "after": "d0517d658bd49d8e7acfb3e5b9d7efbd1b73efd7624e65a1c87bf6355429bdd8"
+  },
+  {
+   "path": "home/.config/optermix/frame/palette/main.js",
+   "kind": "same",
+   "before": "4154ed6537f939134c3aeca0b4522f65eea042d9704a712bdd2112973a8417ff",
+   "after": "4154ed6537f939134c3aeca0b4522f65eea042d9704a712bdd2112973a8417ff"
+  },
+  {
+   "path": "home/.config/optermix/frame/palette/mod.json",
+   "kind": "same",
+   "before": "dc38c8c2ce61932314b1dd85155f398f8bbae9dbba99ec2447b424bb4d41474d",
+   "after": "dc38c8c2ce61932314b1dd85155f398f8bbae9dbba99ec2447b424bb4d41474d"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/bell.svg",
+   "kind": "same",
+   "before": "05d79a08608c7885566a4ac6923fad02e68f504a212c6cf9fbe80e8bd27dfede",
+   "after": "05d79a08608c7885566a4ac6923fad02e68f504a212c6cf9fbe80e8bd27dfede"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/bot.svg",
+   "kind": "same",
+   "before": "99d53a9ee275ea9e2d9be8a47d7184bb9b39c8d92c81d37a439b47e8360433a8",
+   "after": "99d53a9ee275ea9e2d9be8a47d7184bb9b39c8d92c81d37a439b47e8360433a8"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/ecosystem.js",
+   "kind": "same",
+   "before": "bd0ea7b52903deaec0b11ae8733632bf19a9cd98d07faa77c0dbc27a0dba7644",
+   "after": "bd0ea7b52903deaec0b11ae8733632bf19a9cd98d07faa77c0dbc27a0dba7644"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/info.svg",
+   "kind": "same",
+   "before": "73911e3b2d1df1d0aa374d77746bf8a134b1281d2f310adb09512bc766ff4ca0",
+   "after": "73911e3b2d1df1d0aa374d77746bf8a134b1281d2f310adb09512bc766ff4ca0"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/keyboard.svg",
+   "kind": "same",
+   "before": "4e482d2954636c1cb16c670c65043d06d25dadf36b5be69d3707954f5a5d4022",
+   "after": "4e482d2954636c1cb16c670c65043d06d25dadf36b5be69d3707954f5a5d4022"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/main.js",
+   "kind": "same",
+   "before": "b709622713ba6e21b7cff9bdfffaaee035e142aaf652ec94b2c1e0315aa2c37f",
+   "after": "b709622713ba6e21b7cff9bdfffaaee035e142aaf652ec94b2c1e0315aa2c37f"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/mod.json",
+   "kind": "same",
+   "before": "7304eaa48c88d86f0f5adff240f6aeda4490522825b9beb13a105d546954c556",
+   "after": "7304eaa48c88d86f0f5adff240f6aeda4490522825b9beb13a105d546954c556"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/palette.svg",
+   "kind": "same",
+   "before": "9df8f11b042dd36ba5b192de9ee224b2862a2e09e86d4e7b0fcf769c272fa75d",
+   "after": "9df8f11b042dd36ba5b192de9ee224b2862a2e09e86d4e7b0fcf769c272fa75d"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/refresh.svg",
+   "kind": "same",
+   "before": "9b7f051433a116c5638ac56ed6d3ad3c726a48bdad7cc6893beaf695bda38f87",
+   "after": "9b7f051433a116c5638ac56ed6d3ad3c726a48bdad7cc6893beaf695bda38f87"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/release-notes.js",
+   "kind": "same",
+   "before": "72917407647033e4751f4e8b5f7db84488a731d4fe4011d572ec0d4f685fa9d3",
+   "after": "72917407647033e4751f4e8b5f7db84488a731d4fe4011d572ec0d4f685fa9d3"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/server.svg",
+   "kind": "same",
+   "before": "d87362c41434ae0ff7249b2ce85db4fe10b611156c08e17e7ad87631653b407c",
+   "after": "d87362c41434ae0ff7249b2ce85db4fe10b611156c08e17e7ad87631653b407c"
+  },
+  {
+   "path": "home/.config/optermix/frame/settings/shield.svg",
+   "kind": "same",
+   "before": "c37e47fd0bee23c0ab35bfd09b3a0adce7cbac3498c8ba9bb3b6ff445efea09d",
+   "after": "c37e47fd0bee23c0ab35bfd09b3a0adce7cbac3498c8ba9bb3b6ff445efea09d"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/arrow-right.svg",
+   "kind": "same",
+   "before": "86da0df73e0dd5b1d7fef5dea03ffff8813a249d43bbc806efebd6689bb0ec01",
+   "after": "86da0df73e0dd5b1d7fef5dea03ffff8813a249d43bbc806efebd6689bb0ec01"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/bot.svg",
+   "kind": "same",
+   "before": "ac24c4cd81bf4d2085c2d6717847451b4ab0aacc923d378a44df5fe4001f29ae",
+   "after": "ac24c4cd81bf4d2085c2d6717847451b4ab0aacc923d378a44df5fe4001f29ae"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/check.svg",
+   "kind": "same",
+   "before": "bbe66ab1b0005c58ff16176e4a9e1ed94f19a6522526f32e21a59e26d9939ba8",
+   "after": "bbe66ab1b0005c58ff16176e4a9e1ed94f19a6522526f32e21a59e26d9939ba8"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/folder.svg",
+   "kind": "same",
+   "before": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+   "after": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/gpui-kit.d.ts",
+   "kind": "same",
+   "before": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d",
+   "after": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/herdr.png",
+   "kind": "same",
+   "before": "a9e6710a7c41bc2d9cd16b08ae44e0e79fc99fd3ee4494dfa1b3d80c0867f167",
+   "after": "a9e6710a7c41bc2d9cd16b08ae44e0e79fc99fd3ee4494dfa1b3d80c0867f167"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/jsconfig.json",
+   "kind": "same",
+   "before": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c",
+   "after": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/layers.svg",
+   "kind": "same",
+   "before": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+   "after": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/main.js",
+   "kind": "same",
+   "before": "f7b5d57e71570b0358bffc6b85078114f0a59188422f8c0a7e7bfff38936c2e5",
+   "after": "f7b5d57e71570b0358bffc6b85078114f0a59188422f8c0a7e7bfff38936c2e5"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/messages.svg",
+   "kind": "same",
+   "before": "2315f383b838089df6c5677c4f2244d9b25bab0f84f18ddea177ba3ce833d452",
+   "after": "2315f383b838089df6c5677c4f2244d9b25bab0f84f18ddea177ba3ce833d452"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/mod.json",
+   "kind": "same",
+   "before": "7725279b64b841cd08f193f33e9362fb5c4f59939ee34741649d3cac60a8c432",
+   "after": "7725279b64b841cd08f193f33e9362fb5c4f59939ee34741649d3cac60a8c432"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/rea.png",
+   "kind": "same",
+   "before": "325ea03497dbfa3abd448d531628b80d9ba5b63784566ac70baecca47ab08d89",
+   "after": "325ea03497dbfa3abd448d531628b80d9ba5b63784566ac70baecca47ab08d89"
+  },
+  {
+   "path": "home/.config/optermix/frame/welcome/terminal.svg",
+   "kind": "same",
+   "before": "599b827886a55fdb7941b82540d50649bc62249e0f407cf2d12f00f37bae9245",
+   "after": "599b827886a55fdb7941b82540d50649bc62249e0f407cf2d12f00f37bae9245"
+  },
+  {
+   "path": "home/.config/optermix/frame/whatsnew/main.js",
+   "kind": "same",
+   "before": "41fe9615eafbd685522af4c73f55d971224c4a071c5c50c23d8dffb491b4f5bf",
+   "after": "41fe9615eafbd685522af4c73f55d971224c4a071c5c50c23d8dffb491b4f5bf"
+  },
+  {
+   "path": "home/.config/optermix/frame/whatsnew/mod.json",
+   "kind": "same",
+   "before": "aa900d059d56b455c0d73faa3b1ec5aae921465324248b4cb14518d98f747c2e",
+   "after": "aa900d059d56b455c0d73faa3b1ec5aae921465324248b4cb14518d98f747c2e"
+  },
+  {
+   "path": "home/.config/optermix/frame/whatsnew/release-notes.js",
+   "kind": "same",
+   "before": "4d4baeb4b159087f42c295a4408fd093a69b3cedf0beeb59f790ae83cd4902b9",
+   "after": "4d4baeb4b159087f42c295a4408fd093a69b3cedf0beeb59f790ae83cd4902b9"
+  },
+  {
+   "path": "home/.config/optermix/gpui-kit.d.ts",
+   "kind": "same",
+   "before": "572c2b39e0303a840cc47bc0df646d539abd2aa7006509e6ea6cb8629606799e",
+   "after": "572c2b39e0303a840cc47bc0df646d539abd2aa7006509e6ea6cb8629606799e"
+  },
+  {
+   "path": "home/.config/optermix/herdr-app.sock",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "home/.config/optermix/herdr.d.ts",
+   "kind": "same",
+   "before": "b45e09bb93da51defbb75ffe5fd0140a68de9531c75222a96d34f666f949c6b1",
+   "after": "b45e09bb93da51defbb75ffe5fd0140a68de9531c75222a96d34f666f949c6b1"
+  },
+  {
+   "path": "home/.config/optermix/icons/agent.svg",
+   "kind": "same",
+   "before": "ac24c4cd81bf4d2085c2d6717847451b4ab0aacc923d378a44df5fe4001f29ae",
+   "after": "ac24c4cd81bf4d2085c2d6717847451b4ab0aacc923d378a44df5fe4001f29ae"
+  },
+  {
+   "path": "home/.config/optermix/icons/amp.svg",
+   "kind": "same",
+   "before": "6df4cced9e35703d6263d65968985e8afdff68b61358daf9cc09fa16dd9b2aad",
+   "after": "6df4cced9e35703d6263d65968985e8afdff68b61358daf9cc09fa16dd9b2aad"
+  },
+  {
+   "path": "home/.config/optermix/icons/ansible.svg",
+   "kind": "same",
+   "before": "59ce0cdacff80ef17b340a4b8b5148b98c9b9972a8907d3ea5e2a8e98459c850",
+   "after": "59ce0cdacff80ef17b340a4b8b5148b98c9b9972a8907d3ea5e2a8e98459c850"
+  },
+  {
+   "path": "home/.config/optermix/icons/antigravity.svg",
+   "kind": "same",
+   "before": "652128cf55a28bb958563ee372d0bd00208d9e6fd446f523f77aafd811eef8ca",
+   "after": "652128cf55a28bb958563ee372d0bd00208d9e6fd446f523f77aafd811eef8ca"
+  },
+  {
+   "path": "home/.config/optermix/icons/apt.svg",
+   "kind": "same",
+   "before": "b59ad4d9abe858b8fbd855b204b49673862bb115c47dc5541543e68cd74dd194",
+   "after": "b59ad4d9abe858b8fbd855b204b49673862bb115c47dc5541543e68cd74dd194"
+  },
+  {
+   "path": "home/.config/optermix/icons/astro.svg",
+   "kind": "same",
+   "before": "0619fcf01441a43f50e01198ab6318d6aa3eb8d2b12d92039b4cf15e0a64c160",
+   "after": "0619fcf01441a43f50e01198ab6318d6aa3eb8d2b12d92039b4cf15e0a64c160"
+  },
+  {
+   "path": "home/.config/optermix/icons/biome.svg",
+   "kind": "same",
+   "before": "46742e0c2a997e926aeb30eeb77ad1fb583b9d4ed82aa94624bdc3d02a1ea0ba",
+   "after": "46742e0c2a997e926aeb30eeb77ad1fb583b9d4ed82aa94624bdc3d02a1ea0ba"
+  },
+  {
+   "path": "home/.config/optermix/icons/brew.svg",
+   "kind": "same",
+   "before": "814ebab93a8d881e6b580912b2bdc0fb00c9a752976bea77413fd7a4cfcdbcd3",
+   "after": "814ebab93a8d881e6b580912b2bdc0fb00c9a752976bea77413fd7a4cfcdbcd3"
+  },
+  {
+   "path": "home/.config/optermix/icons/bun.svg",
+   "kind": "same",
+   "before": "f5c98cbf9a82e46a153f1c6373e8e3e7d86e27dadfb1681d50f2823fa9e7362b",
+   "after": "f5c98cbf9a82e46a153f1c6373e8e3e7d86e27dadfb1681d50f2823fa9e7362b"
+  },
+  {
+   "path": "home/.config/optermix/icons/caddy.svg",
+   "kind": "same",
+   "before": "2ce31ce6514b12fb5ff2e5fce26f4359f4e63165ae675d679b4f6f89ecdb76c3",
+   "after": "2ce31ce6514b12fb5ff2e5fce26f4359f4e63165ae675d679b4f6f89ecdb76c3"
+  },
+  {
+   "path": "home/.config/optermix/icons/cargo.svg",
+   "kind": "same",
+   "before": "9e4616c6e459f6042a9607747bf0a2c8f87d6e4d58836f4195d881da21c5c0cf",
+   "after": "9e4616c6e459f6042a9607747bf0a2c8f87d6e4d58836f4195d881da21c5c0cf"
+  },
+  {
+   "path": "home/.config/optermix/icons/claude.svg",
+   "kind": "same",
+   "before": "670b3d8d749d0815ad8f7e62a59d51cb5e2053cb19403f3541a8aed7036a877f",
+   "after": "670b3d8d749d0815ad8f7e62a59d51cb5e2053cb19403f3541a8aed7036a877f"
+  },
+  {
+   "path": "home/.config/optermix/icons/cmake.svg",
+   "kind": "same",
+   "before": "f36663a21a3dd268de28d8a3669f159c5ab7a97adb10001ffcf8e04924bd7a06",
+   "after": "f36663a21a3dd268de28d8a3669f159c5ab7a97adb10001ffcf8e04924bd7a06"
+  },
+  {
+   "path": "home/.config/optermix/icons/codex.svg",
+   "kind": "same",
+   "before": "4a2f43ce46b5b6e3722c95088f88d26ef91e6a8c2e598e70642a1c54367386e4",
+   "after": "4a2f43ce46b5b6e3722c95088f88d26ef91e6a8c2e598e70642a1c54367386e4"
+  },
+  {
+   "path": "home/.config/optermix/icons/command-code.svg",
+   "kind": "same",
+   "before": "0b3090f6e9194f32520e5b98ea43c5bc1a0f04644c94d1bade69fab7413e1531",
+   "after": "0b3090f6e9194f32520e5b98ea43c5bc1a0f04644c94d1bade69fab7413e1531"
+  },
+  {
+   "path": "home/.config/optermix/icons/composer.svg",
+   "kind": "same",
+   "before": "7aeba795e8f375b3c2b2a8b93b958285210de2bd5ae7ae7e17bf492fd186a238",
+   "after": "7aeba795e8f375b3c2b2a8b93b958285210de2bd5ae7ae7e17bf492fd186a238"
+  },
+  {
+   "path": "home/.config/optermix/icons/copilot.svg",
+   "kind": "same",
+   "before": "bbc7fddc13448236e5edea8c399d2072dc40aa5da5bca07f7a2f412405c500a3",
+   "after": "bbc7fddc13448236e5edea8c399d2072dc40aa5da5bca07f7a2f412405c500a3"
+  },
+  {
+   "path": "home/.config/optermix/icons/crush.svg",
+   "kind": "same",
+   "before": "6d8aaf1a7a81beb697faf495522e55e945e0cd704b03e6509f2fe3fb53311e83",
+   "after": "6d8aaf1a7a81beb697faf495522e55e945e0cd704b03e6509f2fe3fb53311e83"
+  },
+  {
+   "path": "home/.config/optermix/icons/curl.svg",
+   "kind": "same",
+   "before": "35f72ac799667fc7d5c444fc971a56b192fe3aac91f0aaefbd888c5de7e5384a",
+   "after": "35f72ac799667fc7d5c444fc971a56b192fe3aac91f0aaefbd888c5de7e5384a"
+  },
+  {
+   "path": "home/.config/optermix/icons/cursor.svg",
+   "kind": "same",
+   "before": "0cb51bddf264ae108926fd554c063ef40fc1aac3c5c921ddb39ad184e4e5d0ef",
+   "after": "0cb51bddf264ae108926fd554c063ef40fc1aac3c5c921ddb39ad184e4e5d0ef"
+  },
+  {
+   "path": "home/.config/optermix/icons/dart.svg",
+   "kind": "same",
+   "before": "a9a3b750329f4ddef8e6907c05b9058c4b23d4280154dbd959c9a6469de53782",
+   "after": "a9a3b750329f4ddef8e6907c05b9058c4b23d4280154dbd959c9a6469de53782"
+  },
+  {
+   "path": "home/.config/optermix/icons/deno.svg",
+   "kind": "same",
+   "before": "dd5e1b3f10ecaa31d2ea8dac1ae042838f0a7a263f2cf05e809fa76c4483ac20",
+   "after": "dd5e1b3f10ecaa31d2ea8dac1ae042838f0a7a263f2cf05e809fa76c4483ac20"
+  },
+  {
+   "path": "home/.config/optermix/icons/django-admin.svg",
+   "kind": "same",
+   "before": "c160ca13d07cb3350b7ccc2f1d86d8a6c81daba8c3bc5339225fec18f1ab2064",
+   "after": "c160ca13d07cb3350b7ccc2f1d86d8a6c81daba8c3bc5339225fec18f1ab2064"
+  },
+  {
+   "path": "home/.config/optermix/icons/dnf.svg",
+   "kind": "same",
+   "before": "546463094ddfae67c060c27ccbd1d96b206b5dd61c2920b52b980a43be6fa2b2",
+   "after": "546463094ddfae67c060c27ccbd1d96b206b5dd61c2920b52b980a43be6fa2b2"
+  },
+  {
+   "path": "home/.config/optermix/icons/docker.svg",
+   "kind": "same",
+   "before": "7e2dba94cf088e3b9dcdbeda5fcdf743034fcd7acedd99a95dde8928746f054b",
+   "after": "7e2dba94cf088e3b9dcdbeda5fcdf743034fcd7acedd99a95dde8928746f054b"
+  },
+  {
+   "path": "home/.config/optermix/icons/dotnet.svg",
+   "kind": "same",
+   "before": "ecca286e76b9cd0c1d0799c6427644645ee5add638fbd0c8389a992e63095e20",
+   "after": "ecca286e76b9cd0c1d0799c6427644645ee5add638fbd0c8389a992e63095e20"
+  },
+  {
+   "path": "home/.config/optermix/icons/dsh-tui.svg",
+   "kind": "same",
+   "before": "8f9443e351b6dacce71871790201b799d92e8bf96a45ef79aeb5e9bf4db423e2",
+   "after": "8f9443e351b6dacce71871790201b799d92e8bf96a45ef79aeb5e9bf4db423e2"
+  },
+  {
+   "path": "home/.config/optermix/icons/electron.svg",
+   "kind": "same",
+   "before": "e53c402aefdae1bb1f53233be4f6add18973b839dd66bf1009ffa5b85c37b633",
+   "after": "e53c402aefdae1bb1f53233be4f6add18973b839dd66bf1009ffa5b85c37b633"
+  },
+  {
+   "path": "home/.config/optermix/icons/emacs.svg",
+   "kind": "same",
+   "before": "9b851465b26b1b952e643f8111afb9a8847a070328f201abcb3dc46213ba3a4b",
+   "after": "9b851465b26b1b952e643f8111afb9a8847a070328f201abcb3dc46213ba3a4b"
+  },
+  {
+   "path": "home/.config/optermix/icons/erl.svg",
+   "kind": "same",
+   "before": "1098cc5090983c63b39e64c8f5aac83a2d5d3affc10d954faeb4e8cab104a0cc",
+   "after": "1098cc5090983c63b39e64c8f5aac83a2d5d3affc10d954faeb4e8cab104a0cc"
+  },
+  {
+   "path": "home/.config/optermix/icons/esbuild.svg",
+   "kind": "same",
+   "before": "e9557290739c14d5da6c641de2273fdb0602621f334f6c370701617a430b77f6",
+   "after": "e9557290739c14d5da6c641de2273fdb0602621f334f6c370701617a430b77f6"
+  },
+  {
+   "path": "home/.config/optermix/icons/eslint.svg",
+   "kind": "same",
+   "before": "414699f924ce53adefbe4bb71d8a368049631a9c1fda06279310d1a66a611b13",
+   "after": "414699f924ce53adefbe4bb71d8a368049631a9c1fda06279310d1a66a611b13"
+  },
+  {
+   "path": "home/.config/optermix/icons/expo.svg",
+   "kind": "same",
+   "before": "ed3582b57b45a75ed97948b002e438b60ebeab98dcbe98fe0980f39a4aa4f183",
+   "after": "ed3582b57b45a75ed97948b002e438b60ebeab98dcbe98fe0980f39a4aa4f183"
+  },
+  {
+   "path": "home/.config/optermix/icons/fastapi.svg",
+   "kind": "same",
+   "before": "2784e73b76a44087ea7f61732dc31deb0e0869e701d6d6010fb6795f6097570c",
+   "after": "2784e73b76a44087ea7f61732dc31deb0e0869e701d6d6010fb6795f6097570c"
+  },
+  {
+   "path": "home/.config/optermix/icons/ffmpeg.svg",
+   "kind": "same",
+   "before": "c249ad0a4aea861b2d88a5aaa018fd2eccc15625af9e862b4ae61a045bf3bca5",
+   "after": "c249ad0a4aea861b2d88a5aaa018fd2eccc15625af9e862b4ae61a045bf3bca5"
+  },
+  {
+   "path": "home/.config/optermix/icons/flask.svg",
+   "kind": "same",
+   "before": "eed77426324ad83249a084a7480d81811dbb2cfb011bd2f92c5c92d54cbff588",
+   "after": "eed77426324ad83249a084a7480d81811dbb2cfb011bd2f92c5c92d54cbff588"
+  },
+  {
+   "path": "home/.config/optermix/icons/flutter.svg",
+   "kind": "same",
+   "before": "5b0372f1e7a7c4be8add3411c0f4210f44257f1bcbd8c27cd6d404724ff351f5",
+   "after": "5b0372f1e7a7c4be8add3411c0f4210f44257f1bcbd8c27cd6d404724ff351f5"
+  },
+  {
+   "path": "home/.config/optermix/icons/fly.svg",
+   "kind": "same",
+   "before": "1569bfa3c1c948fa86bdd0ef591ced61b403dd4db8d91fbf3e23b6e7042748ce",
+   "after": "1569bfa3c1c948fa86bdd0ef591ced61b403dd4db8d91fbf3e23b6e7042748ce"
+  },
+  {
+   "path": "home/.config/optermix/icons/gcloud.svg",
+   "kind": "same",
+   "before": "64e9da753796e1abea1db8bf703c1e11a9851f196d01d46e5b361d7aa830e752",
+   "after": "64e9da753796e1abea1db8bf703c1e11a9851f196d01d46e5b361d7aa830e752"
+  },
+  {
+   "path": "home/.config/optermix/icons/gemini.svg",
+   "kind": "same",
+   "before": "0eef8083e30c0db017e4ae852c01e0287ad08d2ac46681b9968f9a34e592d34b",
+   "after": "0eef8083e30c0db017e4ae852c01e0287ad08d2ac46681b9968f9a34e592d34b"
+  },
+  {
+   "path": "home/.config/optermix/icons/gh.svg",
+   "kind": "same",
+   "before": "0eba48dc59505ca9f5e6ef870d94aeaf13bda843593fae5faec8e0a899afe457",
+   "after": "0eba48dc59505ca9f5e6ef870d94aeaf13bda843593fae5faec8e0a899afe457"
+  },
+  {
+   "path": "home/.config/optermix/icons/ghci.svg",
+   "kind": "same",
+   "before": "8c9b53c432275c537c080f429b41759d2392c42560403d4687aca25fc430f4f0",
+   "after": "8c9b53c432275c537c080f429b41759d2392c42560403d4687aca25fc430f4f0"
+  },
+  {
+   "path": "home/.config/optermix/icons/git.svg",
+   "kind": "same",
+   "before": "331a568844ca0191b7d8974beb5b0eb9d769d8ab6f157cc14336c2a36f01c7b1",
+   "after": "331a568844ca0191b7d8974beb5b0eb9d769d8ab6f157cc14336c2a36f01c7b1"
+  },
+  {
+   "path": "home/.config/optermix/icons/glab.svg",
+   "kind": "same",
+   "before": "700980f3db9773bdad157db3ed1602af7154a906c755845d50a1384abe2628ef",
+   "after": "700980f3db9773bdad157db3ed1602af7154a906c755845d50a1384abe2628ef"
+  },
+  {
+   "path": "home/.config/optermix/icons/go.svg",
+   "kind": "same",
+   "before": "0e1cea67c636c373a48433e5ad261ce0093f4c35945ac7de354c1c94076b337c",
+   "after": "0e1cea67c636c373a48433e5ad261ce0093f4c35945ac7de354c1c94076b337c"
+  },
+  {
+   "path": "home/.config/optermix/icons/goose.svg",
+   "kind": "same",
+   "before": "8779d9a61c5b0be78a3d36cab6843ba5af86218ba2ff1b18eb918c7a8d25bb99",
+   "after": "8779d9a61c5b0be78a3d36cab6843ba5af86218ba2ff1b18eb918c7a8d25bb99"
+  },
+  {
+   "path": "home/.config/optermix/icons/gradle.svg",
+   "kind": "same",
+   "before": "6d5fc92e0649388904c53040a3a5f05b5c4491143d20feb308c16c187e0c9f99",
+   "after": "6d5fc92e0649388904c53040a3a5f05b5c4491143d20feb308c16c187e0c9f99"
+  },
+  {
+   "path": "home/.config/optermix/icons/grok.svg",
+   "kind": "same",
+   "before": "9175fc90c22655160231976c849f25a03b888d7cc0e04c5f1b987b659bb07c95",
+   "after": "9175fc90c22655160231976c849f25a03b888d7cc0e04c5f1b987b659bb07c95"
+  },
+  {
+   "path": "home/.config/optermix/icons/helm.svg",
+   "kind": "same",
+   "before": "3572da5fac2d71960c1e0db4e8ba9c0a5311e16a1600059578c922bfde1c64ae",
+   "after": "3572da5fac2d71960c1e0db4e8ba9c0a5311e16a1600059578c922bfde1c64ae"
+  },
+  {
+   "path": "home/.config/optermix/icons/hermes.svg",
+   "kind": "same",
+   "before": "02d43c0a91fc2ee41f2684fc39613ff6687de29a4b079665bace5303671dd63b",
+   "after": "02d43c0a91fc2ee41f2684fc39613ff6687de29a4b079665bace5303671dd63b"
+  },
+  {
+   "path": "home/.config/optermix/icons/htop.svg",
+   "kind": "same",
+   "before": "164a47b18f16a3610bd284512091835d0b325392acce90f4f820b38dcb592af8",
+   "after": "164a47b18f16a3610bd284512091835d0b325392acce90f4f820b38dcb592af8"
+  },
+  {
+   "path": "home/.config/optermix/icons/hx.svg",
+   "kind": "same",
+   "before": "7bec5350766c17e51b38627b2d15abc3262747803373c8d3c1d329b66088b072",
+   "after": "7bec5350766c17e51b38627b2d15abc3262747803373c8d3c1d329b66088b072"
+  },
+  {
+   "path": "home/.config/optermix/icons/iex.svg",
+   "kind": "same",
+   "before": "a938f0c320075a36e43205e2c741c62820233242a29bd62e4cfb9453328bbab1",
+   "after": "a938f0c320075a36e43205e2c741c62820233242a29bd62e4cfb9453328bbab1"
+  },
+  {
+   "path": "home/.config/optermix/icons/java.svg",
+   "kind": "same",
+   "before": "194ab58abf85beff0985526ec87dde763353d46f923f77ce26f2a80aa1348b4e",
+   "after": "194ab58abf85beff0985526ec87dde763353d46f923f77ce26f2a80aa1348b4e"
+  },
+  {
+   "path": "home/.config/optermix/icons/jest.svg",
+   "kind": "same",
+   "before": "275b6b86629d1512f502b1a754a9cc37e07b493c898da9b680b735c9a4d5ab46",
+   "after": "275b6b86629d1512f502b1a754a9cc37e07b493c898da9b680b735c9a4d5ab46"
+  },
+  {
+   "path": "home/.config/optermix/icons/julia.svg",
+   "kind": "same",
+   "before": "8c6999c51f5e16493dcbeabb933aa0a65e944248739b1e8dfc9f69f3acc1aeca",
+   "after": "8c6999c51f5e16493dcbeabb933aa0a65e944248739b1e8dfc9f69f3acc1aeca"
+  },
+  {
+   "path": "home/.config/optermix/icons/jupyter.svg",
+   "kind": "same",
+   "before": "2e801cb32d7d4954ba5154b256cbfb2a49d1be06538120a1544aa639638e7970",
+   "after": "2e801cb32d7d4954ba5154b256cbfb2a49d1be06538120a1544aa639638e7970"
+  },
+  {
+   "path": "home/.config/optermix/icons/kimi.svg",
+   "kind": "same",
+   "before": "74a7292aeb0220445d14c5d397d75760e2e8c6ed6a9e5fe4f3023471bf62a9ff",
+   "after": "74a7292aeb0220445d14c5d397d75760e2e8c6ed6a9e5fe4f3023471bf62a9ff"
+  },
+  {
+   "path": "home/.config/optermix/icons/kiro.svg",
+   "kind": "same",
+   "before": "5ae59a67119f1c1ee822afcfb8269d8b809b661f2e7cc7c18a68d39c28fa3296",
+   "after": "5ae59a67119f1c1ee822afcfb8269d8b809b661f2e7cc7c18a68d39c28fa3296"
+  },
+  {
+   "path": "home/.config/optermix/icons/kotlin.svg",
+   "kind": "same",
+   "before": "5025a71d84072282fd2a9e5640895c4661995064a9877a1e66f8998330bc7b21",
+   "after": "5025a71d84072282fd2a9e5640895c4661995064a9877a1e66f8998330bc7b21"
+  },
+  {
+   "path": "home/.config/optermix/icons/kubectl.svg",
+   "kind": "same",
+   "before": "38bfb0907122a4ea2dca2cba66d0e10219e26fe3369b9661bc07ae7aa6ae4ca2",
+   "after": "38bfb0907122a4ea2dca2cba66d0e10219e26fe3369b9661bc07ae7aa6ae4ca2"
+  },
+  {
+   "path": "home/.config/optermix/icons/lazygit.svg",
+   "kind": "same",
+   "before": "583657326358b036e1f7dc3a7793774cfa1c7cf58c71c259c96407f69194ee57",
+   "after": "583657326358b036e1f7dc3a7793774cfa1c7cf58c71c259c96407f69194ee57"
+  },
+  {
+   "path": "home/.config/optermix/icons/less.svg",
+   "kind": "same",
+   "before": "e8992c2f188acd74a64cd5dfcc94847f62a7f89d405522dc5f31f88d0686cfa0",
+   "after": "e8992c2f188acd74a64cd5dfcc94847f62a7f89d405522dc5f31f88d0686cfa0"
+  },
+  {
+   "path": "home/.config/optermix/icons/LICENSE-LobeHub.txt",
+   "kind": "same",
+   "before": "498923bf779fa940d533f4741f41e407af018369276dc5f0e3d9067a403eaeb4",
+   "after": "498923bf779fa940d533f4741f41e407af018369276dc5f0e3d9067a403eaeb4"
+  },
+  {
+   "path": "home/.config/optermix/icons/LICENSE-Lucide.txt",
+   "kind": "same",
+   "before": "6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096",
+   "after": "6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096"
+  },
+  {
+   "path": "home/.config/optermix/icons/LICENSE-oh-my-pi.txt",
+   "kind": "same",
+   "before": "b2065483cc076d24eff85af6139234185f3d5419e5de39b3c7b1addb4a414721",
+   "after": "b2065483cc076d24eff85af6139234185f3d5419e5de39b3c7b1addb4a414721"
+  },
+  {
+   "path": "home/.config/optermix/icons/LICENSES.md",
+   "kind": "same",
+   "before": "d292bd8a11bd8c3f7ff379eef0fd6683c7132ff01159555f1bc38484aaecb2f9",
+   "after": "d292bd8a11bd8c3f7ff379eef0fd6683c7132ff01159555f1bc38484aaecb2f9"
+  },
+  {
+   "path": "home/.config/optermix/icons/lua.svg",
+   "kind": "same",
+   "before": "ff9beebd9424d6e2f3628c7c1747b60a09d52f5257525d91edf306fd528f90a5",
+   "after": "ff9beebd9424d6e2f3628c7c1747b60a09d52f5257525d91edf306fd528f90a5"
+  },
+  {
+   "path": "home/.config/optermix/icons/make.svg",
+   "kind": "same",
+   "before": "e72f3a26a026e2fb53a415ca0092cb06e44c8d12721f0034c74dffc81bd289e9",
+   "after": "e72f3a26a026e2fb53a415ca0092cb06e44c8d12721f0034c74dffc81bd289e9"
+  },
+  {
+   "path": "home/.config/optermix/icons/mastracode.svg",
+   "kind": "same",
+   "before": "5828b242d476ef18ea03cecc71db7ccfb7925336e6b237f848d51c0cbfae56f7",
+   "after": "5828b242d476ef18ea03cecc71db7ccfb7925336e6b237f848d51c0cbfae56f7"
+  },
+  {
+   "path": "home/.config/optermix/icons/mongosh.svg",
+   "kind": "same",
+   "before": "b20b5e36c91009ffb5df3f60a8bd5905f01c1eec64664655aa507133962dc85e",
+   "after": "b20b5e36c91009ffb5df3f60a8bd5905f01c1eec64664655aa507133962dc85e"
+  },
+  {
+   "path": "home/.config/optermix/icons/muse.svg",
+   "kind": "same",
+   "before": "805ef9a35305393eb5a89be46b0708c9b119b3308ca44aaedd1457ff04857060",
+   "after": "805ef9a35305393eb5a89be46b0708c9b119b3308ca44aaedd1457ff04857060"
+  },
+  {
+   "path": "home/.config/optermix/icons/mvn.svg",
+   "kind": "same",
+   "before": "38a8f6d9a6af8b31260e472a7a20c8d2cb372167f190019afe89b312451b58dd",
+   "after": "38a8f6d9a6af8b31260e472a7a20c8d2cb372167f190019afe89b312451b58dd"
+  },
+  {
+   "path": "home/.config/optermix/icons/mysql.svg",
+   "kind": "same",
+   "before": "336e424dc905d1449fcb8ecaf01474c3d796c3662debe8a23236675880a8032b",
+   "after": "336e424dc905d1449fcb8ecaf01474c3d796c3662debe8a23236675880a8032b"
+  },
+  {
+   "path": "home/.config/optermix/icons/nano.svg",
+   "kind": "same",
+   "before": "e8992c2f188acd74a64cd5dfcc94847f62a7f89d405522dc5f31f88d0686cfa0",
+   "after": "e8992c2f188acd74a64cd5dfcc94847f62a7f89d405522dc5f31f88d0686cfa0"
+  },
+  {
+   "path": "home/.config/optermix/icons/netlify.svg",
+   "kind": "same",
+   "before": "c38c58d633affc42efb8b29af5d396d5be7a5f6d06aa6e29272079b4f2e3bc60",
+   "after": "c38c58d633affc42efb8b29af5d396d5be7a5f6d06aa6e29272079b4f2e3bc60"
+  },
+  {
+   "path": "home/.config/optermix/icons/next.svg",
+   "kind": "same",
+   "before": "de56bea497028d46058b8ccb289f4ccc7e21314699b2e8b6dfbed516f686281c",
+   "after": "de56bea497028d46058b8ccb289f4ccc7e21314699b2e8b6dfbed516f686281c"
+  },
+  {
+   "path": "home/.config/optermix/icons/nginx.svg",
+   "kind": "same",
+   "before": "344920f764ebd337604ef3fd75a00dc265b6418f5d248120808e439091b6b91d",
+   "after": "344920f764ebd337604ef3fd75a00dc265b6418f5d248120808e439091b6b91d"
+  },
+  {
+   "path": "home/.config/optermix/icons/nix.svg",
+   "kind": "same",
+   "before": "05e15c70689e0fed5c26917ce8c2caa8a9d8fd74980715ec12fefd04da86a0e6",
+   "after": "05e15c70689e0fed5c26917ce8c2caa8a9d8fd74980715ec12fefd04da86a0e6"
+  },
+  {
+   "path": "home/.config/optermix/icons/node.svg",
+   "kind": "same",
+   "before": "ac6f6bf5c306b4782816364309c9dd48a46290857ceb25f56f9e65a7fbc0a090",
+   "after": "ac6f6bf5c306b4782816364309c9dd48a46290857ceb25f56f9e65a7fbc0a090"
+  },
+  {
+   "path": "home/.config/optermix/icons/npm.svg",
+   "kind": "same",
+   "before": "9c85964581ed0678baa956ce65cacdc7a669489bd2e4750471b889662a7a7412",
+   "after": "9c85964581ed0678baa956ce65cacdc7a669489bd2e4750471b889662a7a7412"
+  },
+  {
+   "path": "home/.config/optermix/icons/nuxt.svg",
+   "kind": "same",
+   "before": "ee32774b4d890b4696337beeff637708923c91c3d593185ea09077431c3e3be0",
+   "after": "ee32774b4d890b4696337beeff637708923c91c3d593185ea09077431c3e3be0"
+  },
+  {
+   "path": "home/.config/optermix/icons/nvim.svg",
+   "kind": "same",
+   "before": "76711ff7b8bab2380e0243871f0e6da943743c9914393e1c06f0abf7e1c81ba7",
+   "after": "76711ff7b8bab2380e0243871f0e6da943743c9914393e1c06f0abf7e1c81ba7"
+  },
+  {
+   "path": "home/.config/optermix/icons/ocaml.svg",
+   "kind": "same",
+   "before": "e7bd215d9114b1d1805dc6285cfc969a9b84f982a6dd7a3d8245c322d90c2ba3",
+   "after": "e7bd215d9114b1d1805dc6285cfc969a9b84f982a6dd7a3d8245c322d90c2ba3"
+  },
+  {
+   "path": "home/.config/optermix/icons/ollama.svg",
+   "kind": "same",
+   "before": "94e3ac2586587fcb1c111e970cc60f0b522001649b1409beeaf908cc0eccca5d",
+   "after": "94e3ac2586587fcb1c111e970cc60f0b522001649b1409beeaf908cc0eccca5d"
+  },
+  {
+   "path": "home/.config/optermix/icons/omp.svg",
+   "kind": "same",
+   "before": "892bec97d5090e7be94eb1913be7ec2cb4e03dc5504a09b072e3fcbafeef689c",
+   "after": "892bec97d5090e7be94eb1913be7ec2cb4e03dc5504a09b072e3fcbafeef689c"
+  },
+  {
+   "path": "home/.config/optermix/icons/opencode.svg",
+   "kind": "same",
+   "before": "7cfa6e9d6726f7c9fa26c7d9aef0dfec52d20a137380454340f30f12ccbfd302",
+   "after": "7cfa6e9d6726f7c9fa26c7d9aef0dfec52d20a137380454340f30f12ccbfd302"
+  },
+  {
+   "path": "home/.config/optermix/icons/pacman.svg",
+   "kind": "same",
+   "before": "82bb6f4ae9bda525fa8fa035c2b469dd665eba07df841096c3b25d5e14d2b9b0",
+   "after": "82bb6f4ae9bda525fa8fa035c2b469dd665eba07df841096c3b25d5e14d2b9b0"
+  },
+  {
+   "path": "home/.config/optermix/icons/perl.svg",
+   "kind": "same",
+   "before": "346ab8f2b21ad042e79878c1f16b9da5160306a0ebf7ab1faafc3d524600afb6",
+   "after": "346ab8f2b21ad042e79878c1f16b9da5160306a0ebf7ab1faafc3d524600afb6"
+  },
+  {
+   "path": "home/.config/optermix/icons/php.svg",
+   "kind": "same",
+   "before": "e8b33d67845637316a9e78c24ee6c83afe1090563b2a7f25cdd2bf5bc73ef428",
+   "after": "e8b33d67845637316a9e78c24ee6c83afe1090563b2a7f25cdd2bf5bc73ef428"
+  },
+  {
+   "path": "home/.config/optermix/icons/pi.svg",
+   "kind": "same",
+   "before": "4a37efa60d7d62d692c3d1184b93b1bbd67a4feea2fe10059b1688169f23a783",
+   "after": "4a37efa60d7d62d692c3d1184b93b1bbd67a4feea2fe10059b1688169f23a783"
+  },
+  {
+   "path": "home/.config/optermix/icons/pig.svg",
+   "kind": "same",
+   "before": "6d00f5159d65616e1a6eef6c50b90157b36e9db5882a127c37f3e08dd2c98019",
+   "after": "6d00f5159d65616e1a6eef6c50b90157b36e9db5882a127c37f3e08dd2c98019"
+  },
+  {
+   "path": "home/.config/optermix/icons/pnpm.svg",
+   "kind": "same",
+   "before": "a49a4c0fe374a8d50819d871af2834e7d95ad88e7c4d7d09188407c122e4cdc3",
+   "after": "a49a4c0fe374a8d50819d871af2834e7d95ad88e7c4d7d09188407c122e4cdc3"
+  },
+  {
+   "path": "home/.config/optermix/icons/podman.svg",
+   "kind": "same",
+   "before": "3d05c2427981c3336fc02dbdc2f64ae816445d6b9b9b32845ef2002e0effd715",
+   "after": "3d05c2427981c3336fc02dbdc2f64ae816445d6b9b9b32845ef2002e0effd715"
+  },
+  {
+   "path": "home/.config/optermix/icons/poetry.svg",
+   "kind": "same",
+   "before": "d0646a3ef7104ab4a0a6f3568e0d8542fdf6c5fd716221fa56a4ee7b65f84a3f",
+   "after": "d0646a3ef7104ab4a0a6f3568e0d8542fdf6c5fd716221fa56a4ee7b65f84a3f"
+  },
+  {
+   "path": "home/.config/optermix/icons/prettier.svg",
+   "kind": "same",
+   "before": "566e7daeb1f4d213436008a1bffc18b8330fb6d3180f0942abab265fd15d3855",
+   "after": "566e7daeb1f4d213436008a1bffc18b8330fb6d3180f0942abab265fd15d3855"
+  },
+  {
+   "path": "home/.config/optermix/icons/prime-agent.svg",
+   "kind": "same",
+   "before": "788585b54a25bee25dbfec8ba2e67b4eedcc650a49a15c2fd24f3148c5444963",
+   "after": "788585b54a25bee25dbfec8ba2e67b4eedcc650a49a15c2fd24f3148c5444963"
+  },
+  {
+   "path": "home/.config/optermix/icons/prisma.svg",
+   "kind": "same",
+   "before": "63d891646a06db16d3bd9473536814c92bea2177bdd6e3f7354a840e244f9a61",
+   "after": "63d891646a06db16d3bd9473536814c92bea2177bdd6e3f7354a840e244f9a61"
+  },
+  {
+   "path": "home/.config/optermix/icons/program.svg",
+   "kind": "same",
+   "before": "eeaac7718f9b6386674c6ed30703af1b5f4d44325e60e3865380f293caa83451",
+   "after": "eeaac7718f9b6386674c6ed30703af1b5f4d44325e60e3865380f293caa83451"
+  },
+  {
+   "path": "home/.config/optermix/icons/psql.svg",
+   "kind": "same",
+   "before": "5a72badc31d646ae3d18a363e89129566b12b341d596d0b3488a27a295e06b45",
+   "after": "5a72badc31d646ae3d18a363e89129566b12b341d596d0b3488a27a295e06b45"
+  },
+  {
+   "path": "home/.config/optermix/icons/pytest.svg",
+   "kind": "same",
+   "before": "b3323e0dbee3fbcac8927a9ee2ebcbc2b8a983d56479674ee3c4eb594b9c6e63",
+   "after": "b3323e0dbee3fbcac8927a9ee2ebcbc2b8a983d56479674ee3c4eb594b9c6e63"
+  },
+  {
+   "path": "home/.config/optermix/icons/python.svg",
+   "kind": "same",
+   "before": "02559c3012ff2c12cfbab489c5051faecc750741c4ae0387c2dfa425fdc4848f",
+   "after": "02559c3012ff2c12cfbab489c5051faecc750741c4ae0387c2dfa425fdc4848f"
+  },
+  {
+   "path": "home/.config/optermix/icons/qoder.svg",
+   "kind": "same",
+   "before": "03a8d05c3272528a51fa34acee157bd20f7a7428bcb119743558be009da9519a",
+   "after": "03a8d05c3272528a51fa34acee157bd20f7a7428bcb119743558be009da9519a"
+  },
+  {
+   "path": "home/.config/optermix/icons/r.svg",
+   "kind": "same",
+   "before": "c4bd4f1dd530565649e137d2957a70bfe0423794d79a7359999688f6a9dbb1ad",
+   "after": "c4bd4f1dd530565649e137d2957a70bfe0423794d79a7359999688f6a9dbb1ad"
+  },
+  {
+   "path": "home/.config/optermix/icons/redis-cli.svg",
+   "kind": "same",
+   "before": "86f1a6adf7c647da434cd7dce392ba9989b2d813917de41055f5220772150f4f",
+   "after": "86f1a6adf7c647da434cd7dce392ba9989b2d813917de41055f5220772150f4f"
+  },
+  {
+   "path": "home/.config/optermix/icons/rg.svg",
+   "kind": "same",
+   "before": "76b6dcc59358a9d3ae7a692aa09af97b82b13bda2293153c09ff86bf12fc65d6",
+   "after": "76b6dcc59358a9d3ae7a692aa09af97b82b13bda2293153c09ff86bf12fc65d6"
+  },
+  {
+   "path": "home/.config/optermix/icons/ruby.svg",
+   "kind": "same",
+   "before": "f96e3529ce7c04c2650b5e206cf738f1e18c9f967544c64053cd95e251d8478b",
+   "after": "f96e3529ce7c04c2650b5e206cf738f1e18c9f967544c64053cd95e251d8478b"
+  },
+  {
+   "path": "home/.config/optermix/icons/ruff.svg",
+   "kind": "same",
+   "before": "b3ed1c7b219516b06192fbaa56b73a453c6e394b16b5046eb5c8d35ee9046b41",
+   "after": "b3ed1c7b219516b06192fbaa56b73a453c6e394b16b5046eb5c8d35ee9046b41"
+  },
+  {
+   "path": "home/.config/optermix/icons/scala.svg",
+   "kind": "same",
+   "before": "e26dd6de4b3dba651d418ec7800bc0f3ae8edaff607dc08b2291f1962c48dca0",
+   "after": "e26dd6de4b3dba651d418ec7800bc0f3ae8edaff607dc08b2291f1962c48dca0"
+  },
+  {
+   "path": "home/.config/optermix/icons/shell.svg",
+   "kind": "same",
+   "before": "599b827886a55fdb7941b82540d50649bc62249e0f407cf2d12f00f37bae9245",
+   "after": "599b827886a55fdb7941b82540d50649bc62249e0f407cf2d12f00f37bae9245"
+  },
+  {
+   "path": "home/.config/optermix/icons/sqlite3.svg",
+   "kind": "same",
+   "before": "3774efa2217e71142fd9dd1779334de6861863553cf9bfa03672eab850e43f28",
+   "after": "3774efa2217e71142fd9dd1779334de6861863553cf9bfa03672eab850e43f28"
+  },
+  {
+   "path": "home/.config/optermix/icons/ssh.svg",
+   "kind": "same",
+   "before": "b52710958ae4332c977568e93f5042ce4821538b7ff6391a0bb5da8615ce748b",
+   "after": "b52710958ae4332c977568e93f5042ce4821538b7ff6391a0bb5da8615ce748b"
+  },
+  {
+   "path": "home/.config/optermix/icons/supabase.svg",
+   "kind": "same",
+   "before": "ce589e021ec61d504f582529021eb1b789bd37c0406ce1a91cc7d36c364a85ed",
+   "after": "ce589e021ec61d504f582529021eb1b789bd37c0406ce1a91cc7d36c364a85ed"
+  },
+  {
+   "path": "home/.config/optermix/icons/swift.svg",
+   "kind": "same",
+   "before": "54dbd25dce8d34e7a0edd3063b01f3a86f722404a7d58a9ff782236c1698466b",
+   "after": "54dbd25dce8d34e7a0edd3063b01f3a86f722404a7d58a9ff782236c1698466b"
+  },
+  {
+   "path": "home/.config/optermix/icons/tauri.svg",
+   "kind": "same",
+   "before": "61e05f67b942b2de856d7959907008f26ea21a00ab4d3b5f230418f9c24ceda8",
+   "after": "61e05f67b942b2de856d7959907008f26ea21a00ab4d3b5f230418f9c24ceda8"
+  },
+  {
+   "path": "home/.config/optermix/icons/terraform.svg",
+   "kind": "same",
+   "before": "715d46ec84895a06bc597c55733fe70ffc330eb6982d4a338171eb933587275e",
+   "after": "715d46ec84895a06bc597c55733fe70ffc330eb6982d4a338171eb933587275e"
+  },
+  {
+   "path": "home/.config/optermix/icons/tmux.svg",
+   "kind": "same",
+   "before": "6ddeeed38ade7d48ee983f5c33a72cada4a989f95d6ed063516573b36985415f",
+   "after": "6ddeeed38ade7d48ee983f5c33a72cada4a989f95d6ed063516573b36985415f"
+  },
+  {
+   "path": "home/.config/optermix/icons/tsc.svg",
+   "kind": "same",
+   "before": "ae0dcc42c79d94c989fc8f1c6fe94c200f05565cc21614dbdd280ac0f95014b7",
+   "after": "ae0dcc42c79d94c989fc8f1c6fe94c200f05565cc21614dbdd280ac0f95014b7"
+  },
+  {
+   "path": "home/.config/optermix/icons/turbo.svg",
+   "kind": "same",
+   "before": "f69420e845e067bed238ca8e590217e3821e5c2e0c50cc1146f4fa744e2e7358",
+   "after": "f69420e845e067bed238ca8e590217e3821e5c2e0c50cc1146f4fa744e2e7358"
+  },
+  {
+   "path": "home/.config/optermix/icons/uv.svg",
+   "kind": "same",
+   "before": "c0d201412c5960e9ccfa3c96653af2141dc57ab92361800d8d168dc461128db2",
+   "after": "c0d201412c5960e9ccfa3c96653af2141dc57ab92361800d8d168dc461128db2"
+  },
+  {
+   "path": "home/.config/optermix/icons/vercel.svg",
+   "kind": "same",
+   "before": "26d119789f6456ff56e2444a68a21a0d3b5f86454bf1641ded7e29b202c6c45f",
+   "after": "26d119789f6456ff56e2444a68a21a0d3b5f86454bf1641ded7e29b202c6c45f"
+  },
+  {
+   "path": "home/.config/optermix/icons/vim.svg",
+   "kind": "same",
+   "before": "5d514fbccc3c38be390b24c1de7323f068cea0c0b49b159e035b9c1978fc2907",
+   "after": "5d514fbccc3c38be390b24c1de7323f068cea0c0b49b159e035b9c1978fc2907"
+  },
+  {
+   "path": "home/.config/optermix/icons/vite.svg",
+   "kind": "same",
+   "before": "5fde5192e5b43804f8cd3cad0a392ad13dd32afd8943009a0f0613326a89a0d1",
+   "after": "5fde5192e5b43804f8cd3cad0a392ad13dd32afd8943009a0f0613326a89a0d1"
+  },
+  {
+   "path": "home/.config/optermix/icons/vitest.svg",
+   "kind": "same",
+   "before": "8faa4b24d552fe2ccede4800bd14db4333d04bab98741b28fae57dd884adb863",
+   "after": "8faa4b24d552fe2ccede4800bd14db4333d04bab98741b28fae57dd884adb863"
+  },
+  {
+   "path": "home/.config/optermix/icons/webpack.svg",
+   "kind": "same",
+   "before": "f6fa014448f93f4895f0b5f64313939043fe17f02832d2fe10787542ccffa7e8",
+   "after": "f6fa014448f93f4895f0b5f64313939043fe17f02832d2fe10787542ccffa7e8"
+  },
+  {
+   "path": "home/.config/optermix/icons/wrangler.svg",
+   "kind": "same",
+   "before": "e719194f4233b2542008ab40f5a9913cdbf860a9945e13104b5311a50c1d32d9",
+   "after": "e719194f4233b2542008ab40f5a9913cdbf860a9945e13104b5311a50c1d32d9"
+  },
+  {
+   "path": "home/.config/optermix/icons/yarn.svg",
+   "kind": "same",
+   "before": "979b72a5c13eea97ac78f6cc99a5d874435d72a1560fa07a4238b4b4605778ad",
+   "after": "979b72a5c13eea97ac78f6cc99a5d874435d72a1560fa07a4238b4b4605778ad"
+  },
+  {
+   "path": "home/.config/optermix/icons/zig.svg",
+   "kind": "same",
+   "before": "474fa0d068501afa73cbd225b8a15c4be6f639691aac22e91cd1ffb6b2a9a7b8",
+   "after": "474fa0d068501afa73cbd225b8a15c4be6f639691aac22e91cd1ffb6b2a9a7b8"
+  },
+  {
+   "path": "home/.config/optermix/installed.json",
+   "kind": "same",
+   "before": "4de85734e5a83533d767fdae0c491e2fdd4f84cff59d46389490ae3ce9c063da",
+   "after": "4de85734e5a83533d767fdae0c491e2fdd4f84cff59d46389490ae3ce9c063da"
+  },
+  {
+   "path": "home/.config/optermix/keys.json",
+   "kind": "same",
+   "before": "80ffb5efb6be1077440e391282f4e2aa8e0c1ead3f19072c9819f54ab28ffc11",
+   "after": "80ffb5efb6be1077440e391282f4e2aa8e0c1ead3f19072c9819f54ab28ffc11"
+  },
+  {
+   "path": "home/.config/optermix/layouts/e23.json",
+   "kind": "same",
+   "before": "f41020a570a9758bb9fd92d3820d10fd5736a92ab3d0e5e2ccbe3f506fb27e07",
+   "after": "f41020a570a9758bb9fd92d3820d10fd5736a92ab3d0e5e2ccbe3f506fb27e07"
+  },
+  {
+   "path": "home/.config/optermix/layouts/main.json",
+   "kind": "same",
+   "before": "9f13b9fb78a66923651939ac55a51b40ba0436e512bd93f9e58e1178164adcbc",
+   "after": "9f13b9fb78a66923651939ac55a51b40ba0436e512bd93f9e58e1178164adcbc"
+  },
+  {
+   "path": "home/.config/optermix/layouts/terminals.json",
+   "kind": "same",
+   "before": "57a49a21a4a03c2d6eea1c71f7793847dd1f903087f41ccff4757b2bfdda1fa6",
+   "after": "57a49a21a4a03c2d6eea1c71f7793847dd1f903087f41ccff4757b2bfdda1fa6"
+  },
+  {
+   "path": "home/.config/optermix/layouts/win98.json",
+   "kind": "same",
+   "before": "2b3e11f3f0b6f2c5aa7c363080c73ac4b9ddd15119b43da1e701ebc0903f70a1",
+   "after": "2b3e11f3f0b6f2c5aa7c363080c73ac4b9ddd15119b43da1e701ebc0903f70a1"
+  },
+  {
+   "path": "home/.config/optermix/layouts/win98.svg",
+   "kind": "same",
+   "before": "d66aa8bbda10f3787b97bb162fae65e43edae993a7c85e84c298a9dd2d9c6402",
+   "after": "d66aa8bbda10f3787b97bb162fae65e43edae993a7c85e84c298a9dd2d9c6402"
+  },
+  {
+   "path": "home/.config/optermix/mods/agents/main.js",
+   "kind": "same",
+   "before": "32da716bcf36b1d76c16e2de1a55fc6360cbe1fe29d1b58f52848e0c83d29e8c",
+   "after": "32da716bcf36b1d76c16e2de1a55fc6360cbe1fe29d1b58f52848e0c83d29e8c"
+  },
+  {
+   "path": "home/.config/optermix/mods/agents/mod.json",
+   "kind": "same",
+   "before": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640",
+   "after": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640"
+  },
+  {
+   "path": "home/.config/optermix/mods/changes/changes.svg",
+   "kind": "same",
+   "before": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1",
+   "after": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1"
+  },
+  {
+   "path": "home/.config/optermix/mods/changes/main.js",
+   "kind": "same",
+   "before": "c42215cc246d307e1f5a4dbd14c36112d52cdc6da77e4b6102213531ccff5164",
+   "after": "c42215cc246d307e1f5a4dbd14c36112d52cdc6da77e4b6102213531ccff5164"
+  },
+  {
+   "path": "home/.config/optermix/mods/changes/mod.json",
+   "kind": "same",
+   "before": "45b4f84503f821b6781b00acba86e8e64cb42ed246ab2abd6554183d3d71733f",
+   "after": "45b4f84503f821b6781b00acba86e8e64cb42ed246ab2abd6554183d3d71733f"
+  },
+  {
+   "path": "home/.config/optermix/mods/confirm/main.js",
+   "kind": "same",
+   "before": "c91455e29da360fadeba3eb32c138570d5da4c3027e1acd7a2b005edba24906d",
+   "after": "c91455e29da360fadeba3eb32c138570d5da4c3027e1acd7a2b005edba24906d"
+  },
+  {
+   "path": "home/.config/optermix/mods/confirm/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/delegate/main.js",
+   "kind": "same",
+   "before": "9c287f49506a58bd4e7de07e622c85581b5c719affd0afa43c24ecf5b5662ad1",
+   "after": "9c287f49506a58bd4e7de07e622c85581b5c719affd0afa43c24ecf5b5662ad1"
+  },
+  {
+   "path": "home/.config/optermix/mods/delegate/mod.json",
+   "kind": "same",
+   "before": "73356dc8a1cb7a1549525dda39261f5ecfb66feb086e472d0024f50dd3288b5c",
+   "after": "73356dc8a1cb7a1549525dda39261f5ecfb66feb086e472d0024f50dd3288b5c"
+  },
+  {
+   "path": "home/.config/optermix/mods/delegate/plan.js",
+   "kind": "same",
+   "before": "2cb91b63e402cb3b4df442141dc37cadc8332b953288edd9d048d5e407fb05b2",
+   "after": "2cb91b63e402cb3b4df442141dc37cadc8332b953288edd9d048d5e407fb05b2"
+  },
+  {
+   "path": "home/.config/optermix/mods/e23-note/main.js",
+   "kind": "same",
+   "before": "82e6b039095d4b36ddf29dd0ebc04ba6422f806fbd2f29806dfda32db67e5aa8",
+   "after": "82e6b039095d4b36ddf29dd0ebc04ba6422f806fbd2f29806dfda32db67e5aa8"
+  },
+  {
+   "path": "home/.config/optermix/mods/editor/main.js",
+   "kind": "same",
+   "before": "3bf1d08995970de46c595ac51853d4ead90342ad22e3c58137864d275072e401",
+   "after": "3bf1d08995970de46c595ac51853d4ead90342ad22e3c58137864d275072e401"
+  },
+  {
+   "path": "home/.config/optermix/mods/editor/mod.json",
+   "kind": "same",
+   "before": "c95305ea4fd12d787539e69932c100024961ea1ee561be10076811afb3fdd1a6",
+   "after": "c95305ea4fd12d787539e69932c100024961ea1ee561be10076811afb3fdd1a6"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/arrow-up.svg",
+   "kind": "same",
+   "before": "e3f8b80451bda808a2b95a78c7c530ada7031c386e15119538ea55771907a6b5",
+   "after": "e3f8b80451bda808a2b95a78c7c530ada7031c386e15119538ea55771907a6b5"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/chevron-down.svg",
+   "kind": "same",
+   "before": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+   "after": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/chevron-right.svg",
+   "kind": "same",
+   "before": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+   "after": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/copy.svg",
+   "kind": "same",
+   "before": "a3ffd41467a4adf10f6ff1347a2a3a99859e2b4e76a128f3aa51dba9719aafee",
+   "after": "a3ffd41467a4adf10f6ff1347a2a3a99859e2b4e76a128f3aa51dba9719aafee"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/dialog.js",
+   "kind": "same",
+   "before": "517b9f6d907e48613e2bb8bb4f1c071568f54de226e11d862776232cada0d55e",
+   "after": "517b9f6d907e48613e2bb8bb4f1c071568f54de226e11d862776232cada0d55e"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/file-plus.svg",
+   "kind": "same",
+   "before": "006c0613020c8ac60332173b8e0513375dff10ea0cfdd6c11ea7884922ef51a8",
+   "after": "006c0613020c8ac60332173b8e0513375dff10ea0cfdd6c11ea7884922ef51a8"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/file-text.svg",
+   "kind": "same",
+   "before": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+   "after": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/file.svg",
+   "kind": "same",
+   "before": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83",
+   "after": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/folder-plus.svg",
+   "kind": "same",
+   "before": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+   "after": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/folder.svg",
+   "kind": "same",
+   "before": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+   "after": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/linux.js",
+   "kind": "same",
+   "before": "71ed9bca8f902d7694fb14646ae9a3b6bb123ad05bba3b9379a82c7271b2c241",
+   "after": "71ed9bca8f902d7694fb14646ae9a3b6bb123ad05bba3b9379a82c7271b2c241"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/main.js",
+   "kind": "same",
+   "before": "a517bd17e1c86be05cb875ab568a802d522f186a95d902a585c3c73e4e3aee73",
+   "after": "a517bd17e1c86be05cb875ab568a802d522f186a95d902a585c3c73e4e3aee73"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/menu.js",
+   "kind": "same",
+   "before": "be7241efe507db39df14f8c8c39d9f1517da5adfeb3e8e999172ec8ae6d4ade6",
+   "after": "be7241efe507db39df14f8c8c39d9f1517da5adfeb3e8e999172ec8ae6d4ade6"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/mod.json",
+   "kind": "same",
+   "before": "803ae9ba91dc771865a40704588761309a1e050f667c62f31e19fc64792eb735",
+   "after": "803ae9ba91dc771865a40704588761309a1e050f667c62f31e19fc64792eb735"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/ops.js",
+   "kind": "same",
+   "before": "2f2c95ddb03bc372aa12ad573591dae2d7e3f8a087ef0a10dd6c6fbd59b30a57",
+   "after": "2f2c95ddb03bc372aa12ad573591dae2d7e3f8a087ef0a10dd6c6fbd59b30a57"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/pencil.svg",
+   "kind": "same",
+   "before": "77b7e99a55fa4e2a751c011175f9fba5590c87c5e357218799b1029223636dcf",
+   "after": "77b7e99a55fa4e2a751c011175f9fba5590c87c5e357218799b1029223636dcf"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/refresh.svg",
+   "kind": "same",
+   "before": "9b7f051433a116c5638ac56ed6d3ad3c726a48bdad7cc6893beaf695bda38f87",
+   "after": "9b7f051433a116c5638ac56ed6d3ad3c726a48bdad7cc6893beaf695bda38f87"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/search.svg",
+   "kind": "same",
+   "before": "a99efc7182c56ed07417201bfa3a747ba56b7655d1c41b97543c864bd7f42521",
+   "after": "a99efc7182c56ed07417201bfa3a747ba56b7655d1c41b97543c864bd7f42521"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/square-pen.svg",
+   "kind": "same",
+   "before": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+   "after": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/terminal.svg",
+   "kind": "same",
+   "before": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+   "after": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/trash.svg",
+   "kind": "same",
+   "before": "a4d5f1b9c4bf4731e73f113266eb9747e12671b2304c88d44a360054fb570927",
+   "after": "a4d5f1b9c4bf4731e73f113266eb9747e12671b2304c88d44a360054fb570927"
+  },
+  {
+   "path": "home/.config/optermix/mods/help/main.js",
+   "kind": "same",
+   "before": "27f9faeb8de90ed022d846404815c45e6bd06c5676ff4c0f469fbc425217a372",
+   "after": "27f9faeb8de90ed022d846404815c45e6bd06c5676ff4c0f469fbc425217a372"
+  },
+  {
+   "path": "home/.config/optermix/mods/help/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/machine-add/main.js",
+   "kind": "same",
+   "before": "4d9df25528f3d2a4f6b8ef4259cb6bae893041fb5801bf74f00bd48d31daff4e",
+   "after": "4d9df25528f3d2a4f6b8ef4259cb6bae893041fb5801bf74f00bd48d31daff4e"
+  },
+  {
+   "path": "home/.config/optermix/mods/machine-add/mod.json",
+   "kind": "same",
+   "before": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb",
+   "after": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb"
+  },
+  {
+   "path": "home/.config/optermix/mods/menu/main.js",
+   "kind": "same",
+   "before": "47eb77467429f41a9e958e33826985b0fa05a460d317654c2d171d03c5e10b36",
+   "after": "47eb77467429f41a9e958e33826985b0fa05a460d317654c2d171d03c5e10b36"
+  },
+  {
+   "path": "home/.config/optermix/mods/menu/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/new-menu/main.js",
+   "kind": "same",
+   "before": "687cb23cad1cc512cc82253f78476109fa1d36fe1a23dafb8623c6e81097d622",
+   "after": "687cb23cad1cc512cc82253f78476109fa1d36fe1a23dafb8623c6e81097d622"
+  },
+  {
+   "path": "home/.config/optermix/mods/new-menu/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/close.svg",
+   "kind": "same",
+   "before": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845",
+   "after": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/main.js",
+   "kind": "same",
+   "before": "cafe4e65b492c0378d256570fff8e3516f680fe918dab463e22fc0161f04078d",
+   "after": "cafe4e65b492c0378d256570fff8e3516f680fe918dab463e22fc0161f04078d"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/mod.json",
+   "kind": "same",
+   "before": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b",
+   "after": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/split-down.svg",
+   "kind": "same",
+   "before": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39",
+   "after": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/split-right.svg",
+   "kind": "same",
+   "before": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd",
+   "after": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/unzoom.svg",
+   "kind": "same",
+   "before": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895",
+   "after": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/zoom.svg",
+   "kind": "same",
+   "before": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1",
+   "after": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1"
+  },
+  {
+   "path": "home/.config/optermix/mods/peek/main.js",
+   "kind": "same",
+   "before": "7a8ed4967c2ea57e85e992df5a846828ae5c878d75268638126a3b95376d16b0",
+   "after": "7a8ed4967c2ea57e85e992df5a846828ae5c878d75268638126a3b95376d16b0"
+  },
+  {
+   "path": "home/.config/optermix/mods/peek/mod.json",
+   "kind": "same",
+   "before": "6e22306ae12d61cc7b14f8351b72f8147e08f74e98e87280952062f862e6ffbf",
+   "after": "6e22306ae12d61cc7b14f8351b72f8147e08f74e98e87280952062f862e6ffbf"
+  },
+  {
+   "path": "home/.config/optermix/mods/picker/main.js",
+   "kind": "same",
+   "before": "91516ca036b7553fa6549ce5340edc05afa5262bfe2ae86a756139ccee66852c",
+   "after": "91516ca036b7553fa6549ce5340edc05afa5262bfe2ae86a756139ccee66852c"
+  },
+  {
+   "path": "home/.config/optermix/mods/picker/mod.json",
+   "kind": "same",
+   "before": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a",
+   "after": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a"
+  },
+  {
+   "path": "home/.config/optermix/mods/prompt/main.js",
+   "kind": "same",
+   "before": "095f8bde916c5531d92359bb3079e47a6a8c728b609df702532775139f4e0b75",
+   "after": "095f8bde916c5531d92359bb3079e47a6a8c728b609df702532775139f4e0b75"
+  },
+  {
+   "path": "home/.config/optermix/mods/prompt/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/search/main.js",
+   "kind": "same",
+   "before": "455d651481f8be168ba9d3323bcaa8fbb2e3566a81e6fcf7ef0daa9ec8e49857",
+   "after": "455d651481f8be168ba9d3323bcaa8fbb2e3566a81e6fcf7ef0daa9ec8e49857"
+  },
+  {
+   "path": "home/.config/optermix/mods/search/mod.json",
+   "kind": "same",
+   "before": "31eea6d80d50684d9adf553d5ce9b97cfa89bccd25a04a55021e0944669fa946",
+   "after": "31eea6d80d50684d9adf553d5ce9b97cfa89bccd25a04a55021e0944669fa946"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-pane/main.js",
+   "kind": "same",
+   "before": "409f5c35daaf47b71eca9876d63026d3c3d892dd040fc0c78fdaf2b4ffa31128",
+   "after": "409f5c35daaf47b71eca9876d63026d3c3d892dd040fc0c78fdaf2b4ffa31128"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-pane/mod.json",
+   "kind": "same",
+   "before": "fd19ebdc6dc33ebed0ca7a9aa288c44bd0f9ee479c0db381e4dc5240320d1d95",
+   "after": "fd19ebdc6dc33ebed0ca7a9aa288c44bd0f9ee479c0db381e4dc5240320d1d95"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/agents.js",
+   "kind": "same",
+   "before": "47c8bb3bca1a358e7911f0176c24b70f6b24400358d203aec352f33af1db423c",
+   "after": "47c8bb3bca1a358e7911f0176c24b70f6b24400358d203aec352f33af1db423c"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/gpui-kit.d.ts",
+   "kind": "same",
+   "before": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d",
+   "after": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/jsconfig.json",
+   "kind": "same",
+   "before": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c",
+   "after": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/main.js",
+   "kind": "same",
+   "before": "1298c1b9fc6285611b945540376eb58c320c7d21a77c7c1d961289b968e3b771",
+   "after": "1298c1b9fc6285611b945540376eb58c320c7d21a77c7c1d961289b968e3b771"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/menus.js",
+   "kind": "same",
+   "before": "6bde16a54299b3065453d6f70f9d6c6ef1a9a9c4e26d5dfd68785fb981b35e54",
+   "after": "6bde16a54299b3065453d6f70f9d6c6ef1a9a9c4e26d5dfd68785fb981b35e54"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/sidebar.js",
+   "kind": "same",
+   "before": "0eb3418523f28e0d687a469b0f926770d61fd632df9d057d88d70a04c4fb9678",
+   "after": "0eb3418523f28e0d687a469b0f926770d61fd632df9d057d88d70a04c4fb9678"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/spaces.js",
+   "kind": "same",
+   "before": "96a28a3ad57fdf449dd95659f4f84c83ba03b1cff9ef9e219ed6b9699452e268",
+   "after": "96a28a3ad57fdf449dd95659f4f84c83ba03b1cff9ef9e219ed6b9699452e268"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/foot-left.svg",
+   "kind": "same",
+   "before": "638bcbd340f773e29f82f94fdeba838e7ce913c14e9fad51ba4745dd424cc3c3",
+   "after": "638bcbd340f773e29f82f94fdeba838e7ce913c14e9fad51ba4745dd424cc3c3"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/foot-right.svg",
+   "kind": "same",
+   "before": "c7ea3921e2f79d323ad34d7c489e4ba6e6da8b1983e0e533f7c1e955dd37415e",
+   "after": "c7ea3921e2f79d323ad34d7c489e4ba6e6da8b1983e0e533f7c1e955dd37415e"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/gpui-kit.d.ts",
+   "kind": "same",
+   "before": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d",
+   "after": "d08dfb492939b94d13e462adc157db9bde3a967cc8b029f539234a1f053ab27d"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/jsconfig.json",
+   "kind": "same",
+   "before": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c",
+   "after": "76f43dd8eb9005eee9ed713cc437052788bd3900bfb81f9b71d6f0a609e47f5c"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/main.js",
+   "kind": "same",
+   "before": "efbf967db53dfbc5837ee9aabc484cdec37c18db1f2fd2a6a279a09aec5d9b2b",
+   "after": "efbf967db53dfbc5837ee9aabc484cdec37c18db1f2fd2a6a279a09aec5d9b2b"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/mod.json",
+   "kind": "same",
+   "before": "3c20640f2f20367052233c2458f5b908e72528b43d11b50af9c35d2a59e7ac89",
+   "after": "3c20640f2f20367052233c2458f5b908e72528b43d11b50af9c35d2a59e7ac89"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/preview.svg",
+   "kind": "same",
+   "before": "a9f3bd540345ed7485eb196d87249b848534b7b2240119150ebb9275428dc4e6",
+   "after": "a9f3bd540345ed7485eb196d87249b848534b7b2240119150ebb9275428dc4e6"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/sidebar.js",
+   "kind": "same",
+   "before": "0eb3418523f28e0d687a469b0f926770d61fd632df9d057d88d70a04c4fb9678",
+   "after": "0eb3418523f28e0d687a469b0f926770d61fd632df9d057d88d70a04c4fb9678"
+  },
+  {
+   "path": "home/.config/optermix/mods/spaces/main.js",
+   "kind": "same",
+   "before": "475ecccb1589cd224073c994c2e1206388762d5b878b6a3a4a448e7b8119c229",
+   "after": "475ecccb1589cd224073c994c2e1206388762d5b878b6a3a4a448e7b8119c229"
+  },
+  {
+   "path": "home/.config/optermix/mods/spaces/mod.json",
+   "kind": "same",
+   "before": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3",
+   "after": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/main.js",
+   "kind": "same",
+   "before": "dbd0a8575f517776b24c5d5f5d0a245aee47d56c78f7a6165b00bb7c14e4ceec",
+   "after": "dbd0a8575f517776b24c5d5f5d0a245aee47d56c78f7a6165b00bb7c14e4ceec"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/mod.json",
+   "kind": "same",
+   "before": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f",
+   "after": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/win-close.svg",
+   "kind": "same",
+   "before": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6",
+   "after": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/win-max.svg",
+   "kind": "same",
+   "before": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a",
+   "after": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/win-min.svg",
+   "kind": "same",
+   "before": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0",
+   "after": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/win-restore.svg",
+   "kind": "same",
+   "before": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5",
+   "after": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/command.svg",
+   "kind": "same",
+   "before": "d0517d658bd49d8e7acfb3e5b9d7efbd1b73efd7624e65a1c87bf6355429bdd8",
+   "after": "d0517d658bd49d8e7acfb3e5b9d7efbd1b73efd7624e65a1c87bf6355429bdd8"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/main.js",
+   "kind": "same",
+   "before": "3e512dbb3c71b4341b8e9e959559ee8f64d532a6616fb3cfcf91291cb9b1e7de",
+   "after": "3e512dbb3c71b4341b8e9e959559ee8f64d532a6616fb3cfcf91291cb9b1e7de"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/mod.json",
+   "kind": "same",
+   "before": "46c27b2ec8d5eef7cf0d09c6d6295478526c9300b59f504a7cf8c234c0a5f07d",
+   "after": "46c27b2ec8d5eef7cf0d09c6d6295478526c9300b59f504a7cf8c234c0a5f07d"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/plus.svg",
+   "kind": "same",
+   "before": "dc06485d32ed15432d6f291c900e1eb0af8918dc05a9d4a9150cbc155fd0d4bf",
+   "after": "dc06485d32ed15432d6f291c900e1eb0af8918dc05a9d4a9150cbc155fd0d4bf"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/stack.svg",
+   "kind": "same",
+   "before": "4ec3c44bb97f3f6358c361146e464e6ca83d78b5eda866a5b8b04e01bfa1e03b",
+   "after": "4ec3c44bb97f3f6358c361146e464e6ca83d78b5eda866a5b8b04e01bfa1e03b"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/win-close.svg",
+   "kind": "same",
+   "before": "072d56c46e1ce01bb44467352d0d9a6e2a2ac9a1ca610be5b2ec80c28fee8fbf",
+   "after": "072d56c46e1ce01bb44467352d0d9a6e2a2ac9a1ca610be5b2ec80c28fee8fbf"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/win-max.svg",
+   "kind": "same",
+   "before": "86a3be9da703c7b40373f710ea8f1ebb59cf6e46db292cbe412c64d5b135e946",
+   "after": "86a3be9da703c7b40373f710ea8f1ebb59cf6e46db292cbe412c64d5b135e946"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/win-min.svg",
+   "kind": "same",
+   "before": "28d908124753395b89f4121db48ba038673fdf945123b860fa6444416c6946f3",
+   "after": "28d908124753395b89f4121db48ba038673fdf945123b860fa6444416c6946f3"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/win-restore.svg",
+   "kind": "same",
+   "before": "c61e102c8517b8ca520fa6b816589be1ee7161a96f086e1dc4158b07a8ce16ac",
+   "after": "c61e102c8517b8ca520fa6b816589be1ee7161a96f086e1dc4158b07a8ce16ac"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-pane/main.js",
+   "kind": "same",
+   "before": "0be9c7e777a666d37ff2649781681d44b1b3330eb6c919be172f45428df46f2c",
+   "after": "0be9c7e777a666d37ff2649781681d44b1b3330eb6c919be172f45428df46f2c"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-pane/mod.json",
+   "kind": "same",
+   "before": "5b4bfe5d53b2f8360ff6e3266834adddcd388019955a89dacf350d7c73e58b0e",
+   "after": "5b4bfe5d53b2f8360ff6e3266834adddcd388019955a89dacf350d7c73e58b0e"
+  },
+  {
+   "path": "home/.config/optermix/mods/toast/main.js",
+   "kind": "same",
+   "before": "29b0fd0aaed444a7591d4f578012783c567ba34682c72248ea1e5f6bc438d662",
+   "after": "29b0fd0aaed444a7591d4f578012783c567ba34682c72248ea1e5f6bc438d662"
+  },
+  {
+   "path": "home/.config/optermix/mods/toast/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-changes/main.js",
+   "kind": "same",
+   "before": "e35fc705bdeaaa84e7b6d22c97f080c544f4764d62b3f9eaa07455f0fb5743f2",
+   "after": "e35fc705bdeaaa84e7b6d22c97f080c544f4764d62b3f9eaa07455f0fb5743f2"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-changes/mod.json",
+   "kind": "same",
+   "before": "ca43ff1ea0041260c8ff22a0f0d7ea695f868e1473b9ffa3f8a28284bd8e998f",
+   "after": "ca43ff1ea0041260c8ff22a0f0d7ea695f868e1473b9ffa3f8a28284bd8e998f"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-files/main.js",
+   "kind": "same",
+   "before": "b58be452d02f57d2b53532aeb352eb597986f229026ca195403fcaa6dc8a39de",
+   "after": "b58be452d02f57d2b53532aeb352eb597986f229026ca195403fcaa6dc8a39de"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-files/mod.json",
+   "kind": "same",
+   "before": "210dd9389624d900ed9f77f59bb0760e09ac03234e5e5c9b888c6c88725018e8",
+   "after": "210dd9389624d900ed9f77f59bb0760e09ac03234e5e5c9b888c6c88725018e8"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/art/generate.ts",
+   "kind": "same",
+   "before": "cb6b3068e68a67021cffb87d70907282e8a87c2417d8b18724e60722a3e57e72",
+   "after": "cb6b3068e68a67021cffb87d70907282e8a87c2417d8b18724e60722a3e57e72"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/art/logo.svg",
+   "kind": "same",
+   "before": "7123bd73d1a01be8a1c8c8a0107ce87f43a818840396d9aa7f2a0a224991a7d1",
+   "after": "7123bd73d1a01be8a1c8c8a0107ce87f43a818840396d9aa7f2a0a224991a7d1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/art/sheet.ts",
+   "kind": "same",
+   "before": "d30cfbba54e7509ca0fee905fb0dd5c9deeed37f013be44d923b7d06a6bd7fef",
+   "after": "d30cfbba54e7509ca0fee905fb0dd5c9deeed37f013be44d923b7d06a6bd7fef"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/art/sounds.ts",
+   "kind": "same",
+   "before": "4d7f92cbcd80c32dd42a48b2318ce9fe124481ddc898634c7738d8282d925f99",
+   "after": "4d7f92cbcd80c32dd42a48b2318ce9fe124481ddc898634c7738d8282d925f99"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/clippy.js",
+   "kind": "same",
+   "before": "a2bc1eb0f1b192926bf63a0620ff752f7a84ff624050ce32f05497d78e9c4792",
+   "after": "a2bc1eb0f1b192926bf63a0620ff752f7a84ff624050ce32f05497d78e9c4792"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/desktop.js",
+   "kind": "same",
+   "before": "340af45b7d1934017ee45d21ceb590dac73538459a4cd1f56cc2b57c6bd41086",
+   "after": "340af45b7d1934017ee45d21ceb590dac73538459a4cd1f56cc2b57c6bd41086"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/dialog.js",
+   "kind": "same",
+   "before": "c9c87fffb2f4270bf502c7f61d2a4b4f3462a0a0fed72a3e036d6d813e97a83d",
+   "after": "c9c87fffb2f4270bf502c7f61d2a4b4f3462a0a0fed72a3e036d6d813e97a83d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/fonts/LICENSE-MSSansSerif.txt",
+   "kind": "same",
+   "before": "65c6549a8a32a4d25ca6d45b1310228eaf651dac0022579032215f82894143b8",
+   "after": "65c6549a8a32a4d25ca6d45b1310228eaf651dac0022579032215f82894143b8"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/fonts/LICENSE-PxPlus.txt",
+   "kind": "same",
+   "before": "1fdd47d0526982b4e71694ca4faf1de06ef8957faec92e3d023a26d187ac9cd3",
+   "after": "1fdd47d0526982b4e71694ca4faf1de06ef8957faec92e3d023a26d187ac9cd3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/fonts/PixelatedMSSansSerif-Bold.ttf",
+   "kind": "same",
+   "before": "06f571909be757faaaac3cd1a6ed612916c9b51179b0ebb11cd18c27eedaeff3",
+   "after": "06f571909be757faaaac3cd1a6ed612916c9b51179b0ebb11cd18c27eedaeff3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/fonts/PixelatedMSSansSerif-Regular.ttf",
+   "kind": "same",
+   "before": "5becce9b84a4fc4c9682dc03ec39c5460eaee9e4e67ba4e244ce125d151aa9e9",
+   "after": "5becce9b84a4fc4c9682dc03ec39c5460eaee9e4e67ba4e244ce125d151aa9e9"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/fonts/PxPlus_IBM_VGA_8x16.ttf",
+   "kind": "same",
+   "before": "c99fb740581471c2bd239a200c9f7a6c12f60a7099b0f0af795e405281bc2c5f",
+   "after": "c99fb740581471c2bd239a200c9f7a6c12f60a7099b0f0af795e405281bc2c5f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/arrow-down.svg",
+   "kind": "same",
+   "before": "fde4198936177065ab4f6aeae506bfc9b8c0381445c822efdc230a88412e40f5",
+   "after": "fde4198936177065ab4f6aeae506bfc9b8c0381445c822efdc230a88412e40f5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/arrow-right.svg",
+   "kind": "same",
+   "before": "c8d1d446f9aa0f34e266e4e5cc3411814c71e7346ef08db23a8b3e9d0fe02641",
+   "after": "c8d1d446f9aa0f34e266e4e5cc3411814c71e7346ef08db23a8b3e9d0fe02641"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/bin-sm.svg",
+   "kind": "same",
+   "before": "d2f6302464fee68c2f22a1db6623265f5dfd5d40db9b39bf75d94c9fc366953d",
+   "after": "d2f6302464fee68c2f22a1db6623265f5dfd5d40db9b39bf75d94c9fc366953d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/bin.svg",
+   "kind": "same",
+   "before": "3689de6b3ffa0761d228513963b7b9bab767d75bc6cbc25e9b64e3c8589fb409",
+   "after": "3689de6b3ffa0761d228513963b7b9bab767d75bc6cbc25e9b64e3c8589fb409"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/check-badge-sm.svg",
+   "kind": "same",
+   "before": "599088aeaeffb01a4777f687f628a76ce6db61d85d3bb6fe09cf97aaaa6f34a3",
+   "after": "599088aeaeffb01a4777f687f628a76ce6db61d85d3bb6fe09cf97aaaa6f34a3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/check-badge-xs.svg",
+   "kind": "same",
+   "before": "6c9518a40b7da9b4a1ee6b893e7ad54880c7633114843e8fcc81c07d900615dd",
+   "after": "6c9518a40b7da9b4a1ee6b893e7ad54880c7633114843e8fcc81c07d900615dd"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/check.svg",
+   "kind": "same",
+   "before": "a7a996d8231b79e4d7092c84dce44a157099d2bae60414ef17b57a7761d9b6e7",
+   "after": "a7a996d8231b79e4d7092c84dce44a157099d2bae60414ef17b57a7761d9b6e7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/clippy-sm.svg",
+   "kind": "same",
+   "before": "d93b7ba03352767e5e83f2131e43d6f4e5a13295664bfbfa9795dccd8482185c",
+   "after": "d93b7ba03352767e5e83f2131e43d6f4e5a13295664bfbfa9795dccd8482185c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/clippy.svg",
+   "kind": "same",
+   "before": "cedd453867cbf091ec06207c13e9f219bf22c4953024c29417b12910aa7326ff",
+   "after": "cedd453867cbf091ec06207c13e9f219bf22c4953024c29417b12910aa7326ff"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/clock-sm.svg",
+   "kind": "same",
+   "before": "5e1918f995e7ac2c37e816665eddcc77a68e77491e7d961783c6e863d8bc163f",
+   "after": "5e1918f995e7ac2c37e816665eddcc77a68e77491e7d961783c6e863d8bc163f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/clock.svg",
+   "kind": "same",
+   "before": "5d4d9a00f41fe9353056a840d6d1a3557dce3d593bf7545f339ef87dd8447d32",
+   "after": "5d4d9a00f41fe9353056a840d6d1a3557dce3d593bf7545f339ef87dd8447d32"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/computer-sm.svg",
+   "kind": "same",
+   "before": "b1e4eb2fb56067fdf564e5e5ceabde46f5f4fdfa0ee3f1d90f115cbde06890df",
+   "after": "b1e4eb2fb56067fdf564e5e5ceabde46f5f4fdfa0ee3f1d90f115cbde06890df"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/computer.svg",
+   "kind": "same",
+   "before": "cb937f8e74d42c697493ba431426b3b9436712d37182251c1d6f500ef9a7a7ae",
+   "after": "cb937f8e74d42c697493ba431426b3b9436712d37182251c1d6f500ef9a7a7ae"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/control-sm.svg",
+   "kind": "same",
+   "before": "0cfc09a93ad41c9929ceba0572a3049c4c898740d7390a84bc63712206abbdf1",
+   "after": "0cfc09a93ad41c9929ceba0572a3049c4c898740d7390a84bc63712206abbdf1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/control.svg",
+   "kind": "same",
+   "before": "e10cd40d8d5f9279823d559cd014010a6c801509ce8dabe69ccde43df4607007",
+   "after": "e10cd40d8d5f9279823d559cd014010a6c801509ce8dabe69ccde43df4607007"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/ctl-close.svg",
+   "kind": "same",
+   "before": "db06d76744f8e3eae701d6043cd98370752573100fe8338097edb788c4a6f55c",
+   "after": "db06d76744f8e3eae701d6043cd98370752573100fe8338097edb788c4a6f55c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/ctl-help.svg",
+   "kind": "same",
+   "before": "208d3b8cc528ee9c7d446401ee94cef0380af3e5eb81fa5528484f92cb21748d",
+   "after": "208d3b8cc528ee9c7d446401ee94cef0380af3e5eb81fa5528484f92cb21748d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/ctl-max.svg",
+   "kind": "same",
+   "before": "4da0be39c31a7f65ddc83d3ff8312fdfd4eff2e363b7e45a0c8ab4df50b5b68c",
+   "after": "4da0be39c31a7f65ddc83d3ff8312fdfd4eff2e363b7e45a0c8ab4df50b5b68c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/ctl-min.svg",
+   "kind": "same",
+   "before": "04668acd4225cb241fd6c0a30b52685a22b2b51cd97c372a944f67232a2e623b",
+   "after": "04668acd4225cb241fd6c0a30b52685a22b2b51cd97c372a944f67232a2e623b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/ctl-restore.svg",
+   "kind": "same",
+   "before": "8109054824468f6f5bd5edaa2f98aed4c37e3264a43c1ad62c0a7644c905f8b8",
+   "after": "8109054824468f6f5bd5edaa2f98aed4c37e3264a43c1ad62c0a7644c905f8b8"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/display-sm.svg",
+   "kind": "same",
+   "before": "084bfcdc5ba939d21f6a7cc30eedaf43627ab514a8ce868afb6693d8927baf89",
+   "after": "084bfcdc5ba939d21f6a7cc30eedaf43627ab514a8ce868afb6693d8927baf89"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/display.svg",
+   "kind": "same",
+   "before": "ec55bf0991da0046ac0b02a88f9f801d3f182d525b229c302efef51b9e44a872",
+   "after": "ec55bf0991da0046ac0b02a88f9f801d3f182d525b229c302efef51b9e44a872"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/documents-sm.svg",
+   "kind": "same",
+   "before": "cd14c411c2979c0928c03cc6d9537f78faa94d78ba6f73babe553a665b92ab26",
+   "after": "cd14c411c2979c0928c03cc6d9537f78faa94d78ba6f73babe553a665b92ab26"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/documents.svg",
+   "kind": "same",
+   "before": "014c7334bee7f38609ad178e37de3ac3ebb0fcf31d1cecd090304c41a8da4962",
+   "after": "014c7334bee7f38609ad178e37de3ac3ebb0fcf31d1cecd090304c41a8da4962"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/dos-sm.svg",
+   "kind": "same",
+   "before": "15b545d72a9cb57f4c84473f0fe27a5569a106019e7c1258d7c0d5a43364be17",
+   "after": "15b545d72a9cb57f4c84473f0fe27a5569a106019e7c1258d7c0d5a43364be17"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/dos.svg",
+   "kind": "same",
+   "before": "91dd8e9d813c5ecd4454a7be3a0db9382fb9b5e86c83a27cbf13a9e3eb8e69a9",
+   "after": "91dd8e9d813c5ecd4454a7be3a0db9382fb9b5e86c83a27cbf13a9e3eb8e69a9"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/drive-sm.svg",
+   "kind": "same",
+   "before": "c0befca6b48a460f2e4f2b156983d8dd216213f58473e156ee4f9af9fb677f49",
+   "after": "c0befca6b48a460f2e4f2b156983d8dd216213f58473e156ee4f9af9fb677f49"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/drive.svg",
+   "kind": "same",
+   "before": "c33c708adaf0a55832b277bef3ae02ddef67cde84acafef8bbf6f0930572ba7a",
+   "after": "c33c708adaf0a55832b277bef3ae02ddef67cde84acafef8bbf6f0930572ba7a"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/error-sm.svg",
+   "kind": "same",
+   "before": "42a389ad17bbf59287ed55362dd14710a8eee807d99164384054007b3247bb36",
+   "after": "42a389ad17bbf59287ed55362dd14710a8eee807d99164384054007b3247bb36"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/error.svg",
+   "kind": "same",
+   "before": "484653555b19b1c77e2e5d6a4f133dba534148ed54e9445768200646eb5c868a",
+   "after": "484653555b19b1c77e2e5d6a4f133dba534148ed54e9445768200646eb5c868a"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/find-sm.svg",
+   "kind": "same",
+   "before": "c192095a91e8c8cef0a2831bb6ec98ee751d53d56a699acd47be84970cb041f2",
+   "after": "c192095a91e8c8cef0a2831bb6ec98ee751d53d56a699acd47be84970cb041f2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/find.svg",
+   "kind": "same",
+   "before": "7fb37140b3c6cc246ab57f39ed6e5f246bbbbf6eb9622710055bb275819caf8e",
+   "after": "7fb37140b3c6cc246ab57f39ed6e5f246bbbbf6eb9622710055bb275819caf8e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/folder-open-sm.svg",
+   "kind": "same",
+   "before": "1a675a651103608fe47b7d280e62a8ad58d4517420db6f33efee7e8acb624922",
+   "after": "1a675a651103608fe47b7d280e62a8ad58d4517420db6f33efee7e8acb624922"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/folder-open.svg",
+   "kind": "same",
+   "before": "f8f2982a086fbd5348bdb7312057c09e5b2713a7ac069e5859804afab24c982e",
+   "after": "f8f2982a086fbd5348bdb7312057c09e5b2713a7ac069e5859804afab24c982e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/folder-sm.svg",
+   "kind": "same",
+   "before": "9a5b509c246ab467f9285aa16d83951653b21dfa02660d438e0ecb042eb49f2c",
+   "after": "9a5b509c246ab467f9285aa16d83951653b21dfa02660d438e0ecb042eb49f2c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/folder.svg",
+   "kind": "same",
+   "before": "45d204383c48d18d2bce36fa241ab60aae6070b936ca1d75770e1f7d6dd02ff8",
+   "after": "45d204383c48d18d2bce36fa241ab60aae6070b936ca1d75770e1f7d6dd02ff8"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/help-sm.svg",
+   "kind": "same",
+   "before": "630aaa0a96a1255a0c63a092ff6438306c5178a36d4d0ff5cb043565a7a0d079",
+   "after": "630aaa0a96a1255a0c63a092ff6438306c5178a36d4d0ff5cb043565a7a0d079"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/help.svg",
+   "kind": "same",
+   "before": "8d694478e85e7260b436161fe46ec9c82aee36bf1f9a123acf5cb26fd20f51ad",
+   "after": "8d694478e85e7260b436161fe46ec9c82aee36bf1f9a123acf5cb26fd20f51ad"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/hourglass-sm.svg",
+   "kind": "same",
+   "before": "0daeede3c5e6f21128c628dfd1f372ea1cf863ac8eac41d7170dd99287d3588f",
+   "after": "0daeede3c5e6f21128c628dfd1f372ea1cf863ac8eac41d7170dd99287d3588f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/hourglass-xs.svg",
+   "kind": "same",
+   "before": "d831078f0e15de60a777f1a9d5f1088f5915dabf4f59cb17368d025b0f8c50a5",
+   "after": "d831078f0e15de60a777f1a9d5f1088f5915dabf4f59cb17368d025b0f8c50a5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/info-sm.svg",
+   "kind": "same",
+   "before": "6bbbb90b14781f01bc7ab43f2feabf492884838336497ccdb377c806bbad5342",
+   "after": "6bbbb90b14781f01bc7ab43f2feabf492884838336497ccdb377c806bbad5342"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/info.svg",
+   "kind": "same",
+   "before": "a5c40cf48a4919a9791a4a502f64573f644545a4c73032841e66aa3e885f60dc",
+   "after": "a5c40cf48a4919a9791a4a502f64573f644545a4c73032841e66aa3e885f60dc"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/logoff-sm.svg",
+   "kind": "same",
+   "before": "1b4f456530f0393227ae961594334eec6a18095ab95b3752b289f54bf5817a69",
+   "after": "1b4f456530f0393227ae961594334eec6a18095ab95b3752b289f54bf5817a69"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/logoff.svg",
+   "kind": "same",
+   "before": "9aa9e9bc4d8e2cd9fa279d8e4c2a420d2df4d360b988e9f4282fc27ee509178a",
+   "after": "9aa9e9bc4d8e2cd9fa279d8e4c2a420d2df4d360b988e9f4282fc27ee509178a"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-face-cool.svg",
+   "kind": "same",
+   "before": "3dc70d796e2fd50811f052ec7b5a1ec1eb292a3aca183c614c6e8316989f9929",
+   "after": "3dc70d796e2fd50811f052ec7b5a1ec1eb292a3aca183c614c6e8316989f9929"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-face-dead.svg",
+   "kind": "same",
+   "before": "10935dbab42eb490b88dfc04d838879fe12806000082a013d650148bbd14d97f",
+   "after": "10935dbab42eb490b88dfc04d838879fe12806000082a013d650148bbd14d97f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-face-ooh.svg",
+   "kind": "same",
+   "before": "14a338229c139247ee58efd7c2f8bb37e4deaee4904b33bdcc2c05b0ca2250f6",
+   "after": "14a338229c139247ee58efd7c2f8bb37e4deaee4904b33bdcc2c05b0ca2250f6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-face-smile.svg",
+   "kind": "same",
+   "before": "be07f03502a21bcc89f05d296ba12476fa0a4b4fdbfc0f31fb8867b655f2979d",
+   "after": "be07f03502a21bcc89f05d296ba12476fa0a4b4fdbfc0f31fb8867b655f2979d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-flag.svg",
+   "kind": "same",
+   "before": "1f2ab5933c81d25bccf7513792cc50270616d3f1f982673dae11f1b447a2a3f9",
+   "after": "1f2ab5933c81d25bccf7513792cc50270616d3f1f982673dae11f1b447a2a3f9"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-mine.svg",
+   "kind": "same",
+   "before": "fa152bddd3c1b0d977e14a9fd6faf6d90f71ac5d79a39933749c9a47a1eb7490",
+   "after": "fa152bddd3c1b0d977e14a9fd6faf6d90f71ac5d79a39933749c9a47a1eb7490"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-sm.svg",
+   "kind": "same",
+   "before": "ffd17bcba3486f3b8c079a15969e561f9bee7752f65ddcf06a49edc75f20cc6e",
+   "after": "ffd17bcba3486f3b8c079a15969e561f9bee7752f65ddcf06a49edc75f20cc6e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines-wrong.svg",
+   "kind": "same",
+   "before": "7f64d4c0082da7682fcc9459c8c234dda6e2091e3b4a9c7d5f5243bc98ada92e",
+   "after": "7f64d4c0082da7682fcc9459c8c234dda6e2091e3b4a9c7d5f5243bc98ada92e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/mines.svg",
+   "kind": "same",
+   "before": "353a08498d5fa55fa69ffa1588b024f7bb2583f5525311e10da865df3aaa6bd7",
+   "after": "353a08498d5fa55fa69ffa1588b024f7bb2583f5525311e10da865df3aaa6bd7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/netdrive-sm.svg",
+   "kind": "same",
+   "before": "f56771c071ad5e9ec77b7cded031f110a18da15b6ef900f1bff9eb2f14296bed",
+   "after": "f56771c071ad5e9ec77b7cded031f110a18da15b6ef900f1bff9eb2f14296bed"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/netdrive.svg",
+   "kind": "same",
+   "before": "1690390ad9f852622f24871861ba3a1a781164e603a1ed34b13a53a79e189a3e",
+   "after": "1690390ad9f852622f24871861ba3a1a781164e603a1ed34b13a53a79e189a3e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/netfolder-sm.svg",
+   "kind": "same",
+   "before": "360e3deafacd03fc6223d4b6932cfccfc0822fcff20857993163b9822f0f0f15",
+   "after": "360e3deafacd03fc6223d4b6932cfccfc0822fcff20857993163b9822f0f0f15"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/netfolder.svg",
+   "kind": "same",
+   "before": "6da220c0010e5a24dcaa85729a116a5365393909b9ebc70616a91a1984cf758c",
+   "after": "6da220c0010e5a24dcaa85729a116a5365393909b9ebc70616a91a1984cf758c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/network-sm.svg",
+   "kind": "same",
+   "before": "6676b7773be7e34255ea6a50dc9804fdc18f06028f403ded2888e584ef07252e",
+   "after": "6676b7773be7e34255ea6a50dc9804fdc18f06028f403ded2888e584ef07252e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/network.svg",
+   "kind": "same",
+   "before": "3b689d0f46da79a76d3394f5626d64e71b010d01be9368549d6d5b774751e94c",
+   "after": "3b689d0f46da79a76d3394f5626d64e71b010d01be9368549d6d5b774751e94c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/printer-sm.svg",
+   "kind": "same",
+   "before": "8c227bdc7ae77ca59f3593a4a9cd0d11981a9369e4591b6063ce142085e78ee6",
+   "after": "8c227bdc7ae77ca59f3593a4a9cd0d11981a9369e4591b6063ce142085e78ee6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/printer.svg",
+   "kind": "same",
+   "before": "99f5c00bd2cfcc18f57a1d573d1c268a9631d1ddd03ac55d40a3aa3f29fc7603",
+   "after": "99f5c00bd2cfcc18f57a1d573d1c268a9631d1ddd03ac55d40a3aa3f29fc7603"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/programs-sm.svg",
+   "kind": "same",
+   "before": "a30db4ed11b0c0e82b6078b03f9c0164e35c36477183e69bb5f00ee465d74cbb",
+   "after": "a30db4ed11b0c0e82b6078b03f9c0164e35c36477183e69bb5f00ee465d74cbb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/programs.svg",
+   "kind": "same",
+   "before": "fae23b8dc48f293f6040fd3117dcf351cb33a07105ec6962690c43e4ad584425",
+   "after": "fae23b8dc48f293f6040fd3117dcf351cb33a07105ec6962690c43e4ad584425"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/question-sm.svg",
+   "kind": "same",
+   "before": "1d8f018e914c5d8561d7b6fc91e240e231e9709eeb0e63fd54d71b93e67a708f",
+   "after": "1d8f018e914c5d8561d7b6fc91e240e231e9709eeb0e63fd54d71b93e67a708f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/question.svg",
+   "kind": "same",
+   "before": "1d75c4388ed6d68681323b07281abb6613b8884821c3249b59a09561e9cdac6d",
+   "after": "1d75c4388ed6d68681323b07281abb6613b8884821c3249b59a09561e9cdac6d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/radio-off.svg",
+   "kind": "same",
+   "before": "2a3d3ddcdd5750b735118f71ec405f22dc865fd250aa712010d31604b344a9ba",
+   "after": "2a3d3ddcdd5750b735118f71ec405f22dc865fd250aa712010d31604b344a9ba"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/radio-on.svg",
+   "kind": "same",
+   "before": "146c5e2b2a6d5b8bcaa10331a4705188786d6d6b3925424b258d87d088e31925",
+   "after": "146c5e2b2a6d5b8bcaa10331a4705188786d6d6b3925424b258d87d088e31925"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/rename-sm.svg",
+   "kind": "same",
+   "before": "d8b231291f7ca797279f7555b7427e8e8c28749968adef38f1e93685d7602577",
+   "after": "d8b231291f7ca797279f7555b7427e8e8c28749968adef38f1e93685d7602577"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/rename.svg",
+   "kind": "same",
+   "before": "9e26fb45ba844c62ac59f4abb81fee93117a5d076298f2f8b9b030cb08355026",
+   "after": "9e26fb45ba844c62ac59f4abb81fee93117a5d076298f2f8b9b030cb08355026"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/run-sm.svg",
+   "kind": "same",
+   "before": "1a30ff283485df46b74c2e1f66aab51355c0cf7f8e95866525b65cd58e81e1db",
+   "after": "1a30ff283485df46b74c2e1f66aab51355c0cf7f8e95866525b65cd58e81e1db"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/run.svg",
+   "kind": "same",
+   "before": "a2c3bc0068efa51e576cd3c612a7dba49ae038b261e9d950fd2e7ca915ed0c31",
+   "after": "a2c3bc0068efa51e576cd3c612a7dba49ae038b261e9d950fd2e7ca915ed0c31"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/settings-sm.svg",
+   "kind": "same",
+   "before": "0cfc09a93ad41c9929ceba0572a3049c4c898740d7390a84bc63712206abbdf1",
+   "after": "0cfc09a93ad41c9929ceba0572a3049c4c898740d7390a84bc63712206abbdf1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/settings.svg",
+   "kind": "same",
+   "before": "e10cd40d8d5f9279823d559cd014010a6c801509ce8dabe69ccde43df4607007",
+   "after": "e10cd40d8d5f9279823d559cd014010a6c801509ce8dabe69ccde43df4607007"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/shutdown-sm.svg",
+   "kind": "same",
+   "before": "a8c778c30db95badc944fd6fb18e4fb1d37505ed5002ba7043b93f16116f7616",
+   "after": "a8c778c30db95badc944fd6fb18e4fb1d37505ed5002ba7043b93f16116f7616"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/shutdown.svg",
+   "kind": "same",
+   "before": "34c898c3616df98710369f3c250af43c9054190d099b559740388e384512fe95",
+   "after": "34c898c3616df98710369f3c250af43c9054190d099b559740388e384512fe95"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol-club.svg",
+   "kind": "same",
+   "before": "82203992cc63dc7fbb57fe169e20c2db81550361b798e936e19e111396846c82",
+   "after": "82203992cc63dc7fbb57fe169e20c2db81550361b798e936e19e111396846c82"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol-diamond.svg",
+   "kind": "same",
+   "before": "ad724ad12e045b22c6d2218bf0a40b45c9523e0aca9f79c0e8f787be835c812b",
+   "after": "ad724ad12e045b22c6d2218bf0a40b45c9523e0aca9f79c0e8f787be835c812b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol-heart.svg",
+   "kind": "same",
+   "before": "ee22346b842e7158abd3c75fc62ceb8ec186bff39cca398398722a023ed2df8f",
+   "after": "ee22346b842e7158abd3c75fc62ceb8ec186bff39cca398398722a023ed2df8f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol-sm.svg",
+   "kind": "same",
+   "before": "0376c67bb9af6eaaa34339c2e53b3ec26fd155c747e223a5aed593ecc77e3061",
+   "after": "0376c67bb9af6eaaa34339c2e53b3ec26fd155c747e223a5aed593ecc77e3061"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol-spade.svg",
+   "kind": "same",
+   "before": "b1f2dfe27873c23008de6fffc1427998bd02894acf941ebddef7178cf43d8de4",
+   "after": "b1f2dfe27873c23008de6fffc1427998bd02894acf941ebddef7178cf43d8de4"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/sol.svg",
+   "kind": "same",
+   "before": "b606def434c7cf97845fb4b0a3dceb85186be5b50362b0fa733cb46e48da214e",
+   "after": "b606def434c7cf97845fb4b0a3dceb85186be5b50362b0fa733cb46e48da214e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/speaker-mute-sm.svg",
+   "kind": "same",
+   "before": "71bfdc2d35cf0fbf86b87501aa49a7da252b21bd7dfb97f8809b8859484245ef",
+   "after": "71bfdc2d35cf0fbf86b87501aa49a7da252b21bd7dfb97f8809b8859484245ef"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/speaker-mute.svg",
+   "kind": "same",
+   "before": "4db93f42e294e7d2ed22165947c4ec98ca081869df5c10697f8e897b52b5a7ae",
+   "after": "4db93f42e294e7d2ed22165947c4ec98ca081869df5c10697f8e897b52b5a7ae"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/speaker-sm.svg",
+   "kind": "same",
+   "before": "d1556619d49ada10cbf8783cb1f7b81078d810dd1099f74e7feee12777659952",
+   "after": "d1556619d49ada10cbf8783cb1f7b81078d810dd1099f74e7feee12777659952"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/speaker.svg",
+   "kind": "same",
+   "before": "97b7a79d1f62fb2305a9defe27b34f3a097cca7a580bab2e74adac050fcb94d7",
+   "after": "97b7a79d1f62fb2305a9defe27b34f3a097cca7a580bab2e74adac050fcb94d7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/start-sm.svg",
+   "kind": "same",
+   "before": "a9c675871f2711f88da0f8a30860cd5dcc06cd7ed0e7253a5c4efdd7d6e471fb",
+   "after": "a9c675871f2711f88da0f8a30860cd5dcc06cd7ed0e7253a5c4efdd7d6e471fb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/start.svg",
+   "kind": "same",
+   "before": "0aa338734e548f5d293ef15e29aae41560b054e219c536c37d13892c69304913",
+   "after": "0aa338734e548f5d293ef15e29aae41560b054e219c536c37d13892c69304913"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/taskbar-sm.svg",
+   "kind": "same",
+   "before": "c68d1aa8b78bac7a2ddc1eaa9f0f17086a16a591fdb4001cc6aa8474110b906d",
+   "after": "c68d1aa8b78bac7a2ddc1eaa9f0f17086a16a591fdb4001cc6aa8474110b906d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/taskbar.svg",
+   "kind": "same",
+   "before": "fe5758f71fff4d19dc7b7f189cec86625400bacaa4e989670ccf9270cc967dba",
+   "after": "fe5758f71fff4d19dc7b7f189cec86625400bacaa4e989670ccf9270cc967dba"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/taskman-sm.svg",
+   "kind": "same",
+   "before": "a93468ae571b934cdffd778541cb09ce5bc63c25e1ccdaf577e4debaa3c1c09c",
+   "after": "a93468ae571b934cdffd778541cb09ce5bc63c25e1ccdaf577e4debaa3c1c09c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/taskman.svg",
+   "kind": "same",
+   "before": "53cd9c43853003ca7fd000eba2b3743a74e2d768e541baab3e032413d274d542",
+   "after": "53cd9c43853003ca7fd000eba2b3743a74e2d768e541baab3e032413d274d542"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/update-sm.svg",
+   "kind": "same",
+   "before": "df4d6ca573ee5fa8ad6a8c92cb0be8db0bd34b6781666a02df6070ba80c622eb",
+   "after": "df4d6ca573ee5fa8ad6a8c92cb0be8db0bd34b6781666a02df6070ba80c622eb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/update.svg",
+   "kind": "same",
+   "before": "b16a9ce0f4c19994209402099eec0eafc1ba73bf4cb7aae3bae2b2ff4727b606",
+   "after": "b16a9ce0f4c19994209402099eec0eafc1ba73bf4cb7aae3bae2b2ff4727b606"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/warn-badge-sm.svg",
+   "kind": "same",
+   "before": "d6e08c685ad917c07f2f6b9e13a5a99bc584127c2b754d5b16d9a81eede49a15",
+   "after": "d6e08c685ad917c07f2f6b9e13a5a99bc584127c2b754d5b16d9a81eede49a15"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/warn-badge-xs.svg",
+   "kind": "same",
+   "before": "3d788c2356de5a9c2ce197ef5b111b38d3978066ce4d29cffa5ead697c87a9bd",
+   "after": "3d788c2356de5a9c2ce197ef5b111b38d3978066ce4d29cffa5ead697c87a9bd"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/warning-sm.svg",
+   "kind": "same",
+   "before": "d6e08c685ad917c07f2f6b9e13a5a99bc584127c2b754d5b16d9a81eede49a15",
+   "after": "d6e08c685ad917c07f2f6b9e13a5a99bc584127c2b754d5b16d9a81eede49a15"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/icons/warning.svg",
+   "kind": "same",
+   "before": "a7ac722a81ea5528de74b77ac312469f35ffbb072d68300715a17f9398927ef1",
+   "after": "a7ac722a81ea5528de74b77ac312469f35ffbb072d68300715a17f9398927ef1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/about.png",
+   "kind": "same",
+   "before": "e9e9d3a23366d609b1dc02d6415dd575b53cb95f54e4a7b32a22ccb93e77c3b7",
+   "after": "e9e9d3a23366d609b1dc02d6415dd575b53cb95f54e4a7b32a22ccb93e77c3b7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/banner.png",
+   "kind": "same",
+   "before": "59f3d08f5f5fc5c9fd796365b6dafa6b867f80b043f3466551f4341e77bd3348",
+   "after": "59f3d08f5f5fc5c9fd796365b6dafa6b867f80b043f3466551f4341e77bd3348"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/banner@2x.png",
+   "kind": "same",
+   "before": "af166aac8aa0dda08f66bafa701981466db441adbfde312e9fa3de3aae34e445",
+   "after": "af166aac8aa0dda08f66bafa701981466db441adbfde312e9fa3de3aae34e445"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/clippy.svg",
+   "kind": "same",
+   "before": "4553d39aa6a68341d7975d89c44e272053831fde3369014f32f67a420be57536",
+   "after": "4553d39aa6a68341d7975d89c44e272053831fde3369014f32f67a420be57536"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/clouds.png",
+   "kind": "same",
+   "before": "977aeb42ec2e31848158e75b453e2bde72929dfdd5ba365aa64e2a00ab05b5dc",
+   "after": "977aeb42ec2e31848158e75b453e2bde72929dfdd5ba365aa64e2a00ab05b5dc"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/monitor.png",
+   "kind": "same",
+   "before": "bfd8ed96f16f9d1757ab8715d4af45fae97f79db0c8a052f18c3d93a48ea051d",
+   "after": "bfd8ed96f16f9d1757ab8715d4af45fae97f79db0c8a052f18c3d93a48ea051d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-1.svg",
+   "kind": "same",
+   "before": "1e03d18138670972cdec4f75b81e22ede68dd426d4cae4c20fbbac7d5020dd70",
+   "after": "1e03d18138670972cdec4f75b81e22ede68dd426d4cae4c20fbbac7d5020dd70"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-10.svg",
+   "kind": "same",
+   "before": "962a22eca80fac4fe6f267f9fe040a8b43e19847d5e56634ab42212776fdf482",
+   "after": "962a22eca80fac4fe6f267f9fe040a8b43e19847d5e56634ab42212776fdf482"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-11.svg",
+   "kind": "same",
+   "before": "cd97a0b02d030e969bd0f90389b50648d9cf925146c3f41a66db642d7ac7972d",
+   "after": "cd97a0b02d030e969bd0f90389b50648d9cf925146c3f41a66db642d7ac7972d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-12.svg",
+   "kind": "same",
+   "before": "b006d327231031b7e87302abeeaa4c753c6dedbdb3995240ab7a62ced3f64418",
+   "after": "b006d327231031b7e87302abeeaa4c753c6dedbdb3995240ab7a62ced3f64418"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-13.svg",
+   "kind": "same",
+   "before": "bb8f28742c47646599e6f85bf7e434e78ed91f01dfa8558b7429f0b510e34fed",
+   "after": "bb8f28742c47646599e6f85bf7e434e78ed91f01dfa8558b7429f0b510e34fed"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-2.svg",
+   "kind": "same",
+   "before": "437364e25621c6952ca8e4f934ac533ff1bd18dc8c5996e4631cc608c86ebef6",
+   "after": "437364e25621c6952ca8e4f934ac533ff1bd18dc8c5996e4631cc608c86ebef6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-3.svg",
+   "kind": "same",
+   "before": "c3887be84d306e4bf1dc932873bb37f29281173392148bda28877b7a33f86ad2",
+   "after": "c3887be84d306e4bf1dc932873bb37f29281173392148bda28877b7a33f86ad2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-4.svg",
+   "kind": "same",
+   "before": "3f1ee8ea9b1b927e2bcc5c3bb3b87d7cbc0954afb8e93b5b16e46e5b7954b87e",
+   "after": "3f1ee8ea9b1b927e2bcc5c3bb3b87d7cbc0954afb8e93b5b16e46e5b7954b87e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-5.svg",
+   "kind": "same",
+   "before": "e4e9f4ec3b0e9c80db6e40e072e8fe79e58581c1ec8fcf627f35039d4687c1e1",
+   "after": "e4e9f4ec3b0e9c80db6e40e072e8fe79e58581c1ec8fcf627f35039d4687c1e1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-6.svg",
+   "kind": "same",
+   "before": "b6fbd8ebe2c79d83a5e681e65267fbc2a86f9eed7a6d51bc6367bcfe75bc5012",
+   "after": "b6fbd8ebe2c79d83a5e681e65267fbc2a86f9eed7a6d51bc6367bcfe75bc5012"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-7.svg",
+   "kind": "same",
+   "before": "d92c04a9ca4f420f6babc7cb172b973c1e4459f2f25aa61e78a14c74f8772fb3",
+   "after": "d92c04a9ca4f420f6babc7cb172b973c1e4459f2f25aa61e78a14c74f8772fb3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-8.svg",
+   "kind": "same",
+   "before": "136edbfdaea98207627f38257407d873c4243b07bbd6aa47e7210a3efc84ce19",
+   "after": "136edbfdaea98207627f38257407d873c4243b07bbd6aa47e7210a3efc84ce19"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-0-9.svg",
+   "kind": "same",
+   "before": "abe5d158217067c0586e2199f10980cfb8d8e1f0d68f5efd8783f78ce12cbdaa",
+   "after": "abe5d158217067c0586e2199f10980cfb8d8e1f0d68f5efd8783f78ce12cbdaa"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-1.svg",
+   "kind": "same",
+   "before": "a7dd93c4b9a31c4fa92cdde386260703c616fd1106430d6c61e8e4c1168bfe3a",
+   "after": "a7dd93c4b9a31c4fa92cdde386260703c616fd1106430d6c61e8e4c1168bfe3a"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-10.svg",
+   "kind": "same",
+   "before": "b3e3e1c9067830de86ff3035a2293c5d2daf50e5df493dbb75422a678f197ecb",
+   "after": "b3e3e1c9067830de86ff3035a2293c5d2daf50e5df493dbb75422a678f197ecb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-11.svg",
+   "kind": "same",
+   "before": "505ee52c02d3e4d465baaf2fa8c6b8e70a46c3c4f7f76f589cfda5209a9f70c3",
+   "after": "505ee52c02d3e4d465baaf2fa8c6b8e70a46c3c4f7f76f589cfda5209a9f70c3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-12.svg",
+   "kind": "same",
+   "before": "88f5f46f4e1a7a71b094e1b05841be59ab92b096bc4214a4117e8c102f24cc17",
+   "after": "88f5f46f4e1a7a71b094e1b05841be59ab92b096bc4214a4117e8c102f24cc17"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-13.svg",
+   "kind": "same",
+   "before": "1f9a51950be43a20072ed07ec65660d26a9b01f53c968a3a1c54ab7ffac101ab",
+   "after": "1f9a51950be43a20072ed07ec65660d26a9b01f53c968a3a1c54ab7ffac101ab"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-2.svg",
+   "kind": "same",
+   "before": "50bf239cfd281157f9cfb78cd293830156784a6a5bce9588da97b8a0c4eb6e62",
+   "after": "50bf239cfd281157f9cfb78cd293830156784a6a5bce9588da97b8a0c4eb6e62"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-3.svg",
+   "kind": "same",
+   "before": "c93e13150e3e2bd9100f3e6b2e90481c418b54f2e9aff1dc7ef23b78c22e1d2e",
+   "after": "c93e13150e3e2bd9100f3e6b2e90481c418b54f2e9aff1dc7ef23b78c22e1d2e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-4.svg",
+   "kind": "same",
+   "before": "76ec92b63ad5616e854a572113cbc459e151963237c05fa98a12d9fe5ac8e37c",
+   "after": "76ec92b63ad5616e854a572113cbc459e151963237c05fa98a12d9fe5ac8e37c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-5.svg",
+   "kind": "same",
+   "before": "d40e4513ca48ec0d291c6dfb37531a3a3fff36c5abd7ead23b5976c37f3401ed",
+   "after": "d40e4513ca48ec0d291c6dfb37531a3a3fff36c5abd7ead23b5976c37f3401ed"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-6.svg",
+   "kind": "same",
+   "before": "48fae4f9a8696e790d1771c2b2dc4f6ee3c8e63737d71028f732517bc5f2e262",
+   "after": "48fae4f9a8696e790d1771c2b2dc4f6ee3c8e63737d71028f732517bc5f2e262"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-7.svg",
+   "kind": "same",
+   "before": "4cf9302115c391404987ededa6d92fb2bd178f0693866f9f712b2d7c0c9918f4",
+   "after": "4cf9302115c391404987ededa6d92fb2bd178f0693866f9f712b2d7c0c9918f4"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-8.svg",
+   "kind": "same",
+   "before": "a8c51641f6dd2a6b85f945c660ac5556c1ff0c33032268c5d15ac82cb88d9d3f",
+   "after": "a8c51641f6dd2a6b85f945c660ac5556c1ff0c33032268c5d15ac82cb88d9d3f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-1-9.svg",
+   "kind": "same",
+   "before": "616924c700916e14898e8f40a72797d3ef9e6aaf4fad6e812cc82af89dc43c04",
+   "after": "616924c700916e14898e8f40a72797d3ef9e6aaf4fad6e812cc82af89dc43c04"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-1.svg",
+   "kind": "same",
+   "before": "2f1bbe8613a26eba86c96cd47e503655a3226e2e2ac043174a7a09b3b98e2bdb",
+   "after": "2f1bbe8613a26eba86c96cd47e503655a3226e2e2ac043174a7a09b3b98e2bdb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-10.svg",
+   "kind": "same",
+   "before": "f7adcc886a7cba6d5f8a0c02f4183e25d0b36ab6a9e46b36c54441e6b5b47b6c",
+   "after": "f7adcc886a7cba6d5f8a0c02f4183e25d0b36ab6a9e46b36c54441e6b5b47b6c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-11.svg",
+   "kind": "same",
+   "before": "57a19c7a4248d3f9755e9cca8ace8d45a6e1206cad89228e36f29cf17f365f7e",
+   "after": "57a19c7a4248d3f9755e9cca8ace8d45a6e1206cad89228e36f29cf17f365f7e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-12.svg",
+   "kind": "same",
+   "before": "c6a88574a13a1b1bef5eab65e5f6a6a67a96fb5ff29be5acfdfe9ca59afc2b76",
+   "after": "c6a88574a13a1b1bef5eab65e5f6a6a67a96fb5ff29be5acfdfe9ca59afc2b76"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-13.svg",
+   "kind": "same",
+   "before": "3496b8200d69b181bc2ab152b4f85705799235e5cfb72fb44cce5c418f47a3e1",
+   "after": "3496b8200d69b181bc2ab152b4f85705799235e5cfb72fb44cce5c418f47a3e1"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-2.svg",
+   "kind": "same",
+   "before": "c02df47abb9139441a2e91316ca8ce1f7e8aed7468bb4265fb82a57e202d70ea",
+   "after": "c02df47abb9139441a2e91316ca8ce1f7e8aed7468bb4265fb82a57e202d70ea"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-3.svg",
+   "kind": "same",
+   "before": "793ca23031ec0e1ea8e5368a7120df2dab4d11c4b471d85ff59c3da441e063f3",
+   "after": "793ca23031ec0e1ea8e5368a7120df2dab4d11c4b471d85ff59c3da441e063f3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-4.svg",
+   "kind": "same",
+   "before": "f5f861686f374540ca1edf0729186bcaea4d87066a0b5e90b79529f022103e91",
+   "after": "f5f861686f374540ca1edf0729186bcaea4d87066a0b5e90b79529f022103e91"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-5.svg",
+   "kind": "same",
+   "before": "d04995ea855cad6acac70301fb222a6964c5554e7b694324cbcdc7154a0d7281",
+   "after": "d04995ea855cad6acac70301fb222a6964c5554e7b694324cbcdc7154a0d7281"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-6.svg",
+   "kind": "same",
+   "before": "9f3140ff0f24f14e44c0a4c1328958926b9313e3a0b9998014d6c4adb6804f24",
+   "after": "9f3140ff0f24f14e44c0a4c1328958926b9313e3a0b9998014d6c4adb6804f24"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-7.svg",
+   "kind": "same",
+   "before": "77a0d3f4facc0165e46d51e0d2826d0ce147c4332b63e3ffbdb6bb580837552d",
+   "after": "77a0d3f4facc0165e46d51e0d2826d0ce147c4332b63e3ffbdb6bb580837552d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-8.svg",
+   "kind": "same",
+   "before": "a5fb7d9851a39e923b2ffeef7100b8aedc953b8971e24d2836a4cd8b1bac98c6",
+   "after": "a5fb7d9851a39e923b2ffeef7100b8aedc953b8971e24d2836a4cd8b1bac98c6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-2-9.svg",
+   "kind": "same",
+   "before": "dbe9a9f2c65c844c64027ca7b0df4a4adf4d0cb006fedf4d47bfe2c2b61074d0",
+   "after": "dbe9a9f2c65c844c64027ca7b0df4a4adf4d0cb006fedf4d47bfe2c2b61074d0"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-1.svg",
+   "kind": "same",
+   "before": "e1a38f0d3d45671f05c4cb857340d62da6909cc3dfa2eedd34905f48b96098ea",
+   "after": "e1a38f0d3d45671f05c4cb857340d62da6909cc3dfa2eedd34905f48b96098ea"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-10.svg",
+   "kind": "same",
+   "before": "5707bf0eada50ef807ac4e243ee7b329fac1aab724cf0149b37b97b0fd06162f",
+   "after": "5707bf0eada50ef807ac4e243ee7b329fac1aab724cf0149b37b97b0fd06162f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-11.svg",
+   "kind": "same",
+   "before": "cb7cf769ed89964abcdb161e824e94d164fc1b11f1d0daf253389a9627db3ce5",
+   "after": "cb7cf769ed89964abcdb161e824e94d164fc1b11f1d0daf253389a9627db3ce5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-12.svg",
+   "kind": "same",
+   "before": "e8d4254846ec71d3ac959ef32b8f61d69026f5392939629438c53c646688112d",
+   "after": "e8d4254846ec71d3ac959ef32b8f61d69026f5392939629438c53c646688112d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-13.svg",
+   "kind": "same",
+   "before": "c0a6da7dc63dd8720b4e0cfffc0942ae73de3ee3b4ec33955d65d73200a39e7c",
+   "after": "c0a6da7dc63dd8720b4e0cfffc0942ae73de3ee3b4ec33955d65d73200a39e7c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-2.svg",
+   "kind": "same",
+   "before": "48c8764740ea335de8718535dd0de7d5d3f1e379547ea013a768dbb3a6b16937",
+   "after": "48c8764740ea335de8718535dd0de7d5d3f1e379547ea013a768dbb3a6b16937"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-3.svg",
+   "kind": "same",
+   "before": "59c098ee01e437d285a7edddddd2e98f6a9a7c3ba10933fe39bcef993534ff0b",
+   "after": "59c098ee01e437d285a7edddddd2e98f6a9a7c3ba10933fe39bcef993534ff0b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-4.svg",
+   "kind": "same",
+   "before": "e5edc70884fa45705f4fccc9d89961e19afc23b602187ae7152b43a9df6832e6",
+   "after": "e5edc70884fa45705f4fccc9d89961e19afc23b602187ae7152b43a9df6832e6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-5.svg",
+   "kind": "same",
+   "before": "d288f89b7f52c544003363c316deefd6a0f43578fc2e262d535e6a8d22a822de",
+   "after": "d288f89b7f52c544003363c316deefd6a0f43578fc2e262d535e6a8d22a822de"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-6.svg",
+   "kind": "same",
+   "before": "38b94979a1a5e49384dc3d99873fd6dfe6f622bace1b7f7aa452240eeb23fab2",
+   "after": "38b94979a1a5e49384dc3d99873fd6dfe6f622bace1b7f7aa452240eeb23fab2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-7.svg",
+   "kind": "same",
+   "before": "0657b4472b6740179c0ad5da218bdb5c61ccad96c5cd9efa34fb9154803e00e0",
+   "after": "0657b4472b6740179c0ad5da218bdb5c61ccad96c5cd9efa34fb9154803e00e0"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-8.svg",
+   "kind": "same",
+   "before": "481b541e762ab37958cb6af384b0c06cd49ea35bf7b2f36115aa672139584d8f",
+   "after": "481b541e762ab37958cb6af384b0c06cd49ea35bf7b2f36115aa672139584d8f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-3-9.svg",
+   "kind": "same",
+   "before": "01c3c5a95476052072ea511eaf997078d86ca09a186a7d5c03edd3f2f5eb43b5",
+   "after": "01c3c5a95476052072ea511eaf997078d86ca09a186a7d5c03edd3f2f5eb43b5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-back-0.svg",
+   "kind": "same",
+   "before": "735ff33b0a025b337ecd6847e19e2cd1837c8eee9c3f5b58acda464a85a90d10",
+   "after": "735ff33b0a025b337ecd6847e19e2cd1837c8eee9c3f5b58acda464a85a90d10"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-back-1.svg",
+   "kind": "same",
+   "before": "cd759f392bb322c0d6021e90215d914472f794f2a69087e8e6e6e230277ecf40",
+   "after": "cd759f392bb322c0d6021e90215d914472f794f2a69087e8e6e6e230277ecf40"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-1.svg",
+   "kind": "same",
+   "before": "b4e65e514cc3d0fdafac4218c1d6cbae342d136bb474d8fbabf1463358f7949c",
+   "after": "b4e65e514cc3d0fdafac4218c1d6cbae342d136bb474d8fbabf1463358f7949c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-10.svg",
+   "kind": "same",
+   "before": "dfdbac42926bcd36e22d50b66473a1d4e6df328ce1899b2b41e8f6349636d26a",
+   "after": "dfdbac42926bcd36e22d50b66473a1d4e6df328ce1899b2b41e8f6349636d26a"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-11.svg",
+   "kind": "same",
+   "before": "f0979cc263a4367b7b8f714009060372bbb3a8838d2f9b7aa1b1d7956ed34269",
+   "after": "f0979cc263a4367b7b8f714009060372bbb3a8838d2f9b7aa1b1d7956ed34269"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-12.svg",
+   "kind": "same",
+   "before": "4b29f275602fd27f2585ea44f309a3c2bc6ce880fc613b19e5c23eb94e16380d",
+   "after": "4b29f275602fd27f2585ea44f309a3c2bc6ce880fc613b19e5c23eb94e16380d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-13.svg",
+   "kind": "same",
+   "before": "2fefc6ca72d245d84acdd4466dad6050355e3460fcce0726e23aab83e0e636ba",
+   "after": "2fefc6ca72d245d84acdd4466dad6050355e3460fcce0726e23aab83e0e636ba"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-2.svg",
+   "kind": "same",
+   "before": "35f7a8b69595746749b8d52832c7792b1bcfcef73df8631ac76a139f267f3a42",
+   "after": "35f7a8b69595746749b8d52832c7792b1bcfcef73df8631ac76a139f267f3a42"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-3.svg",
+   "kind": "same",
+   "before": "b8ec6389256181f320f35a0369fe434c8935daa11448e25fbd3be2fce0fe8906",
+   "after": "b8ec6389256181f320f35a0369fe434c8935daa11448e25fbd3be2fce0fe8906"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-4.svg",
+   "kind": "same",
+   "before": "bdc06f81eab41077b696bb3d1387b011d4a02b14e43481e237f0b7300a355034",
+   "after": "bdc06f81eab41077b696bb3d1387b011d4a02b14e43481e237f0b7300a355034"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-5.svg",
+   "kind": "same",
+   "before": "78c81fadcd7eb899e488a1fc045f92a46fe3e3831a3efbaaf14d888e86564d3e",
+   "after": "78c81fadcd7eb899e488a1fc045f92a46fe3e3831a3efbaaf14d888e86564d3e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-6.svg",
+   "kind": "same",
+   "before": "32d2ecd4285118c237429a80a3faec59cda506cd01a49688debc1f58b0d4ef4b",
+   "after": "32d2ecd4285118c237429a80a3faec59cda506cd01a49688debc1f58b0d4ef4b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-7.svg",
+   "kind": "same",
+   "before": "6b076a0b0583c5a3b098771ab0df19eaba3a9d8c72235067b013d8be153f93ce",
+   "after": "6b076a0b0583c5a3b098771ab0df19eaba3a9d8c72235067b013d8be153f93ce"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-8.svg",
+   "kind": "same",
+   "before": "0fd3eb2ad087839481bac4d9947c2ac6ceae756bc8416a2987ef6687285a9407",
+   "after": "0fd3eb2ad087839481bac4d9947c2ac6ceae756bc8416a2987ef6687285a9407"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-0-9.svg",
+   "kind": "same",
+   "before": "bd217138a2f94e16fa1e988041a4b510b0d064c59034f133899940f5bf59d63b",
+   "after": "bd217138a2f94e16fa1e988041a4b510b0d064c59034f133899940f5bf59d63b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-1.svg",
+   "kind": "same",
+   "before": "990d40293ea5db51927a2ae19513a04961a9cd08fa5ced4e2b863bc28f8537c5",
+   "after": "990d40293ea5db51927a2ae19513a04961a9cd08fa5ced4e2b863bc28f8537c5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-10.svg",
+   "kind": "same",
+   "before": "0a73e51291ca37293b79275b266ce1bc56a929f9db00040bca11e4dd98088dee",
+   "after": "0a73e51291ca37293b79275b266ce1bc56a929f9db00040bca11e4dd98088dee"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-11.svg",
+   "kind": "same",
+   "before": "555429c4d37554909d4845850a428ce9e0c7283cb9727c3964df1791fc667b71",
+   "after": "555429c4d37554909d4845850a428ce9e0c7283cb9727c3964df1791fc667b71"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-12.svg",
+   "kind": "same",
+   "before": "3e36a59da9e30f55d9210af53283c52dd2c03e047811cea98443f742a367f707",
+   "after": "3e36a59da9e30f55d9210af53283c52dd2c03e047811cea98443f742a367f707"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-13.svg",
+   "kind": "same",
+   "before": "991b817dfab33ba8ea7a5d3787b387259564e5903a0801cc159d611d1b642bbe",
+   "after": "991b817dfab33ba8ea7a5d3787b387259564e5903a0801cc159d611d1b642bbe"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-2.svg",
+   "kind": "same",
+   "before": "d3815e340dc20f4819c7b2b37f663764a072623ffc9eac3b072f74f84c9285c2",
+   "after": "d3815e340dc20f4819c7b2b37f663764a072623ffc9eac3b072f74f84c9285c2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-3.svg",
+   "kind": "same",
+   "before": "121f6d90bcd5c96949b01a172148946fecf24acec74b9d560c663f83f9589075",
+   "after": "121f6d90bcd5c96949b01a172148946fecf24acec74b9d560c663f83f9589075"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-4.svg",
+   "kind": "same",
+   "before": "bf562114395ecc84abe21b8e6a753017396821f561a3d573e27b4438958ae683",
+   "after": "bf562114395ecc84abe21b8e6a753017396821f561a3d573e27b4438958ae683"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-5.svg",
+   "kind": "same",
+   "before": "c58cc3c75a4e862a269aa3f592bb90ff58b8855c0f15a551b572b0484f46ba9f",
+   "after": "c58cc3c75a4e862a269aa3f592bb90ff58b8855c0f15a551b572b0484f46ba9f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-6.svg",
+   "kind": "same",
+   "before": "0a62038ca22699a94ef6dd12ee3f910a04054653383fe64ba7af167879f6d200",
+   "after": "0a62038ca22699a94ef6dd12ee3f910a04054653383fe64ba7af167879f6d200"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-7.svg",
+   "kind": "same",
+   "before": "99432bf6e2cc2adef9cd7c2a3a4d3bfcd9ecdff9a030a5575463c0bd47ee650b",
+   "after": "99432bf6e2cc2adef9cd7c2a3a4d3bfcd9ecdff9a030a5575463c0bd47ee650b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-8.svg",
+   "kind": "same",
+   "before": "c436f1b7a0171f4b0f043940b65da8d3061f86881ea0ef28af53781b7473f268",
+   "after": "c436f1b7a0171f4b0f043940b65da8d3061f86881ea0ef28af53781b7473f268"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-1-9.svg",
+   "kind": "same",
+   "before": "169b6a7e9728e0ab6336961a67a22ce8b999f2792cf01f12271ce8ed162da427",
+   "after": "169b6a7e9728e0ab6336961a67a22ce8b999f2792cf01f12271ce8ed162da427"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-1.svg",
+   "kind": "same",
+   "before": "b4cb2b56867381d85acd4694f92afef10a93083e86dab4ddedc952fec8bf9910",
+   "after": "b4cb2b56867381d85acd4694f92afef10a93083e86dab4ddedc952fec8bf9910"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-10.svg",
+   "kind": "same",
+   "before": "add4d6c0b6e25394b34578c655f601869fc4f839faeacb7cc7474f86e09d5ca3",
+   "after": "add4d6c0b6e25394b34578c655f601869fc4f839faeacb7cc7474f86e09d5ca3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-11.svg",
+   "kind": "same",
+   "before": "6a11a874e546434c7c808f7d8620ca2e1c040f0b62ce50c34742b56a82a571c0",
+   "after": "6a11a874e546434c7c808f7d8620ca2e1c040f0b62ce50c34742b56a82a571c0"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-12.svg",
+   "kind": "same",
+   "before": "0793a4d79d679d0a398efdd20bc360d2c8014e4086c8818cccee25c7878bfea2",
+   "after": "0793a4d79d679d0a398efdd20bc360d2c8014e4086c8818cccee25c7878bfea2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-13.svg",
+   "kind": "same",
+   "before": "204630986cdddbfd113a425cb797aa938630f64235eb93e35eb97bb612395a93",
+   "after": "204630986cdddbfd113a425cb797aa938630f64235eb93e35eb97bb612395a93"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-2.svg",
+   "kind": "same",
+   "before": "094a40d38bbb6001b1cdbe7ea70c6f51cff696bbf300b2ef3544bc7e2e847bcb",
+   "after": "094a40d38bbb6001b1cdbe7ea70c6f51cff696bbf300b2ef3544bc7e2e847bcb"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-3.svg",
+   "kind": "same",
+   "before": "b5d5debfc24c44dc988f5ed18740f4424f84635a45908aa4ee5ac5302908f2c3",
+   "after": "b5d5debfc24c44dc988f5ed18740f4424f84635a45908aa4ee5ac5302908f2c3"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-4.svg",
+   "kind": "same",
+   "before": "55ba9b5d806f7ea3c40e47400de0d606d2dc51b7afbfcc0c174c8b3db2f3eea6",
+   "after": "55ba9b5d806f7ea3c40e47400de0d606d2dc51b7afbfcc0c174c8b3db2f3eea6"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-5.svg",
+   "kind": "same",
+   "before": "5fec37a7b8887de52e590bbea4ca3ea5354c3a935db48e23ee4b6ada7268c55c",
+   "after": "5fec37a7b8887de52e590bbea4ca3ea5354c3a935db48e23ee4b6ada7268c55c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-6.svg",
+   "kind": "same",
+   "before": "0889abaa1f8cfd58baa29e5aaf785674ef76ada4d0e51895b719c085606e04bd",
+   "after": "0889abaa1f8cfd58baa29e5aaf785674ef76ada4d0e51895b719c085606e04bd"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-7.svg",
+   "kind": "same",
+   "before": "cca1dfc0ba780b428ba5199b3e94c7f4a02daa1976e75767cb8c9592b4f2fa57",
+   "after": "cca1dfc0ba780b428ba5199b3e94c7f4a02daa1976e75767cb8c9592b4f2fa57"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-8.svg",
+   "kind": "same",
+   "before": "7b617a484c9c4b23aedd0c3d134e4d8b786ec37f62dd9244710cb8a8470f7c4f",
+   "after": "7b617a484c9c4b23aedd0c3d134e4d8b786ec37f62dd9244710cb8a8470f7c4f"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-2-9.svg",
+   "kind": "same",
+   "before": "83b161e599f4535a23c60c6be9ef0e9f9df3173e70b9020c6d9b844097b7dc80",
+   "after": "83b161e599f4535a23c60c6be9ef0e9f9df3173e70b9020c6d9b844097b7dc80"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-1.svg",
+   "kind": "same",
+   "before": "e2f39fc38cc641d7cf5ffcf316407940fde4e3e3624f7967a7d0f7b0bb3a3582",
+   "after": "e2f39fc38cc641d7cf5ffcf316407940fde4e3e3624f7967a7d0f7b0bb3a3582"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-10.svg",
+   "kind": "same",
+   "before": "a619371630abd332fab72a095a3b1db16b48d067413e72aac276f9c855293558",
+   "after": "a619371630abd332fab72a095a3b1db16b48d067413e72aac276f9c855293558"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-11.svg",
+   "kind": "same",
+   "before": "20ce7fc693ee16f2bc788281d92d295bf4122bdcfd935448b7ca3c43a67dec94",
+   "after": "20ce7fc693ee16f2bc788281d92d295bf4122bdcfd935448b7ca3c43a67dec94"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-12.svg",
+   "kind": "same",
+   "before": "96a4b0ec2017d28da139d1465221061335484f40818066f5ae6033a688dd864d",
+   "after": "96a4b0ec2017d28da139d1465221061335484f40818066f5ae6033a688dd864d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-13.svg",
+   "kind": "same",
+   "before": "4f6fc3536fe2af8b54c53beb2dc41493117ebb618d52b2e1e784176fda1be00b",
+   "after": "4f6fc3536fe2af8b54c53beb2dc41493117ebb618d52b2e1e784176fda1be00b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-2.svg",
+   "kind": "same",
+   "before": "53357adc8ebfcb0cf0e388bf42fb0380fdb9c88fee9e1400e310481b141085a5",
+   "after": "53357adc8ebfcb0cf0e388bf42fb0380fdb9c88fee9e1400e310481b141085a5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-3.svg",
+   "kind": "same",
+   "before": "1c19d82c56add96417696a0b63a0ca19d02ec0aa154da4211962cb0e0d532eb0",
+   "after": "1c19d82c56add96417696a0b63a0ca19d02ec0aa154da4211962cb0e0d532eb0"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-4.svg",
+   "kind": "same",
+   "before": "35d6111e8f996aee0b1b13c9ee685bdd315db0345c2b85c6d9291e67f16698ba",
+   "after": "35d6111e8f996aee0b1b13c9ee685bdd315db0345c2b85c6d9291e67f16698ba"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-5.svg",
+   "kind": "same",
+   "before": "ac7bdd87f58495615103dc3e42afe5231b9b1d8a5f2c0cc5199c5bef75994409",
+   "after": "ac7bdd87f58495615103dc3e42afe5231b9b1d8a5f2c0cc5199c5bef75994409"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-6.svg",
+   "kind": "same",
+   "before": "4d847b549b9f90d59715e0921b4b4a4418a66b39378cba144b78fdf12e9fc4ec",
+   "after": "4d847b549b9f90d59715e0921b4b4a4418a66b39378cba144b78fdf12e9fc4ec"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-7.svg",
+   "kind": "same",
+   "before": "3708d94cf2ed9e1c88171974d28cf3c51c576415912a392640b6f4ecfc96735c",
+   "after": "3708d94cf2ed9e1c88171974d28cf3c51c576415912a392640b6f4ecfc96735c"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-8.svg",
+   "kind": "same",
+   "before": "55cba69daf027b4c7f84a7bb1a5532c8823e6d53b5b144588e5dd0a6a7970d5b",
+   "after": "55cba69daf027b4c7f84a7bb1a5532c8823e6d53b5b144588e5dd0a6a7970d5b"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/sol-select-3-9.svg",
+   "kind": "same",
+   "before": "5cbb82fa56687f0a0e4bf8ab1285631a1a9e1b5fc3bc4991c686728f8fe47d58",
+   "after": "5cbb82fa56687f0a0e4bf8ab1285631a1a9e1b5fc3bc4991c686728f8fe47d58"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/img/splash.png",
+   "kind": "same",
+   "before": "04a0ca740f93e28551c59c9d77aa244d5908a5b8d5051f3a402abf325c9597d5",
+   "after": "04a0ca740f93e28551c59c9d77aa244d5908a5b8d5051f3a402abf325c9597d5"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/kit.js",
+   "kind": "same",
+   "before": "0aef51e6e62156a1965d9c9b6b6c387f59d34caf732658654c85a05263f209b2",
+   "after": "0aef51e6e62156a1965d9c9b6b6c387f59d34caf732658654c85a05263f209b2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/main.js",
+   "kind": "same",
+   "before": "4a10369d7f0c68da2f01f52bd1ec9b54f8326c3b87ce3a74ab8987c75e994654",
+   "after": "4a10369d7f0c68da2f01f52bd1ec9b54f8326c3b87ce3a74ab8987c75e994654"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/menu.js",
+   "kind": "same",
+   "before": "d90614eac14345cda1cc39a11dceae3948b5db5180ce206887b34a162447c349",
+   "after": "d90614eac14345cda1cc39a11dceae3948b5db5180ce206887b34a162447c349"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/mines.js",
+   "kind": "same",
+   "before": "dc5812525e86d65515f4d08f409fa13cab28a29241ba9798537499c552cc8ca2",
+   "after": "dc5812525e86d65515f4d08f409fa13cab28a29241ba9798537499c552cc8ca2"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/README.md",
+   "kind": "same",
+   "before": "2cd60738dd3e0c443e6681b23fe9b63d50b1acc5a515d8994256011efd121c93",
+   "after": "2cd60738dd3e0c443e6681b23fe9b63d50b1acc5a515d8994256011efd121c93"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sol.js",
+   "kind": "same",
+   "before": "fa6cdae938a21f494dad7554127a03255f97914a3cb994b74212db5105659c32",
+   "after": "fa6cdae938a21f494dad7554127a03255f97914a3cb994b74212db5105659c32"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/chord.mp3",
+   "kind": "same",
+   "before": "d6b724e20ae1638100f0afb493e965acc005b8885f2cb0d94a0f2a23d05acd76",
+   "after": "d6b724e20ae1638100f0afb493e965acc005b8885f2cb0d94a0f2a23d05acd76"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/clippy.mp3",
+   "kind": "same",
+   "before": "21cf7b500ae65477ec9c733413e58e339d75819859325d6f97591325ff47050d",
+   "after": "21cf7b500ae65477ec9c733413e58e339d75819859325d6f97591325ff47050d"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/ding.mp3",
+   "kind": "same",
+   "before": "980a3c554a1ed26c993b182cf5e091a5adb3363d12302ecbc6a2eaac03deb634",
+   "after": "980a3c554a1ed26c993b182cf5e091a5adb3363d12302ecbc6a2eaac03deb634"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/menu.mp3",
+   "kind": "same",
+   "before": "3e23a9e0e47d795a8bd4294d14199c008402bf618ddf3bf042c090ce66b2ee05",
+   "after": "3e23a9e0e47d795a8bd4294d14199c008402bf618ddf3bf042c090ce66b2ee05"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/mines-boom.mp3",
+   "kind": "same",
+   "before": "0882bcb1f7513f3c06ff506237ef413b5a0543b5c425fa0191de8663ad0c8864",
+   "after": "0882bcb1f7513f3c06ff506237ef413b5a0543b5c425fa0191de8663ad0c8864"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/recycle.mp3",
+   "kind": "same",
+   "before": "f8d327ff51281bbaa19995376e4b8a64592ef3e4552aca7a326fd8d7a61e82f7",
+   "after": "f8d327ff51281bbaa19995376e4b8a64592ef3e4552aca7a326fd8d7a61e82f7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/shutdown.mp3",
+   "kind": "same",
+   "before": "8ca32d71ae0ab65ff6e223b3050c00fb22dfa0d1e504ead531ad5023ed0e12e7",
+   "after": "8ca32d71ae0ab65ff6e223b3050c00fb22dfa0d1e504ead531ad5023ed0e12e7"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/start.mp3",
+   "kind": "same",
+   "before": "b3dc62636e1c0f7b918663d6c22070856f5ef17faed7b1abd2a8710f5d629780",
+   "after": "b3dc62636e1c0f7b918663d6c22070856f5ef17faed7b1abd2a8710f5d629780"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/startup.mp3",
+   "kind": "same",
+   "before": "37346648868786a1b6a6facb022b807a0f570426a56199f8a7f60438c230ee79",
+   "after": "37346648868786a1b6a6facb022b807a0f570426a56199f8a7f60438c230ee79"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/sounds/tada.mp3",
+   "kind": "same",
+   "before": "750bab1cd687debbf095b64df1f903e9916c8fc41716f6541be2131995ab3b53",
+   "after": "750bab1cd687debbf095b64df1f903e9916c8fc41716f6541be2131995ab3b53"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/taskbar.js",
+   "kind": "same",
+   "before": "48a219324b825619e79cc99c7372fd2049895a67c3b6cd80ca76efb980210a0e",
+   "after": "48a219324b825619e79cc99c7372fd2049895a67c3b6cd80ca76efb980210a0e"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/window.js",
+   "kind": "same",
+   "before": "6098ec928cc9dc53c466319b8d3f162dc2a1dce47b01d9ea237236d6692e9a4c",
+   "after": "6098ec928cc9dc53c466319b8d3f162dc2a1dce47b01d9ea237236d6692e9a4c"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/archive.svg",
+   "kind": "same",
+   "before": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920",
+   "after": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/branch.svg",
+   "kind": "same",
+   "before": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a",
+   "after": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/check.svg",
+   "kind": "same",
+   "before": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf",
+   "after": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/chevron-down.svg",
+   "kind": "same",
+   "before": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+   "after": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/chevron-left.svg",
+   "kind": "same",
+   "before": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4",
+   "after": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/chevron-right.svg",
+   "kind": "same",
+   "before": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+   "after": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/circle-check.svg",
+   "kind": "same",
+   "before": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d",
+   "after": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/clock.svg",
+   "kind": "same",
+   "before": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71",
+   "after": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/file-text.svg",
+   "kind": "same",
+   "before": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+   "after": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/files.svg",
+   "kind": "same",
+   "before": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a",
+   "after": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/folder-plus.svg",
+   "kind": "same",
+   "before": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+   "after": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/folder.svg",
+   "kind": "same",
+   "before": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+   "after": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/git-branch.svg",
+   "kind": "same",
+   "before": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7",
+   "after": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/git-compare.svg",
+   "kind": "same",
+   "before": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c",
+   "after": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/layers.svg",
+   "kind": "same",
+   "before": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+   "after": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/main.js",
+   "kind": "same",
+   "before": "24c31bb0f102a39b16cd107cdd22ebb60e5cac44eb144c48e71b2d95dce70935",
+   "after": "24c31bb0f102a39b16cd107cdd22ebb60e5cac44eb144c48e71b2d95dce70935"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/minus.svg",
+   "kind": "same",
+   "before": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77",
+   "after": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/monitor.svg",
+   "kind": "same",
+   "before": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb",
+   "after": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/panel-bottom.svg",
+   "kind": "same",
+   "before": "22db51e01da15f99ea2fdde95e97661339be2f02d7ebed615d0afe22127fc6f6",
+   "after": "22db51e01da15f99ea2fdde95e97661339be2f02d7ebed615d0afe22127fc6f6"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/panel-left.svg",
+   "kind": "same",
+   "before": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161",
+   "after": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/panel-right.svg",
+   "kind": "same",
+   "before": "f8f1342ebc708cf8e259703d212cd357c835a9d5e4126390fcb3e3260f656809",
+   "after": "f8f1342ebc708cf8e259703d212cd357c835a9d5e4126390fcb3e3260f656809"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/pin-off.svg",
+   "kind": "same",
+   "before": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab",
+   "after": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/pin.svg",
+   "kind": "same",
+   "before": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12",
+   "after": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/plus.svg",
+   "kind": "same",
+   "before": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9",
+   "after": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/search.svg",
+   "kind": "same",
+   "before": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2",
+   "after": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/server.svg",
+   "kind": "same",
+   "before": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f",
+   "after": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/settings.svg",
+   "kind": "same",
+   "before": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454",
+   "after": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/sidebar.svg",
+   "kind": "same",
+   "before": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f",
+   "after": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/spinner.svg",
+   "kind": "same",
+   "before": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede",
+   "after": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/square-pen.svg",
+   "kind": "same",
+   "before": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+   "after": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/square.svg",
+   "kind": "same",
+   "before": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853",
+   "after": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/terminal.svg",
+   "kind": "same",
+   "before": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+   "after": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/x.svg",
+   "kind": "same",
+   "before": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183",
+   "after": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-status/main.js",
+   "kind": "same",
+   "before": "9569d6013416e590ce6584f1f1f6c7da113299910007d3030f41029464e3ef3f",
+   "after": "9569d6013416e590ce6584f1f1f6c7da113299910007d3030f41029464e3ef3f"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-status/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/mods/worktree/main.js",
+   "kind": "same",
+   "before": "9407938c9819831262fa774915821b03aac241ead9e59dedf747e423e477302b",
+   "after": "9407938c9819831262fa774915821b03aac241ead9e59dedf747e423e477302b"
+  },
+  {
+   "path": "home/.config/optermix/mods/worktree/mod.json",
+   "kind": "same",
+   "before": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+   "after": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+  },
+  {
+   "path": "home/.config/optermix/seen.json",
+   "kind": "same",
+   "before": "993d675199050bac0b54065a648bf05fd7e785567d01ec80aff6022a64b0679a",
+   "after": "993d675199050bac0b54065a648bf05fd7e785567d01ec80aff6022a64b0679a"
+  },
+  {
+   "path": "home/.config/optermix/settings.json",
+   "kind": "same",
+   "before": "205d95960245675bebbb6be2cbd1690dc1cf0796cf751f7d4ae2038a99654f85",
+   "after": "205d95960245675bebbb6be2cbd1690dc1cf0796cf751f7d4ae2038a99654f85"
+  },
+  {
+   "path": "home/.config/optermix/shared.json",
+   "kind": "same",
+   "before": "1d1622d49a7488c461cf0a413856e5d9a59643662853f0a452bdd82a5e75552a",
+   "after": "1d1622d49a7488c461cf0a413856e5d9a59643662853f0a452bdd82a5e75552a"
+  },
+  {
+   "path": "home/.config/optermix/themes/atom-one-dark.json",
+   "kind": "same",
+   "before": "649a9531994492779ee14e1e40a9e709bd1337c1de27530425dbdc197762f380",
+   "after": "649a9531994492779ee14e1e40a9e709bd1337c1de27530425dbdc197762f380"
+  },
+  {
+   "path": "home/.config/optermix/themes/win98.json",
+   "kind": "same",
+   "before": "e275f57bafce5bbba1724d566a753758926bf355f62bba366f59ef4d2ecf9d77",
+   "after": "e275f57bafce5bbba1724d566a753758926bf355f62bba366f59ef4d2ecf9d77"
+  },
+  {
+   "path": "home/.config/optermix/update-notes-media/ac6feb6e6624de974bbf9d5add0469a77859582da39b050eba9507f0120b52d7",
+   "kind": "same",
+   "before": "8c615f47a39226af93fe8c07c19a59b051ffed238f4a7fe442848227ed4eed92",
+   "after": "8c615f47a39226af93fe8c07c19a59b051ffed238f4a7fe442848227ed4eed92"
+  },
+  {
+   "path": "home/.config/optermix/update-notes-media/ee888692b8a21e478820f65feb45dcd025379c69d17aba36ee0a290c2865c9f9",
+   "kind": "same",
+   "before": "5924bccca80e0e91dbef5672ffebc514f2f1040d2e6e1c2104319dd3450cc706",
+   "after": "5924bccca80e0e91dbef5672ffebc514f2f1040d2e6e1c2104319dd3450cc706"
+  },
+  {
+   "path": "home/.config/optermix/update-notes.json",
+   "kind": "changed",
+   "before": "9aae97766326c755f12f477c64d47538de22a8f4165eb9ab56aa3196db6c8a62",
+   "after": "6688f614418b338640f5dce095b875a90b95814ebfd689791782a1b3d5b2690e",
+   "allowed_by": "not a setting: which release notes were shown (a new version shows its own)"
+  },
+  {
+   "path": "home/.config/optermix/view.json",
+   "kind": "same",
+   "before": "0d75ba2e1d65eaeefcc910cc03948162cee0c025977ceed197d8b2d0572d3362",
+   "after": "0d75ba2e1d65eaeefcc910cc03948162cee0c025977ceed197d8b2d0572d3362"
+  },
+  {
+   "path": "home/.config/optermix/window.json",
+   "kind": "same",
+   "before": "063f16b0e0094c74ec5039ad3f504cd19c73b12af5934f637c312bc7c4c0a2ec",
+   "after": "063f16b0e0094c74ec5039ad3f504cd19c73b12af5934f637c312bc7c4c0a2ec"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-hub/core.json",
+   "kind": "same",
+   "before": "a633a354984de11437cd55905b1140d6680618449fb58b0abc57d0dc7135b51c",
+   "after": "a633a354984de11437cd55905b1140d6680618449fb58b0abc57d0dc7135b51c"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-hub/core.lock",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-hub/core.log",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-hub/terminals.json",
+   "kind": "same",
+   "before": "f4b422889bd99372da63c36768e3bb9211464ccae28e6587aef5a6fe4410a257",
+   "after": "f4b422889bd99372da63c36768e3bb9211464ccae28e6587aef5a6fe4410a257"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/core.json",
+   "kind": "same",
+   "before": "1cbcb335798fcc608b709abc4a3489d29a18e2e50965e6347e899dd57002d396",
+   "after": "1cbcb335798fcc608b709abc4a3489d29a18e2e50965e6347e899dd57002d396"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/core.lock",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/core.log",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/holder.log",
+   "kind": "same",
+   "before": "unreadable",
+   "after": "unreadable"
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/screens/t1.snap",
+   "kind": "added",
+   "before": null,
+   "after": "3fdece8e3b1c0df1678da66b41c33173ffc3923401c6842c82ed2b8ab52a3d28",
+   "allowed_by": null
+  },
+  {
+   "path": "localappdata/herdr-core/e23-u/terminals.json",
+   "kind": "changed",
+   "before": "e879f863d9a6aae40c6db81e85e5885cf3c32e196a09a1854441a607ee20c7bf",
+   "after": "70ca1f5d0d4dbffde7ffa4b26c4c07d3ee17f182206812f57848cb6752d55b5f",
+   "allowed_by": "not a setting: the core's live terminal list (T3 checks the terminals themselves) (Windows: the core keeps its state below %LOCALAPPDATA%)"
+  }
+ ],
+ "not_allowed": []
+}

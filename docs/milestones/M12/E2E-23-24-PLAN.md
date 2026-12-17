@@ -213,7 +213,7 @@ PR #272, ubuntu-24.04, v0.14.1 -> 0.15.0-dev, core 0.1.22): **PASS, 24 passed, 0
 the same result as the local run. The job's artifact is kept here as `ci-linux.json`,
 `ci-config-hashes.json` and `ci-processes.txt`; the local run is the check before the push.
 
-## 10. Step 4, E2E-23 Windows (2026-12-17): implemented, first run on the pull request
+## 10. Step 4, E2E-23 Windows (2026-12-17): CI PASS, two Windows gaps and a connector race fixed
 
 | File | Change |
 |---|---|
@@ -265,3 +265,8 @@ graceful exit), as `main` did once at `bcd466e7`. Not a flake but a race in `dae
 (`status` reads it as running) was taken before the signal handlers were registered, so an early
 SIGTERM met the default action. Fixed: the handlers are registered before the lock. Connector suite
 all pass locally, the `cli` test 9 times in a row.
+
+**Run of record (CI 49975905881, PR #273, with the daemon fix): every job green.** `e2e23-windows`
+PASS, 24 passed, 0 failed, 2 INFO ([`ci-windows.json`](../../evidence/m12/e2e23/ci-windows.json),
+`ci-windows-config-hashes.json`, `ci-windows-terminals.txt`); `e2e23-linux` PASS, 24 passed, 0 failed,
+1 INFO in the same run; the connector `cli` test passed.

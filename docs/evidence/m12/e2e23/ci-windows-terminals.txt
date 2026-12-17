@@ -1,0 +1,17 @@
+== e23t1old (t1)
+INFO: Could not find files for the given pattern(s).
+'hc' is not recognized as an internal or external command,
+operable program or batch file.
+T1-END
+
+== e23t1new (t3)
+%LOCALAPPDATA%\Programs\OpTermix\bin\hc.cmd
+hc 0.1.22
+T1-END
+
+== e23t1decoy (t4)
+<work>\decoy\hc.cmd
+%LOCALAPPDATA%\Programs\OpTermix\bin\hc.cmd
+DECOY-HC --version
+T1-END
+
