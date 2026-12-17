@@ -169,3 +169,46 @@ hand. Tested with a `gh` that refuses: exit 0, warning and summary written.
 starts no CI, and the JSON record holds both `upstream-pins` results, so the record replaces it.
 
 Part C (reinstall the previous release) runs with the E2E-23 jobs (steps 3 to 5).
+
+## 9. Step 3, E2E-23 Linux (2026-12-17): local and CI PASS, a T1 bug fixed
+
+| File | Change |
+|---|---|
+| `scripts/m12/e2e23-upgrade.sh` (new) | `fetch` the latest release's deb (checked against its `SHA256SUMS.txt`), `run` the upgrade in a throwaway sandbox (the M09 S8 design: one device, private bus and keyring, the package replayed without root under bwrap, the window on a private Xvfb, a decoy `hc` first on PATH), `clean` |
+| `docs/evidence/m12/e2e23/allowed-changes.json` (new) | the files that may differ, each with its reason: runtime state (connector lock, log, status, Hub lists; window view; release-notes record; hints seen; the core's terminal list) and the program's own copies (AGENTS.md, type declarations, frame mods, shipped mods while unedited, icon cache). No file the person writes is listed |
+| `scripts/m09/upgrade.sh` | `build` bumps the tree's own version (not only 0.8.0) and the `opx` launcher crate, so a tree that still says the release's version builds as a test version (0.15.0-dev) |
+| `scripts/m09/s8-hub.mjs` | the owner file may also live in `.tools/m12/e2e23/sb/` |
+| `.github/workflows/ci.yml` | job `e2e23-linux` and bucket `e2e23`: by hand, pull requests to `main` from `release/` branches, and pull requests that change the harness; the evidence is uploaded either way |
+| `connector/src/core_link.rs`, `connector/src/cli.rs` | **the T1 fix below** |
+
+**T1 finding (a bug since M08, in 0.14.1 too):** the core server is often started by the connector
+(`hc connect` at pairing, or the autostart entry at log-in, before any window), not by the window.
+The window puts the bundled core first on PATH (`src/rea.rs`); the connector did not, so that core
+and every terminal of it, the window's included, ran the first `hc` on the person's PATH. The run
+showed it: the 0.14.1 connector's core had the decoy first and a new terminal ran `DECOY-HC`. The
+connector now puts `<exe dir>/core` first on PATH at the top of `cli::main` (unit test
+`the_bundled_core_goes_first_on_path_once`; connector suite 234 passed). A core already running
+keeps its PATH until it restarts, so T1 is checked after a log-in (everything stopped, then the
+autostart command); the old core's PATH is recorded as INFO.
+
+**Local run** ([`local-linux.json`](../../evidence/m12/e2e23/local-linux.json), 0.14.1 -> 0.15.0-dev
+built from this tree, core 0.1.22): **PASS, 24 passed, 0 failed, 1 INFO.** Config: 575 files, 6 changed,
+all runtime state named in the allow-list; settings, keys, layout and the person's mod byte-identical.
+T3: same address and pid, the 2,000 lines unchanged, still ticking. Connector: the 0.14.1 daemon
+runs on after the package upgrade (the deb has no maintainer scripts); the new window starts the new
+connector, online as the same machine, no new pairing, Secret Service items unchanged, Hub identity
+unchanged. T1: after the log-in the core has `/opt/optermix/core` first and a new terminal runs the
+bundled `hc` 0.1.22. Host: shell history, the person's core, app home and keyring unchanged; no
+process left.
+
+**Changed from 3.1 to 3.3:**
+- The Hub in this job is this tree's Hub, a plain process; the previous Hub image, the Hub `.env`
+  and `hub_id`/`hub.key` belong to the Hub part (step 5, `m10-upgrade-drill.sh`).
+- "No `REA_*` value is lost" also moves to step 5: the desktop and the connector read no `REA_*`
+  value (only the Hub does).
+- The M12-S7 runtime settings have no file of their own (they are read from the build and the core).
+
+**CI run of record** ([`ci-linux.json`](../../evidence/m12/e2e23/ci-linux.json), run 49926336520 on
+PR #272, ubuntu-24.04, v0.14.1 -> 0.15.0-dev, core 0.1.22): **PASS, 24 passed, 0 failed, 1 INFO**,
+the same result as the local run. The job's artifact is kept here as `ci-linux.json`,
+`ci-config-hashes.json` and `ci-processes.txt`; the local run is the check before the push.

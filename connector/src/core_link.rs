@@ -452,6 +452,31 @@ fn hc_version_ok(path: &Path) -> bool {
     v.starts_with("hc ") && optermix_protocol::wire_connector::semver(v) >= optermix_protocol::wire_connector::semver(optermix_protocol::wire_connector::MIN_CORE_VERSION)
 }
 
+/// `dir` first on `path`, once; the rest in order without it (and without empty entries, which
+/// would mean the current folder). `None` when it cannot be joined.
+fn path_with_first(dir: &Path, path: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
+    let rest = std::env::split_paths(path).filter(|d| d != dir && !d.as_os_str().is_empty());
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(rest)).ok()
+}
+
+/// M12 E2E-23 (T1, R7): puts the bundled core's folder (`<exe dir>/core`, when it holds `hc`) first
+/// on PATH, as the desktop does (`src/rea.rs` `select_core_session`). The core this connector starts
+/// (`hc connect` starts it when none runs, e.g. the autostart entry at log-in before any window)
+/// inherits this PATH, and so does every terminal of that core: `hc` there is the bundled core, not
+/// another `hc` earlier on the person's PATH. Called first thing in `cli::main`, before any thread.
+#[allow(unsafe_code)]
+pub fn bundled_core_first_on_path() {
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("core"))) else { return };
+    if !dir.join(exe_name("hc")).is_file() {
+        return;
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    if let Some(joined) = path_with_first(&dir, &path) {
+        // SAFETY: called at the top of cli::main, before any other thread exists.
+        unsafe { std::env::set_var("PATH", joined) };
+    }
+}
+
 /// The hc to use: `--hc`, else `<exe dir>/core/hc`, else a PATH `hc` that reports 0.1.22 or later.
 pub fn find_hc(explicit: Option<&Path>) -> Result<PathBuf> {
     if let Some(p) = explicit {
@@ -482,6 +507,15 @@ pub async fn probe_core(connector: &HcConnector) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bundled_core_goes_first_on_path_once() {
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let (core, a, b) = if cfg!(windows) { (r"C:\o\core", r"C:\a", r"C:\b") } else { ("/o/core", "/a", "/b") };
+        let path = std::ffi::OsString::from([a, core, b].join(sep));
+        assert_eq!(path_with_first(Path::new(core), &path).unwrap(), std::ffi::OsString::from([core, a, b].join(sep)));
+        assert_eq!(path_with_first(Path::new(core), std::ffi::OsStr::new("")).unwrap(), std::ffi::OsString::from(core));
+    }
 
     #[test]
     fn the_gate_refuses_everything_the_connector_never_sends() {

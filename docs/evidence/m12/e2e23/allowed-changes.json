@@ -1,0 +1,350 @@
+{
+ "what": "E2E-23 (#232): files below the config, data and state folders that may differ after the upgrade. Every rule names why; a setting may change only when the release notes name the field. Files that did not exist before are listed in the result but are not a failure (nothing the person had is lost).",
+ "kinds": "changed, removed",
+ "allowed": [
+  {
+   "path": "home/.config/optermix/connector/connector.lock",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "not a setting: the running connector's lock (its pid)"
+  },
+  {
+   "path": "home/.config/optermix/connector/connector.log",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "not a setting: the connector's log"
+  },
+  {
+   "path": "home/.config/optermix/connector/status.json",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "not a setting: the connector's live status (state, sync times, pid, version)"
+  },
+  {
+   "path": "home/.config/optermix/connector/registry.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: the connector's copy of the Hub's machine and device lists"
+  },
+  {
+   "path": "home/.config/optermix/update-notes.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: which release notes were shown (a new version shows its own)"
+  },
+  {
+   "path": "home/.config/optermix/view.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: the window's open spaces, tabs and recent list, written by every window"
+  },
+  {
+   "path": "home/.config/optermix/seen.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: which first-use hints were seen"
+  },
+  {
+   "path": "home/.config/optermix/keys.error",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "not a setting: the app's report on keys.json"
+  },
+  {
+   "path": "state/herdr-core/*/terminals.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "not a setting: the core's live terminal list (T3 checks the terminals themselves)"
+  },
+  {
+   "path": "home/.config/optermix/AGENTS.md",
+   "kinds": [
+    "changed"
+   ],
+   "why": "a copy of the program's own file, rewritten by each version (src/mods.rs)"
+  },
+  {
+   "path": "home/.config/optermix/herdr.d.ts",
+   "kinds": [
+    "changed"
+   ],
+   "why": "a copy of the program's own file, rewritten by each version (src/mods.rs)"
+  },
+  {
+   "path": "home/.config/optermix/gpui-kit.d.ts",
+   "kinds": [
+    "changed"
+   ],
+   "why": "a copy of the program's own file, rewritten by each version (src/mods.rs)"
+  },
+  {
+   "path": "home/.config/optermix/frame/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the program's frame mods, removed and written again by each version (src/mods.rs)"
+  },
+  {
+   "path": "home/.config/optermix/installed.json",
+   "kinds": [
+    "changed"
+   ],
+   "why": "the record of the shipped mods' fingerprints (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/icons/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "not a setting: the cache of program icons (src/programs.rs)"
+  },
+  {
+   "path": "home/.config/optermix/mods/agents/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'agents', replaced only while unedited; an edited copy is kept as 'agents-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/changes/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'changes', replaced only while unedited; an edited copy is kept as 'changes-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/confirm/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'confirm', replaced only while unedited; an edited copy is kept as 'confirm-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/delegate/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'delegate', replaced only while unedited; an edited copy is kept as 'delegate-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/editor/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'editor', replaced only while unedited; an edited copy is kept as 'editor-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/files/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'files', replaced only while unedited; an edited copy is kept as 'files-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/help/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'help', replaced only while unedited; an edited copy is kept as 'help-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/machine-add/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'machine-add', replaced only while unedited; an edited copy is kept as 'machine-add-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/menu/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'menu', replaced only while unedited; an edited copy is kept as 'menu-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/new-menu/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'new-menu', replaced only while unedited; an edited copy is kept as 'new-menu-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/pane/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'pane', replaced only while unedited; an edited copy is kept as 'pane-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/peek/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'peek', replaced only while unedited; an edited copy is kept as 'peek-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/picker/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'picker', replaced only while unedited; an edited copy is kept as 'picker-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/prompt/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'prompt', replaced only while unedited; an edited copy is kept as 'prompt-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/search/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'search', replaced only while unedited; an edited copy is kept as 'search-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-pane/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'sheet-pane', replaced only while unedited; an edited copy is kept as 'sheet-pane-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-side/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'sheet-side', replaced only while unedited; an edited copy is kept as 'sheet-side-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/sheet-tabs/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'sheet-tabs', replaced only while unedited; an edited copy is kept as 'sheet-tabs-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/spaces/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'spaces', replaced only while unedited; an edited copy is kept as 'spaces-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/tabs/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'tabs', replaced only while unedited; an edited copy is kept as 'tabs-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-bar/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'terminals-bar', replaced only while unedited; an edited copy is kept as 'terminals-bar-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/terminals-pane/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'terminals-pane', replaced only while unedited; an edited copy is kept as 'terminals-pane-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/toast/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'toast', replaced only while unedited; an edited copy is kept as 'toast-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-changes/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'toggle-changes', replaced only while unedited; an edited copy is kept as 'toggle-changes-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/toggle-files/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'toggle-files', replaced only while unedited; an edited copy is kept as 'toggle-files-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/win98/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'win98', replaced only while unedited; an edited copy is kept as 'win98-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-chrome/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'workspace-chrome', replaced only while unedited; an edited copy is kept as 'workspace-chrome-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/workspace-status/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'workspace-status', replaced only while unedited; an edited copy is kept as 'workspace-status-edited' (src/mods.rs sync_defaults)"
+  },
+  {
+   "path": "home/.config/optermix/mods/worktree/*",
+   "kinds": [
+    "changed",
+    "removed"
+   ],
+   "why": "the shipped mod 'worktree', replaced only while unedited; an edited copy is kept as 'worktree-edited' (src/mods.rs sync_defaults)"
+  }
+ ],
+ "note": "No setting written by the person is allowed to change: settings.json, keys.json, layouts, themes, the person's own mods, connector/device.json and connector/policy.json are not listed. A setting may be added here only with the release-notes line that names the field."
+}

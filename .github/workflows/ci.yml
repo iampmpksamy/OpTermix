@@ -9,6 +9,7 @@
 #   connector  the desktop connector and its contract crates
 #   web        the web app, the Hub and its container
 #   upgrade    the upgrade harness (pull requests to main and by hand only): any code change
+#   e2e23      E2E-23 upgrade from the latest release (by hand, pull requests from release/ branches, or a change of its harness)
 #   security   always (secrets, sensitive files, dependency advisories); the weekly schedule runs only it
 # Run workflow (by hand) runs every bucket.
 name: ci
@@ -38,6 +39,7 @@ jobs:
       upgrade: ${{ steps.f.outputs.upgrade }}
       security: ${{ steps.f.outputs.security }}
       android: ${{ steps.f.outputs.android }}
+      e2e23: ${{ steps.f.outputs.e2e23 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -50,6 +52,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
           all=0
@@ -78,6 +81,12 @@ jobs:
           if [[ $EVENT == pull_request && $BASE_REF != main ]]; then echo "upgrade=false" >> "$GITHUB_OUTPUT"; echo "upgrade=false (not a pull request to main)"
           elif [[ $EVENT == push ]]; then echo "upgrade=false" >> "$GITHUB_OUTPUT"; echo "upgrade=false (pushes: the pull request ran it)"
           else on upgrade "$code"; fi
+          # M12 E2E-23 (#232): about 40 minutes, so not on every pull request.
+          if (( all == 1 )); then e=true
+          elif [[ $EVENT == pull_request && $BASE_REF == main && $HEAD_REF == release/* ]]; then e=true
+          elif [[ $EVENT == pull_request && $BASE_REF == main ]] && grep -qE '^(scripts/m12/e2e23-upgrade\.sh|scripts/m09/(upgrade\.sh|s8-hub\.mjs)|docs/evidence/m12/e2e23/allowed-changes\.json)$' <<<"$files"; then e=true
+          else e=false; fi
+          echo "e2e23=$e" >> "$GITHUB_OUTPUT"; echo "e2e23=$e"
           echo "security=true" >> "$GITHUB_OUTPUT"
 
   # ---- from ci-linux ------------------------------------------------------------------------------
@@ -1208,6 +1217,85 @@ jobs:
           path: ${{ runner.temp }}/out/
           if-no-files-found: warn
           retention-days: 5
+
+  # ---- E2E-23 (#232), Linux ------------------------------------------------------------------------
+  # M12: the latest published release -> this tree in a throwaway sandbox (scripts/m12/e2e23-upgrade.sh):
+  # settings byte-identical unless allowed, kept terminal and scrollback (T3), the bundled hc against a
+  # decoy (T1), the paired connector online again without pairing. Core 0.1.22 only (OC-8).
+  e2e23-linux:
+    needs: changes
+    if: needs.changes.outputs.e2e23 == 'true'
+    env:
+      RUST_TOOLCHAIN: 1.95.0
+      ZIG_VERSION: 0.16.0
+      NODE_VERSION: 22.23.5
+      CARGO_INCREMENTAL: "0"
+    name: E2E-23 Linux upgrade from the latest release (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Free runner disk (disposable runner only)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift
+          docker image prune -af >/dev/null || true
+          df -h /
+      - name: Runner packages (disposable runner only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config clang-18 libclang-18-dev \
+            libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers \
+            libfontconfig-dev libfreetype-dev python3 bubblewrap gnome-keyring libsecret-tools dbus xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Fetch and verify Linux herdr-core 0.1.22
+        run: |
+          dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
+          curl -fsSL --retry 3 -o "$dir/core.tar.gz" https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz
+          echo "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df  $dir/core.tar.gz" | sha256sum -c
+          tar -xzf "$dir/core.tar.gz" -C "$dir/0.1.22" --no-same-owner
+          echo "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f  $dir/0.1.22/herdr-core" | sha256sum -c
+      - name: The latest release's deb (checked against its SHA256SUMS.txt)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/m12/e2e23-upgrade.sh fetch
+      - name: Test build of this tree (a version above the release; manifests restored afterwards)
+        env:
+          LIBCLANG_PATH: /usr/lib/llvm-18/lib
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); rel=$(sed 's/^v//' .tools/m12/e2e23/rel/tag)
+          # The tree still says the release's version until the next release bumps it: build it as the next minor, -dev.
+          if [[ $v == "$rel" ]]; then IFS=. read -r a b _ <<<"$v"; v="$a.$((b + 1)).0-dev"; fi
+          echo "test version $v (from $rel)"
+          S8_VERSION=$v bash scripts/m09/upgrade.sh build
+      - name: Upgrade in the sandbox (scripts/m12/e2e23-upgrade.sh run)
+        timeout-minutes: 20
+        run: |
+          # bwrap shows the device root as /opt, which hides setup-node's /opt/hostedtoolcache.
+          sudo install -m 0755 "$(command -v node)" /usr/local/bin/node
+          E23_NODE=/usr/local/bin/node E23_MIN_FREE_MB=4096 E23_EVID="$RUNNER_TEMP/e2e23" bash scripts/m12/e2e23-upgrade.sh run
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}  # the evidence (small JSON) either way
+        continue-on-error: true
+        with:
+          name: e2e23-linux
+          path: ${{ runner.temp }}/e2e23/
+          if-no-files-found: warn
+          retention-days: 30
 
   # ---- android ------------------------------------------------------------------------------------
   # OpTermix M10 (docs/MILESTONE-10-PLAN.md): the Android app builds (libghostty-vt by Zig + the NDK

@@ -18,9 +18,10 @@ const OWNER = process.env.S8_OWNER ?? "";
 // Inside this checkout's .tools/m09/s8, or (scripts/m09/upgrade.ps1 on a GitHub-hosted runner,
 // S8_CI=1) inside the runner's temporary folder.
 const ownerOk = OWNER.replaceAll("\\", "/").includes("/.tools/m09/s8/")
+  || OWNER.replaceAll("\\", "/").includes("/.tools/m12/e2e23/sb/")  // M12 E2E-23 (scripts/m12/e2e23-upgrade.sh)
   || (process.env.S8_CI === "1" && process.env.GITHUB_ACTIONS === "true" && !!process.env.RUNNER_TEMP && OWNER.startsWith(process.env.RUNNER_TEMP));
 if (!/^http:\/\/127\.0\.0\.1:\d{4,5}$/.test(HUB) || !ownerOk) {
-  console.error("s8-hub: S8_HUB must be http://127.0.0.1:<port> and S8_OWNER inside .tools/m09/s8");
+  console.error("s8-hub: S8_HUB must be http://127.0.0.1:<port> and S8_OWNER inside .tools/m09/s8 or .tools/m12/e2e23/sb");
   process.exit(2);
 }
 const PW = "s8 correct horse battery staple";

@@ -92,6 +92,8 @@ impl Args {
 
 /// The process entry point. Returns the exit code.
 pub fn main() -> i32 {
+    // M12 E2E-23 (T1): the bundled core first on PATH, for the core this connector may start.
+    core_link::bundled_core_first_on_path();
     // Windows: the caller's stdin, stdout and stderr are made not inheritable, so a program this
     // command starts gets them only when it is given them (detach.rs; defensive, no test covers it).
     #[cfg(windows)]

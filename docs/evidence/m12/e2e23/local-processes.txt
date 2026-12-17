@@ -1,0 +1,37 @@
+== old window open, core up (window)
+2661753 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+2661769 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+2662648 ppid=2661769 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+2662789 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+2662800 ppid=2662789 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+== kept terminal started
+2661753 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+2661769 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+2662648 ppid=2661769 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+2662789 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+2662800 ppid=2662789 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+2663102 ppid=2661753 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.3306ef28.sock 
+2663109 ppid=2663102 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+2663116 ppid=2663109 exe=/usr/bin/sleep path0=<sb>/u/decoy cmd=sleep 2 
+== old window closed
+2661753 ppid=1 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+2661769 ppid=1 exe=/opt/optermix/optermix-connector path0=<sb>/u/decoy cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+2662648 ppid=2661769 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc connect 
+2663102 ppid=2661753 exe=/opt/optermix/core/hc path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.3306ef28.sock 
+2663109 ppid=2663102 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+2663928 ppid=2663109 exe=/usr/bin/sleep path0=<sb>/u/decoy cmd=sleep 2 
+== after the upgrade, new window open
+2661753 ppid=1 exe=/opt/optermix/core/hc (deleted) path0=<sb>/u/decoy cmd=/opt/optermix/core/hc serve 
+2663102 ppid=2661753 exe=/opt/optermix/core/hc (deleted) path0=<sb>/u/decoy cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.3306ef28.sock 
+2663109 ppid=2663102 exe=/usr/bin/dash path0=<sb>/u/decoy cmd=sh -c i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done 
+2664625 ppid=1 exe=/opt/optermix/optermix-desktop path0=<sb>/u/decoy cmd=/opt/optermix/optermix 
+2664637 ppid=2664625 exe=/opt/optermix/core/herdr-core path0=/opt/optermix/core cmd=/opt/optermix/core/herdr-core connect 
+2664655 ppid=1 exe=/opt/optermix/optermix-connector path0=/opt/optermix/core cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+2664685 ppid=2664655 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc connect 
+2665434 ppid= exe= path0= cmd=
+== after the log-in restart
+2666103 ppid=1 exe=/opt/optermix/optermix-connector path0=/opt/optermix/core cmd=/opt/optermix/optermix-connector run --home <sb>/u/home/.config/optermix --session e23-u 
+2666107 ppid=2666103 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc connect 
+2666108 ppid=2666107 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc serve 
+2666112 ppid=2666108 exe=/opt/optermix/core/hc path0=/opt/optermix/core cmd=/opt/optermix/core/hc hold --socket <sb>/u/herdr-core/e23-u.holder.231661b6.sock 
+2666125 ppid=2666112 exe=/usr/bin/bash path0=/opt/optermix/core cmd=/bin/bash --norc --noprofile 
