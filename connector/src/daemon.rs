@@ -325,29 +325,44 @@ pub async fn watch_files(home: Home, tx: mpsc::Sender<Control>) {
 }
 
 /// SIGTERM, SIGINT, SIGHUP (Windows: close, logoff, shutdown, Ctrl-C) → graceful shutdown.
-async fn watch_signals(tx: mpsc::Sender<Control>) {
+///
+/// The handlers are registered when this is called, not when the returned task first runs: `run`
+/// calls it before it takes the lock, so a signal sent as soon as the daemon shows as running is
+/// never met by the default action (which ends the process without the graceful exit). CI found
+/// that window (connector test `every_command_answers_json_within_15s…`, 2026-12-17).
+fn watch_signals(tx: mpsc::Sender<Control>) -> impl std::future::Future<Output = ()> + Send + 'static {
     #[cfg(unix)]
-    {
+    let signals = {
         use tokio::signal::unix::{SignalKind, signal};
-        let (Ok(mut term), Ok(mut int), Ok(mut hup)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt()), signal(SignalKind::hangup())) else { return };
-        tokio::select! {
-            _ = term.recv() => {}
-            _ = int.recv() => {}
-            _ = hup.recv() => {}
-        }
-    }
+        (signal(SignalKind::terminate()), signal(SignalKind::interrupt()), signal(SignalKind::hangup()))
+    };
     #[cfg(windows)]
-    {
+    let signals = {
         use tokio::signal::windows::{ctrl_c, ctrl_close, ctrl_logoff, ctrl_shutdown};
-        let (Ok(mut a), Ok(mut b), Ok(mut c), Ok(mut d)) = (ctrl_c(), ctrl_close(), ctrl_logoff(), ctrl_shutdown()) else { return };
-        tokio::select! {
-            _ = a.recv() => {}
-            _ = b.recv() => {}
-            _ = c.recv() => {}
-            _ = d.recv() => {}
+        (ctrl_c(), ctrl_close(), ctrl_logoff(), ctrl_shutdown())
+    };
+    async move {
+        #[cfg(unix)]
+        {
+            let (Ok(mut term), Ok(mut int), Ok(mut hup)) = signals else { return };
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = int.recv() => {}
+                _ = hup.recv() => {}
+            }
         }
+        #[cfg(windows)]
+        {
+            let (Ok(mut a), Ok(mut b), Ok(mut c), Ok(mut d)) = signals else { return };
+            tokio::select! {
+                _ = a.recv() => {}
+                _ = b.recv() => {}
+                _ = c.recv() => {}
+                _ = d.recv() => {}
+            }
+        }
+        let _ = tx.send(Control::Shutdown(reason::BYE_SIGNAL)).await;
     }
-    let _ = tx.send(Control::Shutdown(reason::BYE_SIGNAL)).await;
 }
 
 // ---- the core supervisor ------------------------------------------------------------------------
@@ -436,6 +451,9 @@ pub async fn run(args: DaemonArgs) -> i32 {
         eprintln!("optermix-connector: {e:#}");
         return 1;
     }
+    // Before the lock (which `status` reads as "running"): see watch_signals.
+    let (ctl_tx, mut ctl_rx) = mpsc::channel::<Control>(64);
+    let signals = watch_signals(ctl_tx.clone());
     let _lock = match Lock::acquire(&home) {
         Ok(Some(l)) => l,
         Ok(None) => return 0,
@@ -448,8 +466,7 @@ pub async fn run(args: DaemonArgs) -> i32 {
     crate::info!("daemon {} started (pid {})", crate::VERSION, std::process::id());
     let audit = Arc::new(Audit::new(&home));
     let mut status = StatusWriter::new(&home, Status::load(&home).unwrap_or_else(|| Status::new(State::Local)));
-    let (ctl_tx, mut ctl_rx) = mpsc::channel::<Control>(64);
-    tokio::spawn(watch_signals(ctl_tx.clone()));
+    tokio::spawn(signals);
     tokio::spawn(watch_files(home.clone(), ctl_tx.clone()));
     let code = run_inner(&args, &home, &audit, &mut status, &mut ctl_rx).await;
     crate::info!("daemon stopped");

@@ -212,3 +212,61 @@ process left.
 PR #272, ubuntu-24.04, v0.14.1 -> 0.15.0-dev, core 0.1.22): **PASS, 24 passed, 0 failed, 1 INFO**,
 the same result as the local run. The job's artifact is kept here as `ci-linux.json`,
 `ci-config-hashes.json` and `ci-processes.txt`; the local run is the check before the push.
+
+## 10. Step 4, E2E-23 Windows (2026-12-17): CI PASS, two Windows gaps and a connector race fixed
+
+| File | Change |
+|---|---|
+| `scripts/m12/e2e23-upgrade.ps1` (new) | the Windows twin of the Linux harness: `fetch` the latest release's MSI (checked against `SHA256SUMS-windows.txt`), `bump` the tree's own version to a numeric test version above the release (an MSI needs x.y.z), `run` on a disposable runner only |
+| `.github/workflows/ci.yml` | job `e2e23-windows` (`windows-2022`), the same bucket `e2e23`; the harness's `.ps1` joins the files that start it; the evidence is uploaded either way (artifact `e2e23-windows`) |
+| `docs/evidence/m12/e2e23/allowed-changes.json` | the core's terminal list below `%LOCALAPPDATA%` or `%APPDATA%` (Windows) |
+
+What `run` does, as on Linux: the previous MSI per user, the tree's Hub on 127.0.0.1, the previous
+connector paired (Credential Manager, autostart on), the previous window, the person's files, a kept
+terminal (2,000 marker lines, then a tick every 2 s) and a decoy `hc.cmd` first on PATH; every file
+below `~/.config/optermix` and the app's and the core's local folders hashed; then the new MSI with
+`/qb` over the running window, connector and core. Checks: config (the same allow-list; paths in
+the Linux form), T3, the MSI (exit 0 or 3010, no restart request, no file of the install folder
+left for the next restart, one Programs and Features entry, the old programs closed, the core not),
+the connector (same machine, no new pairing, Credential Manager items, devices and Hub identity
+unchanged, the Run value), T1 (after a log-in a new terminal finds the bundled `core\hc.exe`, not
+the decoy, core 0.1.22; the previous core's finding is INFO).
+
+Differences from Linux: the MSI closes the previous connector (the deb restarts nothing), so the
+"old daemon runs on" check has no Windows form; a process's PATH cannot be read from outside on
+Windows, so T1 is checked only by what a new terminal finds. This host has no PowerShell: the
+script was read by a second reviewer before the push (two faults fixed: the core zip has no
+`hc.exe`, and `Get-Command hc` found the script's own function); the first CI run is the test.
+
+**First run (CI 49965035390, PR #273): FAIL, 17 passed, 7 failed, 3 INFO; two product findings.**
+- **The MSI waited at a "files in use" box.** An upgrade of this product over its own running window
+  and connector reached its InstallValidate with `optermix-desktop.exe` and `optermix-connector.exe`
+  in use (message 1603 in the log); util:CloseApplication and StopConnector run later, inside the
+  install script. With `/qb` the box waited until the harness ended msiexec after 300 s, then the
+  install failed (1603) and 0.14.1 stayed. The 0.8.0 upgrade never met it (another folder).
+  **Fix (owner, 2026-12-17):** an immediate action `CloseOursEarly` just before InstallValidate runs
+  the connector's `stop`, closes the window with `taskkill` without `/F` (a normal close) and waits
+  5 s. The core is never closed (its files do not change while the pinned core does not).
+- **`hc` was "not recognized" in a Windows terminal** (0.14.1 and this tree): a Windows terminal
+  gets the user's own PATH, not the connector's (the decoy on the harness's PATH was not seen
+  either), and the core's folder is not on it. **Fix (owner, 2026-12-17):** `bin\hc.cmd`, a shim
+  that runs `core\hc.exe`, in the `bin` folder the MSI already adds to the end of the user's PATH.
+  The person's PATH order is kept, so T1 on Windows checks that `hc` is `bin\hc.cmd` and core
+  0.1.22; a decoy put first on the user's PATH is recorded as INFO.
+- Passed in that run: install, pairing, T3 (2,000 lines and ticks across the failed upgrade),
+  Credential Manager, devices and Hub identity unchanged, config (579 files, 4 changed, all allowed).
+
+**Second run (CI 49969360459, PR #273): `e2e23-windows` PASS, 24 passed, 0 failed, 2 INFO.** The MSI
+ran in 8 s with exit 0 over the open window and connector; the new window started the 0.15.0
+connector; T3 held; after a log-in `hc` in a new terminal was `bin\hc.cmd`, core 0.1.22; with a decoy
+first on the user's PATH the decoy wins (INFO, the person's order kept). The same run's `Linux` job
+failed in the connector test `every_command_answers_json_within_15s…` (SIGTERM right after start: no
+graceful exit), as `main` did once at `bcd466e7`. Not a flake but a race in `daemon::run`: the lock
+(`status` reads it as running) was taken before the signal handlers were registered, so an early
+SIGTERM met the default action. Fixed: the handlers are registered before the lock. Connector suite
+all pass locally, the `cli` test 9 times in a row.
+
+**Run of record (CI 49975905881, PR #273, with the daemon fix): every job green.** `e2e23-windows`
+PASS, 24 passed, 0 failed, 2 INFO ([`ci-windows.json`](../../evidence/m12/e2e23/ci-windows.json),
+`ci-windows-config-hashes.json`, `ci-windows-terminals.txt`); `e2e23-linux` PASS, 24 passed, 0 failed,
+1 INFO in the same run; the connector `cli` test passed.

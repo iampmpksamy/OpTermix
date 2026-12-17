@@ -1,0 +1,177 @@
+{
+ "test": "E2E-23 (#232) Windows: upgrade without destructive configuration changes",
+ "core": "0.1.22 (pinned); candidate run pending M12-S4",
+ "GITHUB_RUN_ID": "49975905881",
+ "GITHUB_SHA": "50d7fc4970ca00da2a42a970c7aedb71b2e63c54",
+ "from": {
+  "release": "v0.14.1",
+  "msi": "OpTermix-0.14.1-x64.msi",
+  "sha256": "6016193842c7ee8050ea3acfe921fd98cbf66474a5976caac414ca25cae71cbf"
+ },
+ "to": {
+  "msi": "OpTermix-0.15.0-x64.msi",
+  "sha256": "edb8fd466a933d1e129beee32208c2ae01e7036646e6cd143021367843434f84"
+ },
+ "passed": 24,
+ "failed": 0,
+ "observed": 2,
+ "checks": [
+  {
+   "part": "setup",
+   "check": "the v0.14.1 MSI matches its SHA256SUMS-windows.txt",
+   "result": "PASS",
+   "detail": "OpTermix-0.14.1-x64.msi -> OpTermix-0.15.0-x64.msi"
+  },
+  {
+   "part": "setup",
+   "check": "Hub (this tree) up on 127.0.0.1: owner, step-up, desktop connections on",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"setup\":200,\"login\":200,\"reauth\":200,\"connectors\":200,\"hub_id\":\"hb_59gzh2fvdnzkge1sz9gcveem1k\",\"hub_fpr\":\"EC17-F513-1070-9926\",\"version\":\"0.15.0\"}"
+  },
+  {
+   "part": "setup",
+   "check": "the 0.14.1 MSI installed per user; its connector answers 0.14.1",
+   "result": "PASS",
+   "detail": "exit 0; {\"ok\":true,\"connector_version\":\"0.14.1\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "conn",
+   "check": "the 0.14.1 connector pairs (Credential Manager), is approved and online",
+   "result": "PASS",
+   "detail": "key store credman; state online"
+  },
+  {
+   "part": "setup",
+   "check": "the 0.14.1 window opens (alive: True); the core runs (pid 6104)",
+   "result": "PASS",
+   "detail": "window exit: running; {\"core\":{\"id\":\"64b3df5e516783b966cf59a364b4396d\",\"name\":\"runnervm4wwbs\"},\"finished\":0,\"holder\":null,\"holders\":[],\"installed_by\":null,\"keeps_running_after_logout\":null,\"live\":0,\"logout_linger_user\":null,\"pid\":6104,\"uptime_ms\":12122,\"version\":\"0.1.22\"}"
+  },
+  {
+   "part": "T1",
+   "check": "a terminal of the core the 0.14.1 programs started finds '' first (it runs on across the upgrade)",
+   "result": "INFO",
+   "detail": ""
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal printed 2,000 marker lines and ticks",
+   "result": "PASS",
+   "detail": "t2 {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":4.0}"
+  },
+  {
+   "part": "msi",
+   "check": "the 0.15.0 MSI completes without a prompt (/qb): exit 0 or 3010",
+   "result": "PASS",
+   "detail": "exit 0 in 8 s"
+  },
+  {
+   "part": "msi",
+   "check": "no restart request (exit 0)",
+   "result": "PASS",
+   "detail": "exit 0"
+  },
+  {
+   "part": "msi",
+   "check": "one Programs and Features entry: OpTermix 0.15.0",
+   "result": "PASS",
+   "detail": "{\"name\":\"OpTermix\",\"version\":\"0.15.0\",\"code\":\"{EBAF2F2A-A310-4E2E-9625-C2FEBC767E88}\"}"
+  },
+  {
+   "part": "msi",
+   "check": "no file of the install folder is left for the next restart",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "msi",
+   "check": "the MSI closed the previous window and connector (the core is never closed)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "setup",
+   "check": "the installed connector answers 0.15.0",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"connector_version\":\"0.15.0\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "conn",
+   "check": "the 0.15.0 connector is online on the same Hub as the same machine, not paired again (started by the window)",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal survives the upgrade: same address and pid",
+   "result": "PASS",
+   "detail": "before {\"address\":\"t2\",\"argv\":[\"pwsh\",\"-NoProfile\",\"-EncodedCommand\",\"MQAuAC4AMgAwADAAMAAgAHwAIABGAG8AcgBFAGEAYwBoAC0ATwBiAGoAZQBjAHQAIAB7ACAAIgBFADIAMwBNAEEAUgBLAC0AJABfACIAIAB9ADsAIAAkAGkAIAA9ACAAMAA7ACAAdwBoAGkAbABlACAAKAAkAHQAcgB1AGUAKQAgAHsAIAAkAGkAKwArADsAIAAiAFQASQBDAEsALQAkAGkAIgA7ACAAUwB0AGEAcgB0AC0AUwBsAGUAZQBwACAALQBTAGUAYwBvAG4AZABzACAAMgAgAH0A\"],\"cols\":200,\"created_ms\":1797482675154,\"cwd\":\"D:\\\\a\\\\OpTermix\\\\OpTermix\",\"die_with_parent\":false,\"exit_code\":null,\"finished_ms\":null,\"foreground\":{\"argv\":[\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.EXE\",\"-NoProfile\",\"-EncodedCommand\",\"MQAuAC4AMgAwADAAMAAgAHwAIABGAG8AcgBFAGEAYwBoAC0ATwBiAGoAZQBjAHQAIAB7ACAAIgBFADIAMwBNAEEAUgBLAC0AJABfACIAIAB9ADsAIAAkAGkAIAA9ACAAMAA7ACAAdwBoAGkAbABlACAAKAAkAHQAcgB1AGUAKQAgAHsAIAAkAGkAKwArADsAIAAiAFQASQBDAEsALQAkAGkAIgA7ACAAUwB0AGEAcgB0AC0AUwBsAGUAZQBwACAALQBTAGUAYwBvAG4AZABzACAAMgAgAH0A\"],\"cwd\":\"D:\\\\a\\\\OpT"
+  },
+  {
+   "part": "T3",
+   "check": "its 2,000 marker lines are unchanged and new output still arrives",
+   "result": "PASS",
+   "detail": "before {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":4.0}; after {\"lines\":2000,\"first\":\"E23MARK-1\",\"last\":\"E23MARK-2000\",\"sha256\":\"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\",\"tick\":17.0}"
+  },
+  {
+   "part": "T1",
+   "check": "the bundled core of the 0.15.0 MSI is the pinned 0.1.22 binary",
+   "result": "PASS",
+   "detail": "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub lists the same devices (no new pairing)",
+   "result": "PASS",
+   "detail": "before dv_44n7z4wrt4h2xj5xkt9k1f5kbb; after dv_44n7z4wrt4h2xj5xkt9k1f5kbb"
+  },
+  {
+   "part": "conn",
+   "check": "the connector's Credential Manager items are unchanged (targets, last written, secrets)",
+   "result": "PASS",
+   "detail": "herdr-rea-connector/hb_59gzh2fvdnzkge1sz9gcveem1k/953e22af7c717d15/current"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub's identity is unchanged",
+   "result": "PASS",
+   "detail": "hub_id hb_59gzh2fvdnzkge1sz9gcveem1k"
+  },
+  {
+   "part": "conn",
+   "check": "autostart: the Run value starts the installed connector",
+   "result": "PASS",
+   "detail": "before: \"%LOCALAPPDATA%\\Programs\\OpTermix\\optermix-connector.exe\" run --home \"~\\.config\\optermix\" --session \"e23-u\"; after: \"%LOCALAPPDATA%\\Programs\\OpTermix\\optermix-connector.exe\" run --home \"~\\.config\\optermix\" --session \"e23-u\""
+  },
+  {
+   "part": "T1",
+   "check": "after a log-in the 0.15.0 connector is online and has started the core (pid 5172)",
+   "result": "PASS",
+   "detail": "stopped first: True; hub {\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T1",
+   "check": "a new terminal of that core finds hc = bin\\hc.cmd (the shim of the bundled core) and it is core 0.1.22",
+   "result": "PASS",
+   "detail": "%LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd | %LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd hc 0.1.22 T1-END "
+  },
+  {
+   "part": "T1",
+   "check": "with another hc first on the user's PATH, a new terminal finds 'D:\\a\\_temp\\e2e23\\decoy\\hc.cmd' first (the person's PATH order is kept)",
+   "result": "INFO",
+   "detail": "<work>\\decoy\\hc.cmd; %LOCALAPPDATA%\\Programs\\OpTermix\\bin\\hc.cmd"
+  },
+  {
+   "part": "config",
+   "check": "every config and app-local file is byte-identical, or named in allowed-changes.json (added files listed)",
+   "result": "PASS",
+   "detail": "{\"files\":579,\"same\":573,\"changed\":[\"home/.config/optermix/connector/connector.log\",\"home/.config/optermix/connector/registry.json\",\"home/.config/optermix/connector/status.json\",\"home/.config/optermix/update-notes.json\",\"localappdata/herdr-core/e23-u/terminals.json\"],\"added\":[\"localappdata/herdr-core/e23-u/screens/t1.snap\"],\"removed\":[],\"not_allowed\":[]}"
+  },
+  {
+   "part": "config",
+   "check": "the person's settings, keys, layout and mod are byte-identical",
+   "result": "PASS",
+   "detail": "differ: "
+  }
+ ],
+ "result": "PASS"
+}

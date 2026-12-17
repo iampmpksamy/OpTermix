@@ -77,6 +77,9 @@ New-Item -ItemType Directory -Force $stage, "$stage\core", "$stage\licenses", "$
 Copy-Item $exe "$stage\$appExe"
 Copy-Item $launcher "$stage\$launcherExe"
 Copy-Item $opx "$stage\bin\$opxExe"
+# E2E-23 T1 (owner decision 2026-12-17): `hc` in any terminal is the bundled core. Windows terminals get
+# the user's own PATH, where only bin\ is (at the end), so bin\ gets a shim that runs core\hc.exe.
+Set-Content "$stage\bin\hc.cmd" "@`"%~dp0..\core\hc.exe`" %*`r`n" -NoNewline -Encoding ascii
 Copy-Item $connector "$stage\$connectorExe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\herdr-core.exe"
 Copy-Item "$coreDir\herdr-core.exe" "$stage\core\hc.exe"

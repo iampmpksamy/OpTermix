@@ -84,7 +84,7 @@ jobs:
           # M12 E2E-23 (#232): about 40 minutes, so not on every pull request.
           if (( all == 1 )); then e=true
           elif [[ $EVENT == pull_request && $BASE_REF == main && $HEAD_REF == release/* ]]; then e=true
-          elif [[ $EVENT == pull_request && $BASE_REF == main ]] && grep -qE '^(scripts/m12/e2e23-upgrade\.sh|scripts/m09/(upgrade\.sh|s8-hub\.mjs)|docs/evidence/m12/e2e23/allowed-changes\.json)$' <<<"$files"; then e=true
+          elif [[ $EVENT == pull_request && $BASE_REF == main ]] && grep -qE '^(scripts/m12/e2e23-upgrade\.(sh|ps1)|scripts/m09/(upgrade\.sh|s8-hub\.mjs)|docs/evidence/m12/e2e23/allowed-changes\.json)$' <<<"$files"; then e=true
           else e=false; fi
           echo "e2e23=$e" >> "$GITHUB_OUTPUT"; echo "e2e23=$e"
           echo "security=true" >> "$GITHUB_OUTPUT"
@@ -1294,6 +1294,84 @@ jobs:
         with:
           name: e2e23-linux
           path: ${{ runner.temp }}/e2e23/
+          if-no-files-found: warn
+          retention-days: 30
+
+  e2e23-windows:
+    needs: changes
+    if: needs.changes.outputs.e2e23 == 'true'
+    env:
+      RUST_TOOLCHAIN: 1.95.0
+      ZIG_VERSION: 0.16.0
+      NODE_VERSION: 22.23.5
+      CARGO_INCREMENTAL: "0"
+    name: E2E-23 Windows upgrade from the latest release (windows-2022)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: The latest release's MSI (checked against its SHA256SUMS-windows.txt)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pwsh -NoProfile -File scripts/m12/e2e23-upgrade.ps1 -Action fetch
+      - name: Fetch and verify herdr-core 0.1.22
+        run: |
+          $dir = ".tools/vendor-core/0.1.22"; New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest https://releases.herdr.dev/core/0.1.22/herdr-core-windows-x86_64.zip -OutFile "$dir/hc.zip"
+          if ((Get-FileHash "$dir/hc.zip" -Algorithm SHA256).Hash.ToLower() -ne '37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9') { throw 'herdr-core checksum mismatch' }
+          tar -xf "$dir/hc.zip" -C $dir
+      - name: Test version (runner checkout only; an MSI needs a numeric version above the release)
+        run: |
+          $v = (Select-String Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $rel = (Get-Content .tools/m12/e2e23/rel/tag -Raw).Substring(1)
+          # The tree still says the release's version until the next release bumps it: build it as the next minor.
+          if ($v -eq $rel) { $p = $v.Split('.'); $t = "$($p[0]).$([int]$p[1] + 1).0"; pwsh -NoProfile -File scripts/m12/e2e23-upgrade.ps1 -Action bump -Version $t; if ($LASTEXITCODE) { exit 1 } }
+          elseif ($v -notmatch '^0\.[0-9]+\.[0-9]+$') { throw "Cargo.toml says $v" }
+      - name: Build the app, the launcher, the connector and the Hub test fixture
+        run: |
+          $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+          cargo build --locked --release
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release -p optermix-launcher
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release --manifest-path connector/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --manifest-path gateway/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+      - name: The MSI of this tree
+        run: |
+          dotnet tool restore
+          $env:ZIG = (Get-Command zig).Source
+          pwsh -NoProfile -File packaging/windows/build-msi.ps1
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Upgrade (scripts/m12/e2e23-upgrade.ps1 run)
+        timeout-minutes: 25
+        run: |
+          $new = Get-ChildItem dist -Filter 'OpTermix-*-x64.msi' | Select-Object -First 1
+          pwsh -NoProfile -File scripts/m12/e2e23-upgrade.ps1 -Action run -NewMsi $new.FullName `
+            -HubBin gateway\target\debug\optermix-hub.exe -Out "$env:RUNNER_TEMP\e2e23w"
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}  # the evidence either way; the logs are for a failure
+        continue-on-error: true
+        with:
+          name: e2e23-windows
+          path: ${{ runner.temp }}/e2e23w/
           if-no-files-found: warn
           retention-days: 30
 
