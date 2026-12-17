@@ -271,7 +271,7 @@ PASS, 24 passed, 0 failed, 2 INFO ([`ci-windows.json`](../../evidence/m12/e2e23/
 `ci-windows-config-hashes.json`, `ci-windows-terminals.txt`); `e2e23-linux` PASS, 24 passed, 0 failed,
 1 INFO in the same run; the connector `cli` test passed.
 
-## 11. Step 5, E2E-23 Hub part and E2E-24 part C (2026-12-17): local PASS
+## 11. Step 5, E2E-23 Hub part and E2E-24 part C (2026-12-17): PASS (Hub local, desktop CI)
 
 **Hub** ([`e2e23-hub/drill.json`](../../evidence/m12/e2e23-hub/drill.json)): `scripts/m10-upgrade-drill.sh`
 with the published `optermix-hub:0.14.1-uid1000` and this tree built as `optermix-hub:0.15.0-dev-uid1000`
@@ -291,7 +291,14 @@ online on the same Hub as the same machine without pairing again, devices and se
 the kept terminal still listed by the core it started (a kept terminal comes back at the same address
 when the core starts again). Local Linux run
 ([`local-linux-partc.json`](../../evidence/m12/e2e23/local-linux-partc.json)): **PASS, 28 passed,
-0 failed**, the four part C checks included. The Windows phase runs first on the pull request.
+0 failed**, the four part C checks included.
+
+**CI run of record (49990577665, PR #274):** `e2e23-windows` **PASS 29/0/3** (part C: OpTermix
+uninstalled and 0.14.1 installed again, both exit 0, no file left for the next restart, the 0.14.1
+connector online as the same machine, credentials and devices unchanged, the kept terminal listed
+at `t2`), `e2e23-linux` **PASS 28/0/1** ([`ci-windows-partc.json`](../../evidence/m12/e2e23/ci-windows-partc.json),
+[`ci-linux-partc.json`](../../evidence/m12/e2e23/ci-linux-partc.json)). The same run's `desktop-linux`
+job failed on a zig dependency download (`HttpConnectionClosing` from github.com) and passed on rerun.
 
 T6 (state written by the newer core read by the older one) is met trivially while both sides ship
 core 0.1.22; its real run belongs to M12-S4 staging (section 4.3).
