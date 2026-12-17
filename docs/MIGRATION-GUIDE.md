@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.14.x to 0.15.0: `opx`, and `hc` from the bundled core](#014x-to-0150-opx-and-hc-from-the-bundled-core):
+  the Hub image only changes its version; the way back is the 0.14.1 image and packages.
 - [0.14.0 to 0.14.1: terminals start in bash](#0140-to-0141-terminals-start-in-bash): the Hub
   image only; the way back is the 0.14.0 image.
 - [0.13.x to 0.14.0: the desktop program and the setting names in the templates](#013x-to-0140-the-desktop-program-and-the-setting-names-in-the-templates):
@@ -19,6 +21,20 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.14.x to 0.15.0: `opx`, and `hc` from the bundled core
+
+0.15.0 adds the `opx` command line and fixes the desktop packages; the Hub is unchanged (its image
+changes only its version), and nothing of the data or the settings changes. Self-hosted Compose:
+set `OPTERMIX_VERSION=0.15.0` in `.env` (or keep the default of the new `compose.yaml`) and run
+`./install.sh`. CasaOS tile: apply the 0.15.0 `deployment/casaos/docker-compose.yml`. Desktop:
+install the 0.15.0 deb, tar.gz or MSI over 0.14.x; on Windows the installer now stops the
+connector and closes the window itself before it checks for files in use, and the core and its
+terminals keep running. A core that was already running keeps its old PATH until it restarts
+(log-in or reboot), so `hc` in its terminals may be the older one until then. The Android app
+changes only its version. Going back: the 0.14.1 image (the 0.14.1 file on CasaOS) and the 0.14.1
+packages, installed over 0.15.0 (on Windows, uninstall 0.15.0 first: an installer does not
+downgrade); devices, keys and kept terminals stay as they were.
 
 ## 0.14.0 to 0.14.1: terminals start in bash
 

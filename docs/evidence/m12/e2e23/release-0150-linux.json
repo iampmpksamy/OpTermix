@@ -1,0 +1,198 @@
+{
+ "test": "E2E-23 (#232) Linux: upgrade without destructive configuration changes",
+ "core": "0.1.22 (pinned); candidate run pending M12-S4",
+ "started": "2026-12-17T13:21:24+00:00",
+ "ended": "2026-12-17T13:21:48+00:00",
+ "GITHUB_RUN_ID": "50058773336",
+ "GITHUB_SHA": "0beb5144077a837e6782dedb7be7463cb7ad726f",
+ "from": {
+  "release": "v0.14.1",
+  "deb": "optermix_0.14.1_amd64.deb",
+  "sha256": "b73cfb15e50d614d0a5274464a58e23ac9b4c3b94890d4c55bba3f1799b6369a"
+ },
+ "to": {
+  "deb": "optermix_0.15.0_amd64.deb",
+  "sha256": "656c7a7753a3a1e5f79911d7153f2795fd5d92a1a834b04f6faee7ab927cbc4c"
+ },
+ "inner_rc": 0,
+ "passed": 28,
+ "failed": 0,
+ "observed": 1,
+ "checks": [
+  {
+   "part": "setup",
+   "check": "the previous release's deb matches its SHA256SUMS.txt",
+   "result": "PASS",
+   "detail": "optermix_0.14.1_amd64.deb -> optermix_0.15.0_amd64.deb"
+  },
+  {
+   "part": "setup",
+   "check": "Hub (this tree) up: owner, step-up, desktop connections on",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"setup\":200,\"login\":200,\"reauth\":200,\"connectors\":200,\"hub_id\":\"hb_6j9gdgazcdgq8jf59g1qbm3w0c\",\"hub_fpr\":\"1974-3A6D-EB9B-7609\",\"version\":\"0.15.0\"}"
+  },
+  {
+   "part": "setup",
+   "check": "u: the 0.14.1 deb unpacked; its connector answers 0.14.1",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"connector_version\":\"0.14.1\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "T1",
+   "check": "u: the decoy hc is first on the device's PATH",
+   "result": "PASS",
+   "detail": "<sb>/u/decoy/hc\nDECOY-HC --version"
+  },
+  {
+   "part": "conn",
+   "check": "u: the 0.14.1 connector pairs (Secret Service), is approved and online",
+   "result": "PASS",
+   "detail": "state online; key store secret-service"
+  },
+  {
+   "part": "setup",
+   "check": "u: the 0.14.1 window opens (pid 25424); the core server runs from /opt/optermix/core (pid 25186)",
+   "result": "PASS",
+   "detail": "/opt/optermix/core/hc /opt/optermix/core/hc serve "
+  },
+  {
+   "part": "T1",
+   "check": "the core the 0.14.1 connector started has '<sb>/u/decoy' first on its PATH (it runs on across the upgrade)",
+   "result": "INFO",
+   "detail": "<sb>/u/decoy:<sb>/u/stub:/usr/local/bin:/usr/bin:/bin"
+  },
+  {
+   "part": "setup",
+   "check": "u: the old window closed; the core server (pid 25186) and the connector keep running",
+   "result": "PASS",
+   "detail": "state online"
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal printed 2,000 marker lines and ticks",
+   "result": "PASS",
+   "detail": "t1 {\"lines\": 2000, \"first\": \"E23MARK-1\", \"last\": \"E23MARK-2000\", \"sha256\": \"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\", \"tick\": 3}"
+  },
+  {
+   "part": "setup",
+   "check": "u: the 0.15.0 deb replaced the 0.14.1 deb",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"connector_version\":\"0.15.0\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "conn",
+   "check": "after the package upgrade the 0.14.1 daemon is still online (pid 25191; the deb restarts nothing)",
+   "result": "PASS",
+   "detail": "{\"v\":1,\"state\":\"online\",\"sync\":\"up_to_date\",\"since_ms\":1797513688684,\"last_sync_ms\":1797513689704,\"rtt_ms\":null,\"hub\":{\"url\":\"http://127.0.0.1:47961\",\"id\":\"hb_6j9gdgazcdgq8jf59g1qbm3w0c\",\"name\":\"E2E-23 Hub\",\"version\":\"\",\"fpr\":\"1974-3A6D-EB9B-7609\"},\"device\":{\"id\":\"dv_3cewp0sfxhp6gn76w6xtrdh5sm\",\"name\":\"E2E-23 desk\"},\"machine_id\":\"mc_4br5n43xsrfr5tz513tes6vge7\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.14.1\",\"pending_prefs\":0,\"conflicts\":[],\"error\":null,\"core\":\"up\",\"pid\":25191,\"ok\":true,\"running\":true,\"paired\":true,\"stale\":false,\"key_store\":\"secret-service\",\"autostart\":true}"
+  },
+  {
+   "part": "conn",
+   "check": "the 0.15.0 window (pid 26024) starts the 0.15.0 connector; online on the same Hub as the same machine, not paired again",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T1",
+   "check": "the 0.15.0 window puts the bundled core first on the PATH of what it starts (its connector, pid 26046)",
+   "result": "PASS",
+   "detail": "/opt/optermix/core:/opt/optermix:<sb>/u/decoy:<sb>/u/stub:/usr/local/bin:/usr/bin:/bin"
+  },
+  {
+   "part": "T3",
+   "check": "the kept terminal survives the upgrade: same address and pid",
+   "result": "PASS",
+   "detail": "before {\"address\":\"t1\",\"argv\":[\"sh\",\"-c\",\"i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done\"],\"cols\":200,\"created_ms\":1797513689442,\"c; after {\"address\":\"t1\",\"argv\":[\"sh\",\"-c\",\"i=0; while [ $i -lt 2000 ]; do i=$((i+1)); echo E23MARK-$i; done; i=0; while :; do i=$((i+1)); echo TICK-$i; sleep 2; done\"],\"cols\":200,\"created_ms\":1797513689442,\"c"
+  },
+  {
+   "part": "T3",
+   "check": "its 2,000 marker lines are unchanged and new output still arrives",
+   "result": "PASS",
+   "detail": "before {\"lines\": 2000, \"first\": \"E23MARK-1\", \"last\": \"E23MARK-2000\", \"sha256\": \"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\", \"tick\": 3}; after {\"lines\": 2000, \"first\": \"E23MARK-1\", \"last\": \"E23MARK-2000\", \"sha256\": \"086c67216cf62ee7af2ba42bdaba153d009cb171215b541d465d14276fc00032\", \"tick\": 6}"
+  },
+  {
+   "part": "T1",
+   "check": "the bundled core of the 0.15.0 package is the pinned binary",
+   "result": "PASS",
+   "detail": "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub lists the same devices (no new pairing)",
+   "result": "PASS",
+   "detail": "[{\"device_id\":\"dv_3cewp0sfxhp6gn76w6xtrdh5sm\",\"kind\":\"desktop\",\"name\":\"E2E-23 desk\",\"os\":\"linux\",\"arch\":\"x86_64\",\"app_version\":\"0.15.0\",\"connector_version\":\"0.15.0\",\"key_store\":\"secret-service\",\"pubkey_fpr\":\"B9B6-9020-5FE6-EA9A\",\"scopes\":[\"connector\"],\"created\":1797513685557,\"approved\":1797513685557"
+  },
+  {
+   "part": "conn",
+   "check": "the connector's Secret Service items are unchanged (attributes, labels, times, secrets)",
+   "result": "PASS",
+   "detail": "[\"current\"]"
+  },
+  {
+   "part": "conn",
+   "check": "the Hub's identity is unchanged",
+   "result": "PASS",
+   "detail": "hub_id hb_6j9gdgazcdgq8jf59g1qbm3w0c"
+  },
+  {
+   "part": "T1",
+   "check": "after a log-in the 0.15.0 connector starts the core (pid 26364) with the bundled core first on its PATH, the decoy after it",
+   "result": "PASS",
+   "detail": "/opt/optermix/core:<sb>/u/decoy:<sb>/u/stub:/usr/local/bin:/usr/bin:/bin; hub: {\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.15.0\"}"
+  },
+  {
+   "part": "T1",
+   "check": "a new terminal of that core finds the bundled hc (/opt/optermix/core/hc), not the decoy, and it is core 0.1.22",
+   "result": "PASS",
+   "detail": "HC=/opt/optermix/core/hc hc 0.1.22 T1-END "
+  },
+  {
+   "part": "config",
+   "check": "every config, data and state file is byte-identical, or named in allowed-changes.json (added files listed)",
+   "result": "PASS",
+   "detail": "{\"files\": 573, \"same\": 566, \"changed\": [\"home/.config/optermix/connector/connector.lock\", \"home/.config/optermix/connector/connector.log\", \"home/.config/optermix/connector/registry.json\", \"home/.config/optermix/connector/status.json\", \"home/.config/optermix/update-notes.json\", \"state/herdr-core/e23-u/terminals.json\"], \"added\": [\"home/.config/optermix/view.json\"], \"removed\": [], \"not_allowed\": []}"
+  },
+  {
+   "part": "config",
+   "check": "the person's settings, keys, layout and mod are byte-identical",
+   "result": "PASS",
+   "detail": "settings.json keys.json layouts/e23.json mods/e23-note/main.js"
+  },
+  {
+   "part": "partC",
+   "check": "u: the 0.14.1 deb reinstalled over 0.15.0; its connector answers 0.14.1",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"connector_version\":\"0.14.1\",\"protocol\":\"rea-connector.v1\",\"min_core\":\"0.1.22\",\"features\":[\"prefs\"]}"
+  },
+  {
+   "part": "partC",
+   "check": "after a log-in the 0.14.1 connector is online on the same Hub as the same machine, not paired again",
+   "result": "PASS",
+   "detail": "{\"ok\":true,\"online\":true,\"route\":\"connector\",\"protocol\":\"rea-connector.v1\",\"connector_version\":\"0.14.1\"}"
+  },
+  {
+   "part": "partC",
+   "check": "the Hub lists the same devices; the Secret Service items are unchanged",
+   "result": "PASS",
+   "detail": "[{\"device_id\":\"dv_3cewp0sfxhp6gn76w6xtrdh5sm\",\"kind\":\"desktop\",\"name\":\"E2E-23 desk\",\"os\":\"linux\",\"arch\":\"x86_64\",\"app_version\":\"0.14.1\",\"connector_version\":\"0.14.1\",\"key_store\":\"secret-service\",\"pubke"
+  },
+  {
+   "part": "partC",
+   "check": "the kept terminal is still listed by the core the 0.14.1 connector started (same address t1)",
+   "result": "PASS",
+   "detail": "{\"address\":\"t1\",\"argv\":[\"<repo>/scripts/m08/neutral-shell.sh\"],\"cols\":200,\"created_ms\":1797513689442,\"cwd\":\"<sb>/u/home\""
+  },
+  {
+   "part": "host",
+   "check": "~/.bash_history, the person's core runtime folder, app home and keyring unchanged",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "part": "host",
+   "check": "no sandbox process left",
+   "result": "PASS",
+   "detail": ""
+  }
+ ],
+ "result": "PASS"
+}

@@ -302,3 +302,18 @@ job failed on a zig dependency download (`HttpConnectionClosing` from github.com
 
 T6 (state written by the newer core read by the older one) is met trivially while both sides ship
 core 0.1.22; its real run belongs to M12-S4 staging (section 4.3).
+
+## 12. Step 6, the release tree (2026-12-17): PASS on 0.1.22
+
+The pull request of `release/0.15.0` (PR #275, the tree with version 0.15.0) ran both jobs against
+the published 0.14.1 (CI run 50058773336, the merge ref `0beb5144`): `e2e23-linux` **PASS 28/0/1**
+(`optermix_0.14.1_amd64.deb -> optermix_0.15.0_amd64.deb`, then 0.14.1 again),
+`e2e23-windows` **PASS 29/0/3** (the 0.14.1 MSI, the 0.15.0 MSI over it, then uninstall and 0.14.1
+again) ([`release-0150-linux.json`](../../evidence/m12/e2e23/release-0150-linux.json),
+[`release-0150-windows.json`](../../evidence/m12/e2e23/release-0150-windows.json), with their config
+hashes). The INFO lines are the same as on PR #274: the core started by 0.14.1 keeps its PATH while
+it runs, a person's own `hc` earlier on PATH keeps its place, and the autostart Run value after the
+reinstall. Every other job of the run was green (19 of 19).
+
+Recorded as **PASS on 0.1.22; candidate run pending M12-S4** (core 0.1.23 never runs on a hosted
+runner, OC-8).

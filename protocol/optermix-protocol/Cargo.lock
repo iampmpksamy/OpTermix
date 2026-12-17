@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "optermix-protocol"
-version = "0.14.1"
+version = "0.15.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
