@@ -255,3 +255,13 @@ script was read by a second reviewer before the push (two faults fixed: the core
   0.1.22; a decoy put first on the user's PATH is recorded as INFO.
 - Passed in that run: install, pairing, T3 (2,000 lines and ticks across the failed upgrade),
   Credential Manager, devices and Hub identity unchanged, config (579 files, 4 changed, all allowed).
+
+**Second run (CI 49969360459, PR #273): `e2e23-windows` PASS, 24 passed, 0 failed, 2 INFO.** The MSI
+ran in 8 s with exit 0 over the open window and connector; the new window started the 0.15.0
+connector; T3 held; after a log-in `hc` in a new terminal was `bin\hc.cmd`, core 0.1.22; with a decoy
+first on the user's PATH the decoy wins (INFO, the person's order kept). The same run's `Linux` job
+failed in the connector test `every_command_answers_json_within_15s…` (SIGTERM right after start: no
+graceful exit), as `main` did once at `bcd466e7`. Not a flake but a race in `daemon::run`: the lock
+(`status` reads it as running) was taken before the signal handlers were registered, so an early
+SIGTERM met the default action. Fixed: the handlers are registered before the lock. Connector suite
+all pass locally, the `cli` test 9 times in a row.
