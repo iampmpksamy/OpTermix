@@ -41,10 +41,22 @@ Files (SHA-256, first 16 hex digits; the full values are in the release's checks
   address answers; nothing refused in the log; `SHELL` is `/bin/bash` with history on. The way
   back is the v0.14.1 tile file.
 
+## Done later
+
+- 2026-12-18: issues #232 and #233 record the release-tree PASS (step 6 on 0.15.0, PASS on 0.1.22; the
+  candidate run waits for M12-S4). #232 moved to Review; #233 was already there.
+- 2026-12-19: **the tablet** (Samsung SM-X205, wireless debugging) took the 0.15.0 APK over 0.14.1:
+  versionCode 1401 -> 1500, install `Success`. The pairing stayed (same key). A look-only smoke test,
+  nothing typed and control not taken: the app starts with no crash or ANR in logcat; Spaces shows the
+  Hub green and up to date and the space's terminal streams (Watching, 200x120); Settings says Connected,
+  "The Hub proved its key", Hub key `E48D-E0CC-B546-94A6` (unchanged), Hub runtime "OpTermix Hub 0.15.0 ·
+  herdr-core 0.1.22 (pinned)", About OpTermix 0.15.0; Machines shows the Hub online with 1 terminal and
+  the tablet connected; Agents shows none running.
+
 ## Not done yet (each needs the owner's word)
 
-- **The tablet and the phone**: install the 0.15.0 APK over 0.14.1 (same key, the pairing stays).
-- Issues #232 and #233: record the release-tree PASS.
+- **The phone** (Galaxy J8): install the 0.15.0 APK over 0.14.1. Its first adb link needs a USB cable,
+  and none was at hand on 2026-12-19.
 
 ## Still open in M12
 
