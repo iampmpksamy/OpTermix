@@ -11,7 +11,6 @@ INSERT INTO infrastructure.clients (id, organization_id, name, created_at) VALUE
  ('0a000000-0000-7000-8000-0000000000a1', '0a000000-0000-7000-8000-00000000000a', 'Client group A1', now()),
  ('0a000000-0000-7000-8000-0000000000a2', '0a000000-0000-7000-8000-00000000000a', 'Client group A2', now()),
  ('0b000000-0000-7000-8000-0000000000b1', '0b000000-0000-7000-8000-00000000000b', 'Client group B1', now());
-INSERT INTO identity.roles VALUES ('owner',50),('admin',40),('operator',30),('viewer',20),('auditor',10);
 INSERT INTO identity.users (id, username, is_instance_admin, status, created_at, updated_at) VALUES
  ('00000000-0000-7000-8000-0000000a0001','a-owner',        false,'active',   now(),now()),
  ('00000000-0000-7000-8000-0000000a0003','a-operator',     false,'active',   now(),now()),

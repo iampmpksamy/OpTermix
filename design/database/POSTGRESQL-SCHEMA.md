@@ -1180,6 +1180,10 @@ inherit access to client data. Checked against section 7.3 and the final validat
 | Organization-owner approval for independent client organizations by default | none: a grant is live from `started_at`; the Instance Administrator creates it alone | **gap** | add an approval state, for example `approval_state text NOT NULL CHECK (approval_state IN ('requested','approved','denied','expired','not_required'))`, `approved_by_user_id`, `approved_at`, `approval_audit_event_id`; for an organization of `kind = 'client'` the default policy needs approval; `read_org()` opens a grant only in `approved` or (where the organization's policy allows) `not_required`; the approver must be an active Organization Owner of that organization and not the requester; the time limit starts at approval |
 | No automatic inheritance | `member_org()` needs an active membership; `read_org()` needs a live grant; an Instance Administrator without either reads 0 rows (tested F5) | consistent | none |
 
+**Built 2026-12-23 (M13-S3):** both gaps are closed in `gateway/migrations/0005_identity_and_emergency_access.sql`
+(`request_`, `decide_`, `end_emergency_access`, `set_emergency_approval`); see `docs/milestones/M13/M13-S3-IDENTITY.md`.
+`grant_emergency_access` no longer exists.
+
 Other places that will need the same change when M13 designs it: the `emergency_access` entity
 of [ER-DIAGRAM.md](ER-DIAGRAM.md) (no approval or MFA fields), and the `startEmergencyAccess`
 route of [../api-contracts/openapi.yaml](../api-contracts/openapi.yaml) (no approval route; its

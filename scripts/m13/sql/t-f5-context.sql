@@ -28,7 +28,7 @@ SELECT proto.expect('F5.08', 'admin, context A: other users of A (identity.users
 SELECT proto.expect_try('F5.09', 'admin, context A: write an activity event', '42501',
   $$INSERT INTO activity.activity_events (event_id, received_at, occurred_at, clock_quality, schema_version, event_type, organization_id, attribution, source_stream, source_epoch, source_seq, capture_method, status, redaction_applied, payload, batch_id) VALUES (uuidv7(), now(), now(), 'ok', 1, 'x', '0a000000-0000-7000-8000-00000000000a', '{}', 's', 'e', 1, 'm', 'ok', true, '{}', uuidv7())$$);
 SELECT proto.expect_try('F5.10', 'admin: insert an emergency-access row directly (bypassing the audited function)', '42501',
-  $$INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000ad1', 'reason long enough', '{activity}', now(), now() + interval '1 h', uuidv7(), now())$$);
+  $$INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at, requested_at, minutes, mfa_method, mfa_verified_at, approval_state) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000ad1', 'reason long enough', '{activity}', now(), now() + interval '1 h', uuidv7(), now(), now(), 60, 'totp', now(), 'not_required')$$);
 COMMIT;
 -- other callers without an active membership
 BEGIN; SELECT proto.ctx(:'A', '00000000-0000-7000-8000-0000000c0001') \g /dev/null
@@ -58,8 +58,8 @@ COMMIT;
 RESET SESSION AUTHORIZATION;
 INSERT INTO activity.security_audit_events (id, received_at, occurred_at, organization_id, event_type, outcome, actor_kind, detail, chain_seq, row_hash)
 VALUES ('0a000000-0000-7000-8000-0000000eeee0', now() - interval '1 minute', now(), :'A', 'emergency_access.granted', 'success', 'user', '{}', 1000, '\x00');
-INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at)
-SELECT uuidv7(), :'A'::uuid, :'ADM'::uuid, 'live grant fixture', '{activity,knowledge}'::text[], a.received_at, a.received_at + interval '30 minutes', a.id, a.received_at
+INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at, requested_at, minutes, mfa_method, mfa_verified_at, approval_state)
+SELECT uuidv7(), :'A'::uuid, :'ADM'::uuid, 'live grant fixture', '{activity,knowledge}'::text[], a.received_at, a.received_at + interval '30 minutes', a.id, a.received_at, a.received_at, 30, 'totp', a.received_at, 'not_required'
   FROM activity.security_audit_events a WHERE a.id = '0a000000-0000-7000-8000-0000000eeee0' RETURNING id AS grant_id \gset
 SET SESSION AUTHORIZATION optermix_app;
 BEGIN; SELECT proto.ctx(:'A', :'ADM') \g /dev/null
@@ -80,18 +80,18 @@ BEGIN; SELECT proto.ctx(:'A', :'ADM2') \g /dev/null
 SELECT proto.expect('F5.40', 'the grant of one administrator opens nothing for another administrator', '0', (SELECT count(*)::text FROM activity.activity_events)); COMMIT;
 RESET SESSION AUTHORIZATION;
 SELECT proto.expect('F5.42', 'the grant is also in the security journal', '1',
-  (SELECT count(*)::text FROM platform.security_journal WHERE kind = 'emergency_access_granted' AND subject_id = :'grant_id'));
+  (SELECT count(*)::text FROM platform.security_journal WHERE kind = 'emergency_access_requested' AND subject_id = :'grant_id'));
 SELECT proto.expect_try('F5.43', 'an emergency-access row without its audit event (foreign key)', '23503',
-  $$INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000ad2', 'no audit row exists', '{activity}', now(), now() + interval '1 h', uuidv7(), now())$$);
+  $$INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, audit_event_id, audit_received_at, requested_at, minutes, mfa_method, mfa_verified_at, approval_state) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000ad2', 'no audit row exists', '{activity}', now(), now() + interval '1 h', uuidv7(), now(), now(), 60, 'totp', now(), 'not_required')$$);
 -- an expired grant and an ended grant (made by the superuser with their audit rows) give nothing
 INSERT INTO activity.security_audit_events (id, received_at, occurred_at, organization_id, event_type, outcome, actor_kind, detail, chain_seq, row_hash)
 VALUES ('0a000000-0000-7000-8000-0000000eeee1', now() - interval '3 hours', now() - interval '3 hours', :'A', 'emergency_access.granted', 'success', 'user', '{}', 1001, '\x00'),
        ('0a000000-0000-7000-8000-0000000eeee2', now() - interval '3 minutes', now() - interval '3 minutes', :'A', 'emergency_access.granted', 'success', 'user', '{}', 1002, '\x00');
-INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, ended_at, audit_event_id, audit_received_at)
-SELECT uuidv7(), :'A'::uuid, :'ADM2'::uuid, 'expired grant fixture', '{activity}'::text[], a.received_at, a.received_at + interval '1 hour', NULL::timestamptz, a.id, a.received_at
+INSERT INTO identity.emergency_access (id, organization_id, user_id, reason, scope, started_at, expires_at, ended_at, audit_event_id, audit_received_at, requested_at, minutes, mfa_method, mfa_verified_at, approval_state)
+SELECT uuidv7(), :'A'::uuid, :'ADM2'::uuid, 'expired grant fixture', '{activity}'::text[], a.received_at, a.received_at + interval '1 hour', NULL::timestamptz, a.id, a.received_at, a.received_at, 60, 'totp', a.received_at, 'not_required'
   FROM activity.security_audit_events a WHERE a.id = '0a000000-0000-7000-8000-0000000eeee1'
 UNION ALL
-SELECT uuidv7(), :'A'::uuid, '00000000-0000-7000-8000-0000000c0001'::uuid, 'grant to a non-administrator', '{activity}'::text[], a.received_at, a.received_at + interval '1 hour', NULL::timestamptz, a.id, a.received_at
+SELECT uuidv7(), :'A'::uuid, '00000000-0000-7000-8000-0000000c0001'::uuid, 'grant to a non-administrator', '{activity}'::text[], a.received_at, a.received_at + interval '1 hour', NULL::timestamptz, a.id, a.received_at, a.received_at, 60, 'totp', a.received_at, 'not_required'
   FROM activity.security_audit_events a WHERE a.id = '0a000000-0000-7000-8000-0000000eeee2';
 SET SESSION AUTHORIZATION optermix_app;
 BEGIN; SELECT proto.ctx(:'A', :'ADM2') \g /dev/null

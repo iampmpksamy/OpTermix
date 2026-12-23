@@ -26,7 +26,7 @@ CREATE FUNCTION optermix.read_org(data_class text) RETURNS uuid LANGUAGE sql STA
 CREATE FUNCTION optermix.write_org() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   SELECT optermix.member_org() $$;
 -- client groups the member is limited to (identity.membership_clients); NULL = every client of the
--- organization. Taken from the membership, no longer from a request setting .
+-- organization. Taken from the membership, not from a request setting.
 CREATE FUNCTION optermix.visible_clients() RETURNS uuid[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
   SELECT CASE WHEN count(mc.client_id) = 0 THEN NULL ELSE array_agg(mc.client_id) END
     FROM identity.memberships m JOIN identity.membership_clients mc ON mc.membership_id = m.id
@@ -37,8 +37,7 @@ GRANT EXECUTE ON FUNCTION optermix.member_org(), optermix.read_org(text), opterm
 RESET ROLE;
 SET ROLE optermix_owner;
 REVOKE CREATE ON SCHEMA optermix FROM optermix_ctx;
--- Granting emergency access is not here: it comes with its approval step (Q12) in M13-S3 (#108). Until then nothing
--- but the superuser can make such a row, and read_org() above already honours only a live one.
+-- Asking for and approving emergency access: 0005.
 
 -- ---------- security journal triggers (rollback security) ----------
 CREATE FUNCTION platform.journal_trg() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
@@ -91,7 +90,7 @@ BEGIN
                 WHEN n->>'rotated_at' IS DISTINCT FROM o->>'rotated_at' THEN 'credential_rotated' ELSE 'credential_changed' END;
     WHEN 'emergency_access' THEN
       uid := (r->>'user_id')::uuid; sid := r->>'id';
-      k := CASE WHEN TG_OP = 'INSERT' THEN 'emergency_access_granted' WHEN n->>'ended_at' IS NOT NULL AND o->>'ended_at' IS NULL THEN 'emergency_access_ended'
+      k := CASE WHEN TG_OP = 'INSERT' THEN 'emergency_access_requested' WHEN n->>'approval_state' IS DISTINCT FROM o->>'approval_state' THEN 'emergency_access_decided' WHEN n->>'ended_at' IS NOT NULL AND o->>'ended_at' IS NULL THEN 'emergency_access_ended'
                 ELSE 'emergency_access_changed' END;
   END CASE;
   IF k IS NULL THEN RETURN NULL; END IF;                                        -- last-seen bookkeeping only
