@@ -16,7 +16,7 @@ from=; until=; hub=0; args=()
 die() { echo "restore: $*" >&2; exit 1; }
 while (( $# )); do
   case $1 in
-    --from) from=$(cd "${2:?}" && pwd -P); shift 2 ;;
+    --from) from=$(realpath -e -- "${2:?}") && [[ -d $from ]] || die "no folder $2"; shift 2 ;;   # you need not be able to read it: the container does
     --until) until=${2:?}; shift 2 ;;
     --hub-key) hub=1; shift ;;
     -*) die "unknown option $1" ;;

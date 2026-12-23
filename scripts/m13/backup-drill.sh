@@ -77,13 +77,17 @@ set=$(inside 'ls /backups/base | sort | tail -n1')
 [[ $(inside "cat \$(find /backups -type f) | od -An -tx1 -v | tr -d ' \n' | grep -c '$hexkey'") == 0 ]]; ok $? "hub.key is nowhere in the copy in plain"
 
 restore() { ./restore-postgres.sh "$@" --from "$tmp/copy"; }
+refused() { # <message> <key> <arguments of restore-postgres.sh>: it fails, and for this reason
+  local m=$1 k=$2; shift 2
+  ! ./restore-postgres.sh "$@" < "$tmp/$k" > "$tmp/refused" 2>&1 && grep -q "$m" "$tmp/refused" || { tail -n 3 "$tmp/refused"; return 1; }
+}
 v=${project}_r; restored=("${v}1" "${v}2" "${v}3")
-! restore "$set" "${v}3" < "$tmp/other.key" >/dev/null 2>&1; ok $? "another key opens nothing"
-! restore "$set" "${v}3" < "$tmp/recovery.key" >/dev/null 2>&1; ok $? "the recovery key does not open the database"
-! ./restore-postgres.sh --hub-key "$set" "$tmp/no.key" --from "$tmp/copy" < "$tmp/backup.key" >/dev/null 2>&1; ok $? "the backup key does not open hub.key"
+refused "cannot open the base backup with this key" other.key "$set" "${v}3" --from "$tmp/copy"; ok $? "another key opens nothing"
+refused "cannot open the base backup with this key" recovery.key "$set" "${v}3" --from "$tmp/copy"; ok $? "the recovery key does not open the database"
+refused "no identity matched" backup.key --hub-key "$set" "$tmp/no.key" --from "$tmp/copy" && [[ ! -e $tmp/no.key ]]; ok $? "the backup key does not open hub.key"
 ! docker volume inspect "${v}3" >/dev/null 2>&1; ok $? "a failed restore leaves no volume behind"
 mkdir "$tmp/damaged"; inside 'tar -C /backups -cf - .' | docker run --rm -i --network none --user 0 -v "$tmp/damaged:/d" --entrypoint bash "$image" -c "tar -C /d -xf - && f=/d/base/$set/base.tar.zst.age && printf X | dd of=\$f bs=1 seek=5000 conv=notrunc 2>/dev/null"
-! ./restore-postgres.sh "$set" "${v}3" --from "$tmp/damaged" < "$tmp/backup.key" >/dev/null 2>&1; ok $? "a damaged set is refused"
+refused "is damaged; nothing was restored" backup.key "$set" "${v}3" --from "$tmp/damaged"; ok $? "a damaged set is refused"
 
 ./restore-postgres.sh --hub-key "$set" "$tmp/hub.key" --from "$tmp/copy" < "$tmp/recovery.key" >/dev/null; [[ $(sha256sum < "$tmp/hub.key" | cut -c1-64) == "$hubkey" ]]; ok $? "the recovery key gives back the identical hub.key"
 s=$(date +%s)

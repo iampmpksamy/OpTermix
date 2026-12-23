@@ -33,6 +33,10 @@ the database, its WAL and the backup volume, and restores from the copy with key
 | DEPLOYMENT-ARCHITECTURE 13.4, "the KEK opens only with the offline recovery key" | no KEK exists before the vault (M15); `hub.key` is handled that way now |
 | Threat review, TM-26 secret scan | below |
 
+The first CI run failed: a copy of the backup folder belongs to the Hub's user id, and `restore-postgres.sh` could not enter it
+as another user. Fixed, repeated with both ids. The refusal tests now also check the reason, because in that run they had passed
+for the wrong one.
+
 The drill uses generated data on one host and restores in 3 seconds. It says nothing about the 60-minute target with a large database.
 
 ## Threat review (what this slice adds)
