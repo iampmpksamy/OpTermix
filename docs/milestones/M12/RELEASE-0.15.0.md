@@ -53,10 +53,14 @@ Files (SHA-256, first 16 hex digits; the full values are in the release's checks
   herdr-core 0.1.22 (pinned)", About OpTermix 0.15.0; Machines shows the Hub online with 1 terminal and
   the tablet connected; Agents shows none running.
 
-## Not done yet (each needs the owner's word)
-
-- **The phone** (Galaxy J8): install the 0.15.0 APK over 0.14.1. Its first adb link needs a USB cable,
-  and none was at hand on 2026-12-19.
+- 2026-12-23: **the phone** (Samsung Galaxy J8, SM-J810G, Android 10) took the 0.15.0 APK over **0.12.0**
+  (0.13.0 to 0.14.1 were never installed on it): versionCode 1200 -> 1500. The first install, over USB,
+  failed when the USB link dropped and left 0.12.0 in place; the second, over Wi-Fi adb, said `Success`
+  (Wi-Fi adb was turned off again afterwards). The pairing stayed. The same look-only smoke test passed:
+  no crash or ANR; Spaces up to date and the space's terminal shown (Watching, 200x120); Settings
+  Connected, "The Hub proved its key", the same Hub key, Hub runtime 0.15.0 with herdr-core 0.1.22, About
+  OpTermix 0.15.0; Machines shows the Hub online and the phone connected; Agents shows none running. Read
+  from the screen's text, not from screenshots: the app blocks those on Android 10 to 12 (since 0.12.0).
 
 ## Still open in M12
 
