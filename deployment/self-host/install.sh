@@ -120,13 +120,26 @@ else
   docker image inspect "$target" >/dev/null 2>&1 \
     || die "$target does not exist; --no-build only starts an image you have (docker images optermix-hub; 0.8.0 and older: docker images herdr-rea-gateway with OPTERMIX_IMAGE=herdr-rea-gateway in .env). Nothing was changed."  # name-check: keep (0.8.0 image name, rollback)
 fi
+# M13: a Hub on PostgreSQL (./move-database.sh put compose.postgres.yaml into COMPOSE_FILE).
+on_postgres=0; if [[ $(env_value COMPOSE_FILE)${COMPOSE_FILE:-} == *compose.postgres.yaml* ]]; then on_postgres=1; fi
 current_id=$(docker compose ps -q gateway || true)
 if [[ -n $current_id ]]; then
   current=$(docker inspect -f '{{.Config.Image}}' "$current_id")
   if [[ $current != "$target" ]]; then
     echo "replacing $current with $target: backing up first"
-    ./backup.sh
+    if (( on_postgres )); then
+      docker compose exec -T backup optermix-backup run || die "no backup of PostgreSQL could be made (service backup); nothing was changed"
+    else
+      ./backup.sh
+    fi
   fi
+fi
+if (( on_postgres )); then
+  # The new version's schema first, with the old Hub stopped: a Hub starts only on its own schema.
+  if (( build )); then dcb build; fi
+  docker compose up -d --no-build postgres
+  docker compose stop gateway
+  ./move-database.sh migrate || die "the schema was not brought up to date; the Hub stays stopped. ./install.sh tries again"
 fi
 if (( build )); then
   dcb up -d --build

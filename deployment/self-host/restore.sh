@@ -58,6 +58,8 @@ done
 dir=$(cd "$dir" && pwd -P)
 cd "$script_dir"
 
+if grep -qE '^COMPOSE_FILE=.*compose\.postgres\.yaml' .env 2>/dev/null; then die "this Hub is on PostgreSQL: ./restore-postgres.sh restores it, ./move-database.sh to-sqlite leaves PostgreSQL. Nothing was changed"; fi
+
 # Every file that is restored must be listed in SHA256SUMS, and every listed file must match.
 [[ -f $dir/SHA256SUMS ]] || die "$dir has no SHA256SUMS"
 ( cd "$dir" && sha256sum --quiet -c SHA256SUMS ) || die "checksums do not match; nothing was changed"

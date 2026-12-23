@@ -2,7 +2,7 @@
 
 `optermix-hub to-sqlite <the imported copy> <its hub.key> <new file>`, with the Hub stopped and `OPTERMIX_HUB_MIGRATE_URL` as for the
 import, writes a `gateway.db` for the previous release after PostgreSQL has taken writes. Design:
-[ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md). **Nothing calls it by itself, and no install is on PostgreSQL.**
+[ROLLBACK-SECURITY.md](../../../design/database/ROLLBACK-SECURITY.md). **No install is on PostgreSQL yet.**
 
 ## How it decides
 
@@ -43,10 +43,22 @@ it was built for: an older, a newer or an edited one is refused with what to do.
 
 | Item | Result |
 |---|---|
-| 1 all ten steps of the drill | steps 1 to 6 and 10 (the live Hub is never touched) by the tests here and `cutover-test.sh`; 8 and 9 by `backup-drill.sh`; **step 7, rolling forward again and joining what only PostgreSQL had, is open** |
+| 1 all ten steps of the drill | met, in four tests: `rollback-test.sh`, `cutover-test.sh`, `backup-drill.sh` and `install-drill.sh`. Step 7, forward again: a new database takes the file that came back, the earlier database is kept. **Not built: joining data that only PostgreSQL can hold** (other people, activity, knowledge); the Hub cannot make such data yet, so nothing is lost today. It has to exist before the first feature that writes it |
 | 2 never a revoked device after the way back, with a negative test | met |
-| 3 recovery to a chosen second, on two runs in a row | `backup-drill.sh` restores to a chosen moment; two runs in a row on a Hub that uses PostgreSQL: **open** |
+| 3 recovery to a chosen second, on two runs in a row | met: `install-drill.sh` restores a Hub that uses PostgreSQL twice to the same second. Both times it is the same Hub, has the change before that second and not the one after it, and its owner signs in |
 | 4 a backup set is unreadable without the owner's key | met in S7 |
+
+## For an install
+
+`deployment/self-host/move-database.sh to-postgres`, `to-sqlite` and `migrate`; `install.sh` runs `migrate` before it starts a new version.
+`scripts/m13/install-drill.sh` runs all of it on a throwaway Compose project. Local run 2026-12-23: **27 pass, 0 fail**.
+
+- The passwords are made by the script. The migration role has one only while a step runs. The Hub's own is in a 0600 file of the
+  data folder, not in `.env` and not in the container's settings.
+- A move that fails starts the Hub again on SQLite. That is tested with an import that fails after the Hub has stopped.
+- The way back waits two minutes, so that no request signed before it still passes.
+- The Hub's container joins the internal network of PostgreSQL. A person with a terminal there can reach the server, and can read the
+  Hub's address file, as they can read `gateway.db` today. The superuser stays unreachable.
 
 ## Threat review
 

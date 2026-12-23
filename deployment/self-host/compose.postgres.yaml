@@ -1,0 +1,9 @@
+# OpTermix: the Hub on PostgreSQL instead of /data/gateway.db (M13). Only ./move-database.sh adds this file to COMPOSE_FILE in
+# .env, after it moved the data; ./move-database.sh to-sqlite takes it out again. The address with the password of the Hub's own
+# database role is in /data/database-url (0600): not in .env, not in the container's settings.
+services:
+  gateway:
+    networks: [default, internal]
+    depends_on: {postgres: {condition: service_healthy}}
+    environment:
+      OPTERMIX_HUB_DATABASE_URL_FILE: /data/database-url

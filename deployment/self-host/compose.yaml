@@ -107,11 +107,10 @@ services:
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
 
-  # M13-S1 (#106): PostgreSQL with pgvector for the Hub's central database. NOT USED YET: the Hub
-  # still keeps everything in /data/gateway.db, so this is off unless COMPOSE_PROFILES names
-  # postgres; it becomes part of the default start with the Hub release that moves to it (M13-S4).
+  # M13-S1 (#106): PostgreSQL with pgvector for the Hub's central database. Off unless COMPOSE_PROFILES
+  # names postgres. The Hub keeps everything in /data/gateway.db until ./move-database.sh moved it.
   # No `ports:` ever: only the internal network, which has no way out either. An external server
-  # (OD-3) replaces it by leaving the profile off; its settings come with M13-S4 too.
+  # (OD-3) would replace it by leaving the profile off; the scripts here do not support that yet.
   # The superuser has no usable password: a random one is made for initdb, kept nowhere, and
   # postgres/pg_hba.conf refuses the superuser over the network. Data: a local disk, never SMB or NFS.
   postgres:

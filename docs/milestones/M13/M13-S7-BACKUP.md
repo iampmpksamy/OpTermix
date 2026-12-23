@@ -29,7 +29,7 @@ the database, its WAL and the backup volume, and restores from the copy with key
 |---|---|
 | A backup set cannot be read without the key | met: another key, the wrong one of the two keys and a damaged set are refused; no known text and no `hub.key` bytes in the copy |
 | Restore drill with the off-host key: row counts, audit chain, identity key unchanged | met: every table has the exact count, up to a chosen moment and up to the end; chains verify; `hub.key` identical |
-| Same drill: `hub_id`, owner sign-in | **open**: the Hub still keeps both in SQLite. Repeated when it uses PostgreSQL (S4, S5) |
+| Same drill: `hub_id`, owner sign-in | met 2026-12-23 by `scripts/m13/install-drill.sh`, with a Hub that uses PostgreSQL |
 | DEPLOYMENT-ARCHITECTURE 13.4, "the KEK opens only with the offline recovery key" | no KEK exists before the vault (M15); `hub.key` is handled that way now |
 | Threat review, TM-26 secret scan | below |
 
