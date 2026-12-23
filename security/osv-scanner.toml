@@ -106,3 +106,8 @@ reason = "bcprov-jdk18on 1.80.2 in androidLintTool only (build time, not in the 
 id = "GHSA-qp49-qgx5-5m26"
 ignoreUntil = 2027-06-14
 reason = "bcprov-jdk18on 1.80.2 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-15."
+
+[[IgnoredVulns]]
+id = "GHSA-cggx-vw4r-j93f"
+ignoreUntil = 2027-06-14
+reason = "bcprov-jdk18on 1.80.2 in androidLintTool only (build time, not in the APK). Owner approved 2026-12-23."
