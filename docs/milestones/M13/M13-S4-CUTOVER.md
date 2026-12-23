@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 7 of 8 areas |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases; next is the setting that chooses one |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -25,7 +25,7 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 | Phones, their step-up and request nonces | **done** |
 | Pairing windows, requests and approvals | **done** |
 | Machines, cores, layout cache | **done** |
-| Sightings and SSH import | next |
+| Sightings and SSH import | **done** |
 
 **Choices made with the pilot**
 

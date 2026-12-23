@@ -16,6 +16,7 @@ pub mod ops;
 pub mod pairing;
 pub mod phones;
 pub mod prefs;
+pub mod sightings;
 
 #[cfg(test)]
 pub mod tests {
