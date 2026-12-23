@@ -1368,7 +1368,7 @@ mod tests {
     fn machines_on_sqlite() {
         let dir = crate::db::tests::temp("store-machines");
         let opened = crate::db::open(&dir, None).unwrap();
-        let db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let db = opened.db.take();
         db.execute(
             "INSERT INTO devices (id, kind, name, os, arch, app_version, connector_version, pubkey, pubkey_fpr, key_store, created, approved, approved_by_session, expires) VALUES (?1, 'desktop', 'Desk', 'linux', 'x86_64', '1', '1', ?2, 'f', 'file', 1, 1, 's', 1)",
             params![desk(), vec![0x31u8; 32]],

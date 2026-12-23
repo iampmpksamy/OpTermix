@@ -994,7 +994,7 @@ fn unroute(st: &AppState, core_id: &str) {
 /// same server added again with another spelling of its target outside the owner's flow, or an
 /// undo whose `machine.rm` failed), only one is applied: the alias that core's row already has,
 /// else the first by name. Applying each would rewrite the row's alias at every poll.
-fn one_alias_per_core<'a>(db: &rusqlite::Connection, lines: &'a [SshLine]) -> Vec<&'a SshLine> {
+fn one_alias_per_core<'a>(db: &crate::store::hub::Store, lines: &'a [SshLine]) -> Vec<&'a SshLine> {
     let mut by_core: BTreeMap<&str, Vec<&SshLine>> = BTreeMap::new();
     for l in lines {
         by_core.entry(l.core_id.as_str()).or_default().push(l);

@@ -484,7 +484,7 @@ impl Write {
     fn audit(&self, event: &str, detail: &str) {
         let conn = self.st.db.lock();
         let known = crate::machines::get(&conn, &self.machine).ok().flatten().is_some();
-        let _ = db::audit(&conn, &Audit { event, detail, actor: "owner", machine_id: known.then_some(self.machine.as_str()), ip: &self.ip });
+        let _ = crate::store::hub::audit::record(&conn, &Audit { event, detail, actor: "owner", machine_id: known.then_some(self.machine.as_str()), ip: &self.ip });
     }
 
     /// A connector op with its op_id: the answer stored; a lost reply `202 unknown`.

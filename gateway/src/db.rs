@@ -15,6 +15,7 @@
 //! - v3 (M10, ADR-21) only adds: the `mobile_devices` and `mobile_nonces` tables, two columns on
 //!   `pairing_requests` and one on `hub`. No existing row changes.
 
+use crate::store::hub::Store;
 use crate::hubkey::{self, HubKey};
 use anyhow::{Context, Result, bail};
 use optermix_protocol::ids::{self, IdKind};
@@ -178,18 +179,27 @@ pub fn now_ms() -> u64 {
 
 /// The shared database connection. Calls are short; Argon2 and core calls happen outside it.
 pub struct Db {
-    conn: Mutex<Connection>,
+    conn: Mutex<Store>,
 }
 
 impl Db {
-    pub fn lock(&self) -> MutexGuard<'_, Connection> {
+    pub fn lock(&self) -> MutexGuard<'_, Store> {
         // A panic while holding the lock must not take every later request down with it.
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// The SQLite connection itself, out of its handle.
+    #[cfg(test)]
+    pub fn take(&self) -> Connection {
+        match std::mem::replace(&mut *self.lock(), Store::Lite(Connection::open_in_memory().unwrap())) {
+            Store::Lite(db) => db,
+            Store::Pg(_) => panic!("not SQLite"),
+        }
+    }
+
     /// For tests and tools: a database around an already-migrated connection.
     pub fn from_connection(conn: Connection) -> Arc<Db> {
-        Arc::new(Db { conn: Mutex::new(conn) })
+        Arc::new(Db { conn: Mutex::new(Store::Lite(conn)) })
     }
 }
 

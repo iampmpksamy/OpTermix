@@ -227,6 +227,11 @@ pub mod pg {
         Ok(r.try_get::<Option<i64>, _>(i)?.unwrap_or(0).max(0) as u64)
     }
 
+    /// Never needed: a PostgreSQL Hub starts only when it has its owner (the import brings them).
+    pub fn create_owner(_: &Pg, _: &Scope, _username: &str, _hash: &str, _now: u64) -> Result<bool> {
+        Ok(false)
+    }
+
     pub fn owner(pg: &Pg, scope: &Scope) -> Result<Option<Owner>> {
         pg.tx(scope, |c| {
             Box::pin(async move {
@@ -490,7 +495,7 @@ mod tests {
     fn sign_in_on_sqlite() {
         let dir = crate::db::tests::temp("store-auth");
         let opened = crate::db::open(&dir, None).unwrap();
-        let mut db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let mut db = opened.db.take();
         assert_eq!(owner(&db).unwrap(), None);
         assert!(create_owner(&mut db, "owner", "hash-1", T).unwrap() && !create_owner(&mut db, "other", "hash-9", T).unwrap());
         let mut db = Any::Lite(db);

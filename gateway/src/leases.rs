@@ -717,7 +717,7 @@ impl LeaseBook {
 
     fn audit(&self, event: &str, detail: &str, ip: &str) {
         if let Some(db) = &self.db {
-            let _ = db::audit(&db.lock(), &Audit { event, detail, actor: "owner", machine_id: None, ip });
+            let _ = crate::store::hub::audit::record(&db.lock(), &Audit { event, detail, actor: "owner", machine_id: None, ip });
         }
     }
 

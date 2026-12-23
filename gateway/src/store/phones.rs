@@ -402,7 +402,7 @@ mod tests {
     fn phones_on_sqlite() {
         let dir = crate::db::tests::temp("store-phones");
         let opened = crate::db::open(&dir, None).unwrap();
-        let mut db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let mut db = opened.db.take();
         crate::store::auth::create_owner(&mut db, "owner", "hash-p", 1).unwrap();
         let (a, b) = ids();
         for (id, form, key, at) in [(a, "phone", 4u8, T - DAY), (b, "watch", 5, T - DAY + 1)] {

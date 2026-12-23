@@ -11,7 +11,7 @@ use anyhow::{Result, bail};
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use base64::Engine;
-use crate::store::auth as store;
+use crate::store::hub::auth as store;
 use std::sync::Arc;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -297,11 +297,11 @@ impl Auth {
         let hash = self.check_password(password)?;
         let Some(hash) = hash else {
             self.failed(ip);
-            crate::store::phones::step_up_failed(&self.db.lock(), device_id, &ip.to_string())?;
+            crate::store::hub::phones::step_up_failed(&self.db.lock(), device_id, &ip.to_string())?;
             return Ok(None);
         };
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
-        Ok(crate::store::phones::step_up(&mut self.db.lock(), device_id, until, &hash, &ip.to_string())?.then_some(until))
+        Ok(crate::store::hub::phones::step_up(&mut self.db.lock(), device_id, until, &hash, &ip.to_string())?.then_some(until))
     }
 
     pub fn revoke(&self, id: &str) -> Result<bool> {
@@ -336,7 +336,7 @@ impl Auth {
     }
 
     pub fn audit_tail(&self, n: usize) -> Result<Vec<(u64, String, String)>> {
-        crate::store::audit::tail(&self.db.lock(), n)
+        crate::store::hub::audit::tail(&self.db.lock(), n)
     }
 }
 

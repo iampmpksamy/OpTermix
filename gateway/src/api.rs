@@ -518,7 +518,7 @@ fn audit_v1<T>(st: &AppState, ip: &str, event: &'static str, machine_id: Option<
         Ok(_) => StatusCode::OK,
         Err(e) => e.0,
     };
-    let _ = crate::db::audit(&st.db.lock(), &crate::db::Audit { event, detail: &format!("v1 {op} {}", status.as_u16()), actor: "owner", machine_id, ip });
+    let _ = crate::store::hub::audit::record(&st.db.lock(), &crate::db::Audit { event, detail: &format!("v1 {op} {}", status.as_u16()), actor: "owner", machine_id, ip });
 }
 
 /// The ops `POST /api/v1/files/change` takes (the desktop's REMOTE script), for the audit.

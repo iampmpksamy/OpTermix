@@ -23,8 +23,8 @@ use crate::auth::Session;
 use crate::db::{self, Audit, Db};
 use crate::devices::{DeviceError, Notice};
 use crate::pairing::{self, PairError, Pairing};
-use crate::store::pairing::{self as requests, MOBILE_KIND, RequestRow};
-use crate::store::phones::{self as store, Accepted, Revoked};
+use crate::store::hub::pairing::{self as requests, MOBILE_KIND, RequestRow};
+use crate::store::hub::phones::{self as store, Accepted, Revoked};
 use crate::{AppState, api_v2, proxy};
 use anyhow::Result;
 use axum::Json;
@@ -113,7 +113,7 @@ impl Ctx {
     }
 }
 
-pub use crate::store::phones::{MobileRow, get};
+pub use crate::store::hub::phones::{MobileRow, get};
 
 impl MobileRow {
     /// The device as the owner's lists show it: kind `mobile`, no connector and no machine.
@@ -586,7 +586,7 @@ pub async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Resp
             // Audited, but only so often (a flood of them must not grow the audit table).
             if matches!(e, Refusal::BadSignature | Refusal::UnknownDevice) && st.mobile.audit_refusal(addr, now) {
                 let event = if e == Refusal::BadSignature { "mobile_bad_signature" } else { "mobile_unknown_device" };
-                let _ = db::audit(&st.db.lock(), &Audit { event, detail: &cred.device_id, actor: "system", machine_id: None, ip: &ip });
+                let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event, detail: &cred.device_id, actor: "system", machine_id: None, ip: &ip });
             }
             return e.response(now);
         }

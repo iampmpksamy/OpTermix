@@ -24,14 +24,13 @@
 
 use crate::db::{self, Audit};
 use crate::machines::{self, MachineRow};
-use crate::store::machines::{Lite, Registry};
+use crate::store::hub::Store;
 use crate::store::sightings::{self as store, SightingRow};
 use crate::{AppState, corewatch, hostkey};
 use anyhow::Result;
 use optermix_protocol::wire_connector::Sighting;
 use optermix_protocol::wire_sync::{Classification, CodeMessage, Duplicate, DuplicateReason, ImportCandidate, PrefDifference, ReviewPreview, SpacePreview};
 use optermix_protocol::{HERDR_APP_DOC, herdr_app, ids, limits, sanitize};
-use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -42,21 +41,20 @@ const REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 // ---- sightings ------------------------------------------------------------------------------------
 
 /// Replaces what `seen_by`'s core lists (one `sightings` message or `registry.sightings` answer). True when anything changed.
-pub fn record_sightings(db: &mut Connection, seen_by: &str, list: &[Sighting], now: u64) -> Result<bool> {
-    let tx = db.transaction()?;
-    let changed = store::record(&mut Lite(&tx), seen_by, list, now)?;
-    tx.commit()?;
-    Ok(changed)
+pub fn record_sightings(db: &Store, seen_by: &str, list: &[Sighting], now: u64) -> Result<bool> {
+    let (seen_by, list) = (seen_by.to_owned(), list.to_vec());
+    db.rules(move |t| store::record(t, &seen_by, &list, now))
 }
 
 /// One sighting (any status) of a live machine.
-pub fn sighting(db: &Connection, id: &str) -> Result<Option<SightingRow>> {
-    store::one(&mut Lite(db), id)
+pub fn sighting(db: &Store, id: &str) -> Result<Option<SightingRow>> {
+    let id = id.to_owned();
+    db.rules(move |t| store::one(t, &id))
 }
 
 /// Every sighting of a live machine (`GET /api/v2/machines/sightings`), newest first.
-pub fn sightings(db: &Connection) -> Result<Vec<SightingRow>> {
-    store::all(&mut Lite(db))
+pub fn sightings(db: &Store) -> Result<Vec<SightingRow>> {
+    db.rules(|t| store::all(t))
 }
 
 /// The view of a sighting row (`GET /api/v2/machines/sightings`).
@@ -86,7 +84,7 @@ pub fn classify(s: &SightingRow, live: &[MachineRow]) -> (Classification, Option
 }
 
 /// The import preview's candidates: every `new` sighting of a live machine, classified.
-pub fn candidates(db: &Connection) -> Result<Vec<ImportCandidate>> {
+pub fn candidates(db: &Store) -> Result<Vec<ImportCandidate>> {
     let live = machines::list(db)?;
     let own: BTreeMap<&str, Option<&str>> = live.iter().map(|m| (m.id.as_str(), m.core_id.as_deref())).collect();
     let mut out = Vec::new();
@@ -115,8 +113,9 @@ pub fn candidates(db: &Connection) -> Result<Vec<ImportCandidate>> {
 }
 
 /// Marks a sighting (commit): `linked` / `imported` with the machine, or `ignored`.
-pub fn mark(db: &Connection, id: &str, status: &str, machine: Option<&str>) -> Result<()> {
-    store::mark(&mut Lite(db), id, status, machine)
+pub fn mark(db: &Store, id: &str, status: &str, machine: Option<&str>) -> Result<()> {
+    let (id, status, machine) = (id.to_owned(), status.to_owned(), machine.map(str::to_owned));
+    db.rules(move |t| store::mark(t, &id, &status, machine.as_deref()))
 }
 
 /// Asks every online, reviewed, unheld desktop that shares its layout for its machine list
@@ -351,7 +350,7 @@ pub async fn add_to_hub_core(st: &AppState, target: &str, name: Option<&str>, fp
 /// on the Hub core, held for the owner's review, and needs the key), and says so.
 pub(crate) async fn add_confirmed(st: &AppState, core: &impl CoreCalls, target: &str, name: Option<&str>, expect_core: Option<&str>, confirmed: &hostkey::Confirmed, ip: &str) -> Result<Added, AddError> {
     let audit = |event: &str, detail: &str| {
-        let _ = db::audit(&st.db.lock(), &Audit { event, detail, actor: "owner", machine_id: None, ip });
+        let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event, detail, actor: "owner", machine_id: None, ip });
     };
     if let Some(w) = &confirmed.written {
         audit("host_key_trusted", &format!("{} {}", w.name, confirmed.fingerprint));
@@ -452,7 +451,8 @@ async fn add_steps_locked(st: &AppState, core: &impl CoreCalls, target: &str, na
     };
     // The confirmed fingerprint is the row's own (S13 review round 2: a held row keeps the one it
     // has; a new one, held or not, gets it).
-    let _ = Lite(&st.db.lock()).set_host_key(&machine_id, fingerprint, held);
+    let (id, key) = (machine_id.clone(), fingerprint.to_owned());
+    let _: Result<()> = st.db.lock().rules(move |t| t.set_host_key(&id, &key, held));
     drop(change);
     corewatch::publish_machine(st, &machine_id);
     st.watch.poll_soon();
@@ -621,9 +621,10 @@ pub fn space_previews(doc: &Value) -> Vec<SpacePreview> {
 
 /// Live machines that may be `m` too: the same core id (its current or a historical one) or the
 /// same host name. Never merged automatically: the owner decides.
-pub fn duplicates(db: &Connection, m: &MachineRow) -> Result<Vec<Duplicate>> {
+pub fn duplicates(db: &Store, m: &MachineRow) -> Result<Vec<Duplicate>> {
     let mut out: Vec<Duplicate> = Vec::new();
-    if let Some(id) = store::same_core(&mut Lite(db), m)? {
+    let row = m.clone();
+    if let Some(id) = db.rules(move |t| store::same_core(t, &row))? {
         out.push(Duplicate { machine_id: id, reason: DuplicateReason::SameCoreId });
     }
     let host = m.hostname.as_deref().unwrap_or("");
@@ -646,7 +647,8 @@ pub fn conflicting_space_names(st: &AppState, m: &MachineRow, spaces: &[SpacePre
             others.extend(herdr_app::spaces(&c.layout).iter().filter_map(|s| s.get("name").and_then(Value::as_str)).map(|n| n.trim().to_lowercase()));
         }
     }
-    let cached = store::other_layouts(&mut Lite(&st.db.lock()), &m.id).unwrap_or_default();
+    let but = m.id.clone();
+    let cached = st.db.lock().rules(move |t| store::other_layouts(t, &but)).unwrap_or_default();
     for (_, l) in cached.into_iter().filter(|(mid, _)| !covered.contains(mid)) {
         if let Ok(v) = serde_json::from_str::<Value>(&l.value) {
             others.extend(herdr_app::spaces(&v).iter().filter_map(|s| s.get("name").and_then(Value::as_str)).map(|n| n.trim().to_lowercase()));
@@ -663,7 +665,7 @@ pub fn conflicting_space_names(st: &AppState, m: &MachineRow, spaces: &[SpacePre
 }
 
 /// The shared preferences a desktop's offer sets otherwise than the Hub (`prefs::same`).
-pub fn prefs_differences(db: &Connection, offer: &Map<String, Value>) -> Vec<PrefDifference> {
+pub fn prefs_differences(db: &Store, offer: &Map<String, Value>) -> Vec<PrefDifference> {
     let hub = crate::prefs::state(db);
     offer
         .iter()

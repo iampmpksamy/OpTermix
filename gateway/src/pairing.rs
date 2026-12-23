@@ -18,7 +18,7 @@
 
 use crate::db::Db;
 use crate::devices::Notice;
-use crate::store::pairing::{self as store, Approval, Decision, MOBILE_KIND, NewRequest, NewWindow, RequestRow, Submitted, WindowRow};
+use crate::store::hub::pairing::{self as store, Approval, Decision, MOBILE_KIND, NewRequest, NewWindow, RequestRow, Submitted, WindowRow};
 use anyhow::{Context, Result};
 use axum::http::StatusCode;
 use optermix_protocol::ids::{self, IdKind};
