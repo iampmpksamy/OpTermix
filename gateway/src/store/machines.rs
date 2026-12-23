@@ -6,6 +6,7 @@
 //! nobody else writes meanwhile (the Hub's one connection, and on PostgreSQL the row is held too).
 
 use crate::db::{self, Audit};
+use crate::store::sightings::SightingRow;
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -94,6 +95,16 @@ pub trait Registry {
     fn drop_sightings(&mut self, seen_by: &str) -> Result<()>;
     /// Links the sightings of `from` to another machine, or makes them new again.
     fn relink_sightings(&mut self, from: &str, to: Option<&str>) -> Result<()>;
+    fn sighting(&mut self, id: &str) -> Result<Option<SightingRow>>;
+    fn sightings_of(&mut self, seen_by: &str) -> Result<Vec<SightingRow>>;
+    /// Adds a sighting or writes every field of it.
+    fn put_sighting(&mut self, s: &SightingRow) -> Result<()>;
+    fn delete_sighting(&mut self, id: &str) -> Result<()>;
+    /// The SSH host key the owner confirmed for a machine.
+    #[allow(dead_code)] // read by the tests; the Hub core checks the key itself
+    fn host_key(&mut self, id: &str) -> Result<Option<String>>;
+    /// `keep`: only when it has none.
+    fn set_host_key(&mut self, id: &str, fingerprint: &str, keep: bool) -> Result<()>;
     /// `None`: no such device.
     fn device_revoked(&mut self, device: &str) -> Result<Option<bool>>;
     fn audit(&mut self, event: &str, detail: &str, actor: &str, machine: &str, ip: &str) -> Result<()>;
@@ -127,6 +138,24 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<MachineRow> {
         rev: r.get::<_, i64>(20)?.max(0) as u64,
         deleted: o(21)?,
         identity_note: r.get(22)?,
+    })
+}
+
+const SIGHTING: &str = "id, seen_by, alias, core_id, COALESCE(host, ''), COALESCE(target, ''), COALESCE(version, ''), COALESCE(state, ''), last_seen, status, linked_machine";
+
+fn sighting_row(r: &Row<'_>) -> rusqlite::Result<SightingRow> {
+    Ok(SightingRow {
+        id: r.get(0)?,
+        seen_by: r.get(1)?,
+        alias: r.get(2)?,
+        core_id: r.get(3)?,
+        host: r.get(4)?,
+        target: r.get(5)?,
+        version: r.get(6)?,
+        state: r.get(7)?,
+        last_seen: r.get::<_, i64>(8)?.max(0) as u64,
+        status: r.get(9)?,
+        linked_machine: r.get(10)?,
     })
 }
 
@@ -247,6 +276,38 @@ impl Registry for Lite<'_> {
 
     fn relink_sightings(&mut self, from: &str, to: Option<&str>) -> Result<()> {
         self.0.execute("UPDATE machine_sightings SET linked_machine = ?2, status = CASE WHEN ?2 IS NULL THEN 'new' ELSE status END WHERE linked_machine = ?1", params![from, to])?;
+        Ok(())
+    }
+
+    fn sighting(&mut self, id: &str) -> Result<Option<SightingRow>> {
+        Ok(self.0.query_row(&format!("SELECT {SIGHTING} FROM machine_sightings WHERE id = ?1"), params![id], sighting_row).optional()?)
+    }
+
+    fn sightings_of(&mut self, seen_by: &str) -> Result<Vec<SightingRow>> {
+        Ok(self.0.prepare(&format!("SELECT {SIGHTING} FROM machine_sightings WHERE seen_by = ?1 ORDER BY id"))?.query_map(params![seen_by], sighting_row)?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn put_sighting(&mut self, s: &SightingRow) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO machine_sightings (id, seen_by, alias, core_id, host, target, version, state, last_seen, status, linked_machine) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+             ON CONFLICT(id) DO UPDATE SET core_id = excluded.core_id, host = excluded.host, target = excluded.target, version = excluded.version, state = excluded.state, last_seen = excluded.last_seen,
+                status = excluded.status, linked_machine = excluded.linked_machine",
+            params![s.id, s.seen_by, s.alias, s.core_id, s.host, s.target, s.version, s.state, s.last_seen as i64, s.status, s.linked_machine],
+        )?;
+        Ok(())
+    }
+
+    fn delete_sighting(&mut self, id: &str) -> Result<()> {
+        self.0.execute("DELETE FROM machine_sightings WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    fn host_key(&mut self, id: &str) -> Result<Option<String>> {
+        Ok(self.0.query_row("SELECT host_key_fpr FROM machines WHERE id = ?1", params![id], |r| r.get(0)).optional()?.flatten())
+    }
+
+    fn set_host_key(&mut self, id: &str, fingerprint: &str, keep: bool) -> Result<()> {
+        self.0.execute("UPDATE machines SET host_key_fpr = ?2 WHERE id = ?1 AND (NOT ?3 OR host_key_fpr IS NULL)", params![id, fingerprint, keep])?;
         Ok(())
     }
 
@@ -780,6 +841,31 @@ pub mod pg {
         })
     }
 
+    const SIGHTING: &str = "SELECT optermix.uuid_to_wire(g.id, 'sg_', g.legacy_id), (SELECT optermix.uuid_to_wire(m.id, 'mc_', m.legacy_id) FROM infrastructure.machines m WHERE m.id = g.seen_by), g.alias, g.core_id,
+        coalesce(g.host, ''), coalesce(g.target, ''), coalesce(g.version, ''), coalesce(g.state, ''), (extract(epoch FROM g.last_seen_at) * 1000)::bigint, g.status,
+        (SELECT optermix.uuid_to_wire(m.id, 'mc_', m.legacy_id) FROM infrastructure.machines m WHERE m.id = g.linked_machine_id) FROM infrastructure.machine_sightings g WHERE";
+
+    fn sighting_row(r: &PgRow) -> Result<SightingRow> {
+        Ok(SightingRow {
+            id: r.try_get(0)?,
+            seen_by: r.try_get(1)?,
+            alias: r.try_get(2)?,
+            core_id: r.try_get(3)?,
+            host: r.try_get(4)?,
+            target: r.try_get(5)?,
+            version: r.try_get(6)?,
+            state: r.try_get(7)?,
+            last_seen: r.try_get::<i64, _>(8)?.max(0) as u64,
+            status: r.try_get(9)?,
+            linked_machine: r.try_get(10)?,
+        })
+    }
+
+    /// An id with more than 128 bits keeps its text.
+    fn legacy(id: &str) -> Option<String> {
+        id.as_bytes().get(3).is_some_and(|b| *b > b'7').then(|| id.to_owned())
+    }
+
     fn mc(id: &str) -> Result<String> {
         uuid_of(IdKind::Machine, id).context("not a machine id")
     }
@@ -846,8 +932,7 @@ pub mod pg {
 
         fn insert(&mut self, m: &MachineRow, created: u64) -> Result<()> {
             let u = mc(&m.id)?;
-            // an id with more than 128 bits keeps its text
-            let legacy = (m.id.as_bytes().get(3).is_some_and(|b| *b > b'7')).then(|| m.id.clone());
+            let legacy = legacy(&m.id);
             self.run(async |c| {
                 sqlx::query(
                     "INSERT INTO infrastructure.machines (id, legacy_id, organization_id, owner_user_id, display_name, role, route, created_at)
@@ -1038,6 +1123,70 @@ pub mod pg {
             let (from, to) = (mc(from)?, to.map(mc).transpose()?);
             self.run(async |c| {
                 sqlx::query("UPDATE infrastructure.machine_sightings SET linked_machine_id = $2::uuid, status = CASE WHEN $2::uuid IS NULL THEN 'new' ELSE status END WHERE linked_machine_id = $1::uuid").bind(from).bind(to).execute(c).await?;
+                Ok(())
+            })
+        }
+
+        fn sighting(&mut self, id: &str) -> Result<Option<SightingRow>> {
+            let Some(u) = uuid_of(IdKind::Sighting, id) else { return Ok(None) };
+            self.run(async |c| sqlx::query(AssertSqlSafe(format!("{SIGHTING} g.id = $1::uuid"))).bind(u).fetch_optional(c).await?.as_ref().map(sighting_row).transpose())
+        }
+
+        fn sightings_of(&mut self, seen_by: &str) -> Result<Vec<SightingRow>> {
+            let Some(u) = uuid_of(IdKind::Machine, seen_by) else { return Ok(Vec::new()) };
+            self.run(async |c| sqlx::query(AssertSqlSafe(format!("{SIGHTING} g.seen_by = $1::uuid ORDER BY g.id"))).bind(u).fetch_all(c).await?.iter().map(sighting_row).collect())
+        }
+
+        fn put_sighting(&mut self, s: &SightingRow) -> Result<()> {
+            let id = uuid_of(IdKind::Sighting, &s.id).context("not a sighting id")?;
+            let (seen_by, linked) = (mc(&s.seen_by)?, s.linked_machine.as_deref().map(mc).transpose()?);
+            self.run(async |c| {
+                sqlx::query(
+                    "INSERT INTO infrastructure.machine_sightings (id, legacy_id, organization_id, seen_by, alias, core_id, host, target, version, state, last_seen_at, status, linked_machine_id)
+                     VALUES ($1::uuid, $2, optermix.setting_org(), $3::uuid, $4, $5, $6, $7, $8, $9, to_timestamp($10 / 1000.0), $11, $12::uuid)
+                     ON CONFLICT (id) DO UPDATE SET core_id = excluded.core_id, host = excluded.host, target = excluded.target, version = excluded.version, state = excluded.state, last_seen_at = excluded.last_seen_at,
+                        status = excluded.status, linked_machine_id = excluded.linked_machine_id",
+                )
+                .bind(id)
+                .bind(legacy(&s.id))
+                .bind(seen_by)
+                .bind(&s.alias)
+                .bind(&s.core_id)
+                .bind(&s.host)
+                .bind(&s.target)
+                .bind(&s.version)
+                .bind(&s.state)
+                .bind(s.last_seen as i64)
+                .bind(&s.status)
+                .bind(linked)
+                .execute(c)
+                .await?;
+                Ok(())
+            })
+        }
+
+        fn delete_sighting(&mut self, id: &str) -> Result<()> {
+            let u = uuid_of(IdKind::Sighting, id).context("not a sighting id")?;
+            self.run(async |c| {
+                sqlx::query("DELETE FROM infrastructure.machine_sightings WHERE id = $1::uuid").bind(u).execute(c).await?;
+                Ok(())
+            })
+        }
+
+        fn host_key(&mut self, id: &str) -> Result<Option<String>> {
+            let u = mc(id)?;
+            self.run(async |c| Ok(sqlx::query("SELECT host_key_fpr FROM infrastructure.ssh_connections WHERE machine_id = $1::uuid").bind(u).fetch_optional(c).await?.map(|r| r.try_get(0)).transpose()?.flatten()))
+        }
+
+        fn set_host_key(&mut self, id: &str, fingerprint: &str, keep: bool) -> Result<()> {
+            let u = mc(id)?;
+            self.run(async |c| {
+                sqlx::query("UPDATE infrastructure.ssh_connections SET host_key_fpr = $2, host_key_confirmed_at = clock_timestamp(), rev = rev + 1 WHERE machine_id = $1::uuid AND (NOT $3 OR host_key_fpr IS NULL)")
+                    .bind(u)
+                    .bind(fingerprint)
+                    .bind(keep)
+                    .execute(c)
+                    .await?;
                 Ok(())
             })
         }

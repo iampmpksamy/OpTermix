@@ -24,12 +24,14 @@
 
 use crate::db::{self, Audit};
 use crate::machines::{self, MachineRow};
+use crate::store::machines::{Lite, Registry};
+use crate::store::sightings::{self as store, SightingRow};
 use crate::{AppState, corewatch, hostkey};
 use anyhow::Result;
 use optermix_protocol::wire_connector::Sighting;
 use optermix_protocol::wire_sync::{Classification, CodeMessage, Duplicate, DuplicateReason, ImportCandidate, PrefDifference, ReviewPreview, SpacePreview};
 use optermix_protocol::{HERDR_APP_DOC, herdr_app, ids, limits, sanitize};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
@@ -39,109 +41,22 @@ const REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 
 // ---- sightings ------------------------------------------------------------------------------------
 
-/// One `machine_sightings` row.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SightingRow {
-    pub id: String,
-    pub seen_by: String,
-    pub alias: String,
-    pub core_id: Option<String>,
-    pub host: String,
-    pub target: String,
-    pub version: String,
-    pub state: String,
-    pub last_seen: u64,
-    pub status: String,
-    pub linked_machine: Option<String>,
-}
-
-const SIGHTING_COLUMNS: &str = "s.id, s.seen_by, s.alias, s.core_id, s.host, s.target, s.version, s.state, s.last_seen, s.status, s.linked_machine";
-
-fn sighting_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SightingRow> {
-    Ok(SightingRow {
-        id: r.get(0)?,
-        seen_by: r.get(1)?,
-        alias: r.get(2)?,
-        core_id: r.get(3)?,
-        host: r.get::<_, Option<String>>(4)?.unwrap_or_default(),
-        target: r.get::<_, Option<String>>(5)?.unwrap_or_default(),
-        version: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
-        state: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
-        last_seen: r.get::<_, i64>(8)?.max(0) as u64,
-        status: r.get(9)?,
-        linked_machine: r.get(10)?,
-    })
-}
-
-/// Replaces what `seen_by`'s core lists (one `sightings` message or `registry.sightings` answer):
-/// rows are added or brought up to date (a row whose core id changed is `new` again: another
-/// machine answers on that alias now), and rows of aliases it no longer lists go. At most
-/// [`limits::REGISTRY_MAX_ENTRIES`]; an alias listed twice counts once. True when anything changed.
+/// Replaces what `seen_by`'s core lists (one `sightings` message or `registry.sightings` answer). True when anything changed.
 pub fn record_sightings(db: &mut Connection, seen_by: &str, list: &[Sighting], now: u64) -> Result<bool> {
     let tx = db.transaction()?;
-    let mut seen: BTreeSet<&str> = BTreeSet::new();
-    let mut changed = false;
-    for s in list.iter().take(limits::REGISTRY_MAX_ENTRIES) {
-        if s.alias.is_empty() || !seen.insert(s.alias.as_str()) {
-            continue;
-        }
-        let core = s.core_id.as_deref().filter(|c| ids::is_core_id(c));
-        let old: Option<(String, Option<String>, String, String, String, String)> = tx
-            .query_row(
-                "SELECT id, core_id, COALESCE(host, ''), COALESCE(target, ''), COALESCE(version, ''), COALESCE(state, '') FROM machine_sightings WHERE seen_by = ?1 AND alias = ?2",
-                params![seen_by, s.alias],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
-            )
-            .optional()?;
-        match old {
-            Some((id, old_core, host, target, version, state)) => {
-                let core_changed = old_core.as_deref() != core;
-                if core_changed {
-                    tx.execute("UPDATE machine_sightings SET status = 'new', linked_machine = NULL WHERE id = ?1", params![id])?;
-                }
-                changed |= core_changed || host != s.host || target != s.target || version != s.version || state != s.state;
-                tx.execute(
-                    "UPDATE machine_sightings SET core_id = ?1, host = ?2, target = ?3, version = ?4, state = ?5, last_seen = ?6 WHERE id = ?7",
-                    params![core, s.host, s.target, s.version, s.state, now as i64, id],
-                )?;
-            }
-            None => {
-                tx.execute(
-                    "INSERT INTO machine_sightings (id, seen_by, alias, core_id, host, target, version, state, last_seen, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'new')",
-                    params![ids::new_id(ids::IdKind::Sighting), seen_by, s.alias, core, s.host, s.target, s.version, s.state, now as i64],
-                )?;
-                changed = true;
-            }
-        }
-    }
-    let gone: Vec<String> = {
-        let mut q = tx.prepare("SELECT id, alias FROM machine_sightings WHERE seen_by = ?1")?;
-        q.query_map(params![seen_by], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
-            .into_iter()
-            .filter(|(_, a)| !seen.contains(a.as_str()))
-            .map(|(id, _)| id)
-            .collect()
-    };
-    for id in &gone {
-        tx.execute("DELETE FROM machine_sightings WHERE id = ?1", params![id])?;
-    }
+    let changed = store::record(&mut Lite(&tx), seen_by, list, now)?;
     tx.commit()?;
-    Ok(changed || !gone.is_empty())
+    Ok(changed)
 }
 
 /// One sighting (any status) of a live machine.
 pub fn sighting(db: &Connection, id: &str) -> Result<Option<SightingRow>> {
-    Ok(db
-        .query_row(&format!("SELECT {SIGHTING_COLUMNS} FROM machine_sightings s JOIN machines m ON m.id = s.seen_by WHERE s.id = ?1 AND m.deleted IS NULL"), params![id], sighting_row)
-        .optional()?)
+    store::one(&mut Lite(db), id)
 }
 
 /// Every sighting of a live machine (`GET /api/v2/machines/sightings`), newest first.
 pub fn sightings(db: &Connection) -> Result<Vec<SightingRow>> {
-    let mut q = db.prepare(&format!("SELECT {SIGHTING_COLUMNS} FROM machine_sightings s JOIN machines m ON m.id = s.seen_by WHERE m.deleted IS NULL ORDER BY s.last_seen DESC, s.id"))?;
-    let rows = q.query_map([], sighting_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows)
+    store::all(&mut Lite(db))
 }
 
 /// The view of a sighting row (`GET /api/v2/machines/sightings`).
@@ -201,8 +116,7 @@ pub fn candidates(db: &Connection) -> Result<Vec<ImportCandidate>> {
 
 /// Marks a sighting (commit): `linked` / `imported` with the machine, or `ignored`.
 pub fn mark(db: &Connection, id: &str, status: &str, machine: Option<&str>) -> Result<()> {
-    db.execute("UPDATE machine_sightings SET status = ?1, linked_machine = ?2 WHERE id = ?3", params![status, machine, id])?;
-    Ok(())
+    store::mark(&mut Lite(db), id, status, machine)
 }
 
 /// Asks every online, reviewed, unheld desktop that shares its layout for its machine list
@@ -538,7 +452,7 @@ async fn add_steps_locked(st: &AppState, core: &impl CoreCalls, target: &str, na
     };
     // The confirmed fingerprint is the row's own (S13 review round 2: a held row keeps the one it
     // has; a new one, held or not, gets it).
-    let _ = st.db.lock().execute("UPDATE machines SET host_key_fpr = ?1 WHERE id = ?2 AND (?3 OR host_key_fpr IS NULL)", params![fingerprint, machine_id, !held]);
+    let _ = Lite(&st.db.lock()).set_host_key(&machine_id, fingerprint, held);
     drop(change);
     corewatch::publish_machine(st, &machine_id);
     st.watch.poll_soon();
@@ -709,11 +623,8 @@ pub fn space_previews(doc: &Value) -> Vec<SpacePreview> {
 /// same host name. Never merged automatically: the owner decides.
 pub fn duplicates(db: &Connection, m: &MachineRow) -> Result<Vec<Duplicate>> {
     let mut out: Vec<Duplicate> = Vec::new();
-    if let Some(core) = &m.core_id {
-        let mut q = db.prepare("SELECT DISTINCT c.machine_id FROM machine_cores c JOIN machines x ON x.id = c.machine_id WHERE c.core_id = ?1 AND x.deleted IS NULL AND x.id <> ?2")?;
-        for id in q.query_map(params![core, m.id], |r| r.get::<_, String>(0))? {
-            out.push(Duplicate { machine_id: id?, reason: DuplicateReason::SameCoreId });
-        }
+    if let Some(id) = store::same_core(&mut Lite(db), m)? {
+        out.push(Duplicate { machine_id: id, reason: DuplicateReason::SameCoreId });
     }
     let host = m.hostname.as_deref().unwrap_or("");
     for x in machines::list(db)? {
@@ -735,17 +646,9 @@ pub fn conflicting_space_names(st: &AppState, m: &MachineRow, spaces: &[SpacePre
             others.extend(herdr_app::spaces(&c.layout).iter().filter_map(|s| s.get("name").and_then(Value::as_str)).map(|n| n.trim().to_lowercase()));
         }
     }
-    let cached: Vec<(String, String)> = {
-        let db = st.db.lock();
-        let q = db.prepare("SELECT w.machine_id, w.value FROM workspace_cache w JOIN machines x ON x.id = w.machine_id WHERE x.deleted IS NULL AND w.machine_id <> ?1");
-        match q {
-            Ok(mut q) => q.query_map(params![m.id], |r| Ok((r.get(0)?, r.get(1)?))).map(|it| it.flatten().collect()).unwrap_or_default(),
-            Err(_) => Vec::new(),
-        }
-    };
-    for (mid, text) in cached.into_iter().filter(|(mid, _)| !covered.contains(mid)) {
-        let _ = mid;
-        if let Ok(v) = serde_json::from_str::<Value>(&text) {
+    let cached = store::other_layouts(&mut Lite(&st.db.lock()), &m.id).unwrap_or_default();
+    for (_, l) in cached.into_iter().filter(|(mid, _)| !covered.contains(mid)) {
+        if let Ok(v) = serde_json::from_str::<Value>(&l.value) {
             others.extend(herdr_app::spaces(&v).iter().filter_map(|s| s.get("name").and_then(Value::as_str)).map(|n| n.trim().to_lowercase()));
         }
     }
@@ -862,6 +765,7 @@ pub async fn review_preview(st: &AppState, m: &MachineRow) -> ReviewPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::params;
     use crate::machines::tests_support::{insert_machine, open};
 
     const C1: &str = "0123456789abcdef0123456789abcdef";

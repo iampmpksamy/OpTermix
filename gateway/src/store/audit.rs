@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 /// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
 /// as they move.
-const NAMES: [(&str, &str); 31] = [
+const NAMES: [(&str, &str); 48] = [
     ("setup", "hub.setup"),
     ("hub_renamed", "hub.renamed"),
     ("connectors_enabled", "hub.connectors.changed"),
@@ -39,6 +39,23 @@ const NAMES: [(&str, &str); 31] = [
     ("machine_forgotten", "machine.forgotten"),
     ("machine_identity_conflict", "machine.identity_conflict"),
     ("identity_conflict", "machine.link_conflict"),
+    ("machine_imported", "machine.imported"),
+    ("connector_limit", "machine.link_limited"),
+    ("host_key_trusted", "ssh.hostkey.trusted"),
+    ("host_key_untrusted", "ssh.hostkey.untrusted"),
+    ("lease_taken", "terminal.control.taken"),
+    ("lease_released", "terminal.control.released"),
+    ("lease_expired", "terminal.control.expired"),
+    ("input_refused", "terminal.input.refused"),
+    ("terminal_started", "terminal.created"),
+    ("terminal_start_refused", "terminal.start_refused"),
+    ("workspace_op", "workspace.changed"),
+    ("answer_sent", "agent.answer.sent"),
+    ("file_changed", "file.changed"),
+    ("git_changed", "git.changed"),
+    ("mobile_bad_signature", "device.mobile.bad_signature"),
+    ("mobile_unknown_device", "device.mobile.unknown_device"),
+    ("db_migrated", "hub.database.migrated"),
 ];
 const OTHER: &str = "hub.event.";
 
@@ -90,7 +107,7 @@ pub mod pg {
 
     /// Whether the event belongs to the Hub and not to an organization: its settings, and a sign-in that failed, because
     /// nobody has proved who they are.
-    fn of_the_hub(event: &str) -> bool {
+    pub fn of_the_hub(event: &str) -> bool {
         matches!(event, "setup" | "db_migrated" | "hub_renamed" | "connectors_enabled" | "mobile_enabled" | "login_failed")
     }
 
@@ -131,6 +148,14 @@ pub mod pg {
         Ok(())
     }
 
+    /// One event on its own, with today's detail text.
+    pub fn record(pg: &Pg, scope: &Scope, a: &crate::db::Audit<'_>) -> Result<()> {
+        let (event, actor, machine, ip, text) = (a.event.to_owned(), a.actor.to_owned(), a.machine_id.map(str::to_owned), a.ip.to_owned(), a.detail.to_owned());
+        pg.tx(scope, move |c| {
+            Box::pin(async move { write(c, Event { event: &event, actor: &actor, machine_id: machine.as_deref(), ip: &ip, detail: serde_json::json!({"text": text}) }).await })
+        })
+    }
+
     pub fn identity_conflicts(pg: &Pg, scope: &Scope, machine_id: &str, since: u64) -> Result<u64> {
         let Some(u) = uuid_of(IdKind::Machine, machine_id) else { return Ok(0) };
         pg.tx(scope, move |c| {
@@ -161,5 +186,30 @@ pub mod pg {
                 rows.iter().map(|r| Ok((r.try_get::<i64, _>(0)?.max(0) as u64, todays_name(&r.try_get::<String, _>(1)?), r.try_get(2)?))).collect()
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_one_to_one() {
+        let (a, b): (std::collections::BTreeSet<_>, std::collections::BTreeSet<_>) = NAMES.iter().copied().unzip();
+        assert_eq!((a.len(), b.len()), (NAMES.len(), NAMES.len()));
+    }
+
+    #[test]
+    fn every_event_on_postgres() {
+        let Some(p) = crate::store::tests::postgres() else { return };
+        let scope = p.scope.clone();
+        for (event, _) in NAMES {
+            pg::record(&p, &scope, &crate::db::Audit { event, detail: "every event", actor: "owner", machine_id: None, ip: "192.0.2.40" }).unwrap();
+        }
+        // The Hub's own events are not an organization's; the others come back with today's names.
+        let got: Vec<String> = pg::tail(&p, &scope, NAMES.len()).unwrap().into_iter().filter(|e| e.2 == "every event").map(|e| e.1).collect();
+        for (event, _) in NAMES.iter().filter(|(e, _)| !pg::of_the_hub(e)) {
+            assert!(got.iter().any(|g| g == event), "{event}");
+        }
     }
 }
