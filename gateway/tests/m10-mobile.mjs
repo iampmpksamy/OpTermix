@@ -15,6 +15,7 @@ import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign as 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as hubDb from "./hub-db.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -359,18 +360,16 @@ try {
     `${c2.status} ${a2.status} ${q1.status}; other key ${notMine.status}; forget ${forget.status}; then ${q2.status} ${code(q2)}`);
 
   // ======================= what is stored and audited =======================
-  const dump = execFileSync("python3", ["-I", "-c", `import sqlite3,sys,json
-c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
-print(json.dumps({
-  "version": c.execute("PRAGMA user_version").fetchone()[0],
-  "mobile": [list(r) for r in c.execute("SELECT form, alg, length(pubkey), key_store, scopes, revoked_reason FROM mobile_devices ORDER BY created")],
-  "desktop_devices": c.execute("SELECT COUNT(*) FROM devices").fetchone()[0],
-  "machines_owned": c.execute("SELECT COUNT(*) FROM machines WHERE owner_device IS NOT NULL").fetchone()[0],
-  "sessions": c.execute("SELECT COUNT(*) FROM sessions").fetchone()[0],
-  "audit": [list(r) for r in c.execute("SELECT event, actor, detail FROM audit WHERE event IN ('mobile_enabled','pairing_requested','pairing_approved','device_revoked','reauth','reauth_failed','mobile_bad_signature')")],
-  "dump": "\\n".join(c.iterdump()),
-}))`, `${info.data}/gateway.db`], { encoding: "utf8", maxBuffer: 64 << 20 });
-  const db = JSON.parse(dump);
+  const q = (sql) => hubDb.query(info.data, sql);
+  const db = {
+    version: hubDb.onPostgres(info.data) ? 3 : q("SELECT user_version FROM pragma_user_version")[0][0],
+    mobile: q("SELECT form, alg, length(pubkey), key_store, scopes, revoked_reason FROM mobile_devices ORDER BY created"),
+    desktop_devices: q("SELECT COUNT(*) FROM devices")[0][0],
+    machines_owned: q("SELECT COUNT(*) FROM machines WHERE owner_device IS NOT NULL")[0][0],
+    sessions: q("SELECT COUNT(*) FROM sessions")[0][0],
+    audit: q("SELECT event, actor, detail FROM audit WHERE event IN ('mobile_enabled','pairing_requested','pairing_approved','device_revoked','reauth','reauth_failed','mobile_bad_signature')"),
+    dump: hubDb.dump(info.data),
+  };
   const ev = (name, pred = () => true) => db.audit.some(([e, actor, detail]) => e === name && pred(actor, detail));
   const logText = readFileSync(info.log, "utf8");
   const secrets = [PW, w.code, normalize(w.code), w2.code, normalize(w2.code)];

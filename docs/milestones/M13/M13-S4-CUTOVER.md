@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases, and `OPTERMIX_HUB_DATABASE_URL_FILE` chooses one. Open: step-up for emergency access, the suites that read `gateway.db` themselves |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases, and `OPTERMIX_HUB_DATABASE_URL_FILE` chooses one. Open: step-up for emergency access |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -61,9 +61,11 @@ a file because terminals on the Hub inherit its environment. Without it the Hub 
   that was closed for the move (`user_version` 1000). Two diverging Hubs cannot come from a wrong setting.
 - `hub.key` stays in the data folder and must match the database. `optermix-hub backup` refuses on PostgreSQL: the service `backup` does it.
 
-**Real Hubs on PostgreSQL, 2026-12-23** (`scripts/m13/pg-suites.sh`, each Hub in a new empty database): gateway-pairing, sync,
-connector, files and machines pass, and the audit chain of every database is whole. CI runs them in `hub-suites`. The suites
-pairing, mobile and security look into `gateway.db` themselves and still need a way to look into PostgreSQL.
+**Real Hubs on PostgreSQL, 2026-12-23** (`scripts/m13/pg-suites.sh`, each Hub in a new empty database): gateway-pairing, pairing, sync,
+connector, mobile, files, security and machines pass, and the audit chain of every database is whole. CI runs them in `hub-suites`.
+The suites that look into the database do so through `gateway/tests/hub-db.mjs`; on the throwaway server, views show the
+tables in the shape of SQLite, so each check is written once. The leak scans of pairing, mobile and security read a full
+`pg_dump` and found no password, code, token or key seed.
 
 `scripts/m13/store-test.sh` runs the PostgreSQL side, checks the audit chain it leaves, and that a role with too many rights is
 refused before anything is served. CI runs it in `self-host-image`.
