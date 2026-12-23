@@ -12,7 +12,6 @@ use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use base64::Engine;
 use crate::store::auth as store;
-use rusqlite::{Connection, params};
 use std::sync::Arc;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -296,21 +295,13 @@ impl Auth {
     /// device's `reauth_until`; None for a wrong password or a device that is gone or revoked.
     pub fn reauth_mobile(&self, device_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
         let hash = self.check_password(password)?;
-        let actor = format!("device:{device_id}");
-        let audit_as = |db: &Connection, event: &str| db::audit(db, &db::Audit { event, detail: device_id, actor: &actor, machine_id: None, ip: &ip.to_string() });
         let Some(hash) = hash else {
             self.failed(ip);
-            audit_as(&self.db.lock(), "reauth_failed")?;
+            crate::store::phones::step_up_failed(&self.db.lock(), device_id, &ip.to_string())?;
             return Ok(None);
         };
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
-        let db = self.db.lock();
-        let n = db.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, device_id, hash])?;
-        if n == 0 {
-            return Ok(None);
-        }
-        audit_as(&db, "reauth")?;
-        Ok(Some(until))
+        Ok(crate::store::phones::step_up(&mut self.db.lock(), device_id, until, &hash, &ip.to_string())?.then_some(until))
     }
 
     pub fn revoke(&self, id: &str) -> Result<bool> {
@@ -365,6 +356,7 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::params;
 
     fn temp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("rea-gw-auth-{name}-{}", std::process::id()));

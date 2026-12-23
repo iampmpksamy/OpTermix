@@ -23,6 +23,7 @@ use crate::auth::Session;
 use crate::db::{self, Audit, Db};
 use crate::devices::{DeviceError, Notice};
 use crate::pairing::{self, PairError, Pairing};
+use crate::store::phones::{self as store, Accepted, Revoked};
 use crate::{AppState, api_v2, proxy};
 use anyhow::Result;
 use axum::Json;
@@ -38,7 +39,7 @@ use optermix_protocol::wire_mobile::{Credential, MobileHello, MobileHelloAnswer,
 use optermix_protocol::wire_pairing::PairCreated;
 use optermix_protocol::wire_sync::Device;
 use optermix_protocol::{auth, auth_mobile, limits, sanitize};
-use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -112,66 +113,9 @@ impl Ctx {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct MobileRow {
-    pub id: String,
-    pub form: String,
-    pub name: String,
-    pub os: String,
-    pub os_version: String,
-    pub model: String,
-    pub app_version: String,
-    pub pubkey: Vec<u8>,
-    pub pubkey_fpr: String,
-    pub key_store: String,
-    pub scopes: String,
-    pub created: u64,
-    pub approved: u64,
-    pub expires: u64,
-    pub last_seen: Option<u64>,
-    pub last_ip: String,
-    pub reauth_until: u64,
-    pub revoked: Option<u64>,
-    pub revoked_reason: Option<String>,
-    pub rev: u64,
-}
-
-const COLUMNS: &str = "id, form, name, os, os_version, model, app_version, pubkey, pubkey_fpr, key_store, scopes, created, approved, expires, last_seen, last_ip, reauth_until, revoked, revoked_reason, rev";
-
-fn u(r: &Row<'_>, i: usize) -> rusqlite::Result<u64> {
-    Ok(r.get::<_, i64>(i)?.max(0) as u64)
-}
-
-fn opt_u(r: &Row<'_>, i: usize) -> rusqlite::Result<Option<u64>> {
-    Ok(r.get::<_, Option<i64>>(i)?.map(|v| v.max(0) as u64))
-}
+pub use crate::store::phones::{MobileRow, get};
 
 impl MobileRow {
-    fn from_row(r: &Row<'_>) -> rusqlite::Result<MobileRow> {
-        Ok(MobileRow {
-            id: r.get(0)?,
-            form: r.get(1)?,
-            name: r.get(2)?,
-            os: r.get(3)?,
-            os_version: r.get(4)?,
-            model: r.get(5)?,
-            app_version: r.get(6)?,
-            pubkey: r.get(7)?,
-            pubkey_fpr: r.get(8)?,
-            key_store: r.get(9)?,
-            scopes: r.get(10)?,
-            created: u(r, 11)?,
-            approved: u(r, 12)?,
-            expires: u(r, 13)?,
-            last_seen: opt_u(r, 14)?,
-            last_ip: r.get(15)?,
-            reauth_until: u(r, 16)?,
-            revoked: opt_u(r, 17)?,
-            revoked_reason: r.get(18)?,
-            rev: u(r, 19)?,
-        })
-    }
-
     /// The device as the owner's lists show it: kind `mobile`, no connector and no machine.
     pub fn view(&self, online: bool) -> Device {
         Device {
@@ -211,10 +155,6 @@ impl MobileRow {
         }
         Ok(())
     }
-}
-
-pub fn get(db: &Connection, id: &str) -> Result<Option<MobileRow>> {
-    Ok(db.query_row(&format!("SELECT {COLUMNS} FROM mobile_devices WHERE id = ?1"), params![id], MobileRow::from_row).optional()?)
 }
 
 /// pairing.rs `approve`, inside its transaction: the device row of an approved mobile request.
@@ -359,10 +299,7 @@ impl Mobile {
     }
 
     pub fn list(&self, now: u64) -> Result<Vec<Device>> {
-        let rows: Vec<MobileRow> = {
-            let db = self.db.lock();
-            db.prepare(&format!("SELECT {COLUMNS} FROM mobile_devices ORDER BY created"))?.query_map([], MobileRow::from_row)?.collect::<rusqlite::Result<_>>()?
-        };
+        let rows = store::list(&self.db.lock())?;
         Ok(rows.iter().map(|d| d.view(self.is_online(&d.id, now))).collect())
     }
 
@@ -372,14 +309,12 @@ impl Mobile {
         if name.is_empty() || name.chars().count() > limits::DEVICE_NAME_MAX_CHARS || sanitize::has_controls(name) {
             return Err(DeviceError::Invalid("a device name is 1 to 64 printable characters".into()));
         }
-        let db = self.db.lock();
+        let mut db = self.db.lock();
+        let renamed = store::rename(&mut db, id, name, base_rev, ip)?;
         let d = get(&db, id)?.ok_or(DeviceError::NotFound)?;
-        if d.rev != base_rev {
+        if !renamed {
             return Err(DeviceError::RevMismatch(Box::new(d.view(self.is_online(id, now)))));
         }
-        db.execute("UPDATE mobile_devices SET name = ?1, rev = rev + 1 WHERE id = ?2 AND rev = ?3", params![name, id, base_rev as i64])?;
-        db::audit(&db, &Audit { event: "device_renamed", detail: id, actor: "owner", machine_id: None, ip })?;
-        let d = get(&db, id)?.ok_or(DeviceError::NotFound)?;
         drop(db);
         self.notify(Notice::Device(id.to_owned()));
         Ok(d.view(self.is_online(id, now)))
@@ -389,15 +324,11 @@ impl Mobile {
     /// `403 revoked` and its sockets close at their next re-check (30 s or less). False when it
     /// was already revoked.
     pub fn revoke(&self, id: &str, reason: &str, actor: &str, ip: &str, now: u64) -> Result<bool, DeviceError> {
-        let db = self.db.lock();
-        let d = get(&db, id)?.ok_or(DeviceError::NotFound)?;
-        if d.revoked.is_some() {
-            return Ok(false);
+        match store::revoke(&mut self.db.lock(), id, reason, actor, ip, now)? {
+            Revoked::NotFound => return Err(DeviceError::NotFound),
+            Revoked::Before => return Ok(false),
+            Revoked::Now => {}
         }
-        db.execute("UPDATE mobile_devices SET revoked = ?1, revoked_reason = ?2, reauth_until = 0, rev = rev + 1 WHERE id = ?3", params![now as i64, reason, id])?;
-        db.execute("DELETE FROM mobile_nonces WHERE device_id = ?1", params![id])?;
-        db::audit(&db, &Audit { event: "device_revoked", detail: &format!("{id} {reason} mobile"), actor, machine_id: None, ip })?;
-        drop(db);
         self.active.lock().unwrap_or_else(|p| p.into_inner()).remove(id);
         // Its open sockets: nothing more is taken from them, and they close now.
         self.cut.lock().unwrap_or_else(|p| p.into_inner()).insert(id.to_owned());
@@ -594,43 +525,34 @@ impl Mobile {
             Err(_) => return Err(Refusal::Expired),
             Ok(()) => {}
         }
-        let db = self.db.lock();
-        let sql = |e: rusqlite::Error| Refusal::Internal(e.to_string());
+        let mut db = self.db.lock();
         // A request seen before is refused before it costs the device anything: only a new
         // request signed by the device's own key spends its budget. Someone who knows a device
         // id, or replays a recorded request, cannot use the budget up.
-        let seen: Option<i64> = db.query_row("SELECT 1 FROM mobile_nonces WHERE device_id = ?1 AND nonce = ?2", params![d.id, cred.nonce], |r| r.get(0)).optional().map_err(sql)?;
-        if seen.is_some() {
+        if store::nonce_seen(&db, &d.id, &cred.nonce).map_err(internal)? {
             return Err(Refusal::NonceSeen);
         }
         if !self.admit(&d.id, now) {
             return Err(Refusal::RateLimited);
         }
-        {
-            let mut purged = self.purged.lock().unwrap_or_else(|p| p.into_inner());
-            if now >= *purged + PURGE_EVERY_MS {
-                db.execute("DELETE FROM mobile_nonces WHERE expires <= ?1", params![now as i64]).map_err(sql)?;
-                *purged = now;
-            }
-        }
-        // A nonce can pass the time check until its `ts` + 120 s: it is kept that long (a second
-        // more), so a Hub restart does not let a recorded request in again.
-        let keep_until = cred.ts + limits::AUTH_SKEW_MS + 1_000;
-        let fresh = db.execute("INSERT OR IGNORE INTO mobile_nonces (device_id, nonce, expires) VALUES (?1, ?2, ?3)", params![d.id, cred.nonce, keep_until as i64]).map_err(sql)?;
-        if fresh != 1 {
-            return Err(Refusal::NonceSeen);
-        }
-        // Checked again under the lock: a revoke may have landed since the row was read.
-        let live: Option<i64> = db.query_row("SELECT 1 FROM mobile_devices WHERE id = ?1 AND revoked IS NULL", params![d.id], |r| r.get(0)).optional().map_err(sql)?;
-        if live.is_none() {
-            return Err(Refusal::Revoked);
-        }
+        let mut purged = self.purged.lock().unwrap_or_else(|p| p.into_inner());
+        let purge = now >= *purged + PURGE_EVERY_MS;
         let seen_due = d.last_seen.is_none_or(|t| now >= t + limits::MOBILE_SEEN_EVERY_MS) || d.last_ip != ip;
         let extend = d.expires.saturating_sub(now) < limits::MOBILE_EXTEND_BELOW_MS;
-        if seen_due || extend {
-            let expires = if extend { now + limits::CREDENTIAL_LIFETIME_MS } else { d.expires };
-            db.execute("UPDATE mobile_devices SET last_seen = ?1, last_ip = ?2, expires = ?3 WHERE id = ?4", params![now as i64, ip, expires as i64, d.id]).map_err(sql)?;
+        let expires = if extend { now + limits::CREDENTIAL_LIFETIME_MS } else { d.expires };
+        // A nonce can pass the time check until its `ts` + 120 s: it is kept that long (a second
+        // more), so a Hub restart does not let a recorded request in again. The device is checked
+        // again with it: a revoke may have landed since the row was read.
+        let request = store::Request { device: &d.id, nonce: &cred.nonce, keep_until: cred.ts + limits::AUTH_SKEW_MS + 1_000, now, purge, seen: (seen_due || extend).then_some((ip, expires)) };
+        match store::accept(&mut db, request).map_err(internal)? {
+            Accepted::Yes => {}
+            Accepted::Replay => return Err(Refusal::NonceSeen),
+            Accepted::Revoked => return Err(Refusal::Revoked),
         }
+        if purge {
+            *purged = now;
+        }
+        drop(purged);
         drop(db);
         self.mark_active(&d.id, now);
         Ok(d)
