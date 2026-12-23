@@ -470,6 +470,8 @@ CREATE TABLE activity.session_recordings (id uuid PRIMARY KEY, organization_id u
   reviewed and covered by the negative tests of section 14 item 14; the plain RLS path only for
   queries that walk a tenant-leading B-tree (recent rows, counts by type). Remaining limit: the
   cost of the plain RLS path grows with the organization's size, not with the matches.
+  **Built 2026-12-23 (M13-S9):** pattern (b) in `gateway/migrations/0007_knowledge_and_search.sql`; measurement and limits in
+  `docs/milestones/M13/M13-S9-KNOWLEDGE.md`. M18 decides its use for activity search.
 
 ### 6.5 `orchestration` (O1 to O6, E7)
 
