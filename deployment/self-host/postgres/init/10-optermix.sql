@@ -29,3 +29,5 @@ DO $$ DECLARE s text; BEGIN
     EXECUTE format('CREATE SCHEMA %I AUTHORIZATION optermix_owner', s);
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO optermix_app, optermix_worker, optermix_migrator, optermix_ctx, optermix_retention, optermix_search', s);
   END LOOP; END $$;
+-- Where the import from SQLite puts its raw rows; it empties it again before it commits.
+CREATE SCHEMA import_stage AUTHORIZATION optermix_migrator;

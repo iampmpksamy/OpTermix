@@ -6,6 +6,9 @@ generated fixtures (section 8), and its finding F4 was applied on 2026-12-11. Th
 Milestone 11** (master prompt section 15; [../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md](../../docs/milestones/M11/MILESTONE-11-BLOCKERS.md):75, R4).
 Target: [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md). Rollback: [ROLLBACK-PLAN.md](ROLLBACK-PLAN.md).
 
+**Update 2026-12-23 (M13-S4a):** the importer (stages 1 and 3 to 7) is built as `optermix-hub to-postgres`; see
+[../../docs/milestones/M13/M13-S4-CUTOVER.md](../../docs/milestones/M13/M13-S4-CUTOVER.md). Stages 2 and 8 to 11 are open.
+
 ## 1. What this file decides, and what it leaves open
 
 | # | Decision |

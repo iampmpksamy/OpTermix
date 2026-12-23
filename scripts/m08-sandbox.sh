@@ -503,6 +503,14 @@ print(json.dumps({"env": {k: os.environ[k] for k in keys}, "unset": unsets, "uns
       ( enter_device "$run" "$dev"; [[ $dev == hub ]] && hub_stop_quiet; core_stop >/dev/null || true
         left=$(other_device_pids | tr '\n' ' '); [[ -n ${left// } ]] && { note "ending leftover processes of $dev: $left"; end_pids $left; } || true )
     done
+    # M13-S4: keep what a real Hub wrote, as test input for the import (scripts/m13/import-suites.sh). Throwaway keys only.
+    if [[ -n ${M08_KEEP_DB:-} ]]; then
+      for db in "$SB/$run"/*/hub/data/gateway.db; do
+        [[ -f $db ]] || continue
+        to=$M08_KEEP_DB/$(basename "$SB")-$run-$(date +%s%N)
+        python3 -I -c 'import sqlite3,sys; sqlite3.connect(sys.argv[1]).backup(sqlite3.connect(sys.argv[2]))' "$db" "$to.db" && cp "$(dirname "$db")/hub.key" "$to.db.hub.key" || note "could not keep $db"
+      done
+    fi
     real=$(realpath -e "$SB/$run"); [[ $real == "$SB"/?* ]] || die "refusing to delete $real"
     rm -rf "$real"; echo "destroyed $run"
     ;;

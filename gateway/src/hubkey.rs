@@ -139,6 +139,11 @@ impl Hub {
 }
 
 /// fpr() of a stored raw public key.
+/// The public half of a key file's 32 bytes, without loading it as this Hub's key.
+pub fn public_of(seed: &[u8; SEED_LEN]) -> [u8; 32] {
+    KeyPair::from_seed(seed).public_bytes()
+}
+
 pub fn fingerprint_of(pubkey: &[u8]) -> String {
     ids::fingerprint(pubkey)
 }

@@ -554,6 +554,11 @@ jobs:
         env:
           M13_PG_IMAGE: optermix-postgres:ci-uid10001
         run: scripts/m13/pg-schema-test.sh
+      # M13-S4 (#109): the import from SQLite, from the Hub image, on generated data.
+      - name: Import from SQLite into PostgreSQL
+        env:
+          M13_PG_IMAGE: optermix-postgres:ci-uid10001
+        run: scripts/m13/import-test.sh optermix-hub:ci-uid10001
       # M13-S7 (#112): encrypted backup, loss of the database, restore from the copy with the off-host key.
       - name: PostgreSQL backup and restore drill
         run: scripts/m13/backup-drill.sh ci 10001
@@ -746,8 +751,13 @@ jobs:
         env:
           OLD_GATEWAY_070: .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
           OLD_HUB_09X: .tools/old-hubs/optermix-hub-0.9.1
+          M08_KEEP_DB: ${{ runner.temp }}/hub-databases
         run: |
+          mkdir -p "$M08_KEEP_DB"
           scripts/ci/hub-suites.sh "$RUNNER_TEMP/hub-suites" selftest gateway-pairing pairing sync connector mobile files-ssh security lifetime migrate-08 migrate-10 machines
+      # M13-S4 (#109): the databases these real Hubs wrote (throwaway owners, keys and devices) go through the import.
+      - name: Import the suites' databases into PostgreSQL
+        run: scripts/m13/import-suites.sh "$RUNNER_TEMP/hub-databases"
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
