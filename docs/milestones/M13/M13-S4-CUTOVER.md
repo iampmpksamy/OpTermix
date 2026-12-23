@@ -5,10 +5,43 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | not started |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 1 of 8 areas |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
+
+## S4b: the Hub's storage
+
+The Hub has about 210 SQL statements in 14 files, called from about 200 places that hold the one database lock. They move
+into `gateway/src/store/` area by area, each with its PostgreSQL version and one test that runs the same steps on both.
+**SQLite stays the only database a Hub can use** until every area has moved.
+
+| Area | State |
+|---|---|
+| Preferences | **done**: the pilot |
+| Operation receipts (`op_log`) | next |
+| Hub row, audit, sign-in and browser sessions | |
+| Devices | |
+| Phones and their request nonces | |
+| Pairing windows and requests | |
+| Machines, cores, layout cache | |
+| Sightings and SSH import | |
+
+**Choices made with the pilot**
+
+- **One PostgreSQL session behind the same lock, not a pool.** The Hub publishes each change on its bus while it still holds
+  the connection, so clients see changes in commit order. A pool would break that in many places at once. It can come later,
+  area by area, when several people use one Hub.
+- That session lives on its own thread, so ordinary and async code call it the same way. A call waits for it, as for SQLite now.
+- Each operation is one transaction that first names the person and the organization; row-level security does the rest.
+- After a lost connection the call fails and the next one signs in again, with the start-up check repeated. An error never
+  claims that nothing was written.
+- `sqlx` queries are checked by the tests, not at compile time: the committed query data that needs would have to be made
+  against a live database at every change. The design recommended compile-time checks; running each operation on both
+  databases finds the same mistakes and wrong answers as well.
+
+`scripts/m13/store-test.sh` runs the PostgreSQL side, checks the audit chain it leaves, and that a role with too many rights is
+refused before anything is served. CI runs it in `self-host-image`.
 
 ## S4a: the import
 

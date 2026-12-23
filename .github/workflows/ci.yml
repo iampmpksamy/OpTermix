@@ -559,6 +559,11 @@ jobs:
         env:
           M13_PG_IMAGE: optermix-postgres:ci-uid10001
         run: scripts/m13/import-test.sh optermix-hub:ci-uid10001
+      # M13-S4b (#109): the Hub's storage operations, the same steps on PostgreSQL as on SQLite.
+      - name: Storage operations on PostgreSQL
+        env:
+          M13_PG_IMAGE: optermix-postgres:ci-uid10001
+        run: scripts/m13/store-test.sh
       # M13-S7 (#112): encrypted backup, loss of the database, restore from the copy with the off-host key.
       - name: PostgreSQL backup and restore drill
         run: scripts/m13/backup-drill.sh ci 10001

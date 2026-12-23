@@ -365,6 +365,7 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | `retention.warning` | `data_class`, `scope`, `expires_at` or `quota_used_pct` (OD-7 retention and quota warnings) |
 | `archive.keep_forever.set`, `.cleared` | `scope`, `data_class`: authorized personal history kept without expiry (OD-7) |
 | `clock.skew.detected` | `source_stream`, `offset_ms` |
+| `preferences.changed` | `keys` (never the values); added 2026-12-23 (M13-S4b), today `prefs_changed` |
 
 ### 10.11 Synchronization and capture health (A)
 
