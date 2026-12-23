@@ -81,7 +81,7 @@ refused before anything is served. CI runs it in `self-host-image`.
   `platform.schema_migrations`. Repeating it changes neither.
 
 `scripts/m13/cutover-test.sh` moves a real Hub with these steps. Local run 2026-12-23 with the released 0.15.0 as the old Hub:
-**25 pass, 0 fail**. Same Hub id and key, same password, the browser stays signed in, the audit chain is whole across the move, the
+**30 pass, 0 fail**. Same Hub id and key, same password, the browser stays signed in, the audit chain is whole across the move, the
 old Hub leaves the closed file byte-identical, and the copy brings the Hub on SQLite back. CI runs it too.
 
 Not part of it yet: an installer step for all this. Desktops and phones across the move, and the way back after PostgreSQL took

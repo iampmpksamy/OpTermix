@@ -21,8 +21,6 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 const MAP: &str = include_str!("../migrations/import/sqlite3-map.sql");
-/// The newest migration this import was written for.
-const TARGET_SCHEMA: &str = "0012_new_hub";
 const DAY_MS: i64 = 86_400_000;
 /// 2020-01-01: an older audit time is a broken clock, not history.
 const OLDEST_S: i64 = 1_577_836_800;
@@ -265,8 +263,9 @@ async fn check_target(c: &mut PgConnection) -> Result<()> {
         bail!("E_TARGET_ROLE: signed in as {user}; the import runs as optermix_migrator");
     }
     let last: Option<String> = sqlx::query("SELECT max(version) FROM platform.schema_migrations WHERE kind = 'ddl'").fetch_one(&mut *c).await.context("E_TARGET_SCHEMA: no OpTermix schema in the target")?.try_get(0)?;
-    if last.as_deref() != Some(TARGET_SCHEMA) {
-        bail!("E_TARGET_SCHEMA: the target is at {}, this program needs {TARGET_SCHEMA}", last.unwrap_or_default());
+    let want = crate::pg_schema::newest();
+    if last.as_deref() != Some(want) {
+        bail!("E_TARGET_SCHEMA: the target is at {}, this program needs {want}; run optermix-hub migrate-postgres", last.unwrap_or_default());
     }
     if one_i64(c, "SELECT CASE WHEN pg_try_advisory_lock(7310902) THEN 1 ELSE 0 END::bigint").await? != 1 {
         bail!("E_BUSY: another import is running");

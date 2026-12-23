@@ -770,7 +770,9 @@ jobs:
         run: scripts/m13/cutover-test.sh .tools/old-hubs/optermix-hub-0.15.0
       # M13-S5 (#110): gate RG-1 to RG-8, against the last release that keeps its data in SQLite.
       - name: Way back from PostgreSQL with every security change
-        run: scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
+        run: |
+          scripts/m13/journal-test.sh
+          scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines

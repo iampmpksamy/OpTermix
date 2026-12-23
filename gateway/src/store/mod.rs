@@ -198,6 +198,7 @@ pub mod pg {
 
     async fn start(options: &PgConnectOptions, new: Option<impl FnOnce() -> Result<NewHub>>) -> Result<(PgConnection, Scope)> {
         let mut c = PgConnection::connect_with(options).await.context("cannot sign in to PostgreSQL")?;
+        crate::pg_schema::check(&mut c).await?;
         let problems: Vec<String> = sqlx::query("SELECT optermix.startup_problems()").fetch_all(&mut c).await.context("the start-up check cannot run")?.iter().map(|r| r.try_get(0)).collect::<Result<_, _>>()?;
         if !problems.is_empty() {
             return Err(anyhow!("PostgreSQL is not safe to use: {}", problems.join("; ")));
