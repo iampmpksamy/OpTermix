@@ -195,7 +195,7 @@ def main():
         opid = newid("op_") if i % 2 else str(uuid.UUID(bytes=rb(16), version=4))
         created = now_ms - (i % 2) * 2 * day - i * 1000
         ex("INSERT INTO op_log VALUES (?,?,?,?,?,?,?,?)",
-           (opid, "owner" if i % 3 else "device:" + devices[i % 50], machines[i % 200] if i % 7 else (newid("mc_") if i % 2 else None),
+           (opid, "owner" if i % 3 else "device:" + devices[i % 50], ["", hexs(16)][i // 5 % 2] if i % 5 == 0 else machines[i % 200] if i % 7 else (newid("mc_") if i % 2 else None),
             ["terminal.start", "space.arrange", "file.write"][i % 3], created, ["ok", "error", "running"][i % 3] if i % 50 else "running",
             json.dumps({"ok": True, "path": "dir/file%d.txt" % i}) if i % 4 else None, hashlib.sha256(rb(8)).hexdigest()))
     for i in range(10):

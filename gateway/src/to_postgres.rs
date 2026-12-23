@@ -166,7 +166,7 @@ fn prechecks(s: &Source, o: &Options) -> Result<()> {
         ("pairing_requests", "id", PairingRequest), ("pairing_requests", "window_id", PairingWindow), ("pairing_requests", "device_id", Device),
         ("pairing_requests", "mobile_device_id", Device), ("pairing_requests", "machine_id", Machine), ("machines", "id", Machine), ("machines", "owner_device", Device),
         ("machine_cores", "machine_id", Machine), ("machine_sightings", "id", Sighting), ("machine_sightings", "seen_by", Machine), ("machine_sightings", "linked_machine", Machine),
-        ("workspace_cache", "machine_id", Machine), ("op_log", "machine_id", Machine), ("audit", "machine_id", Machine),
+        ("workspace_cache", "machine_id", Machine), ("audit", "machine_id", Machine),
     ] {
         if let Some(i) = s.column(t, c).iter().position(|v| v.as_deref().is_some_and(|v| !ids::is_id(k, v))) {
             bail!("E_BAD_ID: {t}.{c} row {}", i + 1);
@@ -434,7 +434,14 @@ fn comparisons(s: &Source, o: &Options, now_ms: i64) -> Vec<Compare> {
     }).collect(), "k", &[
         ("k", "machine_id", Text), ("core_id", "core_id", Text), ("version", "version", Int), ("value", "value", Json), ("sha256", "sha256", Text), ("fetched", "ms:fetched_at", Ms),
     ], "infrastructure.space_layout_cache");
-    add("op_log", s.rows("op_log").into_iter().filter(|r| num(&r["created"]) > now_ms - DAY_MS).collect(), "op_id", &[
+    // An operation on no machine has an empty machine, one on the Hub's own core has the core's id: neither is a machine id.
+    let ops = s.rows("op_log").into_iter().filter(|r| num(&r["created"]) > now_ms - DAY_MS).map(|mut r| {
+        if !r["machine_id"].as_deref().is_some_and(|m| ids::is_id(Machine, m)) {
+            r.insert("machine_id".into(), None);
+        }
+        r
+    }).collect();
+    add("op_log", ops, "op_id", &[
         ("op_id", "op_id", Text), ("actor", "actor", Text), ("machine_id", "machine_id", Id(Machine)), ("kind", "kind", Text), ("created", "ms:created_at", Ms), ("status", "status", Text),
         ("result", "result", Json), ("payload_sha256", "payload_sha256", Text),
     ], "synchronization.operation_receipts");

@@ -90,7 +90,7 @@ INSERT INTO infrastructure.ssh_connections (id, organization_id, machine_id, mod
 SELECT uuidv7(), c.org, optermix.wire_to_uuid(m.id, 'mc_'), 'A', m.hub_alias, NULL, NULL, m.host_key_fpr
 FROM import_stage.machines m, import_stage.consts c WHERE m.route = 'hub-ssh';
 INSERT INTO synchronization.operation_receipts (op_id, organization_id, actor, machine_id, kind, created_at, status, result, payload_sha256)
-SELECT l.op_id, c.org, l.actor, CASE WHEN l.machine_id LIKE 'mc\_%' THEN optermix.wire_to_uuid(l.machine_id, 'mc_') END, l.kind, import_stage.ms(l.created),
+SELECT l.op_id, c.org, l.actor, CASE WHEN l.machine_id ~ '^mc_[0-9a-hjkmnp-tv-z]{26}$' THEN optermix.wire_to_uuid(l.machine_id, 'mc_') END, l.kind, import_stage.ms(l.created),
   l.status, import_stage.j(l.result), l.payload_sha256
 FROM import_stage.op_log l, import_stage.consts c WHERE l.created::bigint > c.now_ms - 86400000;   -- OP_DEDUPE_MS
 INSERT INTO identity.user_preferences (user_id, key, value, rev, updated_at, updated_by)

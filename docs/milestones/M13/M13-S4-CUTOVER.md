@@ -32,7 +32,7 @@ verifies all of it. The Hub's events go the normal way.
 
 Ended and expired browser sessions, used-up nonces, operation answers older than 24 hours, the link of a pairing request to a
 machine that no longer exists (counted in the report), addresses that are not addresses, and an SSH alias or host key on a
-machine that is not reached through SSH.
+machine that is not reached through SSH. The answer of an operation on the Hub's own core keeps no machine.
 
 ### Acceptance (MIGRATION-PLAN section 9)
 
@@ -47,6 +47,11 @@ machine that is not reached through SSH.
 | 4 refuses a filled target, another schema, the live file; keeps ids above 128 bits | met |
 | 5 a failed transformation leaves the target empty and the source unchanged | met: a write that fails half-way, and a row that arrives changed |
 | 6 rollback gates | **open**: S4c and S5 |
+
+**Generated data was not enough.** The Hub writes an empty text or a core id where an operation has no machine. The generator
+did not know that, and the first version of the import refused such a database, which every Hub in use can have. Fixed, and
+`scripts/m13/import-suites.sh` now imports the databases that the real Hubs of the Hub suites leave behind (desktops, phones,
+SSH machines). Six of them locally on 2026-12-23: all pass; the first version failed on one. CI runs it in `hub-suites`.
 
 ### Threat review (what S4a adds)
 
