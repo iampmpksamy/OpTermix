@@ -28,6 +28,7 @@ use crate::api_v2::{change, fail, internal, owner, parse};
 use crate::db::{self, Audit};
 use crate::endpoint::{self, LocalEndpoint, Route, RouteError};
 use crate::link::{Link, LinkError};
+use crate::store::ops;
 use crate::{AppState, proxy, registry};
 use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Path, State};
@@ -105,40 +106,19 @@ pub fn op_begin(st: &AppState, op_id: &str, actor: &str, machine_id: &str, kind:
     if !ids::is_op_id(op_id) {
         return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "op_id is op_ + 26 or a UUID", Value::Null));
     }
-    let started = *PROCESS_START;
     let sha = ids::sha256_hex(body);
-    let now = db::now_ms();
-    let db = st.db.lock();
-    let _ = db.execute("DELETE FROM op_log WHERE created < ?1", params![now.saturating_sub(limits::OP_DEDUPE_MS) as i64]);
-    let row: Option<(String, Option<String>, String, i64)> = db
-        .query_row("SELECT status, result, payload_sha256, created FROM op_log WHERE op_id = ?1", params![op_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
-        .optional()
-        .map_err(internal)?;
-    match row {
-        None => {
-            fresh(issued_at)?;
-            db.execute(
-                "INSERT INTO op_log (op_id, actor, machine_id, kind, created, status, result, payload_sha256) VALUES (?1, ?2, ?3, ?4, ?5, 'running', NULL, ?6)",
-                params![op_id, actor, machine_id, kind, now as i64, sha],
-            )
-            .map_err(internal)?;
-            Ok(OpState::Run)
-        }
-        Some((_, _, s, _)) if s != sha => Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "This op_id was used for another request", Value::Null)),
-        Some((status, _, _, created)) if status == "running" => {
-            let created = created.max(0) as u64;
-            if created < started || now.saturating_sub(created) > OP_RUNNING_STALE_MS {
-                // Its request ended without an answer (a Hub restart, a dropped request): the
-                // outcome is unknown and nothing is retried; the client looks before it acts again.
-                let body = json!({"status": "unknown", "op_id": op_id});
-                db.execute("UPDATE op_log SET status = '202', result = ?1 WHERE op_id = ?2", params![body.to_string(), op_id]).map_err(internal)?;
-                return Ok(OpState::Done(StatusCode::ACCEPTED, body));
-            }
-            Err(fail(StatusCode::CONFLICT, "busy", "This op is still running", Value::Null))
-        }
-        Some((status, result, _, _)) => {
-            let code = status.parse::<u16>().ok().and_then(|c| StatusCode::from_u16(c).ok()).unwrap_or(StatusCode::OK);
-            Ok(OpState::Done(code, result.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or(Value::Null)))
+    let clock = ops::Clock { now: db::now_ms(), started: *PROCESS_START, stale_ms: OP_RUNNING_STALE_MS };
+    let seen = ops::begin(&mut st.db.lock(), ops::NewOp { op_id, actor, machine_id, kind, payload_sha256: &sha }, fresh(issued_at).is_ok(), clock).map_err(internal)?;
+    match seen {
+        ops::Begin::New => Ok(OpState::Run),
+        ops::Begin::NotFresh => Err(not_fresh()),
+        ops::Begin::Seen(r) if r.payload_sha256 != sha => Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "This op_id was used for another request", Value::Null)),
+        // One cut short (its request ended without an answer: a Hub restart, a dropped request) is stored as
+        // unknown by now; nothing is retried, the client looks before it acts again.
+        ops::Begin::Seen(r) if r.status == ops::RUNNING => Err(fail(StatusCode::CONFLICT, "busy", "This op is still running", Value::Null)),
+        ops::Begin::Seen(r) => {
+            let code = r.status.parse::<u16>().ok().and_then(|c| StatusCode::from_u16(c).ok()).unwrap_or(StatusCode::OK);
+            Ok(OpState::Done(code, r.result.unwrap_or(Value::Null)))
         }
     }
 }
@@ -146,18 +126,18 @@ pub fn op_begin(st: &AppState, op_id: &str, actor: &str, machine_id: &str, kind:
 /// Stores an op's answer (`op_log` never stores request payloads, only answers of ids and
 /// versions).
 pub fn op_finish(st: &AppState, op_id: &str, status: StatusCode, result: &Value) {
-    let r = st.db.lock().execute("UPDATE op_log SET status = ?1, result = ?2 WHERE op_id = ?3", params![status.as_u16().to_string(), result.to_string(), op_id]);
-    if let Err(e) = r {
+    if let Err(e) = ops::finish(&st.db.lock(), op_id, status.as_u16(), result) {
         tracing::warn!("op_log: {e}");
     }
 }
 
 /// `issued_at` within 15 s of Hub time.
 pub fn fresh(issued_at: u64) -> R<()> {
-    if db::now_ms().abs_diff(issued_at) > limits::ISSUED_AT_SKEW_MS {
-        return Err(fail(StatusCode::CONFLICT, "expired", "The request was issued more than 15 s from Hub time; nothing ran", Value::Null));
-    }
-    Ok(())
+    if db::now_ms().abs_diff(issued_at) > limits::ISSUED_AT_SKEW_MS { Err(not_fresh()) } else { Ok(()) }
+}
+
+fn not_fresh() -> Response {
+    fail(StatusCode::CONFLICT, "expired", "The request was issued more than 15 s from Hub time; nothing ran", Value::Null)
 }
 
 fn finish(st: &AppState, op_id: &str, status: StatusCode, body: Value) -> Response {

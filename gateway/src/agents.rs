@@ -43,7 +43,6 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use optermix_protocol::wire_sync::{InboxAnswerRequest, TerminalView};
 use optermix_protocol::{ids, labels};
-use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -251,13 +250,13 @@ pub async fn inbox_seen(State(st): State<AppState>, headers: HeaderMap, Path(id)
 
 /// Whether `op_id` is in the op log (a repeat gets its stored answer, never a second send).
 fn op_known(st: &AppState, op_id: &str) -> bool {
-    st.db.lock().query_row("SELECT 1 FROM op_log WHERE op_id = ?1", params![op_id], |_| Ok(())).optional().ok().flatten().is_some()
+    crate::store::ops::known(&st.db.lock(), op_id).unwrap_or(false)
 }
 
 /// Forgets the op log row of an answer that never left the Hub: nothing is kept for an answer
 /// that was not sent.
 fn op_forget(st: &AppState, op_id: &str) {
-    let _ = st.db.lock().execute("DELETE FROM op_log WHERE op_id = ?1 AND status = 'running'", params![op_id]);
+    let _ = crate::store::ops::forget(&st.db.lock(), op_id);
 }
 
 fn offline() -> Response {

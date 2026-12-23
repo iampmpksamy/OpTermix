@@ -8,7 +8,24 @@
 //! gets the same shape: one session behind the same lock, and every operation is one blocking call and one transaction.
 //! The caller's thread waits, as it does for SQLite today.
 
+pub mod ops;
 pub mod prefs;
+
+#[cfg(test)]
+pub mod tests {
+    /// A person of scripts/m13/store-test.sh who is in no organization.
+    pub const OTHER: &str = "00000000-0000-7000-8000-000000000099";
+
+    /// The throwaway database of scripts/m13/store-test.sh; without its address these tests are skipped.
+    pub fn postgres() -> Option<super::pg::Pg> {
+        let Ok(url) = std::env::var("OPTERMIX_TEST_PG") else {
+            assert!(std::env::var("CI_STORE_TEST").is_err(), "the store test has no database");
+            eprintln!("skipped: no OPTERMIX_TEST_PG");
+            return None;
+        };
+        Some(super::pg::Pg::open(&url).unwrap())
+    }
+}
 
 // Used by the tests only until the cutover.
 #[allow(dead_code)]

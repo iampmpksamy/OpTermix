@@ -208,11 +208,7 @@ mod tests {
     /// Needs a throwaway database: scripts/m13/store-test.sh sets the address.
     #[test]
     fn preferences_on_postgres() {
-        let Ok(url) = std::env::var("OPTERMIX_TEST_PG") else {
-            assert!(std::env::var("CI_STORE_TEST").is_err(), "the store test has no database");
-            return eprintln!("skipped: no OPTERMIX_TEST_PG");
-        };
-        let pg = Pg::open(&url).unwrap();
+        let Some(pg) = crate::store::tests::postgres() else { return };
         let scope = pg.scope.clone();
         let mut db = Any::Pg(pg, scope.clone());
         story(&mut db);
@@ -221,7 +217,7 @@ mod tests {
         assert!(super::pg::apply(&pg, &scope, &[ch("theme", json!("moss"), 1)], Actor::Device { device_id: "not-an-id", machine_id: "mc_x", ip: "" }, 1).is_err());
         assert_eq!(super::pg::current(&pg, &scope, "theme").unwrap(), (json!("ink"), 1));
         // Another person reads nothing and writes nothing.
-        let other = Scope { user: "00000000-0000-7000-8000-000000000099".into(), org: scope.org.clone() };
+        let other = Scope { user: crate::store::tests::OTHER.into(), org: scope.org.clone() };
         assert!(super::pg::all(&pg, &other).unwrap().is_empty());
         assert!(super::pg::apply(&pg, &other, &[ch("theme", json!("moss"), 0)], OWNER, 1).is_err());
         // A lost connection: that call fails, the next one signs in again.
