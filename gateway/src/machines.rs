@@ -22,12 +22,12 @@
 //! Times are Unix ms; `rev` increases with every visible change.
 
 use crate::db::Db;
-use crate::store::machines::{By, Layout, Lite, Registry, rules};
+use crate::store::hub::Store;
+use crate::store::machines::{By, Layout, rules};
 use anyhow::Result;
 use optermix_protocol::ids;
 use optermix_protocol::wire_sync::{Machine, MachineState, Role, Route, RootView};
 use optermix_protocol::{limits, sanitize};
-use rusqlite::Connection;
 use serde_json::Value;
 
 pub use crate::store::machines::{MachineRow, rules::Hello};
@@ -181,31 +181,26 @@ pub fn line_state(core_state: &str) -> MachineState {
     }
 }
 
-/// Runs a rule in one transaction; a refusal or an error changes nothing.
-fn whole<T, E: From<rusqlite::Error>>(db: &mut Connection, f: impl FnOnce(&mut Lite<'_>) -> Result<T, E>) -> Result<T, E> {
-    let tx = db.transaction()?;
-    let out = f(&mut Lite(&tx))?;
-    tx.commit()?;
-    Ok(out)
-}
-
-pub fn get(db: &Connection, id: &str) -> Result<Option<MachineRow>> {
-    Lite(db).get(id)
+pub fn get(db: &Store, id: &str) -> Result<Option<MachineRow>> {
+    let id = id.to_owned();
+    db.rules(move |t| t.get(&id))
 }
 
 /// Live (not forgotten) machines, oldest first.
-pub fn list(db: &Connection) -> Result<Vec<MachineRow>> {
-    Lite(db).find(By::Live)
+pub fn list(db: &Store) -> Result<Vec<MachineRow>> {
+    db.rules(|t| t.find(By::Live))
 }
 
 /// The live machine whose current core is `core_id`.
-pub fn by_core(db: &Connection, core_id: &str) -> Result<Option<MachineRow>> {
-    Ok(Lite(db).find(By::Core(core_id))?.into_iter().next())
+pub fn by_core(db: &Store, core_id: &str) -> Result<Option<MachineRow>> {
+    let core_id = core_id.to_owned();
+    db.rules(move |t| Ok(t.find(By::Core(&core_id))?.into_iter().next()))
 }
 
 /// The live `hub-ssh` row whose Hub core name is `alias`.
-pub fn hub_ssh_by_alias(db: &Connection, alias: &str) -> Result<Option<MachineRow>> {
-    Ok(Lite(db).find(By::Alias(alias))?.into_iter().next())
+pub fn hub_ssh_by_alias(db: &Store, alias: &str) -> Result<Option<MachineRow>> {
+    let alias = alias.to_owned();
+    db.rules(move |t| Ok(t.find(By::Alias(&alias))?.into_iter().next()))
 }
 
 /// What the Hub learned about its own container core (hello / server.status).
@@ -220,8 +215,9 @@ pub struct HubCoreFacts {
 /// The registry row of the Hub container core, created or brought up to date and set online.
 /// Returns its id and whether its view changed; None when another route's machine already holds
 /// this core id (it is left alone and the Hub core has no row).
-pub fn ensure_hub_container(db: &mut Connection, f: &HubCoreFacts, hub_name: &str, now: u64) -> Result<Option<(String, bool)>> {
-    whole(db, |t| rules::ensure_hub_container(t, f, hub_name, now))
+pub fn ensure_hub_container(db: &Store, f: &HubCoreFacts, hub_name: &str, now: u64) -> Result<Option<(String, bool)>> {
+    let (f, hub_name) = (f.clone(), hub_name.to_owned());
+    db.rules(move |t| rules::ensure_hub_container(t, &f, &hub_name, now))
 }
 
 /// One line of the Hub core's `machine.list`.
@@ -281,20 +277,22 @@ pub enum SshUpsert {
 }
 
 /// Creates or updates the `hub-ssh` row of one machine.list line.
-pub fn upsert_hub_ssh(db: &mut Connection, line: &SshLine, now: u64) -> Result<SshUpsert> {
+pub fn upsert_hub_ssh(db: &Store, line: &SshLine, now: u64) -> Result<SshUpsert> {
     upsert_line(db, line, now, false)
 }
 
 /// [`upsert_hub_ssh`]; `held`: a row this line creates waits for the owner's review
 /// (`pending_review`, never bound until then) whatever its core (S13 review: an alias the Hub
 /// added and could not remove again).
-pub fn upsert_line(db: &mut Connection, line: &SshLine, now: u64, held: bool) -> Result<SshUpsert> {
-    whole(db, |t| rules::upsert_line(t, line, now, held))
+pub fn upsert_line(db: &Store, line: &SshLine, now: u64, held: bool) -> Result<SshUpsert> {
+    let line = line.clone();
+    db.rules(move |t| rules::upsert_line(t, &line, now, held))
 }
 
 /// Sets a machine's state (and why); true when it changed. Online also refreshes `last_seen`.
-pub fn set_state(db: &Connection, id: &str, state: MachineState, why: Option<&str>, now: u64) -> Result<bool> {
-    rules::set_state(&mut Lite(db), id, state, why, now)
+pub fn set_state(db: &Store, id: &str, state: MachineState, why: Option<&str>, now: u64) -> Result<bool> {
+    let (id, why) = (id.to_owned(), why.map(str::to_owned));
+    db.rules(move |t| rules::set_state(t, &id, state, why.as_deref(), now))
 }
 
 /// At Hub start no connector link exists yet, so no connector machine is online. A row the
@@ -306,40 +304,45 @@ pub fn set_state(db: &Connection, id: &str, state: MachineState, why: Option<&st
 /// docs/evidence/m08/s19/performance/fixes.json), and for one that never comes back, for good.
 /// Its link's hello sets it online again (link.rs). Held, pending and revoked rows keep their
 /// state. Returns how many machines changed.
-pub fn connectors_offline_at_start(db: &Connection, now: u64) -> Result<usize> {
-    rules::connectors_offline_at_start(&mut Lite(db), now)
+pub fn connectors_offline_at_start(db: &Store, now: u64) -> Result<usize> {
+    db.rules(move |t| rules::connectors_offline_at_start(t, now))
 }
 
 // ---- connector machines (S7) ------------------------------------------------------------------------
 
 /// The live machine that holds `core_id` now, else the live machine `machine_cores` binds it to
 /// (retired or not): whoever already owns that core id.
-pub fn holder_of_core(db: &Connection, core_id: &str) -> Result<Option<String>> {
-    rules::holder_of_core(&mut Lite(db), core_id)
+pub fn holder_of_core(db: &Store, core_id: &str) -> Result<Option<String>> {
+    let core_id = core_id.to_owned();
+    db.rules(move |t| rules::holder_of_core(t, &core_id))
 }
 
 /// A connector machine reported a core the Hub does not know: held (`identity_conflict`,
 /// `identity_note = 'core_id_changed:<id>'`) until the owner rebinds. True when it changed.
 /// A `revoked` row is never touched (a revoked machine cannot be made rebindable), and a
 /// `pending_review` row keeps its state and only records the note.
-pub fn hold_identity(db: &Connection, id: &str, note: &str, now: u64) -> Result<bool> {
-    rules::hold_identity(&mut Lite(db), id, note, now)
+pub fn hold_identity(db: &Store, id: &str, note: &str, now: u64) -> Result<bool> {
+    let (id, note) = (id.to_owned(), note.to_owned());
+    db.rules(move |t| rules::hold_identity(t, &id, &note, now))
 }
 
 /// A machine that must never be routed again: its row is `revoked`, or its owning device is.
-pub fn is_revoked(db: &Connection, m: &MachineRow) -> Result<bool> {
-    rules::is_revoked(&mut Lite(db), m)
+pub fn is_revoked(db: &Store, m: &MachineRow) -> Result<bool> {
+    let m = m.clone();
+    db.rules(move |t| rules::is_revoked(t, &m))
 }
 
 /// The machine's own core is back on its link: a hold left by a core that answered with another
 /// id (and was never rebound) ends. True when it changed.
-pub fn clear_identity_hold(db: &Connection, id: &str, now: u64) -> Result<bool> {
-    rules::clear_identity_hold(&mut Lite(db), id, now)
+pub fn clear_identity_hold(db: &Store, id: &str, now: u64) -> Result<bool> {
+    let id = id.to_owned();
+    db.rules(move |t| rules::clear_identity_hold(t, &id, now))
 }
 
 /// The link saw `core_id` on `machine_id` now.
-pub fn touch_core(db: &Connection, core_id: &str, machine_id: &str, now: u64) -> Result<()> {
-    Lite(db).touch_core(core_id, machine_id, now)
+pub fn touch_core(db: &Store, core_id: &str, machine_id: &str, now: u64) -> Result<()> {
+    let (core_id, machine_id) = (core_id.to_owned(), machine_id.to_owned());
+    db.rules(move |t| t.touch_core(&core_id, &machine_id, now))
 }
 
 /// Why a rebind was refused.
@@ -357,12 +360,6 @@ pub enum RebindError {
     Internal(anyhow::Error),
 }
 
-impl From<rusqlite::Error> for RebindError {
-    fn from(e: rusqlite::Error) -> Self {
-        RebindError::Internal(e.into())
-    }
-}
-
 impl From<anyhow::Error> for RebindError {
     fn from(e: anyhow::Error) -> Self {
         RebindError::Internal(e)
@@ -374,22 +371,25 @@ impl From<anyhow::Error> for RebindError {
 /// (`Gone`), the core id is one (`NotHeld`), the row or its device is not revoked, it waits for
 /// exactly this core id (`NotHeld`) and no other live machine holds that core id, current or in its
 /// history (`Conflict`).
-pub fn rebind_check(db: &Connection, id: &str, core_id: &str) -> Result<MachineRow, RebindError> {
-    rules::rebind_check(&mut Lite(db), id, core_id)
+pub fn rebind_check(db: &Store, id: &str, core_id: &str) -> Result<MachineRow, RebindError> {
+    let (id, core_id) = (id.to_owned(), core_id.to_owned());
+    db.rules(move |t| rules::rebind_check(t, &id, &core_id))
 }
 
 /// `POST /api/v2/machines/{id}/rebind {core_id}` (step-up): the owner confirms that the held
 /// machine's new core is the same machine. The old core id is retired in `machine_cores`, the new
 /// one bound; the machine leaves `identity_conflict`. Audited `machine_rebound`.
-pub fn rebind(db: &mut Connection, id: &str, core_id: &str, ip: &str, now: u64) -> Result<MachineRow, RebindError> {
-    whole(db, |t| rules::rebind(t, id, core_id, ip, now))
+pub fn rebind(db: &Store, id: &str, core_id: &str, ip: &str, now: u64) -> Result<MachineRow, RebindError> {
+    let (id, core_id, ip) = (id.to_owned(), core_id.to_owned(), ip.to_owned());
+    db.rules(move |t| rules::rebind(t, &id, &core_id, &ip, now))
 }
 
 /// `POST /api/v2/machines/{id}/review {accept:true}`: the owner accepts the machine (migration
 /// review, MACHINE-REGISTRY.md); a `pending_review` row becomes `offline` until its route says
 /// otherwise. Audited `machine_reviewed`. None: no such machine.
-pub fn review(db: &mut Connection, id: &str, ip: &str, now: u64) -> Result<Option<MachineRow>> {
-    whole(db, |t| rules::review(t, id, ip, now))
+pub fn review(db: &Store, id: &str, ip: &str, now: u64) -> Result<Option<MachineRow>> {
+    let (id, ip) = (id.to_owned(), ip.to_owned());
+    db.rules(move |t| rules::review(t, &id, &ip, now))
 }
 
 // ---- S13: forget (tombstones), a forgotten desktop coming back, merge, pruning ------------------
@@ -406,12 +406,6 @@ pub enum RegistryError {
     Internal(anyhow::Error),
 }
 
-impl From<rusqlite::Error> for RegistryError {
-    fn from(e: rusqlite::Error) -> Self {
-        RegistryError::Internal(e.into())
-    }
-}
-
 impl From<anyhow::Error> for RegistryError {
     fn from(e: anyhow::Error) -> Self {
         RegistryError::Internal(e)
@@ -420,8 +414,9 @@ impl From<anyhow::Error> for RegistryError {
 
 /// Whether a connector machine's device is still paired (not revoked): it brings the machine back
 /// as `pending_review` when it connects (MACHINE-REGISTRY "Duplicates, merge, forget").
-pub fn device_paired(db: &Connection, m: &MachineRow) -> Result<bool> {
-    rules::device_paired(&mut Lite(db), m)
+pub fn device_paired(db: &Store, m: &MachineRow) -> Result<bool> {
+    let m = m.clone();
+    db.rules(move |t| rules::device_paired(t, &m))
 }
 
 /// `DELETE /api/v2/machines/{id}?confirm=forget` (step-up): the row gets a tombstone (`deleted`,
@@ -430,16 +425,18 @@ pub fn device_paired(db: &Connection, m: &MachineRow) -> Result<bool> {
 /// Hub-SSH line, or its paired desktop connecting) returns as `pending_review`, never as this row
 /// silently. Nothing on the machine changes. The Hub's own core is never forgotten. Returns the
 /// row as it was. Audited `machine_forgotten`.
-pub fn forget(db: &mut Connection, id: &str, ip: &str, now: u64) -> Result<MachineRow, RegistryError> {
-    whole(db, |t| rules::forget(t, id, ip, now))
+pub fn forget(db: &Store, id: &str, ip: &str, now: u64) -> Result<MachineRow, RegistryError> {
+    let (id, ip) = (id.to_owned(), ip.to_owned());
+    db.rules(move |t| rules::forget(t, &id, &ip, now))
 }
 
 /// A paired device whose machine was forgotten connects again: its newest tombstoned machine comes
 /// back as `pending_review` with the same id (the connector's device.json names it), not reviewed,
 /// its core kept unless another live machine holds it now (then the hello decides: another
 /// machine's core is 4409). None: the device has no forgotten machine. Audited `machine_added`.
-pub fn revive_for_device(db: &mut Connection, device_id: &str, now: u64) -> Result<Option<String>> {
-    whole(db, |t| rules::revive_for_device(t, device_id, now))
+pub fn revive_for_device(db: &Store, device_id: &str, now: u64) -> Result<Option<String>> {
+    let device_id = device_id.to_owned();
+    db.rules(move |t| rules::revive_for_device(t, &device_id, now))
 }
 
 /// What a merge of `source` into `into` does (and whether it may).
@@ -465,22 +462,24 @@ pub struct MergePlan {
 /// stale record that is routed now (a Hub-SSH line online or connecting, a live connector link);
 /// a connector record whose device is still paired (it would come back for review: revoke the
 /// device first). `live_link`: the source has a live connector link.
-pub fn merge_plan(db: &Connection, id: &str, into: &str, live_link: bool) -> Result<MergePlan, RegistryError> {
-    rules::merge_plan(&mut Lite(db), id, into, live_link)
+pub fn merge_plan(db: &Store, id: &str, into: &str, live_link: bool) -> Result<MergePlan, RegistryError> {
+    let (id, into) = (id.to_owned(), into.to_owned());
+    db.rules(move |t| rules::merge_plan(t, &id, &into, live_link))
 }
 
 /// `POST /api/v2/machines/{id}/merge {into, base_rev}` (step-up): applies [`merge_plan`] in one
 /// transaction (CAS on the stale record's `rev`). Audited `machine_merged`. Returns the plan and
 /// the live record after the merge.
-pub fn merge(db: &mut Connection, id: &str, into: &str, base_rev: u64, live_link: bool, ip: &str, now: u64) -> Result<(MergePlan, MachineRow), RegistryError> {
-    whole(db, |t| rules::merge(t, id, into, base_rev, live_link, ip, now))
+pub fn merge(db: &Store, id: &str, into: &str, base_rev: u64, live_link: bool, ip: &str, now: u64) -> Result<(MergePlan, MachineRow), RegistryError> {
+    let (id, into, ip) = (id.to_owned(), into.to_owned(), ip.to_owned());
+    db.rules(move |t| rules::merge(t, &id, &into, base_rev, live_link, &ip, now))
 }
 
 /// Tombstones older than [`limits::TOMBSTONE_MS`] go for good, with their core history, cache and
 /// sightings. A connector record whose device is still paired is kept (its device.json names it;
 /// it comes back as `pending_review` when that device connects). Returns how many went.
-pub fn prune_tombstones(db: &mut Connection, now: u64) -> Result<usize> {
-    whole(db, |t| rules::prune_tombstones(t, now))
+pub fn prune_tombstones(db: &Store, now: u64) -> Result<usize> {
+    db.rules(move |t| rules::prune_tombstones(t, now))
 }
 
 /// Why a PATCH was refused.
@@ -493,9 +492,9 @@ pub enum PatchError {
     Internal(anyhow::Error),
 }
 
-impl From<rusqlite::Error> for PatchError {
-    fn from(e: rusqlite::Error) -> Self {
-        PatchError::Internal(e.into())
+impl From<anyhow::Error> for PatchError {
+    fn from(e: anyhow::Error) -> Self {
+        PatchError::Internal(e)
     }
 }
 
@@ -507,38 +506,46 @@ pub fn patch(db: &Db, id: &str, display_name: Option<&str>, role: Option<Role>, 
         }
         other => other.map(str::to_owned),
     };
-    whole(&mut db.lock(), |t| rules::patch(t, id, name.as_deref(), role, base_rev, ip)).map(|m| m.view())
+    let (id, ip) = (id.to_owned(), ip.to_owned());
+    db.lock().rules(move |t| rules::patch(t, &id, name.as_deref(), role, base_rev, &ip)).map(|m| m.view())
 }
 
 /// What a desktop's hello says about its machine.
-pub fn hello(db: &Connection, id: &str, h: Hello, now: u64) -> Result<()> {
-    rules::hello(&mut Lite(db), id, h, now)
+pub fn hello(db: &Store, id: &str, h: Hello, now: u64) -> Result<()> {
+    let id = id.to_owned();
+    db.rules(move |t| rules::hello(t, &id, h, now))
 }
 
 /// What the machine's owner allows on it now (JSON).
-pub fn set_policy(db: &Connection, id: &str, capabilities: &str, roots: &str) -> Result<()> {
-    rules::set_policy(&mut Lite(db), id, capabilities, roots)
+pub fn set_policy(db: &Store, id: &str, capabilities: &str, roots: &str) -> Result<()> {
+    let (id, capabilities, roots) = (id.to_owned(), capabilities.to_owned(), roots.to_owned());
+    db.rules(move |t| rules::set_policy(t, &id, &capabilities, &roots))
 }
 
 /// The layout kept for when the machine is offline.
-pub fn layout(db: &Connection, id: &str) -> Result<Option<Layout>> {
-    Lite(db).layout(id)
+pub fn layout(db: &Store, id: &str) -> Result<Option<Layout>> {
+    let id = id.to_owned();
+    db.rules(move |t| t.layout(&id))
 }
 
 /// Keeps a layout; never for a machine forgotten meanwhile (a tombstone keeps no copy).
-pub fn keep_layout(db: &Connection, id: &str, l: &Layout) -> Result<bool> {
-    rules::keep_layout(&mut Lite(db), id, l)
+pub fn keep_layout(db: &Store, id: &str, l: &Layout) -> Result<bool> {
+    let (id, l) = (id.to_owned(), l.clone());
+    db.rules(move |t| rules::keep_layout(t, &id, &l))
 }
 
 /// True when there was one.
-pub fn drop_layout(db: &Connection, id: &str) -> Result<bool> {
-    Lite(db).drop_layout(id)
+pub fn drop_layout(db: &Store, id: &str) -> Result<bool> {
+    let id = id.to_owned();
+    db.rules(move |t| t.drop_layout(&id))
 }
 
 /// Test helpers shared with import.rs and the route tests.
 #[cfg(test)]
 pub(crate) mod tests_support {
     use super::*;
+    use crate::store::machines::{Lite, Registry};
+    use rusqlite::Connection;
     use optermix_protocol::ids::IdKind;
     use rusqlite::params;
 
@@ -568,6 +575,7 @@ pub(crate) mod tests_support {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::Connection;
     use optermix_protocol::ids::IdKind;
     use rusqlite::params;
     use serde_json::json;

@@ -227,6 +227,46 @@ pub mod pg {
         Ok(r.try_get::<Option<i64>, _>(i)?.unwrap_or(0).max(0) as u64)
     }
 
+    /// A new Hub's owner exists from its first start, without a password; the first set-up gives them their name and one.
+    pub fn create_owner(pg: &Pg, scope: &Scope, username: &str, hash: &str, now: u64) -> Result<bool> {
+        let (username, hash) = (username.to_owned(), hash.to_owned());
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                let r = sqlx::query("UPDATE identity.users SET username = $1, password_hash = $2, password_changed_at = to_timestamp($3), updated_at = clock_timestamp(), rev = rev + 1 WHERE id = optermix.setting_user() AND password_hash IS NULL")
+                    .bind(&username)
+                    .bind(hash)
+                    .bind(now as i64)
+                    .execute(&mut *c)
+                    .await?;
+                if r.rows_affected() == 0 {
+                    return Ok(false);
+                }
+                by_owner(c, "setup", &username, "").await?;
+                Ok(true)
+            })
+        })
+    }
+
+    pub fn hub(pg: &Pg, scope: &Scope) -> Result<crate::db::HubRow> {
+        pg.tx(scope, |c| {
+            Box::pin(async move {
+                let r = sqlx::query("SELECT optermix.uuid_to_wire(hub_id, 'hb_', hub_legacy_id), name, public_key, connectors_enabled, mobile_enabled FROM platform.hub_instance").fetch_one(c).await?;
+                Ok(crate::db::HubRow { hub_id: r.try_get(0)?, name: r.try_get(1)?, pubkey: r.try_get(2)?, connectors_enabled: r.try_get(3)?, mobile_enabled: r.try_get(4)? })
+            })
+        })
+    }
+
+    /// The name the Hub's settings give it; no event, as on SQLite.
+    pub fn rename_hub(pg: &Pg, scope: &Scope, name: &str) -> Result<()> {
+        let name = name.to_owned();
+        pg.tx(scope, |c| {
+            Box::pin(async move {
+                sqlx::query("UPDATE platform.hub_instance SET name = $1, rev = rev + 1").bind(name).execute(c).await?;
+                Ok(())
+            })
+        })
+    }
+
     pub fn owner(pg: &Pg, scope: &Scope) -> Result<Option<Owner>> {
         pg.tx(scope, |c| {
             Box::pin(async move {
@@ -490,7 +530,7 @@ mod tests {
     fn sign_in_on_sqlite() {
         let dir = crate::db::tests::temp("store-auth");
         let opened = crate::db::open(&dir, None).unwrap();
-        let mut db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let mut db = opened.db.take();
         assert_eq!(owner(&db).unwrap(), None);
         assert!(create_owner(&mut db, "owner", "hash-1", T).unwrap() && !create_owner(&mut db, "other", "hash-9", T).unwrap());
         let mut db = Any::Lite(db);

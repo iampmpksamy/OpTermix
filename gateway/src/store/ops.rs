@@ -263,7 +263,7 @@ mod tests {
     fn receipts_on_sqlite() {
         let dir = crate::db::tests::temp("store-ops");
         let opened = crate::db::open(&dir, None).unwrap();
-        story(&mut Any::Lite(std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap())));
+        story(&mut Any::Lite(opened.db.take()));
         let _ = std::fs::remove_dir_all(dir);
     }
 

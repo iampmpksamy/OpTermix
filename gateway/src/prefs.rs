@@ -37,7 +37,7 @@
 
 use crate::api_v2::{change, fail, internal, owner, parse};
 use crate::db;
-use crate::store::prefs as store;
+use crate::store::hub::prefs as store;
 use crate::workspace_ops::{OpState, op_begin, op_finish, read_body};
 use crate::{AppState, proxy};
 use anyhow::Result;
@@ -50,7 +50,6 @@ use optermix_protocol::prefs as rp;
 use optermix_protocol::wire_connector::{PrefChange, PrefResult, PrefsLocal, PrefsResult};
 use optermix_protocol::wire_sync::{PrefsPatch, PrefsState, Topic};
 use optermix_protocol::{ids, limits};
-use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 
@@ -89,7 +88,7 @@ pub struct Changed {
 }
 
 /// The allow-listed preferences as the Hub holds them (rows of other keys are never shown).
-pub fn state(db: &Connection) -> PrefsState {
+pub fn state(db: &crate::store::hub::Store) -> PrefsState {
     let mut out = PrefsState::default();
     for (k, v, rev) in store::all(db).unwrap_or_default() {
         if rp::is_synced_pref(&k) {
@@ -123,7 +122,7 @@ pub fn commit(st: &AppState, changes: &[PrefChange], actor: Actor<'_>, now: u64)
 }
 
 /// The Hub's value of a key a change names (`null`, rev 0 for a key outside the allow-list).
-fn current_of(db: &Connection, key: &str) -> Result<(Value, u64)> {
+fn current_of(db: &crate::store::hub::Store, key: &str) -> Result<(Value, u64)> {
     if rp::is_synced_pref(key) { store::current(db, key) } else { Ok((Value::Null, 0)) }
 }
 
@@ -236,11 +235,12 @@ pub async fn patch_prefs(State(st): State<AppState>, ConnectInfo(peer): ConnectI
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::hub::Store;
 
-    fn db() -> Connection {
+    fn db() -> Store {
         let dir = crate::db::tests::temp(&format!("prefs-{}", ids::new_id(ids::IdKind::Op)));
         let opened = crate::db::open(&dir, None).unwrap();
-        let conn = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let conn = Store::Lite(opened.db.take());
         let _ = std::fs::remove_dir_all(&dir);
         conn
     }

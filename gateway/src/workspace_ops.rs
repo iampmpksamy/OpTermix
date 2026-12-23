@@ -28,7 +28,7 @@ use crate::api_v2::{change, fail, internal, owner, parse};
 use crate::db::{self, Audit};
 use crate::endpoint::{self, LocalEndpoint, Route, RouteError};
 use crate::link::{Link, LinkError};
-use crate::store::ops;
+use crate::store::hub::ops;
 use crate::{AppState, proxy, registry};
 use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Path, State};
@@ -375,7 +375,7 @@ pub async fn workspace_ops(State(st): State<AppState>, ConnectInfo(peer): Connec
             for (step, err) in &done.after_failed {
                 tracing::warn!("workspace op {}: {} on {} failed after the write: {err}", req.op_id, step.core_call().0, step.address());
             }
-            let _ = db::audit(&st.db.lock(), &Audit { event: "workspace_op", detail: &format!("{} {}", req.op_id, kinds.join(",")), actor: "owner", machine_id: Some(&ep.machine_id), ip: &ip });
+            let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "workspace_op", detail: &format!("{} {}", req.op_id, kinds.join(",")), actor: "owner", machine_id: Some(&ep.machine_id), ip: &ip });
             let body = serde_json::to_value(WorkspaceOpsResult { applied_version: done.version, results: done.applied.results }).expect("serializable");
             finish(&st, &req.op_id, StatusCode::OK, body)
         }
@@ -532,7 +532,7 @@ pub async fn start_terminal(State(st): State<AppState>, ConnectInfo(peer): Conne
             tab_id = json!(t);
         }
     }
-    let _ = db::audit(&st.db.lock(), &Audit { event: "terminal_started", detail: &format!("{} {}/{address}", req.op_id, ep.core_id), actor: "owner", machine_id: Some(&ep.machine_id), ip: &ip });
+    let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "terminal_started", detail: &format!("{} {}/{address}", req.op_id, ep.core_id), actor: "owner", machine_id: Some(&ep.machine_id), ip: &ip });
     let body = json!({"ref": format!("{}/{address}", ep.core_id), "pid": pid, "created_ms": created_ms, "placed": placed, "space_id": space_id, "tab_id": tab_id});
     finish(&st, &req.op_id, StatusCode::OK, body)
 }
@@ -578,7 +578,7 @@ fn audit_refused_start(st: &AppState, ip: &str, req: &TerminalStartRequest, why:
 /// (`-` when malformed) or `v1` for the M07 route, which has none.
 pub(crate) fn audit_refused_agent(st: &AppState, ip: &str, op: &str, agent_id: Option<&str>, why: &str) {
     let agent = agent_id.filter(|a| optermix_protocol::wire_connector::is_agent_id(a)).unwrap_or("-");
-    let _ = db::audit(&st.db.lock(), &Audit { event: "terminal_start_refused", detail: &format!("{op} {agent} {why}"), actor: "owner", machine_id: None, ip });
+    let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "terminal_start_refused", detail: &format!("{op} {agent} {why}"), actor: "owner", machine_id: None, ip });
 }
 
 /// Where a just-started terminal is placed, for its `herdr.space`/`herdr.tab` labels and the
@@ -606,7 +606,7 @@ async fn connector_edit(st: &AppState, link: &Link, client: &optermix_protocol::
         Ok(v) => match serde_json::from_value::<optermix_protocol::wire_connector::WorkspaceEdited>(v) {
             Ok(done) => {
                 let kinds: Vec<&str> = req.edits.iter().map(|e| e.kind()).collect();
-                let _ = db::audit(&st.db.lock(), &Audit { event: "workspace_op", detail: &format!("{} {}", req.op_id, kinds.join(",")), actor: "owner", machine_id: Some(&link.machine_id), ip });
+                let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "workspace_op", detail: &format!("{} {}", req.op_id, kinds.join(",")), actor: "owner", machine_id: Some(&link.machine_id), ip });
                 let body = serde_json::to_value(WorkspaceOpsResult { applied_version: done.version, results: done.results }).expect("serializable");
                 finish(st, &req.op_id, StatusCode::OK, body)
             }
@@ -641,7 +641,7 @@ async fn connector_start(st: &AppState, link: &Link, client: &optermix_protocol:
     let Some(t) = started.filter(|t| ids::is_terminal_address(&t.address)) else {
         return finish(st, &req.op_id, StatusCode::INTERNAL_SERVER_ERROR, json!({"error": {"code": "internal", "message": "The desktop answered without a terminal address"}}));
     };
-    let _ = db::audit(&st.db.lock(), &Audit { event: "terminal_started", detail: &format!("{} {}/{}", req.op_id, link.core_id, t.address), actor: "owner", machine_id: Some(&link.machine_id), ip });
+    let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "terminal_started", detail: &format!("{} {}/{}", req.op_id, link.core_id, t.address), actor: "owner", machine_id: Some(&link.machine_id), ip });
     let body = json!({"ref": format!("{}/{}", link.core_id, t.address), "pid": t.pid, "created_ms": t.created_ms, "placed": t.placed, "space_id": t.space_id, "tab_id": t.tab_id});
     finish(st, &req.op_id, StatusCode::OK, body)
 }

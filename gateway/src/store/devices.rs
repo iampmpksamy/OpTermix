@@ -521,7 +521,7 @@ mod tests {
     fn devices_on_sqlite() {
         let dir = crate::db::tests::temp("store-devices");
         let opened = crate::db::open(&dir, None).unwrap();
-        let db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let db = opened.db.take();
         sqlite(&db);
         let mut db = Any::Lite(db);
         story(&mut db);

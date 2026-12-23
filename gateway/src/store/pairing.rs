@@ -1037,7 +1037,7 @@ mod tests {
     fn pairing_on_sqlite() {
         let dir = crate::db::tests::temp("store-pairing");
         let opened = crate::db::open(&dir, None).unwrap();
-        let db = std::mem::replace(&mut *opened.db.lock(), Connection::open_in_memory().unwrap());
+        let db = opened.db.take();
         story(&mut Any::Lite(db));
         let _ = std::fs::remove_dir_all(dir);
     }

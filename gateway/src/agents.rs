@@ -250,13 +250,13 @@ pub async fn inbox_seen(State(st): State<AppState>, headers: HeaderMap, Path(id)
 
 /// Whether `op_id` is in the op log (a repeat gets its stored answer, never a second send).
 fn op_known(st: &AppState, op_id: &str) -> bool {
-    crate::store::ops::known(&st.db.lock(), op_id).unwrap_or(false)
+    crate::store::hub::ops::known(&st.db.lock(), op_id).unwrap_or(false)
 }
 
 /// Forgets the op log row of an answer that never left the Hub: nothing is kept for an answer
 /// that was not sent.
 fn op_forget(st: &AppState, op_id: &str) {
-    let _ = crate::store::ops::forget(&st.db.lock(), op_id);
+    let _ = crate::store::hub::ops::forget(&st.db.lock(), op_id);
 }
 
 fn offline() -> Response {
@@ -357,7 +357,7 @@ pub async fn inbox_answer(State(st): State<AppState>, ConnectInfo(peer): Connect
     if status == StatusCode::OK {
         let ip = proxy::of(&st.cfg, peer, &headers).to_string();
         let what = format!("{} {} {core_id}/{address}", req.op_id, action.as_str().unwrap_or(""));
-        let _ = db::audit(&st.db.lock(), &Audit { event: "answer_sent", detail: &what, actor: "owner", machine_id: Some(&link.machine_id), ip: &ip });
+        let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "answer_sent", detail: &what, actor: "owner", machine_id: Some(&link.machine_id), ip: &ip });
     }
     (status, Json(out)).into_response()
 }

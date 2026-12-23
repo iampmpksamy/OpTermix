@@ -69,7 +69,7 @@
 use crate::corewatch::{publish_machine, publish_removed, publish_terminal, publish_workspace};
 use crate::db::{self, Audit};
 use crate::devices::{self, DeviceError, KeyUsed, Notice};
-use crate::store::devices as store;
+use crate::store::hub::devices as store;
 use crate::store::machines::Layout;
 use crate::{AppState, machines, proxy};
 use axum::body::Body;
@@ -1110,7 +1110,7 @@ pub enum Identity {
     Changed,
 }
 
-pub fn identity(db: &rusqlite::Connection, machine: &machines::MachineRow, core_id: &str) -> anyhow::Result<Identity> {
+pub fn identity(db: &crate::store::hub::Store, machine: &machines::MachineRow, core_id: &str) -> anyhow::Result<Identity> {
     if machine.core_id.as_deref() == Some(core_id) {
         return Ok(Identity::Same);
     }
@@ -1218,7 +1218,7 @@ async fn run(st: AppState, ws: Ws, budget: Arc<AtomicUsize>, permit: OwnedSemaph
     let actor = format!("device:{device_id}");
     let hold = match &ident {
         Identity::Conflict(other) => {
-            let _ = db::audit(&st.db.lock(), &Audit { event: "identity_conflict", detail: &format!("{device_id} reported core {} held by {other}", hello.core.id), actor: &actor, machine_id: Some(&machine.id), ip: &ip });
+            let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "identity_conflict", detail: &format!("{device_id} reported core {} held by {other}", hello.core.id), actor: &actor, machine_id: Some(&machine.id), ip: &ip });
             tracing::warn!("connector {device_id}: its core is another machine's ({other}); closed 4409");
             return close_now(&mut sink, close::CONFLICT, reason::IDENTITY_CONFLICT).await;
         }
@@ -1226,7 +1226,7 @@ async fn run(st: AppState, ws: Ws, budget: Arc<AtomicUsize>, permit: OwnedSemaph
             let note = format!("core_id_changed:{}", hello.core.id);
             let changed = machines::hold_identity(&st.db.lock(), &machine.id, &note, now).unwrap_or(false);
             if changed {
-                let _ = db::audit(&st.db.lock(), &Audit { event: "machine_identity_conflict", detail: &note, actor: &actor, machine_id: Some(&machine.id), ip: &ip });
+                let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "machine_identity_conflict", detail: &note, actor: &actor, machine_id: Some(&machine.id), ip: &ip });
                 publish_machine(&st, &machine.id);
             }
             Some(reason::CORE_IDENTITY_CHANGED.to_owned())
@@ -1976,13 +1976,13 @@ impl Actor {
         let ident = identity(&st.db.lock(), &machine, new_core);
         match ident {
             Ok(Identity::Conflict(other)) => {
-                let _ = db::audit(&st.db.lock(), &Audit { event: "identity_conflict", detail: &format!("{} reported core {new_core} held by {other}", self.link.device_id), actor: &actor, machine_id: Some(&machine.id), ip: &self.link.ip });
+                let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "identity_conflict", detail: &format!("{} reported core {new_core} held by {other}", self.link.device_id), actor: &actor, machine_id: Some(&machine.id), ip: &self.link.ip });
                 End::Close(close::CONFLICT, reason::IDENTITY_CONFLICT.into())
             }
             Ok(Identity::Changed) => {
                 let note = format!("core_id_changed:{new_core}");
                 if machines::hold_identity(&st.db.lock(), &machine.id, &note, now).unwrap_or(false) {
-                    let _ = db::audit(&st.db.lock(), &Audit { event: "machine_identity_conflict", detail: &note, actor: &actor, machine_id: Some(&machine.id), ip: &self.link.ip });
+                    let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "machine_identity_conflict", detail: &note, actor: &actor, machine_id: Some(&machine.id), ip: &self.link.ip });
                     publish_machine(st, &machine.id);
                 }
                 End::Close(close::RESTART, reason::CORE_IDENTITY_CHANGED.into())
@@ -2037,7 +2037,7 @@ impl Actor {
     /// audited, and the link closes 4413 (TM-21: the Hub's sync state is bounded per core).
     fn too_many_terminals(&self) -> Option<End> {
         let detail = format!("over {} terminals on core {}", limits::CONNECTOR_TERMINALS_MAX, &self.link.core_id[..8]);
-        let _ = db::audit(&self.st.db.lock(), &Audit { event: "connector_limit", detail: &detail, actor: &format!("device:{}", self.link.device_id), machine_id: Some(&self.link.machine_id), ip: &self.link.ip });
+        let _ = crate::store::hub::audit::record(&self.st.db.lock(), &Audit { event: "connector_limit", detail: &detail, actor: &format!("device:{}", self.link.device_id), machine_id: Some(&self.link.machine_id), ip: &self.link.ip });
         self.protocol(close::TOO_LARGE, "too many terminals")
     }
 
@@ -2231,7 +2231,7 @@ pub fn sync_status(st: &AppState) -> Value {
         let link = st.links.machine(&m.id);
         let stats = link.as_ref().map(|l| lock(&l.stats).clone()).unwrap_or_default();
         let ws = m.core_id.as_deref().and_then(|c| st.watch.workspace(c)).map(|(_, s)| s);
-        let conflicts = crate::store::audit::identity_conflicts(&st.db.lock(), &m.id, since).unwrap_or(0);
+        let conflicts = crate::store::hub::audit::identity_conflicts(&st.db.lock(), &m.id, since).unwrap_or(0);
         let protocol = match m.route.as_str() {
             "connector" => link.as_ref().map(|_| optermix_protocol::CONNECTOR_PROTOCOL),
             "hub-core" | "hub-ssh" => Some("hc"),

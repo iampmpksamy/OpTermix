@@ -8,7 +8,7 @@
 //! Times are Unix ms.
 
 use crate::db::Db;
-use crate::store::devices::{self as store, Revoked, Rotated, Rotation};
+use crate::store::hub::devices::{self as store, Revoked, Rotated, Rotation};
 use anyhow::Result;
 use axum::http::StatusCode;
 use optermix_protocol::wire_connector::DeviceRotate;
@@ -34,7 +34,7 @@ pub enum Notice {
     Hub,
 }
 
-pub use crate::store::devices::{DeviceRow, get, machine_of};
+pub use crate::store::hub::devices::{DeviceRow, get, machine_of};
 
 impl DeviceRow {
     pub fn view(&self, machine_id: Option<String>, online: bool) -> Device {

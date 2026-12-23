@@ -400,7 +400,7 @@ async fn put_settings(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
     };
     let mut turned_off = false;
     {
-        use crate::store::auth::{Setting, set};
+        use crate::store::hub::auth::{Setting, set};
         let mut db = st.db.lock();
         let res = (|| -> anyhow::Result<()> {
             if let Some(on) = b.connectors_enabled
@@ -1049,7 +1049,7 @@ async fn import_commit(State(st): State<AppState>, ConnectInfo(peer): ConnectInf
     let mut results = Vec::new();
     for (item, s, matched) in plan {
         let audit = |detail: &str, mid: Option<&str>| {
-            let _ = db::audit(&st.db.lock(), &Audit { event: "machine_imported", detail, actor: "owner", machine_id: mid, ip: &ip });
+            let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "machine_imported", detail, actor: "owner", machine_id: mid, ip: &ip });
         };
         let out = match item.action {
             ImportAction::Link => {
