@@ -143,6 +143,9 @@ are files outside PostgreSQL and are backed up as described next; a restored dat
 against `hub.key` at start (`gateway/src/db.rs:311-317` today; the same check on
 `platform.hub_instance`).
 
+**Built 2026-12-23 (M13-S7):** the built-in tools with `age`; `docs/milestones/M13/M13-S7-BACKUP.md` lists the choices and
+what is left out (weekly logical dumps, the health endpoint of the Hub).
+
 ### 5.1 Encryption and where the keys live
 
 Every backup file (base backup, WAL segment, dump, archived partition, `hub.key` copy) is

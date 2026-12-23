@@ -1,0 +1,162 @@
+#!/bin/bash
+# OpTermix PostgreSQL backups (M13-S7, #112). Runs inside the optermix-postgres image. It only ever has PUBLIC keys,
+# except in `restore` and `hub-key`, which read a private key from stdin and keep it in memory (/run/keys, a tmpfs).
+#
+#   schedule            the service `backup`: collects the WAL, makes a base backup every day, removes old ones
+#   run                 one base backup now
+#   health              exit 0 while the last base backup and the WAL archive are recent
+#   keygen              print two new key pairs; run it on a computer that is not the Hub's
+#   wal <path> <name>   PostgreSQL's archive_command (service `postgres`)
+#   restore <set> [time]   into the empty folder /target, up to `time` or to the end; the backup key on stdin
+#   hub-key <set>       write hub.key to stdout; the recovery key on stdin
+#
+# /backups/base/<UTC time>/  base.tar.zst.age (to the backup key), hub.key.age (to the recovery key), INFO, SHA256SUMS
+# /backups/wal/              <WAL file>.zst.age (to the backup key)
+# Copy /backups off this host: everything in it but INFO and the names is encrypted.
+set -euo pipefail
+umask 027
+say() { echo "backup: $*" >&2; }
+die() { say "$*"; exit 1; }
+keep_days=${OPTERMIX_BACKUP_KEEP_DAYS:-14}
+hour=${OPTERMIX_BACKUP_HOUR:-2}
+sql() { psql -XAtq -v ON_ERROR_STOP=1 -h /var/run/postgresql -U optermix_backup -d optermix "$@"; }
+public_key() { [[ ${!1:-} =~ ^age1[a-z0-9]+$ ]] || die "$1 is not set to a public key (age1...). Make the keys with: optermix-backup keygen"; printf %s "${!1}"; }
+sets() { find /backups/base -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' -printf '%f\n' 2>/dev/null | sort; }
+info() { sed -n "s/^$2=//p" "/backups/base/$1/INFO"; }
+epoch() { date -u -d "${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}" +%s; }
+
+wal() {  # as postgres; PostgreSQL keeps the file and tries again until this succeeds
+  local key; key=$(public_key OPTERMIX_BACKUP_PUBLIC_KEY)
+  [[ $2 =~ ^[0-9A-F]{8}(\.history|[0-9A-F]{16}(\.partial|\.[0-9A-F]{8}\.backup)?)$ ]] || die "not a WAL file name: $2"
+  zstd -q -c -- "$1" | age -r "$key" -o "/wal/.$2.new"
+  sync "/wal/.$2.new"; mv -f "/wal/.$2.new" "/wal/$2.zst.age"; sync /wal
+}
+
+collect() {  # from the database's outbox into the backup folder, which the database cannot reach
+  local f n
+  mkdir -p /backups/wal
+  for f in /wal/*.zst.age; do
+    [[ -f $f ]] || continue
+    n=${f##*/}
+    cp -- "$f" "/backups/wal/.$n.new"; sync "/backups/wal/.$n.new"; mv -f "/backups/wal/.$n.new" "/backups/wal/$n"; sync /backups/wal
+    rm -f -- "$f"
+  done
+}
+
+run() {
+  local key rkey stamp out from size
+  key=$(public_key OPTERMIX_BACKUP_PUBLIC_KEY); rkey=$(public_key OPTERMIX_RECOVERY_PUBLIC_KEY)
+  [[ $key != "$rkey" ]] || die "the backup key and the recovery key must be different keys"
+  mkdir -p /backups/base; exec 9>/backups/.lock; flock -w 600 9 || die "another backup is still running"
+  find /backups/base -mindepth 1 -maxdepth 1 -name '.*' -exec rm -rf {} +
+  stamp=$(date -u +%Y%m%dT%H%M%SZ); out=/backups/base/.$stamp
+  mkdir "$out"
+  from=$(sql -c 'SELECT pg_walfile_name(pg_current_wal_lsn())'); size=$(sql -c "SELECT pg_database_size('optermix')")
+  pg_basebackup -h /var/run/postgresql -U optermix_backup -D - -F tar -X fetch -c fast -l "optermix $stamp" \
+    | zstd -q -T2 | age -r "$key" -o "$out/base.tar.zst.age"
+  if [[ -f /data/hub.key ]]; then
+    [[ $(stat -c %s /data/hub.key) == 32 ]] || die "/data/hub.key is not a 32-byte key"
+    age -r "$rkey" -o "$out/hub.key.age" /data/hub.key
+  fi
+  printf 'created=%s\nfinished=%s\npostgres=%s\nsystem=%s\nwal_from=%s\ndatabase_bytes=%s\nhub_key=%s\n' "$stamp" "$(date -u +%Y%m%dT%H%M%SZ)" "$(sql -c 'SHOW server_version_num')" \
+    "$(sql -c 'SELECT system_identifier FROM pg_control_system()')" "$from" "$size" "$([[ -f $out/hub.key.age ]] && echo yes || echo no)" > "$out/INFO"
+  printf 'backup_key=%s\nrecovery_key=%s\n' "$(printf %s "$key" | sha256sum | cut -c1-16)" "$(printf %s "$rkey" | sha256sum | cut -c1-16)" >> "$out/INFO"
+  (cd "$out" && sha256sum -- * > .sums && mv .sums SHA256SUMS)
+  sync "$out"/*; mv "$out" "/backups/base/$stamp"; sync /backups/base
+  # The record in the database; its absence (a database before migration 0008) does not make the backup bad.
+  sql -v s="$stamp" -v h="$(sha256sum < "/backups/base/$stamp/SHA256SUMS" | cut -c1-64)" -v b="$(stat -c %s "/backups/base/$stamp/base.tar.zst.age")" -v k="$(printf %s "$key" | sha256sum | cut -c1-16)" >/dev/null 2>&1 <<'SQL' || say "note: not recorded in platform.backup_records"
+INSERT INTO platform.backup_records (id, kind, started_at, ended_at, status, location, sha256, size_bytes, encryption_key_fpr)
+VALUES (uuidv7(), 'base', to_timestamp(:'s', 'YYYYMMDD"T"HH24MISS"Z"'), now(), 'ok', 'base/' || :'s', :'h', :b, :'k');
+SQL
+  say "base backup $stamp done"
+  prune
+}
+
+prune() {  # the two newest sets always stay, whatever their age
+  local s now all oldest; now=$(date +%s)
+  mapfile -t all < <(sets)
+  for s in "${all[@]:0:$(( ${#all[@]} > 2 ? ${#all[@]} - 2 : 0 ))}"; do
+    if (( now - $(epoch "$s") > keep_days * 86400 )); then rm -rf -- "/backups/base/$s"; say "removed base backup $s, older than $keep_days days"; fi
+  done
+  oldest=$(sets | head -n1)
+  if [[ -n $oldest && -d /backups/wal ]]; then pg_archivecleanup -x .zst.age /backups/wal "$(info "$oldest" wal_from)"; fi
+}
+
+last_age() { local s; s=$(sets | tail -n1); [[ -n $s ]] && echo $(( $(date +%s) - $(epoch "$s") )); }
+
+schedule() {
+  public_key OPTERMIX_BACKUP_PUBLIC_KEY >/dev/null; public_key OPTERMIX_RECOVERY_PUBLIC_KEY >/dev/null
+  trap 'exit 0' TERM INT
+  local age retry=0
+  while :; do
+    collect || say "collecting the WAL failed; trying again"
+    age=$(last_age || true)
+    # daily at the hour; at once when there is none, or when the last one is more than a day late
+    if (( $(date +%s) >= retry )) && { [[ -z $age ]] || (( age > 86400 + 7200 )) || { (( age > 7200 )) && (( 10#$(date -u +%H) == hour )); }; }; then
+      # a process of its own, so that any failure in it is a failure of the whole backup
+      "$0" run || { say "the base backup FAILED; next try in 10 minutes"; retry=$(( $(date +%s) + 600 )); }
+    fi
+    sleep "${OPTERMIX_BACKUP_POLL:-20}" & wait $!
+  done
+}
+
+health() {
+  local age; age=$(last_age) || die "no base backup yet"
+  (( age < 86400 + 10800 )) || die "the last base backup is $((age / 3600)) hours old"
+  [[ -z $(find /wal -name '*.zst.age' -mmin +10 -print -quit) ]] || die "WAL waits in the outbox for more than 10 minutes"
+  [[ $(sql -c "SELECT coalesce(last_failed_time > last_archived_time, last_failed_time IS NOT NULL) FROM pg_stat_archiver") == f ]] || die "PostgreSQL cannot archive its WAL"
+}
+
+keygen() {
+  local b r; b=$(age-keygen 2>/dev/null | grep '^AGE-'); r=$(age-keygen 2>/dev/null | grep '^AGE-')
+  cat <<TXT
+Keep these two PRIVATE keys away from the Hub: in a password manager, and one more copy elsewhere.
+Without them no backup can be read, and nobody can make them again.
+  backup key:    $b
+  recovery key:  $r
+Put these two PUBLIC keys into .env on the Hub:
+OPTERMIX_BACKUP_PUBLIC_KEY=$(age-keygen -y <<<"$b")
+OPTERMIX_RECOVERY_PUBLIC_KEY=$(age-keygen -y <<<"$r")
+TXT
+}
+
+read_key() { mkdir -p /run/keys; (umask 077; grep -oE 'AGE-SECRET-KEY-[0-9A-Z-]+' > /run/keys/key) || die "no private key on stdin (AGE-SECRET-KEY-...)"; }
+check_set() { [[ $1 =~ ^[0-9]{8}T[0-9]{6}Z$ && -f /backups/base/$1/SHA256SUMS ]] || die "no backup set $1"; (cd "/backups/base/$1" && sha256sum --quiet -c SHA256SUMS >&2) || die "set $1 is damaged; nothing was restored"; }
+fetch() { [[ -f /backups/wal/$1.zst.age ]] || return 1; age -d -i /run/keys/key "/backups/wal/$1.zst.age" | zstd -dqc > "$2"; }
+
+restore() {
+  local set=$1 until=${2:-} data=/target/18/docker opts problems
+  [[ -d /target && -z $(ls -A /target) ]] || die "/target is not an empty folder; nothing was changed"
+  check_set "$set"; read_key
+  mkdir -p "$data"; chmod 700 "$data"
+  age -d -i /run/keys/key "/backups/base/$set/base.tar.zst.age" | zstd -dqc | tar -x -C "$data" || die "cannot open the base backup with this key"
+  pg_verifybackup -q "$data" || die "the base backup does not match its manifest"
+  touch "$data/recovery.signal"
+  # Only on this start's command line: nothing of the recovery stays in the restored cluster.
+  opts=(-c listen_addresses= -c unix_socket_directories=/tmp -c archive_mode=off -c hba_file=/etc/optermix/pg_hba.conf
+        -c "restore_command=/usr/local/bin/optermix-backup fetch %f %p" -c recovery_target_action=promote)
+  if [[ -n $until ]]; then until=$(date -u -d "$until" '+%Y-%m-%d %H:%M:%S.%6N+00') || die "not a time: $2"; opts+=(-c "recovery_target_time=$until"); fi
+  postgres -D "$data" "${opts[@]}" > /tmp/restore.log 2>&1 &
+  local pid=$!
+  until [[ $(psql -XAtq -h /tmp -U postgres -d optermix -c 'SELECT pg_is_in_recovery()' 2>/dev/null) == f ]]; do
+    kill -0 $pid 2>/dev/null || { tail -n 15 /tmp/restore.log >&2; die "the recovery stopped (see above); a time after the last archived WAL cannot be reached"; }
+    sleep 0.5
+  done
+  problems=
+  if [[ $(psql -XAtq -h /tmp -U postgres -d optermix -c "SELECT to_regprocedure('optermix.audit_chain_problem(uuid)') IS NOT NULL") == t ]]; then
+    problems=$(psql -XAtq -v ON_ERROR_STOP=1 -h /tmp -U postgres -d optermix -c "SELECT chain_id || ': ' || p FROM activity.audit_chain_heads, optermix.audit_chain_problem(chain_id) p WHERE p IS NOT NULL") || problems="the check could not run"
+  fi
+  echo "restored $set$([[ -n $until ]] && echo " up to $until"); last change $(psql -XAtq -h /tmp -U postgres -d optermix -c "SELECT coalesce(pg_last_xact_replay_timestamp()::text, 'in the base backup')")"
+  kill -INT $pid; wait $pid || true
+  [[ $(pg_controldata -D "$data" | sed -n 's/^Database cluster state: *//p') == "shut down" ]] || die "the restored cluster did not stop cleanly"
+  [[ -z $problems ]] || die "the audit chain has a problem: $problems"
+  echo "audit chains verified"
+}
+
+case ${1:-} in
+  schedule|run|health|keygen) "$1" ;;
+  wal|fetch) "$1" "${2:?}" "${3:?}" ;;
+  restore) restore "${2:?set}" "${3:-}" ;;
+  hub-key) check_set "${2:?set}"; read_key; age -d -i /run/keys/key "/backups/base/$2/hub.key.age" ;;
+  *) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2 ;;
+esac

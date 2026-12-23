@@ -38,8 +38,8 @@ start. The CasaOS file and the live Hub are not touched.
 | A changed image under the same tag | pinned by digest. The image is not built here, so its OS packages are updated only by a new digest, which the monitor reports |
 | TM-26 secret scan | no secret in the settings, `docker inspect` or the log; tested |
 
-Not covered here: the image's OS packages are not scanned in CI (`scripts/image-scan` covers the Hub
-image). To be decided before the Hub uses it (S4).
+The image's OS packages were not scanned here. **Settled in M13-S7:** the image is now built from
+`deployment/self-host/postgres/Dockerfile` with Debian's security updates, and CI scans it like the Hub image.
 
 ## Rollback
 

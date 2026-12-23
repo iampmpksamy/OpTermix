@@ -133,5 +133,12 @@ last_checked = 2026-12-15
 name = "pgvector/pgvector"
 tag = "1.0.0-pg18-bookworm"
 digest = "sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784"
-used_in = "deployment/self-host/compose.yaml (postgres profile, M13)"
+used_in = "deployment/self-host/postgres/Dockerfile (postgres and backup profiles, M13)"
+last_checked = 2026-12-23
+
+[[base_image]]
+name = "golang"
+tag = "1.27.5-bookworm"
+digest = "sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e"
+used_in = "deployment/self-host/postgres/Dockerfile (builds age 1.4.0 from source)"
 last_checked = 2026-12-23

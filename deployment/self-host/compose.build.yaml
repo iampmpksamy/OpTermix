@@ -16,3 +16,13 @@ services:
       labels:
         org.opencontainers.image.version: ${OPTERMIX_TREE_VERSION:-${REA_TREE_VERSION:-unknown}}
         org.opencontainers.image.revision: ${OPTERMIX_TREE_REVISION:-${REA_TREE_REVISION:-unknown}}
+  postgres:
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deployment/self-host/postgres/Dockerfile
+      args:
+        REA_UID: ${OPTERMIX_UID:-${REA_UID:-10001}}
+      labels:
+        org.opencontainers.image.version: ${OPTERMIX_TREE_VERSION:-${REA_TREE_VERSION:-unknown}}
+        org.opencontainers.image.revision: ${OPTERMIX_TREE_REVISION:-${REA_TREE_REVISION:-unknown}}

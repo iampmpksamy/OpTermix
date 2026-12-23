@@ -512,6 +512,15 @@ jobs:
           rc=$?
           cat "$RUNNER_TEMP/image-scan/image-report.md" >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      # M13-S7 (#112): the PostgreSQL image (services postgres and backup), under the same policy.
+      - name: Build and scan the PostgreSQL image
+        run: |
+          docker build -f deployment/self-host/postgres/Dockerfile -t optermix-postgres:ci-uid10001 .
+          set +e
+          python3 -I scripts/image-scan --osv "$RUNNER_TEMP/osv-scanner" --image optermix-postgres:ci-uid10001 --out "$RUNNER_TEMP/image-scan/postgres"
+          rc=$?
+          cat "$RUNNER_TEMP/image-scan/postgres/image-report.md" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -542,7 +551,12 @@ jobs:
           scripts/m13/postgres-service.sh ci 10001
       # M13-S2 (#107): the migrations on an empty database, then the tenant isolation tests.
       - name: PostgreSQL schema (roles, forced row security, composite tenant keys)
+        env:
+          M13_PG_IMAGE: optermix-postgres:ci-uid10001
         run: scripts/m13/pg-schema-test.sh
+      # M13-S7 (#112): encrypted backup, loss of the database, restore from the copy with the off-host key.
+      - name: PostgreSQL backup and restore drill
+        run: scripts/m13/backup-drill.sh ci 10001
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host

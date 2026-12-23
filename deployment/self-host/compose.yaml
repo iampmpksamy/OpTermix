@@ -116,7 +116,9 @@ services:
   # postgres/pg_hba.conf refuses the superuser over the network. Data: a local disk, never SMB or NFS.
   postgres:
     profiles: [postgres]
-    image: pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784
+    # Built from postgres/Dockerfile by install.sh (the pinned pgvector image, security updates, age).
+    image: &postgres_image optermix-postgres:${OPTERMIX_VERSION:-${REA_VERSION:-0.15.0}}-uid${OPTERMIX_UID:-${REA_UID:-10001}}
+    pull_policy: never
     restart: unless-stopped
     user: "999:999"                # postgres in the image; never root, so no capability is needed
     networks: [internal]
@@ -125,19 +127,23 @@ services:
       - -euc
       - |
         POSTGRES_PASSWORD=$$(head -c 32 /dev/urandom | base64 -w0); export POSTGRES_PASSWORD
+        # With a backup key every WAL file (one a minute at most, 16 MB) is encrypted into the volume wal.
+        if [ -n "$$OPTERMIX_BACKUP_PUBLIC_KEY" ]; then set -- "$$@" -c archive_mode=on -c archive_timeout=60 -c "archive_command=optermix-backup wal %p %f"; fi
         exec docker-entrypoint.sh "$$@"
       - postgres
-    command: [postgres, -c, hba_file=/etc/optermix/pg_hba.conf, -c, shared_buffers=256MB]
+    command: [postgres, -c, hba_file=/etc/optermix/pg_hba.conf, -c, shared_buffers=256MB, -c, wal_keep_size=512MB]
     environment:
       POSTGRES_DB: optermix
       POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256 --data-checksums
+      OPTERMIX_BACKUP_PUBLIC_KEY: ${OPTERMIX_BACKUP_PUBLIC_KEY:-}
     volumes:
       - pgdata:/var/lib/postgresql   # the image keeps the cluster in 18/docker below this
+      - pgsocket:/var/run/postgresql # shared with the service backup only
+      - wal:/wal                     # encrypted WAL, until the service backup has taken it
       - ./postgres/pg_hba.conf:/etc/optermix/pg_hba.conf:ro
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /tmp:size=64m,mode=1777
-      - /var/run/postgresql:size=1m,mode=0700,uid=999,gid=999
     healthcheck:
       # Over TCP: while the cluster is being created the server listens on its socket only.
       test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres, -d, optermix]
@@ -154,6 +160,46 @@ services:
     shm_size: 256m
     stop_grace_period: 60s
 
+  # M13-S7 (#112): encrypted backups of PostgreSQL and hub.key, every day, plus every WAL file. Off unless
+  # COMPOSE_PROFILES names backup too. It has two PUBLIC keys: it can encrypt and never decrypt. The private keys
+  # stay with the owner (docs/POSTGRES-BACKUP.md). No network at all: it reaches the database through its socket.
+  backup:
+    profiles: [backup]
+    image: *postgres_image
+    pull_policy: never
+    restart: unless-stopped
+    user: "${OPTERMIX_UID:-${REA_UID:-10001}}:${OPTERMIX_UID:-${REA_UID:-10001}}"   # the owner of hub.key
+    group_add: ["999"]             # to take the WAL files over from postgres
+    network_mode: none
+    depends_on: {postgres: {condition: service_healthy}}
+    entrypoint: [optermix-backup]
+    command: [schedule]
+    environment:
+      OPTERMIX_BACKUP_PUBLIC_KEY: ${OPTERMIX_BACKUP_PUBLIC_KEY:-}
+      OPTERMIX_RECOVERY_PUBLIC_KEY: ${OPTERMIX_RECOVERY_PUBLIC_KEY:-}
+      OPTERMIX_BACKUP_HOUR: ${OPTERMIX_BACKUP_HOUR:-2}            # UTC
+      OPTERMIX_BACKUP_KEEP_DAYS: ${OPTERMIX_BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - pgsocket:/var/run/postgresql
+      - wal:/wal
+      - backups:/backups             # copy this off the host
+      - data:/data:ro                # hub.key
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    healthcheck:
+      test: [CMD, optermix-backup, health]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 15m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 10s
+
 networks:
   internal:
     internal: true
@@ -163,4 +209,10 @@ volumes:
   home:
   workspace:
   caddy:
+  # restore-postgres.sh makes a new volume; name it here to use it, the old one stays as it was.
   pgdata:
+    name: ${OPTERMIX_PGDATA_VOLUME:-${COMPOSE_PROJECT_NAME}_pgdata}
+  pgsocket:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=999,gid=999,mode=0755"}
+  wal:
+  backups:
