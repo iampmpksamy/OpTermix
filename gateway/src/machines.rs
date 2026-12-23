@@ -21,77 +21,18 @@
 //!
 //! Times are Unix ms; `rev` increases with every visible change.
 
-use crate::db::{self, Audit, Db};
+use crate::db::Db;
+use crate::store::machines::{By, Layout, Lite, Registry, rules};
 use anyhow::Result;
-use optermix_protocol::ids::{self, IdKind};
+use optermix_protocol::ids;
 use optermix_protocol::wire_sync::{Machine, MachineState, Role, Route, RootView};
 use optermix_protocol::{limits, sanitize};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::Connection;
 use serde_json::Value;
 
-const COLUMNS: &str = "id, display_name, role, route, owner_device, hub_alias, core_id, core_name, core_version, os, arch, hostname, app_version, capabilities, roots, state, state_since, why, reviewed, last_seen, rev, deleted, identity_note";
-
-/// One registry row as stored.
-#[derive(Clone, Debug, PartialEq)]
-pub struct MachineRow {
-    pub id: String,
-    pub display_name: String,
-    pub role: String,
-    pub route: String,
-    pub owner_device: Option<String>,
-    pub hub_alias: Option<String>,
-    pub core_id: Option<String>,
-    pub core_name: Option<String>,
-    pub core_version: Option<String>,
-    pub os: Option<String>,
-    pub arch: Option<String>,
-    pub hostname: Option<String>,
-    pub app_version: Option<String>,
-    pub capabilities: String,
-    pub roots: String,
-    pub state: String,
-    pub state_since: Option<u64>,
-    pub why: Option<String>,
-    pub reviewed: bool,
-    pub last_seen: Option<u64>,
-    pub rev: u64,
-    pub deleted: Option<u64>,
-    pub identity_note: Option<String>,
-}
-
-fn opt_u64(r: &Row<'_>, i: usize) -> rusqlite::Result<Option<u64>> {
-    Ok(r.get::<_, Option<i64>>(i)?.map(|v| v.max(0) as u64))
-}
+pub use crate::store::machines::{MachineRow, rules::Hello};
 
 impl MachineRow {
-    fn from_row(r: &Row<'_>) -> rusqlite::Result<MachineRow> {
-        Ok(MachineRow {
-            id: r.get(0)?,
-            display_name: r.get(1)?,
-            role: r.get(2)?,
-            route: r.get(3)?,
-            owner_device: r.get(4)?,
-            hub_alias: r.get(5)?,
-            core_id: r.get(6)?,
-            core_name: r.get(7)?,
-            core_version: r.get(8)?,
-            os: r.get(9)?,
-            arch: r.get(10)?,
-            hostname: r.get(11)?,
-            app_version: r.get(12)?,
-            capabilities: r.get(13)?,
-            roots: r.get(14)?,
-            state: r.get(15)?,
-            state_since: opt_u64(r, 16)?,
-            why: r.get(17)?,
-            reviewed: r.get::<_, i64>(18)? != 0,
-            last_seen: opt_u64(r, 19)?,
-            rev: r.get::<_, i64>(20)?.max(0) as u64,
-            deleted: opt_u64(r, 21)?,
-            identity_note: r.get(22)?,
-        })
-    }
-
     pub fn route(&self) -> Route {
         parse_route(&self.route)
     }
@@ -240,47 +181,31 @@ pub fn line_state(core_state: &str) -> MachineState {
     }
 }
 
+/// Runs a rule in one transaction; a refusal or an error changes nothing.
+fn whole<T, E: From<rusqlite::Error>>(db: &mut Connection, f: impl FnOnce(&mut Lite<'_>) -> Result<T, E>) -> Result<T, E> {
+    let tx = db.transaction()?;
+    let out = f(&mut Lite(&tx))?;
+    tx.commit()?;
+    Ok(out)
+}
+
 pub fn get(db: &Connection, id: &str) -> Result<Option<MachineRow>> {
-    Ok(db.query_row(&format!("SELECT {COLUMNS} FROM machines WHERE id = ?1"), params![id], MachineRow::from_row).optional()?)
+    Lite(db).get(id)
 }
 
 /// Live (not forgotten) machines, oldest first.
 pub fn list(db: &Connection) -> Result<Vec<MachineRow>> {
-    let mut q = db.prepare(&format!("SELECT {COLUMNS} FROM machines WHERE deleted IS NULL ORDER BY created, id"))?;
-    let rows = q.query_map([], MachineRow::from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows)
+    Lite(db).find(By::Live)
 }
 
 /// The live machine whose current core is `core_id`.
 pub fn by_core(db: &Connection, core_id: &str) -> Result<Option<MachineRow>> {
-    Ok(db.query_row(&format!("SELECT {COLUMNS} FROM machines WHERE core_id = ?1 AND deleted IS NULL"), params![core_id], MachineRow::from_row).optional()?)
+    Ok(Lite(db).find(By::Core(core_id))?.into_iter().next())
 }
 
 /// The live `hub-ssh` row whose Hub core name is `alias`.
 pub fn hub_ssh_by_alias(db: &Connection, alias: &str) -> Result<Option<MachineRow>> {
-    Ok(db.query_row(&format!("SELECT {COLUMNS} FROM machines WHERE route = 'hub-ssh' AND hub_alias = ?1 AND deleted IS NULL"), params![alias], MachineRow::from_row).optional()?)
-}
-
-/// The machine `machine_cores` binds `core_id` to (live or forgotten), and whether that core id
-/// is retired there.
-fn bound(db: &Connection, core_id: &str) -> Result<Option<(MachineRow, bool)>> {
-    let row: Option<(String, Option<i64>)> = db.query_row("SELECT machine_id, retired FROM machine_cores WHERE core_id = ?1", params![core_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-    let Some((mid, retired)) = row else { return Ok(None) };
-    Ok(get(db, &mid)?.map(|m| (m, retired.is_some())))
-}
-
-fn bind_core(db: &Connection, core_id: &str, machine_id: &str, now: u64) -> Result<()> {
-    db.execute(
-        "INSERT INTO machine_cores (core_id, machine_id, first_seen, last_seen, retired) VALUES (?1, ?2, ?3, ?3, NULL)
-         ON CONFLICT(core_id) DO UPDATE SET machine_id = excluded.machine_id, last_seen = excluded.last_seen, retired = NULL",
-        params![core_id, machine_id, now as i64],
-    )?;
-    Ok(())
-}
-
-fn retire_core(db: &Connection, core_id: &str, now: u64) -> Result<()> {
-    db.execute("UPDATE machine_cores SET retired = ?1 WHERE core_id = ?2 AND retired IS NULL", params![now as i64, core_id])?;
-    Ok(())
+    Ok(Lite(db).find(By::Alias(alias))?.into_iter().next())
 }
 
 /// What the Hub learned about its own container core (hello / server.status).
@@ -296,65 +221,7 @@ pub struct HubCoreFacts {
 /// Returns its id and whether its view changed; None when another route's machine already holds
 /// this core id (it is left alone and the Hub core has no row).
 pub fn ensure_hub_container(db: &mut Connection, f: &HubCoreFacts, hub_name: &str, now: u64) -> Result<Option<(String, bool)>> {
-    if !ids::is_core_id(&f.core_id) {
-        anyhow::bail!("the Hub core reported no valid core id");
-    }
-    let tx = db.transaction()?;
-    let existing = match bound(&tx, &f.core_id)? {
-        Some((m, _)) if m.deleted.is_none() && m.route == "hub-core" => Some(m),
-        Some((m, _)) if m.deleted.is_none() => {
-            tracing::warn!("the Hub core's id belongs to machine {} (route {}): no Hub container row", m.id, m.route);
-            return Ok(None);
-        }
-        _ => None,
-    };
-    let existing = match existing {
-        Some(m) => Some(m),
-        None => tx.query_row(&format!("SELECT {COLUMNS} FROM machines WHERE route = 'hub-core' AND deleted IS NULL ORDER BY created LIMIT 1"), [], MachineRow::from_row).optional()?,
-    };
-    let (id, changed) = match existing {
-        Some(m) => {
-            if m.core_id.as_deref() != Some(f.core_id.as_str()) {
-                if let Some(old) = &m.core_id {
-                    retire_core(&tx, old, now)?;
-                }
-                if by_core(&tx, &f.core_id)?.is_some() {
-                    tracing::warn!("the Hub core's new id belongs to another machine: the Hub container row keeps its old core id");
-                    return Ok(None);
-                }
-                tracing::warn!("the Hub container core id changed; machine {} now follows the new id", m.id);
-            }
-            let same = m.core_id.as_deref() == Some(f.core_id.as_str())
-                && m.core_name.as_deref() == Some(f.core_name.as_str())
-                && m.core_version.as_deref() == Some(f.core_version.as_str())
-                && m.hostname.as_deref() == Some(f.hostname.as_str())
-                && m.state == "online";
-            if same {
-                tx.execute("UPDATE machines SET last_seen = ?1 WHERE id = ?2", params![now as i64, m.id])?;
-            } else {
-                tx.execute(
-                    "UPDATE machines SET core_id = ?1, core_name = ?2, core_version = ?3, hostname = ?4, state = 'online', state_since = CASE WHEN state = 'online' THEN state_since ELSE ?5 END,
-                            why = NULL, last_seen = ?5, rev = rev + 1 WHERE id = ?6",
-                    params![f.core_id, f.core_name, f.core_version, f.hostname, now as i64, m.id],
-                )?;
-            }
-            (m.id, !same)
-        }
-        None => {
-            let id = ids::new_id(IdKind::Machine);
-            let name = sanitize::display(hub_name, limits::DEVICE_NAME_MAX_CHARS);
-            tx.execute(
-                "INSERT INTO machines (id, display_name, role, route, core_id, core_name, core_version, os, arch, hostname, state, state_since, reviewed, created, last_seen, rev)
-                 VALUES (?1, ?2, 'hub-container', 'hub-core', ?3, ?4, ?5, 'linux', ?6, ?7, 'online', ?8, 1, ?8, ?8, 1)",
-                params![id, if name.trim().is_empty() { "Hub" } else { name.trim() }, f.core_id, f.core_name, f.core_version, std::env::consts::ARCH, f.hostname, now as i64],
-            )?;
-            db::audit(&tx, &Audit { event: "machine_added", detail: &format!("{id} hub-container"), actor: "system", machine_id: Some(&id), ip: "" })?;
-            (id, true)
-        }
-    };
-    bind_core(&tx, &f.core_id, &id, now)?;
-    tx.commit()?;
-    Ok(Some((id, changed)))
+    whole(db, |t| rules::ensure_hub_container(t, f, hub_name, now))
 }
 
 /// One line of the Hub core's `machine.list`.
@@ -422,154 +289,12 @@ pub fn upsert_hub_ssh(db: &mut Connection, line: &SshLine, now: u64) -> Result<S
 /// (`pending_review`, never bound until then) whatever its core (S13 review: an alias the Hub
 /// added and could not remove again).
 pub fn upsert_line(db: &mut Connection, line: &SshLine, now: u64, held: bool) -> Result<SshUpsert> {
-    let tx = db.transaction()?;
-    let state = line_state(&line.state);
-    let out = match bound(&tx, &line.core_id)? {
-        Some((m, _)) if m.deleted.is_none() && m.route != "hub-ssh" => SshUpsert::OtherRoute(m.id),
-        Some((m, false)) if m.deleted.is_none() => {
-            let id = m.id.clone();
-            // S13: herdr-core 0.1.22 refuses a line whose core changed itself: machine.list keeps
-            // the old id, `unreachable`, why `a different core answers there ("<id>")`. That is
-            // the same hold as an alias answering with another id (identity_conflict until the
-            // owner rebinds, which re-adds the alias on the Hub core).
-            match line.why.as_deref().and_then(changed_core).filter(|c| *c != line.core_id) {
-                Some(new_core) => {
-                    let note = format!("core_id_changed:{new_core}");
-                    let changed = m.state != "identity_conflict" || m.identity_note.as_deref() != Some(note.as_str());
-                    if changed && !matches!(m.state.as_str(), "pending_review" | "revoked") {
-                        tx.execute(
-                            "UPDATE machines SET state = 'identity_conflict', state_since = ?1, why = ?2, identity_note = ?3, rev = rev + 1 WHERE id = ?4",
-                            params![now as i64, line.why, note, m.id],
-                        )?;
-                        db::audit(&tx, &Audit { event: "machine_identity_conflict", detail: &m.id, actor: "system", machine_id: Some(&m.id), ip: "" })?;
-                    } else if changed {
-                        tx.execute("UPDATE machines SET identity_note = ?1, rev = rev + 1 WHERE id = ?2", params![note, m.id])?;
-                    }
-                    SshUpsert::Row(id, changed)
-                }
-                None => {
-                    // Its own core answers again (no other core named): a hold left by another
-                    // core ends.
-                    if m.state == "identity_conflict" && state == MachineState::Online {
-                        tx.execute("UPDATE machines SET state = 'offline', identity_note = NULL, why = NULL, rev = rev + 1 WHERE id = ?1", params![m.id])?;
-                    }
-                    let m = get(&tx, &id)?.unwrap_or(m);
-                    let changed = update_ssh_row(&tx, &m, line, state, now)?;
-                    SshUpsert::Row(id, changed)
-                }
-            }
-        }
-        bound_row => {
-            // Not bound to a live row (new, retired or forgotten). An alias row with another core
-            // id means the alias now answers with a different core: never re-bound silently.
-            // S13 review: a core bound retired to a live machine is that machine's history (a
-            // merge folded it in, a rebind left it behind): it is never taken from there without
-            // the owner's review (a new row of it waits in `pending_review`, the binding stays).
-            let history_of = match &bound_row {
-                Some((b, true)) if b.deleted.is_none() => Some(b.id.clone()),
-                _ => None,
-            };
-            let alias_row = hub_ssh_by_alias(&tx, &line.alias)?;
-            match alias_row {
-                Some(m) if m.core_id.as_deref() != Some(line.core_id.as_str()) => {
-                    let note = format!("core_id_changed:{}", line.core_id);
-                    let changed = m.state != "identity_conflict" || m.identity_note.as_deref() != Some(note.as_str());
-                    if changed {
-                        tx.execute(
-                            "UPDATE machines SET state = 'identity_conflict', state_since = ?1, why = 'core_id_changed', identity_note = ?2, rev = rev + 1 WHERE id = ?3",
-                            params![now as i64, note, m.id],
-                        )?;
-                        db::audit(&tx, &Audit { event: "machine_identity_conflict", detail: &m.id, actor: "system", machine_id: Some(&m.id), ip: "" })?;
-                    }
-                    SshUpsert::Row(m.id, changed)
-                }
-                Some(m) => {
-                    // The same alias and core id, its binding retired: bound again when that is
-                    // this row's own history, or once the owner accepted the row (a core of another
-                    // machine's history then moves to it: the review preview listed that machine
-                    // as a duplicate with the same core id). Until then it stays held.
-                    let id = m.id.clone();
-                    let changed = update_ssh_row(&tx, &m, line, state, now)?;
-                    if history_of.as_deref().is_none_or(|h| h == m.id) || m.reviewed {
-                        bind_core(&tx, &line.core_id, &id, now)?;
-                        SshUpsert::Row(id, true)
-                    } else {
-                        SshUpsert::Row(id, changed)
-                    }
-                }
-                None => {
-                    let forgotten = matches!(&bound_row, Some((m, _)) if m.deleted.is_some());
-                    let why = if forgotten {
-                        Some(" pending_review".to_owned())
-                    } else if let Some(h) = &history_of {
-                        Some(format!(" pending_review (a core in the history of {h})"))
-                    } else if held {
-                        Some(" pending_review (an alias the Hub could not remove)".to_owned())
-                    } else {
-                        None
-                    };
-                    let id = ids::new_id(IdKind::Machine);
-                    let (st, reviewed) = if why.is_some() { ("pending_review", 0) } else { (state_str(state), 1) };
-                    tx.execute(
-                        "INSERT INTO machines (id, display_name, role, route, hub_alias, core_id, core_name, core_version, hostname, state, state_since, why, reviewed, created, last_seen, rev)
-                         VALUES (?1, ?2, 'ssh-server', 'hub-ssh', ?2, ?3, ?4, ?5, ?4, ?6, ?7, ?8, ?9, ?7, ?10, 1)",
-                        params![id, line.alias, line.core_id, line.host, line.version, st, now as i64, line.why, reviewed, (state == MachineState::Online).then_some(now as i64)],
-                    )?;
-                    // Another machine's history keeps its binding until the owner accepts this row.
-                    if history_of.is_none() {
-                        bind_core(&tx, &line.core_id, &id, now)?;
-                    }
-                    db::audit(&tx, &Audit { event: "machine_added", detail: &format!("{id} hub-ssh{}", why.unwrap_or_default()), actor: "system", machine_id: Some(&id), ip: "" })?;
-                    SshUpsert::Row(id, true)
-                }
-            }
-        }
-    };
-    // A row the owner has not accepted (or whose alias answers with another core) is held.
-    let out = match out {
-        SshUpsert::Row(id, changed) => match get(&tx, &id)? {
-            Some(m) if m.core_id.as_deref() != Some(line.core_id.as_str()) || matches!(m.state.as_str(), "identity_conflict" | "pending_review" | "revoked") || !m.reviewed => SshUpsert::Held(id, changed),
-            _ => SshUpsert::Row(id, changed),
-        },
-        other => other,
-    };
-    tx.commit()?;
-    Ok(out)
-}
-
-fn update_ssh_row(tx: &Connection, m: &MachineRow, line: &SshLine, state: MachineState, now: u64) -> Result<bool> {
-    // A held row keeps its hold (identity conflict, pending review) until the owner acts.
-    let new_state = if matches!(m.state.as_str(), "identity_conflict" | "pending_review" | "revoked") { m.state.clone() } else { state_str(state).to_owned() };
-    let same = m.hub_alias.as_deref() == Some(line.alias.as_str())
-        && m.hostname.as_deref() == Some(line.host.as_str())
-        && m.core_name.as_deref() == Some(line.host.as_str())
-        && m.core_version.as_deref() == Some(line.version.as_str())
-        && m.state == new_state
-        && m.why == line.why;
-    if same {
-        if new_state == "online" {
-            tx.execute("UPDATE machines SET last_seen = ?1 WHERE id = ?2", params![now as i64, m.id])?;
-        }
-        return Ok(false);
-    }
-    tx.execute(
-        "UPDATE machines SET hub_alias = ?1, hostname = ?2, core_name = ?2, core_version = ?3, why = ?4,
-                state_since = CASE WHEN state = ?5 THEN state_since ELSE ?6 END, state = ?5,
-                last_seen = CASE WHEN ?5 = 'online' THEN ?6 ELSE last_seen END, rev = rev + 1 WHERE id = ?7",
-        params![line.alias, line.host, line.version, line.why, new_state, now as i64, m.id],
-    )?;
-    Ok(true)
+    whole(db, |t| rules::upsert_line(t, line, now, held))
 }
 
 /// Sets a machine's state (and why); true when it changed. Online also refreshes `last_seen`.
 pub fn set_state(db: &Connection, id: &str, state: MachineState, why: Option<&str>, now: u64) -> Result<bool> {
-    let s = state_str(state);
-    let n = db.execute(
-        "UPDATE machines SET state = ?1, why = ?2, state_since = ?3, last_seen = CASE WHEN ?1 = 'online' THEN ?3 ELSE last_seen END, rev = rev + 1
-         WHERE id = ?4 AND (state <> ?1 OR why IS NOT ?2) AND state NOT IN ('identity_conflict', 'pending_review', 'revoked')",
-        params![s, why, now as i64, id],
-    )?;
-    Ok(n > 0)
+    rules::set_state(&mut Lite(db), id, state, why, now)
 }
 
 /// At Hub start no connector link exists yet, so no connector machine is online. A row the
@@ -582,11 +307,7 @@ pub fn set_state(db: &Connection, id: &str, state: MachineState, why: Option<&st
 /// Its link's hello sets it online again (link.rs). Held, pending and revoked rows keep their
 /// state. Returns how many machines changed.
 pub fn connectors_offline_at_start(db: &Connection, now: u64) -> Result<usize> {
-    Ok(db.execute(
-        "UPDATE machines SET state = 'offline', why = 'the Hub restarted', state_since = ?1, rev = rev + 1
-         WHERE route = 'connector' AND deleted IS NULL AND state = 'online'",
-        params![now as i64],
-    )?)
+    rules::connectors_offline_at_start(&mut Lite(db), now)
 }
 
 // ---- connector machines (S7) ------------------------------------------------------------------------
@@ -594,12 +315,7 @@ pub fn connectors_offline_at_start(db: &Connection, now: u64) -> Result<usize> {
 /// The live machine that holds `core_id` now, else the live machine `machine_cores` binds it to
 /// (retired or not): whoever already owns that core id.
 pub fn holder_of_core(db: &Connection, core_id: &str) -> Result<Option<String>> {
-    if let Some(id) = db.query_row("SELECT id FROM machines WHERE core_id = ?1 AND deleted IS NULL", params![core_id], |r| r.get::<_, String>(0)).optional()? {
-        return Ok(Some(id));
-    }
-    Ok(db
-        .query_row("SELECT m.id FROM machine_cores c JOIN machines m ON m.id = c.machine_id WHERE c.core_id = ?1 AND m.deleted IS NULL", params![core_id], |r| r.get::<_, String>(0))
-        .optional()?)
+    rules::holder_of_core(&mut Lite(db), core_id)
 }
 
 /// A connector machine reported a core the Hub does not know: held (`identity_conflict`,
@@ -607,41 +323,23 @@ pub fn holder_of_core(db: &Connection, core_id: &str) -> Result<Option<String>> 
 /// A `revoked` row is never touched (a revoked machine cannot be made rebindable), and a
 /// `pending_review` row keeps its state and only records the note.
 pub fn hold_identity(db: &Connection, id: &str, note: &str, now: u64) -> Result<bool> {
-    let n = db.execute(
-        "UPDATE machines SET identity_note = ?1, rev = rev + 1,
-                state = CASE WHEN state = 'pending_review' THEN state ELSE 'identity_conflict' END,
-                state_since = CASE WHEN state = 'pending_review' THEN state_since ELSE ?2 END,
-                why = CASE WHEN state = 'pending_review' THEN why ELSE 'the core reported a new core id' END
-         WHERE id = ?3 AND deleted IS NULL AND state <> 'revoked'
-           AND (identity_note IS NOT ?1 OR state NOT IN ('identity_conflict', 'pending_review'))",
-        params![note, now as i64, id],
-    )?;
-    Ok(n > 0)
+    rules::hold_identity(&mut Lite(db), id, note, now)
 }
 
 /// A machine that must never be routed again: its row is `revoked`, or its owning device is.
 pub fn is_revoked(db: &Connection, m: &MachineRow) -> Result<bool> {
-    if m.state == "revoked" {
-        return Ok(true);
-    }
-    let Some(owner) = &m.owner_device else { return Ok(false) };
-    Ok(crate::store::devices::is_revoked(db, owner)? == Some(true))
+    rules::is_revoked(&mut Lite(db), m)
 }
 
 /// The machine's own core is back on its link: a hold left by a core that answered with another
 /// id (and was never rebound) ends. True when it changed.
 pub fn clear_identity_hold(db: &Connection, id: &str, now: u64) -> Result<bool> {
-    let n = db.execute(
-        "UPDATE machines SET state = 'offline', identity_note = NULL, why = NULL, state_since = ?1, rev = rev + 1 WHERE id = ?2 AND route = 'connector' AND state = 'identity_conflict'",
-        params![now as i64, id],
-    )?;
-    Ok(n > 0)
+    rules::clear_identity_hold(&mut Lite(db), id, now)
 }
 
 /// The link saw `core_id` on `machine_id` now.
 pub fn touch_core(db: &Connection, core_id: &str, machine_id: &str, now: u64) -> Result<()> {
-    db.execute("UPDATE machine_cores SET last_seen = ?1 WHERE core_id = ?2 AND machine_id = ?3", params![now as i64, core_id, machine_id])?;
-    Ok(())
+    Lite(db).touch_core(core_id, machine_id, now)
 }
 
 /// Why a rebind was refused.
@@ -677,60 +375,21 @@ impl From<anyhow::Error> for RebindError {
 /// exactly this core id (`NotHeld`) and no other live machine holds that core id, current or in its
 /// history (`Conflict`).
 pub fn rebind_check(db: &Connection, id: &str, core_id: &str) -> Result<MachineRow, RebindError> {
-    let m = match get(db, id)? {
-        None => return Err(RebindError::NotFound),
-        Some(m) if m.deleted.is_some() => return Err(RebindError::Gone),
-        Some(m) => m,
-    };
-    if !ids::is_core_id(core_id) {
-        return Err(RebindError::NotHeld);
-    }
-    if is_revoked(db, &m)? {
-        return Err(RebindError::Revoked);
-    }
-    if m.identity_note.as_deref() != Some(&format!("core_id_changed:{core_id}")) {
-        return Err(RebindError::NotHeld);
-    }
-    if let Some(other) = holder_of_core(db, core_id)?.filter(|o| *o != m.id) {
-        return Err(RebindError::Conflict(other));
-    }
-    Ok(m)
+    rules::rebind_check(&mut Lite(db), id, core_id)
 }
 
 /// `POST /api/v2/machines/{id}/rebind {core_id}` (step-up): the owner confirms that the held
 /// machine's new core is the same machine. The old core id is retired in `machine_cores`, the new
 /// one bound; the machine leaves `identity_conflict`. Audited `machine_rebound`.
 pub fn rebind(db: &mut Connection, id: &str, core_id: &str, ip: &str, now: u64) -> Result<MachineRow, RebindError> {
-    let tx = db.transaction()?;
-    let m = rebind_check(&tx, id, core_id)?;
-    if let Some(old) = &m.core_id {
-        retire_core(&tx, old, now)?;
-    }
-    bind_core(&tx, core_id, &m.id, now)?;
-    tx.execute(
-        "UPDATE machines SET core_id = ?1, identity_note = NULL, why = NULL, state = 'offline', state_since = ?2, rev = rev + 1 WHERE id = ?3",
-        params![core_id, now as i64, m.id],
-    )?;
-    db::audit(&tx, &Audit { event: "machine_rebound", detail: &format!("{} -> {core_id}", m.core_id.as_deref().unwrap_or("-")), actor: "owner", machine_id: Some(&m.id), ip })?;
-    let row = get(&tx, id)?.ok_or(RebindError::NotFound)?;
-    tx.commit()?;
-    Ok(row)
+    whole(db, |t| rules::rebind(t, id, core_id, ip, now))
 }
 
 /// `POST /api/v2/machines/{id}/review {accept:true}`: the owner accepts the machine (migration
 /// review, MACHINE-REGISTRY.md); a `pending_review` row becomes `offline` until its route says
 /// otherwise. Audited `machine_reviewed`. None: no such machine.
-pub fn review(db: &Connection, id: &str, ip: &str, now: u64) -> Result<Option<MachineRow>> {
-    let n = db.execute(
-        "UPDATE machines SET reviewed = 1, state = CASE WHEN state = 'pending_review' THEN 'offline' ELSE state END, state_since = CASE WHEN state = 'pending_review' THEN ?1 ELSE state_since END, rev = rev + 1
-         WHERE id = ?2 AND deleted IS NULL",
-        params![now as i64, id],
-    )?;
-    if n == 0 {
-        return Ok(None);
-    }
-    db::audit(db, &Audit { event: "machine_reviewed", detail: "", actor: "owner", machine_id: Some(id), ip })?;
-    get(db, id)
+pub fn review(db: &mut Connection, id: &str, ip: &str, now: u64) -> Result<Option<MachineRow>> {
+    whole(db, |t| rules::review(t, id, ip, now))
 }
 
 // ---- S13: forget (tombstones), a forgotten desktop coming back, merge, pruning ------------------
@@ -759,19 +418,10 @@ impl From<anyhow::Error> for RegistryError {
     }
 }
 
-fn live_row(db: &Connection, id: &str) -> Result<MachineRow, RegistryError> {
-    match get(db, id)? {
-        None => Err(RegistryError::NotFound),
-        Some(m) if m.deleted.is_some() => Err(RegistryError::Gone),
-        Some(m) => Ok(m),
-    }
-}
-
 /// Whether a connector machine's device is still paired (not revoked): it brings the machine back
 /// as `pending_review` when it connects (MACHINE-REGISTRY "Duplicates, merge, forget").
 pub fn device_paired(db: &Connection, m: &MachineRow) -> Result<bool> {
-    let Some(dev) = &m.owner_device else { return Ok(false) };
-    Ok(crate::store::devices::is_revoked(db, dev)? == Some(false))
+    rules::device_paired(&mut Lite(db), m)
 }
 
 /// `DELETE /api/v2/machines/{id}?confirm=forget` (step-up): the row gets a tombstone (`deleted`,
@@ -781,22 +431,7 @@ pub fn device_paired(db: &Connection, m: &MachineRow) -> Result<bool> {
 /// silently. Nothing on the machine changes. The Hub's own core is never forgotten. Returns the
 /// row as it was. Audited `machine_forgotten`.
 pub fn forget(db: &mut Connection, id: &str, ip: &str, now: u64) -> Result<MachineRow, RegistryError> {
-    let tx = db.transaction()?;
-    let m = live_row(&tx, id)?;
-    if m.route == "hub-core" {
-        return Err(RegistryError::Refused("not_allowed", "The Hub's own core is never forgotten".into()));
-    }
-    tx.execute(
-        "UPDATE machines SET deleted = ?1, state = 'offline', state_since = ?1, why = NULL, identity_note = NULL, rev = rev + 1 WHERE id = ?2",
-        params![now as i64, id],
-    )?;
-    tx.execute("DELETE FROM workspace_cache WHERE machine_id = ?1", params![id])?;
-    tx.execute("DELETE FROM machine_sightings WHERE seen_by = ?1", params![id])?;
-    tx.execute("UPDATE machine_sightings SET linked_machine = NULL, status = 'new' WHERE linked_machine = ?1", params![id])?;
-    let detail = format!("{} {}", m.route, m.hub_alias.as_deref().unwrap_or(""));
-    db::audit(&tx, &Audit { event: "machine_forgotten", detail: detail.trim(), actor: "owner", machine_id: Some(id), ip })?;
-    tx.commit()?;
-    Ok(m)
+    whole(db, |t| rules::forget(t, id, ip, now))
 }
 
 /// A paired device whose machine was forgotten connects again: its newest tombstoned machine comes
@@ -804,28 +439,7 @@ pub fn forget(db: &mut Connection, id: &str, ip: &str, now: u64) -> Result<Machi
 /// its core kept unless another live machine holds it now (then the hello decides: another
 /// machine's core is 4409). None: the device has no forgotten machine. Audited `machine_added`.
 pub fn revive_for_device(db: &mut Connection, device_id: &str, now: u64) -> Result<Option<String>> {
-    let tx = db.transaction()?;
-    if tx.query_row("SELECT id FROM machines WHERE owner_device = ?1 AND deleted IS NULL", params![device_id], |r| r.get::<_, String>(0)).optional()?.is_some() {
-        return Ok(None);
-    }
-    let row: Option<(String, Option<String>)> =
-        tx.query_row("SELECT id, core_id FROM machines WHERE owner_device = ?1 AND deleted IS NOT NULL ORDER BY deleted DESC LIMIT 1", params![device_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-    let Some((id, core)) = row else { return Ok(None) };
-    let taken = match &core {
-        Some(c) => holder_of_core(&tx, c)?.is_some_and(|o| o != id),
-        None => false,
-    };
-    tx.execute(
-        "UPDATE machines SET deleted = NULL, reviewed = 0, state = 'pending_review', state_since = ?1, why = 'it connected again after it was forgotten', identity_note = NULL,
-                core_id = CASE WHEN ?2 THEN NULL ELSE core_id END, rev = rev + 1 WHERE id = ?3",
-        params![now as i64, taken, id],
-    )?;
-    if let (Some(c), false) = (&core, taken) {
-        bind_core(&tx, c, &id, now)?;
-    }
-    db::audit(&tx, &Audit { event: "machine_added", detail: &format!("{id} connector pending_review (forgotten, connected again)"), actor: &format!("device:{device_id}"), machine_id: Some(&id), ip: "" })?;
-    tx.commit()?;
-    Ok(Some(id))
+    whole(db, |t| rules::revive_for_device(t, device_id, now))
 }
 
 /// What a merge of `source` into `into` does (and whether it may).
@@ -852,86 +466,21 @@ pub struct MergePlan {
 /// a connector record whose device is still paired (it would come back for review: revoke the
 /// device first). `live_link`: the source has a live connector link.
 pub fn merge_plan(db: &Connection, id: &str, into: &str, live_link: bool) -> Result<MergePlan, RegistryError> {
-    let source = live_row(db, id)?;
-    let target = live_row(db, into)?;
-    let refused = if source.id == target.id {
-        Some(("invalid", "A machine cannot be merged into itself".to_owned()))
-    } else if source.route == "hub-core" {
-        Some(("not_allowed", "The Hub's own core is never merged into another machine".to_owned()))
-    } else if live_link || (source.route == "hub-ssh" && matches!(source.state.as_str(), "online" | "connecting")) {
-        Some(("source_online", "This record is reachable now: merge the stale record into the live one instead".to_owned()))
-    } else if source.route == "connector" && device_paired(db, &source)? {
-        Some(("device_active", "Its desktop is still paired and would bring this record back for review: revoke its device first".to_owned()))
-    } else {
-        None
-    };
-    let mut cores: Vec<String> = {
-        let mut q = db.prepare("SELECT core_id FROM machine_cores WHERE machine_id = ?1 ORDER BY first_seen")?;
-        q.query_map(params![source.id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?
-    };
-    if let Some(c) = source.core_id.clone().filter(|c| !cores.contains(c)) {
-        cores.push(c);
-    }
-    let count = |sql: &str| -> Result<u32> { Ok(db.query_row(sql, params![source.id], |r| r.get::<_, i64>(0))?.max(0) as u32) };
-    let sightings_dropped = count("SELECT COUNT(*) FROM machine_sightings WHERE seen_by = ?1")?;
-    let sightings_relinked = count("SELECT COUNT(*) FROM machine_sightings WHERE linked_machine = ?1")?;
-    let alias = if source.route == "hub-ssh" { source.hub_alias.clone() } else { None };
-    Ok(MergePlan { source, into: target, refused, cores, alias, sightings_dropped, sightings_relinked })
+    rules::merge_plan(&mut Lite(db), id, into, live_link)
 }
 
 /// `POST /api/v2/machines/{id}/merge {into, base_rev}` (step-up): applies [`merge_plan`] in one
 /// transaction (CAS on the stale record's `rev`). Audited `machine_merged`. Returns the plan and
 /// the live record after the merge.
 pub fn merge(db: &mut Connection, id: &str, into: &str, base_rev: u64, live_link: bool, ip: &str, now: u64) -> Result<(MergePlan, MachineRow), RegistryError> {
-    let tx = db.transaction()?;
-    let plan = merge_plan(&tx, id, into, live_link)?;
-    if let Some((code, msg)) = &plan.refused {
-        return Err(RegistryError::Refused(code, msg.clone()));
-    }
-    if plan.source.rev != base_rev {
-        return Err(RegistryError::RevMismatch(Box::new(plan.source.view())));
-    }
-    let (src, dst) = (plan.source.id.as_str(), plan.into.id.as_str());
-    tx.execute("UPDATE machines SET deleted = ?1, state = 'offline', state_since = ?1, why = NULL, identity_note = NULL, rev = rev + 1 WHERE id = ?2", params![now as i64, src])?;
-    for c in &plan.cores {
-        tx.execute(
-            "INSERT INTO machine_cores (core_id, machine_id, first_seen, last_seen, retired) VALUES (?1, ?2, ?3, ?3, ?3)
-             ON CONFLICT(core_id) DO UPDATE SET machine_id = excluded.machine_id, retired = COALESCE(machine_cores.retired, excluded.retired)",
-            params![c, dst, now as i64],
-        )?;
-    }
-    tx.execute("DELETE FROM workspace_cache WHERE machine_id = ?1", params![src])?;
-    tx.execute("DELETE FROM machine_sightings WHERE seen_by = ?1", params![src])?;
-    tx.execute("UPDATE machine_sightings SET linked_machine = ?1 WHERE linked_machine = ?2", params![dst, src])?;
-    tx.execute("UPDATE machines SET rev = rev + 1 WHERE id = ?1", params![dst])?;
-    db::audit(&tx, &Audit { event: "machine_merged", detail: &format!("{src} into {dst}"), actor: "owner", machine_id: Some(dst), ip })?;
-    let after = get(&tx, dst)?.ok_or(RegistryError::NotFound)?;
-    tx.commit()?;
-    Ok((plan, after))
+    whole(db, |t| rules::merge(t, id, into, base_rev, live_link, ip, now))
 }
 
 /// Tombstones older than [`limits::TOMBSTONE_MS`] go for good, with their core history, cache and
 /// sightings. A connector record whose device is still paired is kept (its device.json names it;
 /// it comes back as `pending_review` when that device connects). Returns how many went.
 pub fn prune_tombstones(db: &mut Connection, now: u64) -> Result<usize> {
-    let cut = now.saturating_sub(limits::TOMBSTONE_MS) as i64;
-    let tx = db.transaction()?;
-    let ids: Vec<String> = {
-        let mut q = tx.prepare(
-            "SELECT id FROM machines m WHERE deleted IS NOT NULL AND deleted < ?1
-               AND (owner_device IS NULL OR NOT EXISTS (SELECT 1 FROM devices d WHERE d.id = m.owner_device AND d.revoked IS NULL))",
-        )?;
-        q.query_map(params![cut], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?
-    };
-    for id in &ids {
-        tx.execute("DELETE FROM machine_cores WHERE machine_id = ?1", params![id])?;
-        tx.execute("DELETE FROM machine_sightings WHERE seen_by = ?1", params![id])?;
-        tx.execute("UPDATE machine_sightings SET linked_machine = NULL, status = 'new' WHERE linked_machine = ?1", params![id])?;
-        tx.execute("DELETE FROM workspace_cache WHERE machine_id = ?1", params![id])?;
-        tx.execute("DELETE FROM machines WHERE id = ?1", params![id])?;
-    }
-    tx.commit()?;
-    Ok(ids.len())
+    whole(db, |t| rules::prune_tombstones(t, now))
 }
 
 /// Why a PATCH was refused.
@@ -958,36 +507,40 @@ pub fn patch(db: &Db, id: &str, display_name: Option<&str>, role: Option<Role>, 
         }
         other => other.map(str::to_owned),
     };
-    let mut conn = db.lock();
-    let tx = conn.transaction().map_err(PatchError::from)?;
-    let m = get(&tx, id).map_err(PatchError::Internal)?.ok_or(PatchError::NotFound)?;
-    if m.deleted.is_some() {
-        return Err(PatchError::Gone);
-    }
-    if let Some(r) = role
-        && ((r == Role::HubContainer) != (m.route == "hub-core"))
-    {
-        return Err(PatchError::Invalid("only the Hub's own core is the hub-container, and it stays one".into()));
-    }
-    if m.rev != base_rev {
-        return Err(PatchError::RevMismatch(Box::new(m.view())));
-    }
-    let new_name = name.unwrap_or_else(|| m.display_name.clone());
-    let new_role = role.map(role_str).unwrap_or(m.role.as_str()).to_owned();
-    if new_name == m.display_name && new_role == m.role {
-        return Ok(m.view());
-    }
-    tx.execute("UPDATE machines SET display_name = ?1, role = ?2, rev = rev + 1 WHERE id = ?3", params![new_name, new_role, id])?;
-    db::audit(&tx, &Audit { event: "machine_updated", detail: id, actor: "owner", machine_id: Some(id), ip }).map_err(PatchError::Internal)?;
-    let out = get(&tx, id).map_err(PatchError::Internal)?.ok_or(PatchError::NotFound)?;
-    tx.commit()?;
-    Ok(out.view())
+    whole(&mut db.lock(), |t| rules::patch(t, id, name.as_deref(), role, base_rev, ip)).map(|m| m.view())
+}
+
+/// What a desktop's hello says about its machine.
+pub fn hello(db: &Connection, id: &str, h: Hello, now: u64) -> Result<()> {
+    rules::hello(&mut Lite(db), id, h, now)
+}
+
+/// What the machine's owner allows on it now (JSON).
+pub fn set_policy(db: &Connection, id: &str, capabilities: &str, roots: &str) -> Result<()> {
+    rules::set_policy(&mut Lite(db), id, capabilities, roots)
+}
+
+/// The layout kept for when the machine is offline.
+pub fn layout(db: &Connection, id: &str) -> Result<Option<Layout>> {
+    Lite(db).layout(id)
+}
+
+/// Keeps a layout; never for a machine forgotten meanwhile (a tombstone keeps no copy).
+pub fn keep_layout(db: &Connection, id: &str, l: &Layout) -> Result<bool> {
+    rules::keep_layout(&mut Lite(db), id, l)
+}
+
+/// True when there was one.
+pub fn drop_layout(db: &Connection, id: &str) -> Result<bool> {
+    Lite(db).drop_layout(id)
 }
 
 /// Test helpers shared with import.rs and the route tests.
 #[cfg(test)]
 pub(crate) mod tests_support {
     use super::*;
+    use optermix_protocol::ids::IdKind;
+    use rusqlite::params;
 
     pub fn open(name: &str) -> (std::path::PathBuf, std::sync::Arc<Db>) {
         let dir = crate::db::tests::temp(name);
@@ -1006,7 +559,7 @@ pub(crate) mod tests_support {
         )
         .unwrap();
         if let Some(c) = core {
-            bind_core(db, c, &id, 1).unwrap();
+            Lite(db).bind_core(c, &id, 1).unwrap();
         }
         id
     }
@@ -1015,6 +568,8 @@ pub(crate) mod tests_support {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use optermix_protocol::ids::IdKind;
+    use rusqlite::params;
     use serde_json::json;
 
     fn open(name: &str) -> (std::path::PathBuf, std::sync::Arc<Db>) {
@@ -1074,8 +629,8 @@ mod tests {
         assert_eq!(get(&db.lock(), m).unwrap().unwrap().state, "offline");
         // Review: reviewed, audited; an unknown machine is None.
         assert!(!get(&db.lock(), m).unwrap().unwrap().reviewed);
-        assert!(review(&db.lock(), m, "198.51.100.1", 40).unwrap().unwrap().reviewed);
-        assert!(review(&db.lock(), "mc_00000000000000000000000009", "198.51.100.1", 40).unwrap().is_none());
+        assert!(review(&mut db.lock(), m, "198.51.100.1", 40).unwrap().unwrap().reviewed);
+        assert!(review(&mut db.lock(), "mc_00000000000000000000000009", "198.51.100.1", 40).unwrap().is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1375,7 +930,7 @@ mod tests {
         assert_eq!(upsert_hub_ssh(&mut db.lock(), &line("nas-old", C2, "connected"), 41).unwrap(), SshUpsert::Held(back.clone(), false), "and stays held");
         assert_eq!(binding(C2).0, into, "a second poll does not move it either");
         // The review preview lists `into` as a same-core duplicate; the owner accepts: bound now.
-        review(&db.lock(), &back, "", 50).unwrap();
+        review(&mut db.lock(), &back, "", 50).unwrap();
         assert_eq!(upsert_hub_ssh(&mut db.lock(), &line("nas-old", C2, "connected"), 60).unwrap(), SshUpsert::Row(back.clone(), true));
         let (owner, retired) = binding(C2);
         assert_eq!((owner.as_str(), retired), (back.as_str(), None));

@@ -281,6 +281,7 @@ lists 64 items. `*_ref` fields point to a row or object the reader must be autho
 | `device.paired` | `device_id`, `pairing_request_id`, `fingerprint_confirmed`, `machine_id` (desktop that is also a machine) |
 | `device.revoked` | `device_id`, `reason`, `links_closed` (count) |
 | `device.key.rotated` | `device_id`, `old_fpr`, `new_fpr`, `grace_until` |
+| `machine.added`, `.updated`, `.reviewed`, `.rebound`, `.merged`, `.forgotten`, `.identity_conflict`, `.link_conflict` | `text`; added 2026-12-23 (M13-S4b) |
 | `device.pairing.window_opened`, `.window_closed`, `.denied`, `.bad_code`, `.replayed` | `text`; added 2026-12-23 (M13-S4b) |
 | `device.connected` (at most once an hour per device), `device.renamed` | `text`; added 2026-12-23 (M13-S4b) |
 | `machine.enrolled`, `machine.revoked` | `machine_id`, `enrollment_request_id`, `machine_key_fpr`, `link_kind` |

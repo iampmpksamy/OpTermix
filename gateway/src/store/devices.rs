@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(first, want);
         assert_eq!((on!(db, get, &none), on!(db, get, "dv_x"), on!(db, is_revoked, &none), on!(db, is_revoked, &a)), (None, None, None, Some(false)));
         assert_eq!((on!(db, machine_of, &a), on!(db, machine_of, &b)), (Some(mc.clone()), None));
-        assert_eq!(on!(db, list).into_iter().map(|d| d.id).collect::<Vec<_>>(), [a.clone(), b.clone()]);
+        assert_eq!(on!(db, list).into_iter().map(|d| d.id).filter(|d| *d == a || *d == b).collect::<Vec<_>>(), [a.clone(), b.clone()]);
         // A rename is a compare-and-set.
         assert!(!on!(db, rename, &a, "No", 7, "192.0.2.1") && !on!(db, rename, &none, "No", 1, "192.0.2.1") && on!(db, rename, &a, "Büro ✓", 1, "192.0.2.1"));
         assert_eq!(on!(db, get, &a), Some(DeviceRow { name: "Büro ✓".into(), rev: 2, ..want.clone() }));

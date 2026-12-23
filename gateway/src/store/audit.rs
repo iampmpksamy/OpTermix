@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 /// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
 /// as they move.
-const NAMES: [(&str, &str); 23] = [
+const NAMES: [(&str, &str); 31] = [
     ("setup", "hub.setup"),
     ("hub_renamed", "hub.renamed"),
     ("connectors_enabled", "hub.connectors.changed"),
@@ -31,6 +31,14 @@ const NAMES: [(&str, &str); 23] = [
     ("pairing_denied", "device.pairing.denied"),
     ("pairing_bad_code", "device.pairing.bad_code"),
     ("pairing_replay", "device.pairing.replayed"),
+    ("machine_added", "machine.added"),
+    ("machine_updated", "machine.updated"),
+    ("machine_reviewed", "machine.reviewed"),
+    ("machine_rebound", "machine.rebound"),
+    ("machine_merged", "machine.merged"),
+    ("machine_forgotten", "machine.forgotten"),
+    ("machine_identity_conflict", "machine.identity_conflict"),
+    ("identity_conflict", "machine.link_conflict"),
 ];
 const OTHER: &str = "hub.event.";
 
@@ -42,6 +50,12 @@ pub fn stored_name(event: &str) -> String {
 #[allow(dead_code)]
 fn todays_name(stored: &str) -> String {
     NAMES.iter().find(|n| n.1 == stored).map_or_else(|| stored.strip_prefix(OTHER).unwrap_or(stored).to_owned(), |n| n.0.to_owned())
+}
+
+/// How often a machine's core answered with another id since `since` (Unix seconds).
+pub fn identity_conflicts(db: &Connection, machine_id: &str, since: u64) -> Result<u64> {
+    let n: i64 = db.query_row("SELECT COUNT(*) FROM audit WHERE machine_id = ?1 AND ts > ?2 AND event IN ('identity_conflict', 'machine_identity_conflict')", params![machine_id, since as i64], |r| r.get(0))?;
+    Ok(n as u64)
 }
 
 /// The newest `n` events: time (Unix seconds), name, detail.
@@ -115,6 +129,23 @@ pub mod pg {
         .execute(c)
         .await?;
         Ok(())
+    }
+
+    pub fn identity_conflicts(pg: &Pg, scope: &Scope, machine_id: &str, since: u64) -> Result<u64> {
+        let Some(u) = uuid_of(IdKind::Machine, machine_id) else { return Ok(0) };
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                let r = sqlx::query(
+                    "SELECT count(*) FROM activity.security_audit_events WHERE machine_id = $1::uuid AND received_at > to_timestamp($2)
+                        AND coalesce(detail->>'legacy_event', event_type) IN ('identity_conflict', 'machine_identity_conflict', 'machine.link_conflict', 'machine.identity_conflict')",
+                )
+                .bind(u)
+                .bind(since as i64)
+                .fetch_one(c)
+                .await?;
+                Ok(r.try_get::<i64, _>(0)?.max(0) as u64)
+            })
+        })
     }
 
     pub fn tail(pg: &Pg, scope: &Scope, n: usize) -> Result<Vec<(u64, String, String)>> {

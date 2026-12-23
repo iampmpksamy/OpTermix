@@ -38,7 +38,6 @@ use axum::Json;
 use optermix_protocol::edits::{self, EditErrorCode, EditFailure, Place};
 use optermix_protocol::wire_sync::{TerminalStartRequest, WorkspaceOpsRequest, WorkspaceOpsResult, WorkspaceResponse, WorkspaceSource};
 use optermix_protocol::{HERDR_APP_DOC, StoreError, herdr_app, ids, labels, limits};
-use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 use std::sync::LazyLock;
@@ -259,25 +258,18 @@ fn cache_fallback(e: &LinkError) -> bool {
 }
 
 fn cached(st: &AppState, machine_id: &str) -> Option<WorkspaceResponse> {
-    let row: Option<(String, i64, String, i64)> = st
-        .db
-        .lock()
-        .query_row("SELECT core_id, version, value, fetched FROM workspace_cache WHERE machine_id = ?1", params![machine_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
-        .optional()
-        .ok()
-        .flatten();
-    let (core_id, version, value, fetched) = row?;
+    let l = crate::machines::layout(&st.db.lock(), machine_id).ok().flatten()?;
     Some(WorkspaceResponse {
         machine_id: machine_id.to_owned(),
-        core_id,
+        core_id: l.core_id,
         doc: HERDR_APP_DOC.into(),
-        version: version.max(0) as u64,
-        value: serde_json::from_str(&value).ok()?,
+        version: l.version,
+        value: serde_json::from_str(&l.value).ok()?,
         editable: false,
         read_only_reason: Some("machine_offline".into()),
         source: WorkspaceSource::Cache,
         stale: true,
-        fetched_ms: fetched.max(0) as u64,
+        fetched_ms: l.fetched,
     })
 }
 
@@ -657,6 +649,7 @@ async fn connector_start(st: &AppState, link: &Link, client: &optermix_protocol:
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use rusqlite::params;
 
     #[test]
     fn edit_failures_map_to_the_rest_answers() {
