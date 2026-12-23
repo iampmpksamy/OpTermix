@@ -2,7 +2,8 @@
 # SQL of deployment/self-host), without a network. Sets sql=(psql command) and $out; removes only its own container.
 # shellcheck shell=bash
 c=optermix-m13db-$$
-image=$(sed -nE 's/^ *image: (pgvector\/pgvector:[^ ]+).*/\1/p' deployment/self-host/compose.yaml)
+image=${M13_PG_IMAGE:-optermix-postgres:dev-uid10001}
+[[ -n ${M13_PG_IMAGE:-} ]] || docker build -q -f deployment/self-host/postgres/Dockerfile -t "$image" . >/dev/null || exit 1
 out=$(mktemp)
 trap 'docker rm -fv "$c" >/dev/null 2>&1; rm -f "$out"' EXIT
 docker run -d --name "$c" --network none --user 999:999 --read-only --cap-drop ALL --security-opt no-new-privileges \

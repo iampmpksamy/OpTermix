@@ -13,6 +13,7 @@ CREATE ROLE optermix_worker LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROL
 CREATE ROLE optermix_ctx NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;      -- owns the context functions only
 CREATE ROLE optermix_retention NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; -- owns the audit check and the expiry functions
 CREATE ROLE optermix_search NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;    -- owns the search functions only
+CREATE ROLE optermix_backup LOGIN REPLICATION NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;           -- the backup job: copies the whole cluster, encrypted
 -- The migrator may become the owner, the context, the retention or the search role; it never inherits what they own.
 GRANT optermix_owner, optermix_ctx, optermix_retention, optermix_search TO optermix_migrator WITH INHERIT FALSE, SET TRUE;
 ALTER ROLE optermix_migrator SET timezone = 'UTC';
@@ -20,7 +21,7 @@ ALTER ROLE optermix_app SET timezone = 'UTC';
 ALTER ROLE optermix_worker SET timezone = 'UTC';
 
 REVOKE ALL ON DATABASE optermix FROM PUBLIC;
-GRANT CONNECT ON DATABASE optermix TO optermix_migrator, optermix_app, optermix_worker;
+GRANT CONNECT ON DATABASE optermix TO optermix_migrator, optermix_app, optermix_worker, optermix_backup;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO optermix_owner, optermix_migrator, optermix_app, optermix_worker, optermix_ctx, optermix_retention, optermix_search;   -- the extensions' types
 DO $$ DECLARE s text; BEGIN

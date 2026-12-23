@@ -15,7 +15,7 @@ SELECT proto.expect('S2.03', 'every table is owned by optermix_owner', '0', (SEL
 SELECT proto.expect('S2.04', 'PUBLIC may execute no SECURITY DEFINER function of ours', '0', (SELECT count(*)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('optermix','platform') AND p.prosecdef AND has_function_privilege('public', p.oid, 'EXECUTE')));
 SELECT proto.expect('S2.05', 'no optermix role has a password after installation', '0', (SELECT count(*)::text FROM pg_authid WHERE rolname LIKE 'optermix%' AND rolpassword IS NOT NULL));
-SELECT proto.expect('S2.06', 'seven roles, none a superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION', '7/0', (SELECT count(*) || '/' || count(*) FILTER (WHERE rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication) FROM pg_roles WHERE rolname LIKE 'optermix%'));
+SELECT proto.expect('S2.06', 'eight roles, none a superuser, BYPASSRLS, CREATEROLE or CREATEDB; REPLICATION for the backup job only', '8/0/optermix_backup', (SELECT count(*) || '/' || count(*) FILTER (WHERE rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb) || '/' || string_agg(rolname, ',') FILTER (WHERE rolreplication) FROM pg_roles WHERE rolname LIKE 'optermix%'));
 -- Items 2 and 13: the start-up check, with one negative test for each reason
 CREATE FUNCTION proto.problems_after(change text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE r text; BEGIN

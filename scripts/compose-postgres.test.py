@@ -39,7 +39,7 @@ class ComposePostgres(unittest.TestCase):
 
     def test_hardening_and_pin(self):
         pg = config("postgres")["services"]["postgres"]
-        self.assertRegex(pg["image"], r"^pgvector/pgvector:[\w.-]+@sha256:[0-9a-f]{64}$")
+        self.assertRegex(pg["image"], r"^optermix-postgres:[\w.-]+-uid10001$")
         self.assertEqual(pg["user"], "999:999")
         self.assertIs(pg["read_only"], True)
         self.assertEqual(pg["cap_drop"], ["ALL"])
@@ -49,6 +49,21 @@ class ComposePostgres(unittest.TestCase):
             self.assertTrue(pg.get(limit), limit)
         self.assertFalse([v for v in pg["volumes"] if "docker.sock" in str(v.get("source"))])
 
+    def test_backup_has_no_network_and_reads_the_hub_data_only(self):
+        d = config("postgres,backup")
+        b = d["services"]["backup"]
+        self.assertEqual(b["network_mode"], "none")
+        self.assertNotIn("ports", b)
+        self.assertEqual(b["user"], "10001:10001")
+        self.assertIs(b["read_only"], True)
+        self.assertEqual(b["cap_drop"], ["ALL"])
+        self.assertEqual({v["target"]: v.get("read_only", False) for v in b["volumes"]},
+                         {"/var/run/postgresql": False, "/wal": False, "/backups": False, "/data": True})
+        # the database reaches neither the backups nor the Hub's data, and nobody else has the socket
+        self.assertFalse({"backups", "data"} & {v["source"] for v in d["services"]["postgres"]["volumes"]})
+        self.assertFalse({"pgsocket", "wal", "backups"} & {v["source"] for v in d["services"]["gateway"]["volumes"]})
+        self.assertEqual(d["volumes"]["pgdata"]["name"], "pgtest_pgdata")
+
     def test_no_password_in_the_settings(self):
         text = json.dumps(config("postgres")["services"]["postgres"]["environment"])
         self.assertIsNone(re.search(r"password|trust", text, re.I))
@@ -57,6 +72,7 @@ class ComposePostgres(unittest.TestCase):
         rules = [l.split() for l in (SELF_HOST / "postgres/pg_hba.conf").read_text().splitlines() if l.strip() and not l.startswith("#")]
         hosts = [r for r in rules if r[0].startswith("host")]
         self.assertEqual(hosts[0], ["host", "all", "postgres", "all", "reject"])
+        self.assertEqual(hosts[1], ["host", "all", "optermix_backup", "all", "reject"])
         self.assertEqual(hosts[-1], ["host", "all", "all", "all", "reject"])
         self.assertFalse([r for r in rules if r[-1] in ("trust", "password", "md5")])
 
