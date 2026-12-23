@@ -363,7 +363,7 @@ mod tests {
             revoked_reason: None, rev: 1,
         };
         assert_eq!((on!(db, get, &a), on!(db, get, &none), on!(db, get, "dv_x")), (Some(want.clone()), None, None));
-        assert_eq!(on!(db, list).into_iter().map(|d| (d.id, d.form)).collect::<Vec<_>>(), [(a.clone(), "phone".to_owned()), (b.clone(), "watch".to_owned())]);
+        assert_eq!(on!(db, list).into_iter().filter(|d| d.id == a || d.id == b).map(|d| (d.id, d.form)).collect::<Vec<_>>(), [(a.clone(), "phone".to_owned()), (b.clone(), "watch".to_owned())]);
         assert!(!on!(db, rename, &a, "No", 5, IP) && !on!(db, rename, &none, "No", 1, IP) && on!(db, rename, &a, "என் போன்", 1, IP));
         // A request once: the same nonce again is a replay, for another device it is its own.
         let r = Request { device: &a, nonce: "n1", keep_until: T + 100, now: T, purge: false, seen: Some((IP, T + 95 * DAY)) };

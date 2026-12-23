@@ -12,6 +12,7 @@ pub mod audit;
 pub mod auth;
 pub mod devices;
 pub mod ops;
+pub mod pairing;
 pub mod phones;
 pub mod prefs;
 

@@ -16,8 +16,9 @@
 //!
 //! All decisions take `now` (Unix ms) as an argument so tests can move the clock.
 
-use crate::db::{self, Audit, Db};
+use crate::db::Db;
 use crate::devices::Notice;
+use crate::store::pairing::{self as store, Approval, Decision, MOBILE_KIND, NewRequest, NewWindow, RequestRow, Submitted, WindowRow};
 use anyhow::{Context, Result};
 use axum::http::StatusCode;
 use optermix_protocol::ids::{self, IdKind};
@@ -25,7 +26,6 @@ use optermix_protocol::auth::{AuthError, KeyPair};
 use optermix_protocol::wire_connector::{KeyStore, Os};
 use optermix_protocol::wire_pairing::{DeviceKind, PairCreated, PairPoll, PairRequest, PollAnswer};
 use optermix_protocol::{limits, sanitize};
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -128,16 +128,6 @@ impl PairError {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct WindowRow {
-    pub id: String,
-    pub code_hash: String,
-    pub created: u64,
-    pub expires: u64,
-    pub failures: u32,
-    pub closed: Option<u64>,
-}
-
 /// `POST /api/v2/pairing/windows`: the code is shown once and never stored.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct OpenedWindow {
@@ -180,117 +170,6 @@ pub struct Pairing {
     notices: broadcast::Sender<Notice>,
 }
 
-pub(crate) fn window_row(db: &Connection, sql_where: &str, p: impl rusqlite::Params) -> Result<Option<WindowRow>> {
-    Ok(db
-        .query_row(&format!("SELECT id, code_hash, created, expires, failures, closed FROM pairing_windows WHERE {sql_where}"), p, |r| {
-            Ok(WindowRow {
-                id: r.get(0)?,
-                code_hash: r.get(1)?,
-                created: r.get::<_, i64>(2)? as u64,
-                expires: r.get::<_, i64>(3)? as u64,
-                failures: r.get::<_, i64>(4)? as u32,
-                closed: r.get::<_, Option<i64>>(5)?.map(|v| v as u64),
-            })
-        })
-        .optional()?)
-}
-
-/// The open window: not closed and not expired.
-pub fn current_window(db: &Connection, now: u64) -> Result<Option<WindowRow>> {
-    window_row(db, "closed IS NULL AND expires > ?1 ORDER BY created DESC LIMIT 1", params![now as i64])
-}
-
-/// The newest window that is not closed, even if expired: its pending requests live 10 minutes
-/// from their own creation, so they can outlive it (the owner still sees and decides them).
-fn newest_unclosed_window(db: &Connection) -> Result<Option<WindowRow>> {
-    window_row(db, "closed IS NULL ORDER BY created DESC LIMIT 1", [])
-}
-
-/// Closes every open window and denies their pending requests (`window_closed`).
-pub(crate) fn close_open_windows(db: &Connection, now: u64) -> Result<usize> {
-    db.execute(
-        "UPDATE pairing_requests SET state = 'denied', deny_reason = 'window_closed' WHERE state = 'pending' AND window_id IN (SELECT id FROM pairing_windows WHERE closed IS NULL)",
-        [],
-    )?;
-    Ok(db.execute("UPDATE pairing_windows SET closed = ?1 WHERE closed IS NULL", params![now as i64])?)
-}
-
-/// Pending requests past their expiry become `expired`.
-pub(crate) fn expire_requests(db: &Connection, now: u64) -> Result<()> {
-    db.execute("UPDATE pairing_requests SET state = 'expired' WHERE state = 'pending' AND expires <= ?1", params![now as i64])?;
-    Ok(())
-}
-
-pub(crate) struct RequestRow {
-    pub(crate) id: String,
-    pub(crate) window_id: String,
-    pub(crate) pubkey: Vec<u8>,
-    pub(crate) pubkey_fpr: String,
-    pub(crate) name: String,
-    /// `desktop`, `server`, or `mobile` (M10: a phone, tablet or watch; see mobile.rs).
-    pub(crate) kind: String,
-    pub(crate) os: String,
-    pub(crate) arch: String,
-    pub(crate) app_version: String,
-    pub(crate) connector_version: String,
-    pub(crate) key_store: String,
-    pub(crate) core_id: String,
-    pub(crate) core_name: String,
-    pub(crate) core_version: String,
-    pub(crate) source_ip: String,
-    pub(crate) created: u64,
-    pub(crate) expires: u64,
-    pub(crate) state: String,
-    pub(crate) deny_reason: Option<String>,
-    pub(crate) device_id: Option<String>,
-    pub(crate) machine_id: Option<String>,
-    /// A mobile request's `{form, os_version, model}` (JSON), else NULL.
-    pub(crate) mobile: Option<String>,
-    /// The mobile device an approval created.
-    pub(crate) mobile_device_id: Option<String>,
-}
-
-/// The kind of a phone's, tablet's or watch's pairing request.
-pub(crate) const MOBILE_KIND: &str = "mobile";
-
-const REQUEST_COLUMNS: &str = "id, window_id, pubkey, pubkey_fpr, name, kind, os, arch, app_version, connector_version, key_store, core_id, core_name, core_version, source_ip, created, expires, state, deny_reason, device_id, machine_id, mobile, mobile_device_id";
-
-fn request_rows(db: &Connection, sql_where: &str, p: impl rusqlite::Params) -> Result<Vec<RequestRow>> {
-    let mut q = db.prepare(&format!("SELECT {REQUEST_COLUMNS} FROM pairing_requests WHERE {sql_where}"))?;
-    let rows = q.query_map(p, |r| {
-        Ok(RequestRow {
-            id: r.get(0)?,
-            window_id: r.get(1)?,
-            pubkey: r.get(2)?,
-            pubkey_fpr: r.get(3)?,
-            name: r.get(4)?,
-            kind: r.get(5)?,
-            os: r.get(6)?,
-            arch: r.get(7)?,
-            app_version: r.get(8)?,
-            connector_version: r.get(9)?,
-            key_store: r.get(10)?,
-            core_id: r.get(11)?,
-            core_name: r.get(12)?,
-            core_version: r.get(13)?,
-            source_ip: r.get(14)?,
-            created: r.get::<_, i64>(15)? as u64,
-            expires: r.get::<_, i64>(16)? as u64,
-            state: r.get(17)?,
-            deny_reason: r.get(18)?,
-            device_id: r.get(19)?,
-            machine_id: r.get(20)?,
-            mobile: r.get(21)?,
-            mobile_device_id: r.get(22)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
-}
-
-pub(crate) fn request_row(db: &Connection, id: &str) -> Result<Option<RequestRow>> {
-    Ok(request_rows(db, "id = ?1", params![id])?.into_iter().next())
-}
-
 fn kind_name(k: DeviceKind) -> &'static str {
     match k {
         DeviceKind::Desktop => "desktop",
@@ -320,65 +199,17 @@ fn key_store_name(k: KeyStore) -> &'static str {
     }
 }
 
-/// The owner acts on a pending request only. An expired one (already marked, or past its time
-/// now: it is marked here, and the mark stays even though the owner's action fails) answers
-/// `410 expired` however the owner reaches it; any other state `409 not_pending` with that state.
-fn expired_or_not_pending(db: &Connection, r: &RequestRow, now: u64) -> Result<(), PairError> {
-    if r.state == "expired" {
-        return Err(PairError::Expired);
+/// The owner's answer that a refused decision gets.
+fn refused(d: Decision) -> PairError {
+    match d {
+        Decision::NotFound => PairError::NotFound,
+        Decision::Expired => PairError::Expired,
+        Decision::NotPending(s) => PairError::NotPending(s),
+        Decision::Malformed => PairError::Invalid("not a mobile pairing request".into()),
+        Decision::KeyInUse => PairError::KeyInUse,
+        Decision::IdentityConflict => PairError::IdentityConflict,
+        Decision::Denied | Decision::Approved { .. } => PairError::NotPending("decided".into()),
     }
-    if r.state == "pending" && r.expires <= now {
-        db.execute("UPDATE pairing_requests SET state = 'expired' WHERE id = ?1 AND state = 'pending'", params![r.id])?;
-        return Err(PairError::Expired);
-    }
-    if r.state != "pending" {
-        return Err(PairError::NotPending(r.state.clone()));
-    }
-    Ok(())
-}
-
-/// Whether a key already belongs to a paired device: a desktop's current or previous key, or a
-/// mobile device's key (M10; the two key types have different lengths, so each can only match
-/// its own table).
-pub(crate) fn key_is_a_device_key(db: &Connection, pubkey: &[u8]) -> Result<bool> {
-    let n: i64 = db.query_row(
-        "SELECT (SELECT COUNT(*) FROM devices WHERE pubkey = ?1 OR prev_pubkey = ?1) + (SELECT COUNT(*) FROM mobile_devices WHERE pubkey = ?1)",
-        params![pubkey],
-        |r| r.get(0),
-    )?;
-    Ok(n > 0)
-}
-
-/// A wrong pairing code: counted on the window and audited; the fifth closes the window (and
-/// denies its pending requests). True when it closed.
-pub(crate) fn count_wrong_code(tx: &Connection, window: &WindowRow, ip: &str, now: u64) -> Result<bool> {
-    let failures = window.failures + 1;
-    tx.execute("UPDATE pairing_windows SET failures = ?1 WHERE id = ?2", params![failures as i64, window.id])?;
-    db::audit(tx, &Audit { event: "pairing_bad_code", detail: &format!("{} failure {failures}", window.id), actor: "system", machine_id: None, ip })?;
-    let closed = failures >= limits::PAIRING_MAX_FAILURES;
-    if closed {
-        close_open_windows(tx, now)?;
-        db::audit(tx, &Audit { event: "pairing_window_closed", detail: &format!("{} {failures} wrong codes", window.id), actor: "system", machine_id: None, ip })?;
-    }
-    Ok(closed)
-}
-
-/// Where a core id is bound already: the machine that holds it now, else the machine its
-/// history names (both not deleted).
-fn machine_for_core(db: &Connection, core_id: &str) -> Result<Option<(String, String, Option<String>)>> {
-    let now = db
-        .query_row("SELECT id, route, owner_device FROM machines WHERE core_id = ?1 AND deleted IS NULL", params![core_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .optional()?;
-    if now.is_some() {
-        return Ok(now);
-    }
-    Ok(db
-        .query_row(
-            "SELECT m.id, m.route, m.owner_device FROM machine_cores c JOIN machines m ON m.id = c.machine_id WHERE c.core_id = ?1 AND m.deleted IS NULL",
-            params![core_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?)
 }
 
 impl Pairing {
@@ -391,7 +222,7 @@ impl Pairing {
     }
 
     pub fn current(&self, now: u64) -> Result<Option<WindowRow>> {
-        current_window(&self.db.lock(), now)
+        store::current_window(&self.db.lock(), now)
     }
 
     /// `POST /api/v2/pairing/windows` (owner, step-up): closes any older window, returns the
@@ -401,16 +232,8 @@ impl Pairing {
         let normalized = ids::normalize_pairing_code(&code).expect("generated codes normalize");
         let id = ids::new_id(IdKind::PairingWindow);
         let expires = now + limits::PAIRING_WINDOW_MS;
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        close_open_windows(&tx, now)?;
-        tx.execute(
-            "INSERT INTO pairing_windows (id, code_hash, created, expires, failures, closed, opened_by_session) VALUES (?1, ?2, ?3, ?4, 0, NULL, ?5)",
-            params![id, ids::pairing_code_hash(&normalized), now as i64, expires as i64, session_id],
-        )?;
-        db::audit(&tx, &Audit { event: "pairing_window_opened", detail: &id, actor: "owner", machine_id: None, ip })?;
-        tx.commit()?;
-        drop(db);
+        let hash = ids::pairing_code_hash(&normalized);
+        store::open_window(&mut self.db.lock(), NewWindow { id: &id, code_hash: &hash, now, expires, session_id }, ip)?;
         self.notify(Notice::Pairing);
         Ok(OpenedWindow { window_id: id, code, expires_at: expires })
     }
@@ -418,18 +241,32 @@ impl Pairing {
     /// `DELETE /api/v2/pairing/windows/current` (`why` = `owner`), and the owner turning desktop
     /// connections off (`connectors_off`): an open window and its pending requests end.
     pub fn close_window(&self, why: &str, ip: &str, now: u64) -> Result<bool> {
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let n = close_open_windows(&tx, now)?;
-        if n > 0 {
-            db::audit(&tx, &Audit { event: "pairing_window_closed", detail: why, actor: "owner", machine_id: None, ip })?;
-        }
-        tx.commit()?;
-        drop(db);
-        if n > 0 {
+        let closed = store::close_window(&mut self.db.lock(), why, ip, now)?;
+        if closed {
             self.notify(Notice::Pairing);
         }
-        Ok(n > 0)
+        Ok(closed)
+    }
+
+    /// Stores a verified request (a desktop's or a phone's) and maps what became of it.
+    pub(crate) fn store_request(&self, row: &RequestRow, nonce: &str, normalized_code: &str) -> Result<(), PairError> {
+        let hash = ids::pairing_code_hash(normalized_code);
+        let done = store::submit(&mut self.db.lock(), NewRequest { row, nonce, code_hash: &hash })?;
+        match done {
+            Submitted::Stored => {
+                self.notify(Notice::Pairing);
+                Ok(())
+            }
+            Submitted::NoWindow => Err(PairError::NotFound),
+            Submitted::WrongCode { closed } => {
+                if closed {
+                    self.notify(Notice::Pairing);
+                }
+                Err(PairError::BadCode)
+            }
+            Submitted::Replay => Err(PairError::NonceSeen),
+            Submitted::KeyInUse => Err(PairError::KeyInUse),
+        }
     }
 
     /// Counts one request attempt; false (and nothing counted) when over a limit.
@@ -466,60 +303,35 @@ impl Pairing {
         // signature by the request's own key for this Hub, and the 120 s window.
         req.verify(hub_id, now).map_err(auth_err)?;
         let pubkey: [u8; 32] = ids::b64u_decode_len(&req.pubkey).ok_or_else(|| PairError::Invalid("pubkey".into()))?;
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        // Re-read under the write lock: the window may have closed meanwhile.
-        let window = window_row(&tx, "id = ?1 AND closed IS NULL AND expires > ?2", params![window.id, now as i64])?.ok_or(PairError::NotFound)?;
-        if !crate::auth::same(&ids::pairing_code_hash(&normalized), &window.code_hash) {
-            let closed = count_wrong_code(&tx, &window, &ip_s, now)?;
-            tx.commit()?;
-            drop(db);
-            if closed {
-                self.notify(Notice::Pairing);
-            }
-            return Err(PairError::BadCode);
-        }
-        let seen: i64 = tx.query_row("SELECT COUNT(*) FROM pairing_requests WHERE nonce = ?1", params![req.nonce], |r| r.get(0))?;
-        if seen > 0 {
-            db::audit(&tx, &Audit { event: "pairing_replay", detail: &window.id, actor: "system", machine_id: None, ip: &ip_s })?;
-            tx.commit()?;
-            return Err(PairError::NonceSeen);
-        }
-        if key_is_a_device_key(&tx, &pubkey)? {
-            return Err(PairError::KeyInUse);
-        }
         let id = ids::new_id(IdKind::PairingRequest);
         let fpr = ids::fingerprint(&pubkey);
         let expires = now + limits::PAIRING_REQUEST_MS;
-        tx.execute(
-            "INSERT INTO pairing_requests (id, window_id, pubkey, pubkey_fpr, nonce, name, kind, os, arch, app_version, connector_version, key_store,
-                                           core_id, core_name, core_version, source_ip, created, expires, state)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 'pending')",
-            params![
-                id,
-                window.id,
-                pubkey.to_vec(),
-                fpr,
-                req.nonce,
-                req.name.trim(),
-                kind_name(req.kind),
-                os_name(req.os),
-                req.arch,
-                req.app_version,
-                req.connector_version,
-                key_store_name(req.key_store),
-                req.core.id,
-                sanitize::name(&req.core.name),
-                req.core.version,
-                ip_s,
-                now as i64,
-                expires as i64,
-            ],
-        )?;
-        db::audit(&tx, &Audit { event: "pairing_requested", detail: &format!("{id} {fpr}"), actor: "system", machine_id: None, ip: &ip_s })?;
-        tx.commit()?;
-        drop(db);
-        self.notify(Notice::Pairing);
+        let row = RequestRow {
+            id: id.clone(),
+            window_id: window.id,
+            pubkey: pubkey.to_vec(),
+            pubkey_fpr: fpr.clone(),
+            name: req.name.trim().to_owned(),
+            kind: kind_name(req.kind).to_owned(),
+            os: os_name(req.os).to_owned(),
+            arch: req.arch.clone(),
+            app_version: req.app_version.clone(),
+            connector_version: req.connector_version.clone(),
+            key_store: key_store_name(req.key_store).to_owned(),
+            core_id: req.core.id.clone(),
+            core_name: sanitize::name(&req.core.name),
+            core_version: req.core.version.clone(),
+            source_ip: ip_s,
+            created: now,
+            expires,
+            state: "pending".into(),
+            deny_reason: None,
+            device_id: None,
+            machine_id: None,
+            mobile: None,
+        };
+        // The window is read again with it: it may have closed meanwhile.
+        self.store_request(&row, &req.nonce, &normalized)?;
         Ok(PairCreated { request_id: id, fingerprint: fpr, expires_at: expires, hub_id: hub_id.to_owned(), hub_pubkey: hub_pubkey.to_owned() })
     }
 
@@ -533,16 +345,8 @@ impl Pairing {
     /// its expiry is simply not listed; it is marked `expired` by the next approve, deny or poll
     /// of it (and by [`Pairing::expire_due`]).
     pub fn pending(&self, now: u64) -> Result<Value> {
-        let db = self.db.lock();
         let none = json!({"window": null, "window_expired": false, "requests": []});
-        let (w, open) = match current_window(&db, now)? {
-            Some(w) => (w, true),
-            None => match newest_unclosed_window(&db)? {
-                Some(w) => (w, false),
-                None => return Ok(none),
-            },
-        };
-        let rows = request_rows(&db, "window_id = ?1 AND state = 'pending' AND expires > ?2 ORDER BY created", params![w.id, now as i64])?;
+        let Some((w, open, rows)) = store::pending(&self.db.lock(), now)? else { return Ok(none) };
         if !open && rows.is_empty() {
             return Ok(none);
         }
@@ -570,8 +374,7 @@ impl Pairing {
     /// Marks pending requests past their expiry `expired` (the write [`Pairing::pending`] no
     /// longer makes); true when any changed.
     pub fn expire_due(&self, now: u64) -> Result<bool> {
-        let n = self.db.lock().execute("UPDATE pairing_requests SET state = 'expired' WHERE state = 'pending' AND expires <= ?1", params![now as i64])?;
-        Ok(n > 0)
+        Ok(store::expire(&self.db.lock(), now)? > 0)
     }
 
     /// `POST /api/v2/pairing/requests/{id}/approve` (owner, step-up, fingerprint confirmed):
@@ -591,141 +394,27 @@ impl Pairing {
             }
             other => other.map(str::to_owned),
         };
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let r = request_row(&tx, request_id)?.ok_or(PairError::NotFound)?;
-        if let Err(e) = expired_or_not_pending(&tx, &r, now) {
-            // Keeps an `expired` mark (nothing else was written).
-            tx.commit()?;
-            return Err(e);
-        }
-        let w = window_row(&tx, "id = ?1", params![r.window_id])?.ok_or(PairError::NotFound)?;
-        if w.closed.is_some() {
-            return Err(PairError::NotPending("window_closed".into()));
-        }
-        // M10 (ADR-21): a phone, tablet or watch becomes a mobile device. It has no core and no
-        // machine; the window's one-device rule is the same.
-        if r.kind == MOBILE_KIND {
-            // Phones and tablets were turned off after the request arrived: nothing is created.
-            if !mobile_active {
-                return Err(PairError::NotFound);
-            }
-            if key_is_a_device_key(&tx, &r.pubkey)? {
-                tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'key_in_use' WHERE id = ?1", params![r.id])?;
-                tx.commit()?;
-                return Err(PairError::KeyInUse);
-            }
-            let name = name.unwrap_or_else(|| r.name.clone());
-            let device_id = crate::mobile::insert_approved(&tx, &r, &name, session_id, now)?;
-            tx.execute("UPDATE pairing_requests SET state = 'approved', mobile_device_id = ?1 WHERE id = ?2", params![device_id, r.id])?;
-            tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'window_closed' WHERE window_id = ?1 AND state = 'pending'", params![w.id])?;
-            tx.execute("UPDATE pairing_windows SET closed = ?1 WHERE id = ?2", params![now as i64, w.id])?;
-            db::audit(&tx, &Audit { event: "pairing_approved", detail: &format!("{} {device_id} mobile", r.id), actor: "owner", machine_id: None, ip })?;
-            tx.commit()?;
-            drop(db);
-            self.notify(Notice::Pairing);
-            self.notify(Notice::Device(device_id.clone()));
-            return Ok(Approved { request_id: r.id, state: "approved", device_id, machine_id: String::new() });
-        }
-        // A core id belongs to the first live device that registered it (TM-08). Live as in
-        // devices::check_live: not revoked and not expired. A device whose 90-day credential
-        // expired never connects again, so its computer may pair again ("Pair again", step 9):
-        // the expired device is revoked (`replaced`) in this transaction and the machine moves
-        // to the new device, so the old key can never come back.
-        let mut replaced: Option<String> = None;
-        let linked = match machine_for_core(&tx, &r.core_id)? {
-            None => None,
-            Some((mid, route, owner)) => {
-                let owner_state = match &owner {
-                    Some(dv) => crate::devices::get(&tx, dv)?.map(|d| (crate::devices::check_live(&d, now).is_ok(), d.revoked.is_none())),
-                    None => None,
-                };
-                let owner_live = owner_state.is_some_and(|(live, _)| live);
-                if owner_live || route != "connector" {
-                    tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'identity_conflict' WHERE id = ?1", params![r.id])?;
-                    db::audit(&tx, &Audit { event: "pairing_denied", detail: &format!("{} identity_conflict", r.id), actor: "owner", machine_id: Some(&mid), ip })?;
-                    tx.commit()?;
-                    drop(db);
+        let (device_id, new_machine) = (ids::new_id(IdKind::Device), ids::new_id(IdKind::Machine));
+        let yes = Approval { request_id, name: name.as_deref(), session_id, mobile_active, device_id: &device_id, machine_id: &new_machine, now, ip };
+        let decision = store::approve(&mut self.db.lock(), yes)?;
+        let (machine_id, replaced) = match decision {
+            Decision::Approved { machine_id, replaced } => (machine_id, replaced),
+            d => {
+                if d == Decision::IdentityConflict {
                     self.notify(Notice::Pairing);
-                    return Err(PairError::IdentityConflict);
                 }
-                if owner_state.is_some_and(|(_, unrevoked)| unrevoked) {
-                    replaced = owner.clone();
-                }
-                Some(mid)
+                return Err(refused(d));
             }
         };
-        if key_is_a_device_key(&tx, &r.pubkey)? {
-            tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'key_in_use' WHERE id = ?1", params![r.id])?;
-            tx.commit()?;
-            return Err(PairError::KeyInUse);
-        }
-        if let Some(old) = &replaced {
-            tx.execute("UPDATE devices SET revoked = ?1, revoked_reason = 'replaced', rev = rev + 1 WHERE id = ?2 AND revoked IS NULL", params![now as i64, old])?;
-            let mid = linked.as_deref();
-            db::audit(&tx, &Audit { event: "device_revoked", detail: &format!("{old} replaced (expired; {} pairs again)", r.id), actor: "owner", machine_id: mid, ip })?;
-        }
-        let name = name.unwrap_or_else(|| r.name.clone());
-        let device_id = ids::new_id(IdKind::Device);
-        tx.execute(
-            "INSERT INTO devices (id, kind, name, os, arch, app_version, connector_version, pubkey, pubkey_fpr, key_store, scopes, capabilities,
-                                  created, approved, approved_by_session, expires, last_ip, rev)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, '[\"connector\"]', '{}', ?11, ?11, ?12, ?13, ?14, 1)",
-            params![
-                device_id,
-                r.kind,
-                name,
-                r.os,
-                r.arch,
-                r.app_version,
-                r.connector_version,
-                r.pubkey,
-                r.pubkey_fpr,
-                r.key_store,
-                now as i64,
-                session_id,
-                (now + limits::CREDENTIAL_LIFETIME_MS) as i64,
-                r.source_ip
-            ],
-        )?;
-        let machine_id = match linked {
-            Some(mid) => {
-                tx.execute(
-                    "UPDATE machines SET owner_device = ?1, route = 'connector', role = ?2, core_id = ?3, core_name = ?4, core_version = ?5, os = ?6, arch = ?7, app_version = ?8,
-                            state = 'offline', state_since = ?9, identity_note = NULL, reviewed = 0, rev = rev + 1 WHERE id = ?10",
-                    params![device_id, r.kind, r.core_id, r.core_name, r.core_version, r.os, r.arch, r.app_version, now as i64, mid],
-                )?;
-                mid
-            }
-            None => {
-                let mid = ids::new_id(IdKind::Machine);
-                tx.execute(
-                    "INSERT INTO machines (id, display_name, role, route, owner_device, core_id, core_name, core_version, os, arch, app_version, state, state_since, reviewed, created, rev)
-                     VALUES (?1, ?2, ?3, 'connector', ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'offline', ?11, 0, ?11, 1)",
-                    params![mid, name, r.kind, device_id, r.core_id, r.core_name, r.core_version, r.os, r.arch, r.app_version, now as i64],
-                )?;
-                mid
-            }
-        };
-        tx.execute(
-            "INSERT INTO machine_cores (core_id, machine_id, first_seen, last_seen, retired) VALUES (?1, ?2, ?3, ?3, NULL)
-             ON CONFLICT(core_id) DO UPDATE SET machine_id = excluded.machine_id, last_seen = excluded.last_seen, retired = NULL",
-            params![r.core_id, machine_id, now as i64],
-        )?;
-        tx.execute("UPDATE pairing_requests SET state = 'approved', device_id = ?1, machine_id = ?2 WHERE id = ?3", params![device_id, machine_id, r.id])?;
-        // One device per window: the window closes and its other requests are denied.
-        tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'window_closed' WHERE window_id = ?1 AND state = 'pending'", params![w.id])?;
-        tx.execute("UPDATE pairing_windows SET closed = ?1 WHERE id = ?2", params![now as i64, w.id])?;
-        db::audit(&tx, &Audit { event: "pairing_approved", detail: &format!("{} {device_id}", r.id), actor: "owner", machine_id: Some(&machine_id), ip })?;
-        tx.commit()?;
-        drop(db);
         self.notify(Notice::Pairing);
         if let Some(old) = replaced {
             self.notify(Notice::Revoked(old));
         }
         self.notify(Notice::Device(device_id.clone()));
-        self.notify(Notice::Machine(machine_id.clone()));
-        Ok(Approved { request_id: r.id, state: "approved", device_id, machine_id })
+        if let Some(m) = &machine_id {
+            self.notify(Notice::Machine(m.clone()));
+        }
+        Ok(Approved { request_id: request_id.to_owned(), state: "approved", device_id, machine_id: machine_id.unwrap_or_default() })
     }
 
     /// `POST /api/v2/pairing/requests/{id}/deny` (owner).
@@ -733,18 +422,10 @@ impl Pairing {
         if !ids::is_id(IdKind::PairingRequest, request_id) {
             return Err(PairError::NotFound);
         }
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let r = request_row(&tx, request_id)?.ok_or(PairError::NotFound)?;
-        if let Err(e) = expired_or_not_pending(&tx, &r, now) {
-            // Keeps an `expired` mark (nothing else was written).
-            tx.commit()?;
-            return Err(e);
+        match store::deny(&mut self.db.lock(), request_id, ip, now)? {
+            Decision::Denied => {}
+            d => return Err(refused(d)),
         }
-        tx.execute("UPDATE pairing_requests SET state = 'denied', deny_reason = 'owner' WHERE id = ?1", params![r.id])?;
-        db::audit(&tx, &Audit { event: "pairing_denied", detail: &format!("{} owner", r.id), actor: "owner", machine_id: None, ip })?;
-        tx.commit()?;
-        drop(db);
         self.notify(Notice::Pairing);
         Ok(())
     }
@@ -782,7 +463,7 @@ impl Pairing {
             seen.replay_audited = true;
             drop(last);
             if audit {
-                let _ = db::audit(&self.db.lock(), &Audit { event: "pairing_replay", detail: &format!("{request_id} poll"), actor: "system", machine_id: None, ip });
+                let _ = store::poll_replayed(&self.db.lock(), request_id, ip);
             }
             return Err(PairError::Replayed);
         }
@@ -794,10 +475,7 @@ impl Pairing {
         if !ids::is_id(IdKind::PairingRequest, request_id) {
             return Err(PairError::NotFound);
         }
-        let r = {
-            let db = self.db.lock();
-            request_row(&db, request_id)?.ok_or(PairError::NotFound)?
-        };
+        let r = store::request(&self.db.lock(), request_id)?.ok_or(PairError::NotFound)?;
         // A mobile request is polled on its own route with its own key type (mobile.rs).
         if r.kind == MOBILE_KIND {
             return Err(PairError::NotFound);
@@ -805,15 +483,13 @@ impl Pairing {
         // Every part was validated (hub_id is ours, request_id by pattern, ts a number).
         body.verify(&ids::b64u_encode(&r.pubkey), hub_id, request_id, now).map_err(auth_err)?;
         self.poll_gate(request_id, body.ts, ip, now)?;
-        let db = self.db.lock();
-        expire_requests(&db, now)?;
-        let r = request_row(&db, request_id)?.ok_or(PairError::NotFound)?;
+        let mut db = self.db.lock();
+        // approved → claimed exactly once.
+        let (r, first) = store::collect(&mut db, request_id, now)?.ok_or(PairError::NotFound)?;
         match r.state.as_str() {
             "pending" => Ok((StatusCode::OK, PollAnswer::Pending {}, None, r.pubkey)),
             "approved" => {
-                // approved → claimed exactly once.
-                let n = db.execute("UPDATE pairing_requests SET state = 'claimed' WHERE id = ?1 AND state = 'approved'", params![request_id])?;
-                if n != 1 {
+                if !first {
                     return Ok((StatusCode::GONE, PollAnswer::Claimed { hub_sig: None }, None, r.pubkey));
                 }
                 let device_id = r.device_id.clone().unwrap_or_default();
@@ -842,6 +518,7 @@ impl Pairing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::params;
     use optermix_protocol::auth::{self, KeyPair};
     use optermix_protocol::wire_connector::CoreRef;
 

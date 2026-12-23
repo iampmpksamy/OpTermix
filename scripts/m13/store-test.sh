@@ -57,13 +57,18 @@ same "sign-in events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(DISTINCT concat
 # Every security change is in the journal that a rollback needs (ROLLBACK-SECURITY.md RS3, RG-6).
 same "security journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind || '=' || n, ' ' ORDER BY kind) FROM (SELECT kind, count(*) AS n FROM platform.security_journal WHERE kind IN ('password_changed','session_added','session_revoked') AND actor_user_id IS NOT NULL GROUP BY kind) j")" \
   'password_changed=1 session_added=4 session_revoked=3'
-same "device events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(event_type || ':' || actor_kind || ':' || (actor_device_id IS NOT NULL)::int || (machine_id IS NOT NULL)::int, ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type LIKE 'device.%'")" \
+same "device events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(event_type || ':' || actor_kind || ':' || (actor_device_id IS NOT NULL)::int || (machine_id IS NOT NULL)::int, ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type LIKE 'device.%' AND event_type NOT LIKE 'device.pair%' AND detail->>'text' NOT LIKE '%replaced%'")" \
   'device.renamed:user:00 device.connected:device:11 device.key.rotated:device:11 device.revoked:device:11 device.revoked:user:00 device.renamed:user:00 device.revoked:device:10'
-same "machine of a revoked device" "$("${sql[@]}" -XAtq -c "SELECT state || ' ' || rev FROM infrastructure.machines")" 'revoked 2'
-same "device journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'ed25519'")" \
+same "machine of a revoked device" "$("${sql[@]}" -XAtq -c "SELECT state || ' ' || rev FROM infrastructure.machines WHERE id = '09090909-0909-0909-0909-090909090909'")" 'revoked 2'
+same "device journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'ed25519' AND detail->'new'->>'name' <> 'PC ✓'")" \
   'device_added device_added device_added device_changed device_changed device_changed device_key_rotated device_key_rotated device_revoked device_revoked'
-same "phone journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'p256'")" \
+same "phone journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'p256' AND detail->'new'->>'name' <> 'My phone'")" \
   'device_added device_added device_changed device_credential_changed device_changed device_revoked'
+same "pairing events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(event_type || ':' || outcome || ':' || actor_kind || '=' || n, ' ' ORDER BY event_type COLLATE \"C\", actor_kind) FROM (SELECT event_type, outcome, actor_kind, count(*) AS n FROM activity.security_audit_events WHERE event_type LIKE 'device.pair%' GROUP BY 1, 2, 3) e")" \
+  'device.paired:success:user=3 device.pairing.bad_code:failure:system=5 device.pairing.denied:denied:user=2 device.pairing.replayed:denied:system=2 device.pairing.requested:success:system=9 device.pairing.window_closed:success:system=1 device.pairing.window_closed:success:user=1 device.pairing.window_opened:success:user=6'
+# A paired machine has what an imported one has: one live link, to its present device, and its owner's grant.
+same "links and grants of a paired machine" "$("${sql[@]}" -XAtq -c "SELECT (SELECT string_agg(device_id::text || ':' || (revoked_at IS NULL), ' ' ORDER BY created_at) FROM infrastructure.machine_links) || ' ' || (SELECT string_agg(machine_id::text || ':' || cardinality(capabilities) || ':' || reason, ' ') FROM infrastructure.machine_grants)")" \
+  '81818181-8181-8181-8181-818181818181:false 8a8a8a8a-8a8a-8a8a-8a8a-8a8a8a8a8a8a:true 91919191-9191-9191-9191-919191919191:10:pairing'
 # A role that is not safe is refused before anything is served.
 "${sql[@]}" -XAtq -c 'ALTER ROLE optermix_app BYPASSRLS'
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" preferences_on_postgres > "$out" 2>&1

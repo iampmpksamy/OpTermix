@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 5 of 8 areas |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 6 of 8 areas |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -23,8 +23,8 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 | Hub settings, sign-in, browser sessions, password, reading the audit | **done** |
 | Devices (desktops and servers) | **done** |
 | Phones, their step-up and request nonces | **done** |
-| Pairing windows and requests | next |
-| Machines, cores, layout cache | |
+| Pairing windows, requests and approvals | **done** |
+| Machines, cores, layout cache | next |
 | Sightings and SSH import | |
 
 **Choices made with the pilot**
@@ -43,6 +43,9 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 **Found on the way, fixed for today's Hub too:** a password change that landed between the check of a password and the new
 session left a session that the *old* password had opened. Signing in, step-up and the change itself now store only if the password is
 still the one that was checked. Each of them and its audit event are one transaction now.
+
+**On PostgreSQL only:** an approval also writes the machine's link and its owner's grant, as the import does for every machine, and a key or core that
+belongs to a person who cannot be seen is refused without saying whose it is.
 
 **Open for S4c:** creating the owner of a new Hub directly on PostgreSQL.
 

@@ -4,7 +4,7 @@
 //!   holds its public key only, in `mobile_devices`: never in `devices`, so no connector code
 //!   path can meet a mobile key and no mobile code path a desktop key.
 //! - It pairs through the owner's pairing window on its own device routes ([`submit`], [`poll`]);
-//!   pairing.rs `approve` creates the device ([`insert_approved`]) and no machine.
+//!   pairing.rs `approve` creates the device (store/pairing.rs `approve`) and no machine.
 //! - Every request it makes carries `Authorization: Rea-Mobile ...`, a signature over the method,
 //!   the path and query, the body's hash, a timestamp and a nonce. [`guard`], one middleware on
 //!   `/api/v2`, verifies it and admits it only to the routes in [`ALLOWED`]; everything else is
@@ -23,6 +23,7 @@ use crate::auth::Session;
 use crate::db::{self, Audit, Db};
 use crate::devices::{DeviceError, Notice};
 use crate::pairing::{self, PairError, Pairing};
+use crate::store::pairing::{self as requests, MOBILE_KIND, RequestRow};
 use crate::store::phones::{self as store, Accepted, Revoked};
 use crate::{AppState, api_v2, proxy};
 use anyhow::Result;
@@ -35,11 +36,10 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use optermix_protocol::auth::KeyPair;
 use optermix_protocol::ids::{self, IdKind};
-use optermix_protocol::wire_mobile::{Credential, MobileHello, MobileHelloAnswer, MobilePairPoll, MobilePairRequest, MobilePollAnswer, MobileSelfRevoke, SCOPE};
+use optermix_protocol::wire_mobile::{Credential, MobileHello, MobileHelloAnswer, MobilePairPoll, MobilePairRequest, MobilePollAnswer, MobileSelfRevoke};
 use optermix_protocol::wire_pairing::PairCreated;
 use optermix_protocol::wire_sync::Device;
 use optermix_protocol::{auth, auth_mobile, limits, sanitize};
-use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -120,7 +120,7 @@ impl MobileRow {
     pub fn view(&self, online: bool) -> Device {
         Device {
             device_id: self.id.clone(),
-            kind: pairing::MOBILE_KIND.to_owned(),
+            kind: MOBILE_KIND.to_owned(),
             name: self.name.clone(),
             os: format!("{} {}", self.os, self.os_version),
             arch: String::new(),
@@ -155,41 +155,6 @@ impl MobileRow {
         }
         Ok(())
     }
-}
-
-/// pairing.rs `approve`, inside its transaction: the device row of an approved mobile request.
-/// The request's own fields were checked when it arrived ([`submit`]).
-pub fn insert_approved(tx: &Connection, r: &pairing::RequestRow, name: &str, session_id: &str, now: u64) -> Result<String, PairError> {
-    let meta: Value = r.mobile.as_deref().and_then(|m| serde_json::from_str(m).ok()).unwrap_or(Value::Null);
-    let text = |key: &str| meta.get(key).and_then(Value::as_str).unwrap_or("").to_owned();
-    let form = text("form");
-    if !matches!(form.as_str(), "phone" | "tablet" | "watch") || r.pubkey.len() != limits::MOBILE_PUBKEY_BYTES {
-        return Err(PairError::Invalid("not a mobile pairing request".into()));
-    }
-    let device_id = ids::new_id(IdKind::Device);
-    tx.execute(
-        "INSERT INTO mobile_devices (id, form, name, os, os_version, model, app_version, alg, pubkey, pubkey_fpr, key_store, scopes,
-                                     created, approved, approved_by_session, expires, last_ip, rev)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'p256', ?8, ?9, ?10, ?11, ?12, ?12, ?13, ?14, ?15, 1)",
-        params![
-            device_id,
-            form,
-            name,
-            r.os,
-            text("os_version"),
-            text("model"),
-            r.app_version,
-            r.pubkey,
-            r.pubkey_fpr,
-            r.key_store,
-            json!([SCOPE]).to_string(),
-            now as i64,
-            session_id,
-            (now + limits::CREDENTIAL_LIFETIME_MS) as i64,
-            r.source_ip
-        ],
-    )?;
-    Ok(device_id)
 }
 
 /// Why a signed request was refused (the HTTP answer of [`guard`]).
@@ -369,7 +334,6 @@ impl Mobile {
     /// are on, the body size, and that no cookie or Origin came with it). The window, the rate
     /// limits, the wrong-code count and the nonce are the desktop pairing's own (pairing.rs).
     pub fn submit(&self, pairing: &Pairing, hub_id: &str, hub_pubkey: &str, req: &MobilePairRequest, ip: IpAddr, now: u64) -> Result<PairCreated, PairError> {
-        let ip_s = ip.to_string();
         let window = pairing.current(now)?.ok_or(PairError::NotFound)?;
         if !pairing.admit(ip, now) {
             return Err(PairError::RateLimited);
@@ -380,41 +344,34 @@ impl Mobile {
         // own P-256 key for this Hub, and the 120 s window.
         req.verify(hub_id, now).map_err(pairing::auth_err)?;
         let pubkey = auth_mobile::public_bytes(&req.pubkey).ok_or_else(|| PairError::Invalid("pubkey".into()))?;
-        let mut db = self.db.lock();
-        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let window = pairing::window_row(&tx, "id = ?1 AND closed IS NULL AND expires > ?2", params![window.id, now as i64])?.ok_or(PairError::NotFound)?;
-        if !crate::auth::same(&ids::pairing_code_hash(&normalized), &window.code_hash) {
-            let closed = pairing::count_wrong_code(&tx, &window, &ip_s, now)?;
-            tx.commit()?;
-            drop(db);
-            if closed {
-                pairing.notify(Notice::Pairing);
-            }
-            return Err(PairError::BadCode);
-        }
-        let seen: i64 = tx.query_row("SELECT COUNT(*) FROM pairing_requests WHERE nonce = ?1", params![req.nonce], |r| r.get(0))?;
-        if seen > 0 {
-            db::audit(&tx, &Audit { event: "pairing_replay", detail: &window.id, actor: "system", machine_id: None, ip: &ip_s })?;
-            tx.commit()?;
-            return Err(PairError::NonceSeen);
-        }
-        if pairing::key_is_a_device_key(&tx, &pubkey)? {
-            return Err(PairError::KeyInUse);
-        }
         let id = ids::new_id(IdKind::PairingRequest);
         let fpr = ids::fingerprint(&pubkey);
         let expires = now + limits::PAIRING_REQUEST_MS;
-        let meta = json!({"form": req.form.name(), "os_version": req.os_version, "model": req.model}).to_string();
-        tx.execute(
-            "INSERT INTO pairing_requests (id, window_id, pubkey, pubkey_fpr, nonce, name, kind, os, arch, app_version, connector_version, key_store,
-                                           core_id, core_name, core_version, source_ip, created, expires, state, mobile)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, '', ?9, '', ?10, '', '', '', ?11, ?12, ?13, 'pending', ?14)",
-            params![id, window.id, pubkey.to_vec(), fpr, req.nonce, req.name.trim(), pairing::MOBILE_KIND, req.os.name(), req.app_version, req.key_store.name(), ip_s, now as i64, expires as i64, meta],
-        )?;
-        db::audit(&tx, &Audit { event: "pairing_requested", detail: &format!("{id} {fpr} mobile"), actor: "system", machine_id: None, ip: &ip_s })?;
-        tx.commit()?;
-        drop(db);
-        pairing.notify(Notice::Pairing);
+        let row = RequestRow {
+            id: id.clone(),
+            window_id: window.id,
+            pubkey: pubkey.to_vec(),
+            pubkey_fpr: fpr.clone(),
+            name: req.name.trim().to_owned(),
+            kind: MOBILE_KIND.to_owned(),
+            os: req.os.name().to_owned(),
+            arch: String::new(),
+            app_version: req.app_version.clone(),
+            connector_version: String::new(),
+            key_store: req.key_store.name().to_owned(),
+            core_id: String::new(),
+            core_name: String::new(),
+            core_version: String::new(),
+            source_ip: ip.to_string(),
+            created: now,
+            expires,
+            state: "pending".into(),
+            deny_reason: None,
+            device_id: None,
+            machine_id: None,
+            mobile: Some(json!({"form": req.form.name(), "os_version": req.os_version, "model": req.model}).to_string()),
+        };
+        pairing.store_request(&row, &req.nonce, &normalized)?;
         Ok(PairCreated { request_id: id, fingerprint: fpr, expires_at: expires, hub_id: hub_id.to_owned(), hub_pubkey: hub_pubkey.to_owned() })
     }
 
@@ -426,32 +383,25 @@ impl Mobile {
         if !ids::is_id(IdKind::PairingRequest, request_id) {
             return Err(PairError::NotFound);
         }
-        let r = {
-            let db = self.db.lock();
-            pairing::request_row(&db, request_id)?.ok_or(PairError::NotFound)?
-        };
+        let r = requests::request(&self.db.lock(), request_id)?.ok_or(PairError::NotFound)?;
         // A desktop's request is polled on the desktop route with a desktop key.
-        if r.kind != pairing::MOBILE_KIND {
+        if r.kind != MOBILE_KIND {
             return Err(PairError::NotFound);
         }
         let pubkey = ids::b64u_encode(&r.pubkey);
         body.verify(&pubkey, hub_id, request_id, now).map_err(pairing::auth_err)?;
         pairing.poll_gate(request_id, body.ts, ip, now)?;
-        let db = self.db.lock();
-        pairing::expire_requests(&db, now)?;
-        let r = pairing::request_row(&db, request_id)?.ok_or(PairError::NotFound)?;
+        let mut db = self.db.lock();
+        // approved → claimed exactly once.
+        let (r, first) = requests::collect(&mut db, request_id, now)?.ok_or(PairError::NotFound)?;
         let approved = |d: &MobileRow| MobilePollAnswer::Approved { device_id: d.id.clone(), scopes: serde_json::from_str(&d.scopes).unwrap_or_default(), expires_at: d.expires, hub_sig: None };
-        let device = r.mobile_device_id.as_deref().map(|d| get(&db, d)).transpose()?.flatten();
+        let device = r.device_id.as_deref().map(|d| get(&db, d)).transpose()?.flatten();
         let (status, answer, reason) = match r.state.as_str() {
             "pending" => (StatusCode::OK, MobilePollAnswer::Pending {}, None),
-            "approved" => {
-                // approved → claimed exactly once.
-                let n = db.execute("UPDATE pairing_requests SET state = 'claimed' WHERE id = ?1 AND state = 'approved'", params![request_id])?;
-                match device {
-                    Some(d) if n == 1 => (StatusCode::OK, approved(&d), None),
-                    _ => (StatusCode::GONE, MobilePollAnswer::Claimed { hub_sig: None }, None),
-                }
-            }
+            "approved" => match device {
+                Some(d) if first => (StatusCode::OK, approved(&d), None),
+                _ => (StatusCode::GONE, MobilePollAnswer::Claimed { hub_sig: None }, None),
+            },
             "denied" => (StatusCode::GONE, MobilePollAnswer::Denied { hub_sig: None }, r.deny_reason.clone()),
             "expired" => (StatusCode::GONE, MobilePollAnswer::Expired { hub_sig: None }, None),
             // claimed: the same answer again while its device is live with this request's key
@@ -872,6 +822,8 @@ pub async fn reauth(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rusqlite::params;
+    use optermix_protocol::wire_mobile::SCOPE;
     use crate::api_v2::tests::{call, count, declared_routes, owner_cookie};
     use axum::http::Method;
     use optermix_protocol::auth_mobile::MobileKey;
