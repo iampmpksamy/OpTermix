@@ -15,7 +15,7 @@ SELECT proto.expect('S2.03', 'every table is owned by optermix_owner', '0', (SEL
 SELECT proto.expect('S2.04', 'PUBLIC may execute no SECURITY DEFINER function of ours', '0', (SELECT count(*)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('optermix','platform') AND p.prosecdef AND has_function_privilege('public', p.oid, 'EXECUTE')));
 SELECT proto.expect('S2.05', 'no optermix role has a password after installation', '0', (SELECT count(*)::text FROM pg_authid WHERE rolname LIKE 'optermix%' AND rolpassword IS NOT NULL));
-SELECT proto.expect('S2.06', 'five roles, none a superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION', '5/0', (SELECT count(*) || '/' || count(*) FILTER (WHERE rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication) FROM pg_roles WHERE rolname LIKE 'optermix%'));
+SELECT proto.expect('S2.06', 'six roles, none a superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION', '6/0', (SELECT count(*) || '/' || count(*) FILTER (WHERE rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication) FROM pg_roles WHERE rolname LIKE 'optermix%'));
 -- Items 2 and 13: the start-up check, with one negative test for each reason
 CREATE FUNCTION proto.problems_after(change text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE r text; BEGIN
@@ -44,17 +44,18 @@ GRANT SELECT ON has_b TO optermix_app;
 SELECT proto.expect('S2.20', 'control: the fixtures have rows of organization B in many tables', 'true', (SELECT (count(*) >= 15)::text FROM has_b));
 SET SESSION AUTHORIZATION optermix_app;
 SELECT proto.expect('S2.21', 'no context: no row in any tenant or person table', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(NULL)
-  WHERE visible > 0 AND tbl NOT IN ('identity.roles','identity.role_permissions','knowledge.embedding_models','platform.hub_instance','platform.schema_migrations')));
+  WHERE visible > 0 AND tbl NOT IN ('identity.roles','identity.role_permissions','knowledge.embedding_models','platform.hub_instance','platform.schema_migrations','platform.retention_policies')));
 BEGIN; SELECT proto.ctx(:'A', :'UA') \g /dev/null
-SELECT proto.expect('S2.22', 'context A: no row of another organization in any table', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(:'A') WHERE foreign_rows > 0));
+SELECT proto.expect('S2.22', 'context A: no row of another organization in any table', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(:'A') WHERE foreign_rows > 0 AND tbl <> 'platform.retention_policies'));
 SELECT proto.expect('S2.23', 'control: context A sees its own machines', '6', (SELECT count(*)::text FROM infrastructure.machines)); COMMIT;
 BEGIN; SELECT proto.ctx(:'B', :'UB') \g /dev/null
-SELECT proto.expect('S2.24', 'context B (client organization managed by A): no row of A or C', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(:'B') WHERE foreign_rows > 0));
+SELECT proto.expect('S2.24', 'context B (client organization managed by A): no row of A or C', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(:'B') WHERE foreign_rows > 0 AND tbl <> 'platform.retention_policies'));
 SELECT proto.expect('S2.25', 'control: every table that has rows of B shows them to its owner', '-', (SELECT coalesce(string_agg(h.tbl, ','), '-') FROM has_b h JOIN proto.visible(:'B') v USING (tbl)
   WHERE v.visible = 0)); COMMIT;
 BEGIN; SELECT proto.ctx(:'B', :'UA') \g /dev/null
 SELECT proto.expect('S2.26', 'the managing organization''s owner reads nothing in its client organization', '-', (SELECT coalesce(string_agg(tbl, ','), '-') FROM proto.visible(:'B')
   WHERE visible - foreign_rows > 0 AND foreign_rows IS NOT NULL)); COMMIT;
+-- platform.retention_policies has the instance defaults, which every member may read; S6.36 tests its other rows.
 -- Item 12: the same connection after a context transaction
 SELECT proto.expect('S2.30', 'after COMMIT the connection sees no machine and raises no error', '0', (SELECT count(*)::text FROM infrastructure.machines));
 -- What the application may never do

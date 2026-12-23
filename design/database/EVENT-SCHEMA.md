@@ -424,6 +424,9 @@ the chain so they can expire sooner, DATA-PLANE section 6) and the chain fields 
 `row_hash = SHA-256(prev_hash || canonical(event))`. The migrated `legacy_detail` text is inside
 the hash.
 
+**Built 2026-12-23 (M13-S6)** for the security audit in `gateway/migrations/0006_audit_chain_and_retention.sql`: the
+stored columns with a form version `v`, times in microseconds, whole numbers and ASCII keys only.
+
 ## 13. Points where sibling stage D files differed (settled by the stage lead, 2026-12-10)
 
 Settled as proposed below: partitions by receive time; batch roots while open and a partition
