@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../core/api';
 import { DisplayTextPipe } from '../core/display';
+import { Autofocus } from '../ui/autofocus';
 import { Icon } from '../ui/icon';
 
 const STYLES = `
@@ -108,7 +109,7 @@ export class SetupPage implements OnInit {
 
 @Component({
   selector: 'rea-login',
-  imports: [FormsModule, RouterLink, Icon, DisplayTextPipe],
+  imports: [FormsModule, RouterLink, Icon, DisplayTextPipe, Autofocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [STYLES],
   template: `
@@ -129,6 +130,10 @@ export class SetupPage implements OnInit {
                 <button type="button" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Hide password' : 'Show password'">{{ show() ? 'Hide' : 'Show' }}</button>
               </div>
             </div>
+            @if (wantsCode()) {
+              <label class="field"><span>Code from your authenticator app, or a recovery code</span>
+                <input name="code" [(ngModel)]="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required reaAutofocus /></label>
+            }
             @if (error()) { <div class="error" role="alert">{{ error() }}</div> }
             <button class="btn primary submit" type="submit" [disabled]="busy()">Sign in</button>
           </form>
@@ -151,6 +156,9 @@ export class LoginPage implements OnInit {
   private router = inject(Router);
   username = '';
   password = '';
+  code = '';
+  /** The password was right and the Hub asks for a code as well. */
+  wantsCode = signal(false);
   error = signal('');
   busy = signal(false);
   show = signal(false);
@@ -166,12 +174,14 @@ export class LoginPage implements OnInit {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.api.login(this.username.trim(), this.password);
+      await this.api.login(this.username.trim(), this.password, this.wantsCode() ? this.code.trim() : undefined);
       this.password = '';
       this.router.navigateByUrl('/');
     } catch (e) {
       const err = e as ApiError;
-      this.error.set(err.status === 401 ? 'Wrong username or password' : err.message);
+      this.code = '';
+      if (err.code === 'second_factor_required') this.wantsCode.set(true);
+      else this.error.set(err.status === 401 ? (this.wantsCode() ? 'Wrong username, password or code; a code works once' : 'Wrong username or password') : err.message);
     } finally {
       this.busy.set(false);
     }

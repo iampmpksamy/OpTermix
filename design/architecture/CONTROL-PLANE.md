@@ -329,7 +329,7 @@ Run once by the migration (M13; mechanics in `../database/MIGRATION-PLAN.md`):
 - Answered by the owner: a person may hold memberships in several organizations and switch
   between them (OD-4). Which client groups are moved into independent client organizations is a
   per-client decision at M17 (client workspace administration, OD-8).
-- The TOTP parameters (M13, where design/ROADMAP-v2.md builds the second factor) and the WebAuthn library (M17).
+- The WebAuthn library (M17). The TOTP parameters are decided (M13-S8, 2026-12-24): SHA-1, 6 digits, 30 s, one step of drift, each code once.
 
 ## 11. Acceptance criteria (M13 for identity, tenancy and the migration; M14 for roles, grants and revocation, OD-8; M17 for multi-user administration and passkeys)
 

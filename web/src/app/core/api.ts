@@ -131,19 +131,27 @@ export class Api {
     return (await this.v2raw<T>(method, path, body, opts)).body as T;
   }
 
-  /** Asks for the password until it is confirmed or the person cancels. */
+  /** Asks for the password, then for a code when the Hub wants one, until it is confirmed or the person cancels. */
   async stepUp(reason: string): Promise<boolean> {
     let error = '';
+    let password: string | null = null;
+    let wantsCode = false;
     for (;;) {
-      const password = await this.step.ask(reason, error);
-      if (password === null) return false;
+      const typed = await this.step.ask(reason, error, wantsCode);
+      if (typed === null) return false;
+      if (!wantsCode) password = typed;
       try {
-        await this.send('POST', '/api/v2/auth/reauth', { password });
+        await this.send('POST', '/api/v2/auth/reauth', wantsCode ? { password, code: typed } : { password });
         this.step.done();
         return true;
       } catch (e) {
         const err = e as ApiError;
-        error = err.status === 401 ? 'Wrong password' : err.status === 429 ? 'Too many attempts: wait ten minutes' : err.message;
+        if (err.code === 'second_factor_required') {
+          wantsCode = true;
+          error = '';
+          continue;
+        }
+        error = err.status === 401 ? (wantsCode ? 'That code is not right, or it was used already' : 'Wrong password') : err.status === 429 ? 'Too many attempts: wait ten minutes' : err.message;
       }
     }
   }
@@ -160,8 +168,8 @@ export class Api {
     }
   }
 
-  async login(username: string, password: string): Promise<void> {
-    this.me.set(await this.post<Me>('/auth/login', { username, password }));
+  async login(username: string, password: string, code?: string): Promise<void> {
+    this.me.set(await this.post<Me>('/auth/login', code ? { username, password, code } : { username, password }));
   }
 
   async logout(): Promise<void> {

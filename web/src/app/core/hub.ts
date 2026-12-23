@@ -252,8 +252,8 @@ export class HubApi {
     return this.api.del(`/sessions/${enc(id)}`);
   }
 
-  changePassword(current: string, next: string) {
-    return this.api.post('/auth/password', { current, new: next });
+  changePassword(current: string, next: string, code?: string) {
+    return this.api.post('/auth/password', code ? { current, new: next, code } : { current, new: next });
   }
 
   // ---- Hub settings and pairing (S4) ---------------------------------------------------------

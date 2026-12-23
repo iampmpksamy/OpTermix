@@ -4,7 +4,7 @@ import { Notices } from '../core/notices';
 import { Autofocus } from './autofocus';
 import { StepUp } from '../core/stepup';
 
-/** The step-up password prompt (`403 reauth_required`). The password is never stored. */
+/** The step-up prompt (`403 reauth_required`): the password, then a code when the Hub asks for one. Neither is stored. */
 @Component({
   selector: 'rea-stepup-dialog',
   imports: [FormsModule, Autofocus],
@@ -12,12 +12,18 @@ import { StepUp } from '../core/stepup';
   template: `
     @if (step.prompt(); as p) {
       <div class="dialog-backdrop">
-        <form class="dialog" role="dialog" aria-label="Confirm your password" (ngSubmit)="submit()">
-          <h3>Confirm your password</h3>
+        <form class="dialog" role="dialog" [attr.aria-label]="p.code ? 'Enter your code' : 'Confirm your password'" (ngSubmit)="submit()">
+          <h3>{{ p.code ? 'Enter your code' : 'Confirm your password' }}</h3>
           <p class="hint">{{ p.reason }}. It stays confirmed for 10 minutes in this browser.</p>
-          <label class="field"><span>Password</span>
-            <input name="pw" type="password" autocomplete="current-password" [(ngModel)]="password" required reaAutofocus aria-label="Password" />
-          </label>
+          @if (p.code) {
+            <label class="field"><span>Code from your authenticator app, or a recovery code</span>
+              <input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" [(ngModel)]="password" required reaAutofocus aria-label="Code" />
+            </label>
+          } @else {
+            <label class="field"><span>Password</span>
+              <input name="pw" type="password" autocomplete="current-password" [(ngModel)]="password" required reaAutofocus aria-label="Password" />
+            </label>
+          }
           @if (p.error) { <div class="error" role="alert">{{ p.error }}</div> }
           <div class="actions">
             <button type="button" class="btn" (click)="cancel()">Cancel</button>
