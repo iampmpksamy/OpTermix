@@ -24,6 +24,7 @@
 use crate::bus::Bus;
 use crate::core::Core;
 use crate::machines::{self, HubCoreFacts, SshLine, SshUpsert};
+use crate::store::machines::Layout;
 use crate::{AppState, db};
 use optermix_protocol::hc::{EventItem, error_kind};
 use optermix_protocol::wire_connector::{Adapter, CoreEvent, CoreLine, EvKind, TerminalFacts, project_event};
@@ -949,11 +950,7 @@ fn flush_cache(st: &AppState, s: &mut Session, force: bool) {
         }
         let text = c.layout.to_string();
         let sha = ids::sha256_hex(text.as_bytes());
-        let r = st.db.lock().execute(
-            "INSERT INTO workspace_cache (machine_id, core_id, version, value, sha256, fetched) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-             ON CONFLICT(machine_id) DO UPDATE SET core_id = excluded.core_id, version = excluded.version, value = excluded.value, sha256 = excluded.sha256, fetched = excluded.fetched",
-            rusqlite::params![c.machine_id, core_id, c.layout_version as i64, text, sha, c.fetched_ms as i64],
-        );
+        let r = machines::keep_layout(&st.db.lock(), &c.machine_id, &Layout { core_id, version: c.layout_version, value: text, sha256: sha, fetched: c.fetched_ms });
         if let Err(e) = r {
             tracing::warn!("workspace_cache: {e}");
         }

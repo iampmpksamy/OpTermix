@@ -70,6 +70,7 @@ use crate::corewatch::{publish_machine, publish_removed, publish_terminal, publi
 use crate::db::{self, Audit};
 use crate::devices::{self, DeviceError, KeyUsed, Notice};
 use crate::store::devices as store;
+use crate::store::machines::Layout;
 use crate::{AppState, machines, proxy};
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
@@ -1394,28 +1395,22 @@ fn on_connected(st: &AppState, link: &Link, hello: &Hello, used: KeyUsed, now: u
             tracing::warn!("{}: the connection was not recorded: {e:#}", link.device_id);
         }
         // A held link's core is not the machine's: its name and version are not recorded.
-        let (core_name, core_version) = match link.held() {
-            None => (Some(hello.core.name.as_str()), Some(hello.core.version.as_str())),
-            Some(_) => (None, None),
+        let about = machines::Hello {
+            core: link.held().is_none().then(|| (hello.core.name.clone(), hello.core.version.clone())),
+            os: match hello.os {
+                optermix_protocol::wire_connector::Os::Linux => "linux",
+                optermix_protocol::wire_connector::Os::Windows => "windows",
+            }
+            .into(),
+            arch: hello.arch.clone(),
+            hostname: hello.hostname.clone(),
+            app_version: hello.app_version.clone(),
+            capabilities: caps,
+            roots: Value::Array(roots).to_string(),
         };
-        let _ = db.execute(
-            "UPDATE machines SET core_name = COALESCE(?1, core_name), core_version = COALESCE(?2, core_version), os = ?3, arch = ?4, hostname = ?5, app_version = ?6, capabilities = ?7, roots = ?8, last_seen = ?9, rev = rev + 1 WHERE id = ?10",
-            rusqlite::params![
-                core_name,
-                core_version,
-                match hello.os {
-                    optermix_protocol::wire_connector::Os::Linux => "linux",
-                    optermix_protocol::wire_connector::Os::Windows => "windows",
-                },
-                hello.arch,
-                hello.hostname,
-                hello.app_version,
-                caps,
-                Value::Array(roots).to_string(),
-                now as i64,
-                link.machine_id
-            ],
-        );
+        if let Err(e) = machines::hello(&db, &link.machine_id, about, now) {
+            tracing::warn!("{}: what it said was not recorded: {e:#}", link.machine_id);
+        }
     }
     lock(&st.devices.online).insert(link.device_id.clone());
     let _ = st.notices.send(Notice::Device(link.device_id.clone()));
@@ -1813,7 +1808,7 @@ impl Actor {
                 let caps = serde_json::to_string(&p.policy.capabilities).unwrap_or_else(|_| "{}".into());
                 let roots: Vec<Value> = p.policy.roots.iter().map(|r| json!({"id": r.id, "label": r.label})).collect();
                 let db = self.st.db.lock();
-                let _ = db.execute("UPDATE machines SET capabilities = ?1, roots = ?2, rev = rev + 1 WHERE id = ?3", rusqlite::params![caps, Value::Array(roots).to_string(), self.link.machine_id]);
+                let _ = machines::set_policy(&db, &self.link.machine_id, &caps, &Value::Array(roots).to_string());
                 let _ = store::set_capabilities(&db, &self.link.device_id, &caps);
                 drop(db);
                 publish_machine(&self.st, &self.link.machine_id);
@@ -2138,11 +2133,8 @@ impl Actor {
         let text = c.layout.to_string();
         let sha = ids::sha256_hex(text.as_bytes());
         // Never for a machine forgotten meanwhile (S13: a tombstone keeps no copy).
-        let r = self.st.db.lock().execute(
-            "INSERT INTO workspace_cache (machine_id, core_id, version, value, sha256, fetched) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM machines WHERE id = ?1 AND deleted IS NULL)
-             ON CONFLICT(machine_id) DO UPDATE SET core_id = excluded.core_id, version = excluded.version, value = excluded.value, sha256 = excluded.sha256, fetched = excluded.fetched",
-            rusqlite::params![c.machine_id, self.link.core_id, c.layout_version as i64, text, sha, c.fetched_ms as i64],
-        );
+        let kept = Layout { core_id: self.link.core_id.clone(), version: c.layout_version, value: text, sha256: sha, fetched: c.fetched_ms };
+        let r = machines::keep_layout(&self.st.db.lock(), &c.machine_id, &kept);
         if let Err(e) = r {
             tracing::warn!("workspace_cache: {e}");
         }
@@ -2156,7 +2148,7 @@ pub(crate) fn forget_hidden_cache(st: &AppState, machine_id: &str, p: &Policy) -
     if p.remote_access && p.capabilities.view {
         return false;
     }
-    st.db.lock().execute("DELETE FROM workspace_cache WHERE machine_id = ?1", rusqlite::params![machine_id]).map(|n| n > 0).unwrap_or_else(|e| {
+    machines::drop_layout(&st.db.lock(), machine_id).unwrap_or_else(|e| {
         tracing::warn!("workspace_cache: {e}");
         false
     })
@@ -2234,16 +2226,12 @@ pub fn spawn(st: AppState) {
 pub fn sync_status(st: &AppState) -> Value {
     let rows = machines::list(&st.db.lock()).unwrap_or_default();
     let mut out = Vec::new();
-    let since = db::now_s().saturating_sub(24 * 3600) as i64;
+    let since = db::now_s().saturating_sub(24 * 3600);
     for m in rows {
         let link = st.links.machine(&m.id);
         let stats = link.as_ref().map(|l| lock(&l.stats).clone()).unwrap_or_default();
         let ws = m.core_id.as_deref().and_then(|c| st.watch.workspace(c)).map(|(_, s)| s);
-        let conflicts: i64 = st
-            .db
-            .lock()
-            .query_row("SELECT COUNT(*) FROM audit WHERE machine_id = ?1 AND ts > ?2 AND event IN ('identity_conflict', 'machine_identity_conflict')", rusqlite::params![m.id, since], |r| r.get(0))
-            .unwrap_or(0);
+        let conflicts = crate::store::audit::identity_conflicts(&st.db.lock(), &m.id, since).unwrap_or(0);
         let protocol = match m.route.as_str() {
             "connector" => link.as_ref().map(|_| optermix_protocol::CONNECTOR_PROTOCOL),
             "hub-core" | "hub-ssh" => Some("hc"),

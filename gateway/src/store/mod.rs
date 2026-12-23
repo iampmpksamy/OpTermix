@@ -11,6 +11,7 @@
 pub mod audit;
 pub mod auth;
 pub mod devices;
+pub mod machines;
 pub mod ops;
 pub mod pairing;
 pub mod phones;
@@ -41,6 +42,7 @@ pub mod pg {
     use sqlx::{Connection as _, Row as _};
     use std::str::FromStr;
     use std::sync::mpsc;
+    use tokio::runtime::Runtime;
 
     /// The person and the organization a call acts for. PostgreSQL checks the membership itself (row-level security).
     #[derive(Clone, Debug)]
@@ -49,7 +51,7 @@ pub mod pg {
         pub org: String,
     }
 
-    type Job = Box<dyn for<'c> FnOnce(&'c mut PgConnection) -> BoxFuture<'c, Fate> + Send>;
+    type Job = Box<dyn FnOnce(&Runtime, &mut PgConnection) -> Fate + Send>;
 
     /// What a job says about the connection it used.
     enum Fate {
@@ -90,9 +92,10 @@ pub mod pg {
                         // The safety check runs again: the role or the schema may have changed meanwhile.
                         conn = rt.block_on(start(&options)).map(|(c, _)| c).inspect_err(|e| tracing::warn!("PostgreSQL: {e:#}")).ok();
                     }
-                    // Without a connection the job is dropped; its caller gets an error.
+                    // Without a connection the job is dropped; its caller gets an error. So does the caller of a job that
+                    // panics: its connection is given up with whatever it had begun, and the thread goes on.
                     if let Some(c) = &mut conn
-                        && matches!(rt.block_on(job(c)), Fate::Lost)
+                        && matches!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(&rt, c))), Ok(Fate::Lost) | Err(_))
                     {
                         conn = None;
                     }
@@ -111,27 +114,71 @@ pub mod pg {
         {
             let (answer, wait) = mpsc::channel();
             let scope = scope.clone();
-            let job: Job = Box::new(move |c| {
-                Box::pin(async move {
-                    let r = async {
-                        let mut tx = c.begin().await?;
-                        sqlx::query("SELECT set_config('optermix.user_id', $1, true), set_config('optermix.org_id', $2, true)").bind(&scope.user).bind(&scope.org).execute(&mut *tx).await?;
-                        let v = f(&mut tx).await?;
-                        tx.commit().await?;
-                        Ok(v)
-                    }
-                    .await;
-                    let fate = match &r {
-                        Err(e) if e_lost(e) => Fate::Lost,
-                        _ => Fate::Good,
-                    };
-                    let _ = answer.send(r);
-                    fate
-                })
+            let job: Job = Box::new(move |rt, c| {
+                let r = rt.block_on(async {
+                    let mut tx = c.begin().await?;
+                    name(&mut tx, &scope).await?;
+                    let v = f(&mut tx).await?;
+                    tx.commit().await?;
+                    Ok(v)
+                });
+                finish(r, answer)
             });
             self.jobs.send(job).map_err(|_| anyhow!("the PostgreSQL thread ended"))?;
             wait.recv().map_err(|_| anyhow!("PostgreSQL is not reachable"))?
         }
+
+        /// As [`Pg::tx`], for rules that are written once for both databases: `f` runs on the session's thread and takes one
+        /// step at a time. Its own error type is kept; the outer error is the database's.
+        pub fn steps<T, E, F>(&self, scope: &Scope, f: F) -> Result<Result<T, E>>
+        where
+            T: Send + 'static,
+            E: Send + 'static,
+            F: FnOnce(&mut PgTx<'_>) -> Result<T, E> + Send + 'static,
+        {
+            let (answer, wait) = mpsc::channel();
+            let scope = scope.clone();
+            let job: Job = Box::new(move |rt, c| {
+                let r = (|| {
+                    let mut tx = rt.block_on(c.begin())?;
+                    rt.block_on(name(&mut tx, &scope))?;
+                    let v = f(&mut PgTx { rt, c: &mut tx });
+                    // a refusal changes nothing, like an error
+                    if v.is_ok() { rt.block_on(tx.commit())? } else { rt.block_on(tx.rollback())? }
+                    Ok(v)
+                })();
+                finish(r, answer)
+            });
+            self.jobs.send(job).map_err(|_| anyhow!("the PostgreSQL thread ended"))?;
+            wait.recv().map_err(|_| anyhow!("PostgreSQL is not reachable"))?
+        }
+    }
+
+    /// A transaction taken step by step, on the session's own thread.
+    pub struct PgTx<'a> {
+        rt: &'a Runtime,
+        c: &'a mut PgConnection,
+    }
+
+    impl PgTx<'_> {
+        pub fn run<T>(&mut self, f: impl AsyncFnOnce(&mut PgConnection) -> Result<T>) -> Result<T> {
+            self.rt.block_on(f(self.c))
+        }
+    }
+
+    /// Says for whom the transaction acts.
+    async fn name(c: &mut PgConnection, scope: &Scope) -> Result<()> {
+        sqlx::query("SELECT set_config('optermix.user_id', $1, true), set_config('optermix.org_id', $2, true)").bind(&scope.user).bind(&scope.org).execute(c).await?;
+        Ok(())
+    }
+
+    fn finish<T>(r: Result<T>, answer: mpsc::Sender<Result<T>>) -> Fate {
+        let fate = match &r {
+            Err(e) if e_lost(e) => Fate::Lost,
+            _ => Fate::Good,
+        };
+        let _ = answer.send(r);
+        fate
     }
 
     fn e_lost(e: &anyhow::Error) -> bool {

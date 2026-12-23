@@ -689,7 +689,7 @@ async fn review_machine(State(st): State<AppState>, ConnectInfo(peer): ConnectIn
     if matches!(crate::machines::get(&st.db.lock(), &id), Ok(Some(m)) if m.deleted.is_some()) {
         return gone();
     }
-    let r = crate::machines::review(&st.db.lock(), &id, &ip, db::now_ms());
+    let r = crate::machines::review(&mut st.db.lock(), &id, &ip, db::now_ms());
     match r {
         Ok(Some(m)) => {
             crate::corewatch::publish_machine(&st, &id);

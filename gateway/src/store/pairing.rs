@@ -684,12 +684,18 @@ pub mod pg {
     async fn link_and_grant(c: &mut PgConnection, machine: &str, device: &str) -> Result<()> {
         sqlx::query("UPDATE infrastructure.machine_links SET revoked_at = clock_timestamp() WHERE machine_id = $1::uuid AND revoked_at IS NULL").bind(machine).execute(&mut *c).await?;
         sqlx::query("INSERT INTO infrastructure.machine_links (id, organization_id, machine_id, link_kind, device_id, created_at) VALUES (uuidv7(), optermix.setting_org(), $1::uuid, 'connector', $2::uuid, clock_timestamp())").bind(machine).bind(device).execute(&mut *c).await?;
+        grant_owner(c, machine, "pairing").await
+    }
+
+    /// Gives the scope's person the use of a machine, if they do not have it.
+    pub async fn grant_owner(c: &mut PgConnection, machine: &str, reason: &str) -> Result<()> {
         sqlx::query(
             "INSERT INTO infrastructure.machine_grants (id, organization_id, machine_id, grantee_user_id, capabilities, issued_by, issued_at, reason)
-             SELECT uuidv7(), optermix.setting_org(), $1::uuid, optermix.setting_user(), ARRAY['view','arrange','control','start','end','files','files_write','git','commit','agent_answer'], optermix.setting_user(), clock_timestamp(), 'pairing'
+             SELECT uuidv7(), optermix.setting_org(), $1::uuid, optermix.setting_user(), ARRAY['view','arrange','control','start','end','files','files_write','git','commit','agent_answer'], optermix.setting_user(), clock_timestamp(), $2
               WHERE NOT EXISTS (SELECT 1 FROM infrastructure.machine_grants g WHERE g.machine_id = $1::uuid AND g.grantee_user_id = optermix.setting_user() AND g.revoked_at IS NULL)",
         )
         .bind(machine)
+        .bind(reason)
         .execute(c)
         .await?;
         Ok(())

@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 6 of 8 areas |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 7 of 8 areas |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -24,8 +24,8 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 | Devices (desktops and servers) | **done** |
 | Phones, their step-up and request nonces | **done** |
 | Pairing windows, requests and approvals | **done** |
-| Machines, cores, layout cache | next |
-| Sightings and SSH import | |
+| Machines, cores, layout cache | **done** |
+| Sightings and SSH import | next |
 
 **Choices made with the pilot**
 
@@ -36,6 +36,10 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 - Each operation is one transaction that first names the person and the organization; row-level security does the rest.
 - After a lost connection the call fails and the next one signs in again, with the start-up check repeated. An error never
   claims that nothing was written.
+- **The machine registry's rules are written once.** They have many cases (a core that changed, a merge, a forgotten machine that
+  comes back), and two copies would drift. They work on a machine's row through small steps that both databases offer inside one
+  transaction (`gateway/src/store/machines.rs`). What hangs on a machine only in PostgreSQL (its link, its owner's grant, its SSH
+  connection) follows the row there. The areas before it have one or two statements per operation and keep both versions side by side.
 - `sqlx` queries are checked by the tests, not at compile time: the committed query data that needs would have to be made
   against a live database at every change. The design recommended compile-time checks; running each operation on both
   databases finds the same mistakes and wrong answers as well.
