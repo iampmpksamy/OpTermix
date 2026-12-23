@@ -237,7 +237,7 @@ pub mod pg {
     }
 
     /// Whether `hash` is still the password; keeps it so until the transaction ends.
-    async fn still(c: &mut PgConnection, hash: &str) -> Result<bool> {
+    pub async fn still(c: &mut PgConnection, hash: &str) -> Result<bool> {
         Ok(sqlx::query("SELECT 1 FROM identity.users WHERE id = optermix.setting_user() AND status = 'active' AND password_hash = $1 FOR UPDATE").bind(hash).fetch_optional(c).await?.is_some())
     }
 

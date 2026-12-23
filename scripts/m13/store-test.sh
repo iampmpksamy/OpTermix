@@ -36,6 +36,11 @@ SELECT coalesce(id, optermix.wire_to_uuid(wire, 'dv_')), wire, (SELECT id FROM i
   FROM (VALUES (NULL::uuid, 'dv_zzzzzzzzzzzzzzzzzzzzzzzzzz', decode(repeat('01', 32), 'hex'), '72CD-6E84-22C4-07FB', 1899913600123), ('02020202-0202-0202-0202-020202020202', NULL, decode(repeat('02', 32), 'hex'), '7587-7BB4-1D39-3B5F', 1899913600124)) v(id, wire, key, fpr, at);
 INSERT INTO identity.devices (id, user_id, kind, capability_class, name, os, app_version, key_alg, public_key, public_key_fpr, key_store, scopes, created_at, approved_at, expires_at)
 SELECT '05050505-0505-0505-0505-050505050505', id, 'desktop', 'full', 'theirs', 'linux', '0.15.0', 'ed25519', decode(repeat('05', 32), 'hex'), 'f', 'file', '{connector}', now(), now(), to_timestamp(2000000000) FROM identity.users WHERE username = 'other';
+-- the phones of gateway/src/store/phones.rs, `ids()`
+INSERT INTO identity.devices (id, user_id, kind, form, capability_class, name, os, os_version, model, app_version, key_alg, public_key, public_key_fpr, key_store, scopes, created_at, approved_at, expires_at)
+SELECT id, (SELECT id FROM identity.users WHERE username = 'owner'), 'mobile', form, class, 'Phone', 'android', '16', 'M1', '0.15.0', 'p256', decode(repeat(key, 65), 'hex'), 'FP', 'strongbox', '{mobile}',
+       to_timestamp(at / 1000.0), to_timestamp(at / 1000.0), to_timestamp(1907776000123 / 1000.0)
+  FROM (VALUES ('41414141-4141-4141-4141-414141414141'::uuid, 'phone', 'handheld', '04', 1899913600123), ('42424242-4242-4242-4242-424242424242', 'watch', 'glance', '05', 1899913600124)) v(id, form, class, key, at);
 INSERT INTO infrastructure.machines (id, organization_id, owner_user_id, owner_device_id, display_name, role, route, state, created_at)
 SELECT '09090909-0909-0909-0909-090909090909', organization_id, user_id, optermix.wire_to_uuid('dv_zzzzzzzzzzzzzzzzzzzzzzzzzz', 'dv_'), 'PC', 'desktop', 'connector', 'online', now() FROM identity.memberships;
 SQL
@@ -48,15 +53,17 @@ same "audit events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(actor_kind || ':'
   'user:["theme", "font"] device:["font"] user:["terminal_line_height", "terminal_line_height"]'
 # Names, outcomes, chains and actors of the sign-in events, as design/database/EVENT-SCHEMA.md has them.
 same "sign-in events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(DISTINCT concat_ws(':', event_type, outcome, actor_kind, CASE WHEN organization_id IS NULL THEN 'hub' ELSE 'org' END) COLLATE \"C\", ' ' ORDER BY concat_ws(':', event_type, outcome, actor_kind, CASE WHEN organization_id IS NULL THEN 'hub' ELSE 'org' END) COLLATE \"C\") FROM activity.security_audit_events WHERE event_type ~ '^(auth|hub)[.]'")" \
-  'auth.password.change_failed:failure:user:org auth.password.changed:success:user:org auth.session.revoked:success:user:org auth.signin.failed:failure:unknown:hub auth.signin.succeeded:success:user:org auth.stepup.failed:failure:user:org auth.stepup.granted:success:user:org hub.connectors.changed:success:user:hub hub.mobile.changed:success:user:hub hub.renamed:success:user:hub'
+  'auth.password.change_failed:failure:user:org auth.password.changed:success:user:org auth.session.revoked:success:user:org auth.signin.failed:failure:unknown:hub auth.signin.succeeded:success:user:org auth.stepup.failed:failure:device:org auth.stepup.failed:failure:user:org auth.stepup.granted:success:device:org auth.stepup.granted:success:user:org hub.connectors.changed:success:user:hub hub.mobile.changed:success:user:hub hub.renamed:success:user:hub'
 # Every security change is in the journal that a rollback needs (ROLLBACK-SECURITY.md RS3, RG-6).
 same "security journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind || '=' || n, ' ' ORDER BY kind) FROM (SELECT kind, count(*) AS n FROM platform.security_journal WHERE kind IN ('password_changed','session_added','session_revoked') AND actor_user_id IS NOT NULL GROUP BY kind) j")" \
   'password_changed=1 session_added=4 session_revoked=3'
 same "device events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(event_type || ':' || actor_kind || ':' || (actor_device_id IS NOT NULL)::int || (machine_id IS NOT NULL)::int, ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type LIKE 'device.%'")" \
-  'device.renamed:user:00 device.connected:device:11 device.key.rotated:device:11 device.revoked:device:11 device.revoked:user:00'
+  'device.renamed:user:00 device.connected:device:11 device.key.rotated:device:11 device.revoked:device:11 device.revoked:user:00 device.renamed:user:00 device.revoked:device:10'
 same "machine of a revoked device" "$("${sql[@]}" -XAtq -c "SELECT state || ' ' || rev FROM infrastructure.machines")" 'revoked 2'
-same "device journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices'")" \
+same "device journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'ed25519'")" \
   'device_added device_added device_added device_changed device_changed device_changed device_key_rotated device_key_rotated device_revoked device_revoked'
+same "phone journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices' AND detail->'new'->>'key_alg' = 'p256'")" \
+  'device_added device_added device_changed device_credential_changed device_changed device_revoked'
 # A role that is not safe is refused before anything is served.
 "${sql[@]}" -XAtq -c 'ALTER ROLE optermix_app BYPASSRLS'
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" preferences_on_postgres > "$out" 2>&1
