@@ -7,13 +7,13 @@
 //! on a client API (api.rs `session` refuses `Authorization` and `x-rea-device*` headers).
 //! Times are Unix ms.
 
-use crate::db::{self, Audit, Db};
+use crate::db::Db;
+use crate::store::devices::{self as store, Revoked, Rotated, Rotation};
 use anyhow::Result;
 use axum::http::StatusCode;
 use optermix_protocol::wire_connector::DeviceRotate;
 use optermix_protocol::wire_sync::Device;
 use optermix_protocol::{auth, ids, limits, sanitize};
-use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
@@ -34,66 +34,9 @@ pub enum Notice {
     Hub,
 }
 
-#[derive(Clone, Debug)]
-pub struct DeviceRow {
-    pub id: String,
-    pub kind: String,
-    pub name: String,
-    pub os: String,
-    pub arch: String,
-    pub app_version: String,
-    pub connector_version: String,
-    pub pubkey: Vec<u8>,
-    pub pubkey_fpr: String,
-    pub prev_pubkey: Option<Vec<u8>>,
-    pub prev_valid_until: Option<u64>,
-    pub key_store: String,
-    pub scopes: String,
-    pub created: u64,
-    pub approved: u64,
-    pub key_rotated: Option<u64>,
-    pub expires: u64,
-    pub last_seen: Option<u64>,
-    pub last_ip: String,
-    pub revoked: Option<u64>,
-    pub revoked_reason: Option<String>,
-    pub rev: u64,
-}
-
-const COLUMNS: &str = "id, kind, name, os, arch, app_version, connector_version, pubkey, pubkey_fpr, prev_pubkey, prev_valid_until, key_store, scopes, created, approved, key_rotated, expires, last_seen, last_ip, revoked, revoked_reason, rev";
-
-fn opt_u64(r: &Row<'_>, i: usize) -> rusqlite::Result<Option<u64>> {
-    Ok(r.get::<_, Option<i64>>(i)?.map(|v| v.max(0) as u64))
-}
+pub use crate::store::devices::{DeviceRow, get, machine_of};
 
 impl DeviceRow {
-    fn from_row(r: &Row<'_>) -> rusqlite::Result<DeviceRow> {
-        Ok(DeviceRow {
-            id: r.get(0)?,
-            kind: r.get(1)?,
-            name: r.get(2)?,
-            os: r.get(3)?,
-            arch: r.get(4)?,
-            app_version: r.get(5)?,
-            connector_version: r.get(6)?,
-            pubkey: r.get(7)?,
-            pubkey_fpr: r.get(8)?,
-            prev_pubkey: r.get(9)?,
-            prev_valid_until: opt_u64(r, 10)?,
-            key_store: r.get(11)?,
-            scopes: r.get(12)?,
-            created: r.get::<_, i64>(13)?.max(0) as u64,
-            approved: r.get::<_, i64>(14)?.max(0) as u64,
-            key_rotated: opt_u64(r, 15)?,
-            expires: r.get::<_, i64>(16)?.max(0) as u64,
-            last_seen: opt_u64(r, 17)?,
-            last_ip: r.get(18)?,
-            revoked: opt_u64(r, 19)?,
-            revoked_reason: r.get(20)?,
-            rev: r.get::<_, i64>(21)?.max(0) as u64,
-        })
-    }
-
     pub fn view(&self, machine_id: Option<String>, online: bool) -> Device {
         Device {
             device_id: self.id.clone(),
@@ -121,14 +64,6 @@ impl DeviceRow {
             model: None,
         }
     }
-}
-
-pub fn get(db: &Connection, id: &str) -> Result<Option<DeviceRow>> {
-    Ok(db.query_row(&format!("SELECT {COLUMNS} FROM devices WHERE id = ?1"), params![id], DeviceRow::from_row).optional()?)
-}
-
-pub fn machine_of(db: &Connection, device_id: &str) -> Result<Option<String>> {
-    Ok(db.query_row("SELECT id FROM machines WHERE owner_device = ?1 AND deleted IS NULL ORDER BY created LIMIT 1", params![device_id], |r| r.get(0)).optional()?)
 }
 
 /// Why a device request or check failed; each maps to one HTTP answer (and, on the connector
@@ -261,7 +196,7 @@ impl Devices {
 
     pub fn list(&self) -> Result<Vec<Device>> {
         let db = self.db.lock();
-        let rows: Vec<DeviceRow> = db.prepare(&format!("SELECT {COLUMNS} FROM devices ORDER BY created"))?.query_map([], DeviceRow::from_row)?.collect::<rusqlite::Result<_>>()?;
+        let rows = store::list(&db)?;
         rows.into_iter().map(|d| Ok(d.view(machine_of(&db, &d.id)?, self.is_online(&d.id)))).collect()
     }
 
@@ -271,16 +206,13 @@ impl Devices {
         if name.is_empty() || name.chars().count() > limits::DEVICE_NAME_MAX_CHARS || sanitize::has_controls(name) {
             return Err(DeviceError::Invalid("a device name is 1 to 64 printable characters".into()));
         }
-        let db = self.db.lock();
-        let d = get(&db, id)?.ok_or(DeviceError::NotFound)?;
-        if d.rev != base_rev {
-            let m = machine_of(&db, id)?;
-            return Err(DeviceError::RevMismatch(Box::new(d.view(m, self.is_online(id)))));
-        }
-        db.execute("UPDATE devices SET name = ?1, rev = rev + 1 WHERE id = ?2 AND rev = ?3", params![name, id, base_rev as i64])?;
-        db::audit(&db, &Audit { event: "device_renamed", detail: id, actor: "owner", machine_id: None, ip })?;
+        let mut db = self.db.lock();
+        let renamed = store::rename(&mut db, id, name, base_rev, ip)?;
         let d = get(&db, id)?.ok_or(DeviceError::NotFound)?;
         let m = machine_of(&db, id)?;
+        if !renamed {
+            return Err(DeviceError::RevMismatch(Box::new(d.view(m, self.is_online(id)))));
+        }
         drop(db);
         self.notify(Notice::Device(id.to_owned()));
         Ok(d.view(m, self.is_online(id)))
@@ -290,18 +222,11 @@ impl Devices {
     /// becomes `revoked`, an audit row, and a [`Notice::Revoked`] for the live link. Returns
     /// false when it was already revoked (nothing changes; idempotent).
     pub fn revoke(&self, id: &str, reason: &str, actor: &str, ip: &str, now: u64) -> Result<bool, DeviceError> {
-        let mut db = self.db.lock();
-        let tx = db.transaction()?;
-        let d = get(&tx, id)?.ok_or(DeviceError::NotFound)?;
-        if d.revoked.is_some() {
-            return Ok(false);
-        }
-        tx.execute("UPDATE devices SET revoked = ?1, revoked_reason = ?2, rev = rev + 1 WHERE id = ?3", params![now as i64, reason, id])?;
-        let machine = machine_of(&tx, id)?;
-        tx.execute("UPDATE machines SET state = 'revoked', state_since = ?1, rev = rev + 1 WHERE owner_device = ?2 AND deleted IS NULL", params![now as i64, id])?;
-        db::audit(&tx, &Audit { event: "device_revoked", detail: &format!("{id} {reason}"), actor, machine_id: machine.as_deref(), ip })?;
-        tx.commit()?;
-        drop(db);
+        let machine = match store::revoke(&mut self.db.lock(), id, reason, actor, ip, now)? {
+            Revoked::NotFound => return Err(DeviceError::NotFound),
+            Revoked::Before => return Ok(false),
+            Revoked::Now(machine) => machine,
+        };
         self.online.lock().unwrap_or_else(|p| p.into_inner()).remove(id);
         self.notify(Notice::Revoked(id.to_owned()));
         if let Some(m) = machine {
@@ -333,8 +258,7 @@ impl Devices {
         auth::check_ts(ts, now, limits::AUTH_SKEW_MS).map_err(|_| DeviceError::Stale)?;
         let msg = auth::rotate(hub_id, device_id, new_pubkey, ts);
         let mut db = self.db.lock();
-        let tx = db.transaction()?;
-        let d = get(&tx, device_id)?.ok_or(DeviceError::NotFound)?;
+        let d = get(&db, device_id)?.ok_or(DeviceError::NotFound)?;
         check_live(&d, now)?;
         auth::verify(new_pubkey, &msg, sig_new).map_err(|_| DeviceError::BadSignature)?;
         if d.pubkey == new_raw {
@@ -345,17 +269,13 @@ impl Devices {
             }
         }
         auth::verify(&ids::b64u_encode(&d.pubkey), &msg, sig_old).map_err(|_| DeviceError::BadSignature)?;
-        let taken: i64 = tx.query_row("SELECT COUNT(*) FROM devices WHERE pubkey = ?1 OR prev_pubkey = ?1", params![new_raw.to_vec()], |r| r.get(0))?;
-        if taken > 0 {
-            return Err(DeviceError::KeyInUse);
+        let change = Rotation { from: &d.pubkey, to: &new_raw, to_fpr: &ids::fingerprint(&new_raw), now, prev_valid_until: now + limits::PREV_KEY_VALID_MS, expires: now + limits::CREDENTIAL_LIFETIME_MS };
+        match store::rotate(&mut db, device_id, change)? {
+            Rotated::Done => {}
+            Rotated::KeyInUse => return Err(DeviceError::KeyInUse),
+            // Its key changed since the signature was checked: that signature proves nothing any more.
+            Rotated::Moved => return Err(DeviceError::BadSignature),
         }
-        tx.execute(
-            "UPDATE devices SET prev_pubkey = pubkey, prev_valid_until = ?1, pubkey = ?2, pubkey_fpr = ?3, key_rotated = ?4, expires = ?5, rev = rev + 1 WHERE id = ?6",
-            params![(now + limits::PREV_KEY_VALID_MS) as i64, new_raw.to_vec(), ids::fingerprint(&new_raw), now as i64, (now + limits::CREDENTIAL_LIFETIME_MS) as i64, device_id],
-        )?;
-        let machine = machine_of(&tx, device_id)?;
-        db::audit(&tx, &Audit { event: "device_rotated", detail: device_id, actor: &format!("device:{device_id}"), machine_id: machine.as_deref(), ip: "" })?;
-        tx.commit()?;
         drop(db);
         self.notify(Notice::Device(device_id.to_owned()));
         Ok(())
@@ -364,10 +284,8 @@ impl Devices {
     /// Step 2 (`{t:'rotate.done'}`, sent on a link authenticated with the new key): the previous
     /// key stops working at once.
     pub fn rotate_done(&self, device_id: &str) -> Result<(), DeviceError> {
-        let db = self.db.lock();
-        let n = db.execute("UPDATE devices SET prev_pubkey = NULL, prev_valid_until = NULL, rev = rev + 1 WHERE id = ?1 AND prev_pubkey IS NOT NULL", params![device_id])?;
-        drop(db);
-        if n > 0 {
+        let ended = store::end_previous_key(&self.db.lock(), device_id)?;
+        if ended {
             self.notify(Notice::Device(device_id.to_owned()));
         }
         Ok(())
@@ -387,6 +305,7 @@ impl Devices {
 pub(crate) mod tests {
     use super::*;
     use optermix_protocol::auth::KeyPair;
+    use rusqlite::{Connection, params};
 
     pub(crate) fn insert_device(db: &Connection, id: &str, key: &KeyPair, now: u64) {
         db.execute(

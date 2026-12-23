@@ -18,7 +18,7 @@
 
 use crate::db::{self, Audit, Db};
 use crate::devices::Notice;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use axum::http::StatusCode;
 use optermix_protocol::ids::{self, IdKind};
 use optermix_protocol::auth::{AuthError, KeyPair};
@@ -817,8 +817,8 @@ impl Pairing {
                     return Ok((StatusCode::GONE, PollAnswer::Claimed { hub_sig: None }, None, r.pubkey));
                 }
                 let device_id = r.device_id.clone().unwrap_or_default();
-                let (scopes, expires): (String, i64) = db.query_row("SELECT scopes, expires FROM devices WHERE id = ?1", params![device_id], |x| Ok((x.get(0)?, x.get(1)?)))?;
-                let answer = PollAnswer::Approved { device_id, machine_id: r.machine_id.clone().unwrap_or_default(), scopes: serde_json::from_str(&scopes).unwrap_or_default(), expires_at: expires as u64, hub_sig: None };
+                let d = crate::devices::get(&db, &device_id)?.context("an approved request without its device")?;
+                let answer = PollAnswer::Approved { device_id, machine_id: r.machine_id.clone().unwrap_or_default(), scopes: serde_json::from_str(&d.scopes).unwrap_or_default(), expires_at: d.expires, hub_sig: None };
                 Ok((StatusCode::OK, answer, None, r.pubkey))
             }
             "denied" => Ok((StatusCode::GONE, PollAnswer::Denied { hub_sig: None }, r.deny_reason.clone(), r.pubkey)),

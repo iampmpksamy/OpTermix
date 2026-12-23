@@ -29,6 +29,15 @@ INSERT INTO identity.users (id, username, is_instance_admin, status, created_at,
 UPDATE identity.users SET password_hash = 'hash-1' WHERE username = 'owner';
 INSERT INTO platform.hub_instance (id, hub_id, name, public_key, connectors_enabled, mobile_enabled, created_at, rev) VALUES (1, uuidv7(), 'Hub', decode(repeat('00', 32), 'hex'), false, false, now(), 1);
 INSERT INTO identity.memberships (id, organization_id, user_id, role_code, status, created_at) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000a0001', 'owner', 'active', now());
+-- the devices and the machine of gateway/src/store/devices.rs, `ids()`
+INSERT INTO identity.devices (id, legacy_id, user_id, kind, capability_class, name, os, arch, app_version, connector_version, key_alg, public_key, public_key_fpr, key_store, scopes, created_at, approved_at, expires_at)
+SELECT coalesce(id, optermix.wire_to_uuid(wire, 'dv_')), wire, (SELECT id FROM identity.users WHERE username = 'owner'), 'desktop', 'full', 'PC', 'linux', 'x86_64', '0.15.0', '0.15.0', 'ed25519', key, fpr, 'file', '{connector}',
+       to_timestamp(at / 1000.0), to_timestamp(at / 1000.0), to_timestamp(1907776000123 / 1000.0)
+  FROM (VALUES (NULL::uuid, 'dv_zzzzzzzzzzzzzzzzzzzzzzzzzz', decode(repeat('01', 32), 'hex'), '72CD-6E84-22C4-07FB', 1899913600123), ('02020202-0202-0202-0202-020202020202', NULL, decode(repeat('02', 32), 'hex'), '7587-7BB4-1D39-3B5F', 1899913600124)) v(id, wire, key, fpr, at);
+INSERT INTO identity.devices (id, user_id, kind, capability_class, name, os, app_version, key_alg, public_key, public_key_fpr, key_store, scopes, created_at, approved_at, expires_at)
+SELECT '05050505-0505-0505-0505-050505050505', id, 'desktop', 'full', 'theirs', 'linux', '0.15.0', 'ed25519', decode(repeat('05', 32), 'hex'), 'f', 'file', '{connector}', now(), now(), to_timestamp(2000000000) FROM identity.users WHERE username = 'other';
+INSERT INTO infrastructure.machines (id, organization_id, owner_user_id, owner_device_id, display_name, role, route, state, created_at)
+SELECT '09090909-0909-0909-0909-090909090909', organization_id, user_id, optermix.wire_to_uuid('dv_zzzzzzzzzzzzzzzzzzzzzzzzzz', 'dv_'), 'PC', 'desktop', 'connector', 'online', now() FROM identity.memberships;
 SQL
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" _on_postgres --test-threads=1 | tee "$out"
 [[ ${PIPESTATUS[0]} == 0 ]] || exit 1
@@ -43,6 +52,11 @@ same "sign-in events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(DISTINCT concat
 # Every security change is in the journal that a rollback needs (ROLLBACK-SECURITY.md RS3, RG-6).
 same "security journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind || '=' || n, ' ' ORDER BY kind) FROM (SELECT kind, count(*) AS n FROM platform.security_journal WHERE kind IN ('password_changed','session_added','session_revoked') AND actor_user_id IS NOT NULL GROUP BY kind) j")" \
   'password_changed=1 session_added=4 session_revoked=3'
+same "device events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(event_type || ':' || actor_kind || ':' || (actor_device_id IS NOT NULL)::int || (machine_id IS NOT NULL)::int, ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type LIKE 'device.%'")" \
+  'device.renamed:user:00 device.connected:device:11 device.key.rotated:device:11 device.revoked:device:11 device.revoked:user:00'
+same "machine of a revoked device" "$("${sql[@]}" -XAtq -c "SELECT state || ' ' || rev FROM infrastructure.machines")" 'revoked 2'
+same "device journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind, ' ' ORDER BY seq) FROM platform.security_journal WHERE subject_table = 'identity.devices'")" \
+  'device_added device_added device_added device_changed device_changed device_changed device_key_rotated device_key_rotated device_revoked device_revoked'
 # A role that is not safe is refused before anything is served.
 "${sql[@]}" -XAtq -c 'ALTER ROLE optermix_app BYPASSRLS'
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" preferences_on_postgres > "$out" 2>&1

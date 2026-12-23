@@ -625,8 +625,7 @@ pub fn is_revoked(db: &Connection, m: &MachineRow) -> Result<bool> {
         return Ok(true);
     }
     let Some(owner) = &m.owner_device else { return Ok(false) };
-    let revoked: Option<Option<i64>> = db.query_row("SELECT revoked FROM devices WHERE id = ?1", params![owner], |r| r.get(0)).optional()?;
-    Ok(matches!(revoked, Some(Some(_))))
+    Ok(crate::store::devices::is_revoked(db, owner)? == Some(true))
 }
 
 /// The machine's own core is back on its link: a hold left by a core that answered with another
@@ -772,8 +771,7 @@ fn live_row(db: &Connection, id: &str) -> Result<MachineRow, RegistryError> {
 /// as `pending_review` when it connects (MACHINE-REGISTRY "Duplicates, merge, forget").
 pub fn device_paired(db: &Connection, m: &MachineRow) -> Result<bool> {
     let Some(dev) = &m.owner_device else { return Ok(false) };
-    let revoked: Option<Option<i64>> = db.query_row("SELECT revoked FROM devices WHERE id = ?1", params![dev], |r| r.get(0)).optional()?;
-    Ok(matches!(revoked, Some(None)))
+    Ok(crate::store::devices::is_revoked(db, dev)? == Some(false))
 }
 
 /// `DELETE /api/v2/machines/{id}?confirm=forget` (step-up): the row gets a tombstone (`deleted`,
