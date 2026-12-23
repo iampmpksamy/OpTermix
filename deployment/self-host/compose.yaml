@@ -107,8 +107,60 @@ services:
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
 
+  # M13-S1 (#106): PostgreSQL with pgvector for the Hub's central database. NOT USED YET: the Hub
+  # still keeps everything in /data/gateway.db, so this is off unless COMPOSE_PROFILES names
+  # postgres; it becomes part of the default start with the Hub release that moves to it (M13-S4).
+  # No `ports:` ever: only the internal network, which has no way out either. An external server
+  # (OD-3) replaces it by leaving the profile off; its settings come with M13-S4 too.
+  # The superuser has no usable password: a random one is made for initdb, kept nowhere, and
+  # postgres/pg_hba.conf refuses the superuser over the network. Data: a local disk, never SMB or NFS.
+  postgres:
+    profiles: [postgres]
+    image: pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784
+    restart: unless-stopped
+    user: "999:999"                # postgres in the image; never root, so no capability is needed
+    networks: [internal]
+    entrypoint:
+      - bash
+      - -euc
+      - |
+        POSTGRES_PASSWORD=$$(head -c 32 /dev/urandom | base64 -w0); export POSTGRES_PASSWORD
+        exec docker-entrypoint.sh "$$@"
+      - postgres
+    command: [postgres, -c, hba_file=/etc/optermix/pg_hba.conf, -c, shared_buffers=256MB]
+    environment:
+      POSTGRES_DB: optermix
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256 --data-checksums
+    volumes:
+      - pgdata:/var/lib/postgresql   # the image keeps the cluster in 18/docker below this
+      - ./postgres/pg_hba.conf:/etc/optermix/pg_hba.conf:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,mode=0700,uid=999,gid=999
+    healthcheck:
+      # Over TCP: while the cluster is being created the server listens on its socket only.
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres, -d, optermix]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.0
+    shm_size: 256m
+    stop_grace_period: 60s
+
+networks:
+  internal:
+    internal: true
+
 volumes:
   data:
   home:
   workspace:
   caddy:
+  pgdata:

@@ -534,6 +534,12 @@ jobs:
           docker compose version
           python3 -I scripts/compose-names.test.py -v
           python3 -I scripts/env-rename.test.py -v
+      # M13-S1 (#106): PostgreSQL with pgvector (profile `postgres`, not used by the Hub yet): the settings,
+      # then the running service beside the Hub image built above.
+      - name: PostgreSQL service (settings, access, no published port, clean restart)
+        run: |
+          python3 -I scripts/compose-postgres.test.py -v
+          scripts/m13/postgres-service.sh ci 10001
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host
