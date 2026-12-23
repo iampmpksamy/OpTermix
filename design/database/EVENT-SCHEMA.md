@@ -262,6 +262,7 @@ lists 64 items. `*_ref` fields point to a row or object the reader must be autho
 | `auth.mfa.challenged` | `factor`, `result` |
 | `auth.session.revoked` | `session_ref`, `reason` (`sign_out`, `admin`, `password_changed`, `expired`) |
 | `auth.stepup.granted` | `session_ref`, `valid_until` |
+| `auth.stepup.failed`, `auth.password.changed`, `auth.password.change_failed` | none of their own; added 2026-12-23 (M13-S4b) |
 
 ### 10.2 SSH and vault (S, `hub_api` or `vault`)
 
@@ -365,6 +366,7 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | `retention.warning` | `data_class`, `scope`, `expires_at` or `quota_used_pct` (OD-7 retention and quota warnings) |
 | `archive.keep_forever.set`, `.cleared` | `scope`, `data_class`: authorized personal history kept without expiry (OD-7) |
 | `clock.skew.detected` | `source_stream`, `offset_ms` |
+| `hub.setup`, `hub.renamed`, `hub.connectors.changed`, `hub.mobile.changed` | `text` (`on`, `off`); the Hub's own chain; added 2026-12-23 (M13-S4b) |
 | `preferences.changed` | `keys` (never the values); added 2026-12-23 (M13-S4b), today `prefs_changed` |
 
 ### 10.11 Synchronization and capture health (A)
@@ -381,6 +383,9 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 One per migrated SQLite `audit` row: payload `{legacy_event, legacy_actor}`; the old `detail`
 text goes to the table's `legacy_detail` column, opaque. Attribution follows
 [MIGRATION-PLAN.md](MIGRATION-PLAN.md) section 3.3; `attribution.note = "legacy_import"`.
+
+**Names during M13-S4b.** `gateway/src/store/audit.rs` maps the Hub's names of today to the names above, and back when a client
+reads them. A name without an entry is stored as `hub.event.<name>` with today's text in `text`, until its area has moved.
 
 ## 11. Schema evolution
 

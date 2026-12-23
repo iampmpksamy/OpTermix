@@ -8,6 +8,8 @@
 //! gets the same shape: one session behind the same lock, and every operation is one blocking call and one transaction.
 //! The caller's thread waits, as it does for SQLite today.
 
+pub mod audit;
+pub mod auth;
 pub mod ops;
 pub mod prefs;
 
@@ -142,41 +144,5 @@ pub mod pg {
         // The first organization and its owner: what the import made (MIGRATION-PLAN.md section 3.1).
         let r = sqlx::query("SELECT user_id::text, organization_id::text FROM optermix.first_owner()").fetch_optional(&mut c).await?.ok_or_else(|| anyhow!("the database has no owner; import the Hub's data first"))?;
         Ok((c, Scope { user: r.try_get(0)?, org: r.try_get(1)? }))
-    }
-
-    /// A security audit event of the scope's organization. The database sets its place in the chain.
-    pub struct Event<'a> {
-        pub event_type: &'a str,
-        pub outcome: &'a str,
-        /// `device:<dv_>` acts as that device; everyone else here is the scope's person.
-        pub actor: &'a str,
-        pub machine_id: Option<&'a str>,
-        pub ip: &'a str,
-        pub detail: serde_json::Value,
-    }
-
-    pub async fn audit(c: &mut PgConnection, e: Event<'_>) -> Result<()> {
-        use crate::to_postgres::uuid_of;
-        use optermix_protocol::ids::IdKind;
-        let device = match e.actor.strip_prefix("device:") {
-            Some(d) => Some(uuid_of(IdKind::Device, d).ok_or_else(|| anyhow!("not a device id"))?),
-            None => None,
-        };
-        let machine = e.machine_id.map(|m| uuid_of(IdKind::Machine, m).ok_or_else(|| anyhow!("not a machine id"))).transpose()?;
-        let ip = std::net::IpAddr::from_str(e.ip).ok().map(|i| i.to_string());
-        sqlx::query(
-            "INSERT INTO activity.security_audit_events (id, received_at, occurred_at, organization_id, event_type, outcome, actor_kind, actor_user_id, actor_device_id, machine_id, source_ip, detail)
-             VALUES (uuidv7(), clock_timestamp(), clock_timestamp(), optermix.setting_org(), $1, $2, $3, CASE WHEN $3 = 'user' THEN optermix.setting_user() END, $4::uuid, $5::uuid, $6::inet, $7::jsonb)",
-        )
-        .bind(e.event_type)
-        .bind(e.outcome)
-        .bind(if device.is_some() { "device" } else { "user" })
-        .bind(device)
-        .bind(machine)
-        .bind(ip)
-        .bind(e.detail.to_string())
-        .execute(c)
-        .await?;
-        Ok(())
     }
 }

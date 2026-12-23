@@ -11,7 +11,8 @@ use anyhow::{Result, bail};
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use base64::Engine;
-use rusqlite::{Connection, OptionalExtension, params};
+use crate::store::auth as store;
+use rusqlite::{Connection, params};
 use std::sync::Arc;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -128,8 +129,7 @@ impl Auth {
     }
 
     pub fn needs_setup(&self) -> Result<bool> {
-        let n: i64 = self.db.lock().query_row("SELECT COUNT(*) FROM owner", [], |r| r.get(0))?;
-        Ok(n == 0)
+        Ok(store::owner(&self.db.lock())?.is_none())
     }
 
     /// First run: writes a one-time setup token readable only by the gateway's user. Whoever
@@ -153,15 +153,9 @@ impl Auth {
             bail!("setup token");
         }
         let hash = hash_password(password)?;
-        let db = self.db.lock();
-        // Inside the lock: two racing setups cannot both create an owner.
-        let n: i64 = db.query_row("SELECT COUNT(*) FROM owner", [], |r| r.get(0))?;
-        if n > 0 {
+        if !store::create_owner(&mut self.db.lock(), username, &hash, now())? {
             bail!("already set up");
         }
-        db.execute("INSERT INTO owner (id, username, hash, created) VALUES (1, ?1, ?2, ?3)", params![username, hash, now() as i64])?;
-        audit(&db, "setup", username)?;
-        drop(db);
         let _ = std::fs::remove_file(&self.setup_token_path);
         Ok(())
     }
@@ -222,133 +216,96 @@ impl Auth {
 
     /// Returns (token for the cookie, session) on success.
     pub fn login(&self, username: &str, password: &str, ip: IpAddr, user_agent: &str) -> Result<Option<(String, Session)>> {
-        let owner: Option<(String, String)> = self
-            .db
-            .lock()
-            .query_row("SELECT username, hash FROM owner WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
-            .optional()?;
+        let owner = store::owner(&self.db.lock())?;
         let ok = match &owner {
-            Some((name, hash)) => {
-                let pw = verify_password(password, hash);
-                same(name, username) && pw
+            Some(o) => {
+                let pw = verify_password(password, &o.hash);
+                same(&o.username, username) && pw
             }
             None => {
                 verify_password(password, &self.dummy_hash);
                 false
             }
         };
-        if !ok {
-            self.failed(ip);
-            audit_ip(&self.db.lock(), "login_failed", &ip.to_string(), ip)?;
-            return Ok(None);
+        let address = ip.to_string();
+        if let Some(o) = owner.filter(|_| ok) {
+            let token = random_token(32);
+            let csrf = random_token(32);
+            let id = digest(&token);
+            let t = now();
+            let ua: String = user_agent.chars().take(200).collect();
+            // Only if the password is still the one that was checked: a change in between ends every session, and must
+            // not be followed by a new one for the old password.
+            if store::sign_in(&mut self.db.lock(), store::NewSession { id: &id, csrf: &csrf, now: t, expires: t + self.max_age, user_agent: &ua, ip: &address }, &o.hash)? {
+                return Ok(Some((token, Session { id, username: o.username, csrf, reauth_until: 0 })));
+            }
         }
-        let username = owner.unwrap().0;
-        let token = random_token(32);
-        let csrf = random_token(32);
-        let id = digest(&token);
-        let t = now();
-        let ua: String = user_agent.chars().take(200).collect();
-        let db = self.db.lock();
-        db.execute(
-            "INSERT INTO sessions (id, csrf, created, last_seen, expires, user_agent, address, revoked) VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, 0)",
-            params![id, csrf, t as i64, (t + self.max_age) as i64, ua, ip.to_string()],
-        )?;
-        audit_ip(&db, "login", &ip.to_string(), ip)?;
-        // Old rows go once a day's worth of their lifetime has passed.
-        db.execute("DELETE FROM sessions WHERE expires < ?1", params![(t.saturating_sub(86400)) as i64])?;
-        Ok(Some((token, Session { id, username, csrf, reauth_until: 0 })))
+        self.failed(ip);
+        store::failed(&self.db.lock(), store::Failed::SignIn, &address)?;
+        Ok(None)
     }
 
     /// The live session for a cookie token, refreshing its idle clock.
     pub fn session(&self, token: &str) -> Result<Option<Session>> {
-        let id = digest(token);
-        let t = now();
-        let db = self.db.lock();
-        let row: Option<(String, i64, i64, i64, i64)> = db
-            .query_row("SELECT csrf, last_seen, expires, revoked, reauth_until FROM sessions WHERE id = ?1", params![id], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-            })
-            .optional()?;
-        let Some((csrf, last_seen, expires, revoked, reauth_until)) = row else { return Ok(None) };
-        if revoked != 0 || t as i64 >= expires || t.saturating_sub(last_seen as u64) > self.idle {
-            return Ok(None);
-        }
-        if t.saturating_sub(last_seen as u64) >= 30 {
-            db.execute("UPDATE sessions SET last_seen = ?1 WHERE id = ?2", params![t as i64, id])?;
-        }
-        let username: String = db.query_row("SELECT username FROM owner WHERE id = 1", [], |r| r.get(0))?;
-        Ok(Some(Session { id, username, csrf, reauth_until: reauth_until.max(0) as u64 }))
+        self.live(token, true)
     }
 
     /// [`Auth::session`] without refreshing the idle clock (M08 S5, TM-12): the open sockets'
     /// 30 s re-check. Revoked, expired and idle sessions are refused all the same.
     pub fn session_peek(&self, token: &str) -> Result<Option<Session>> {
+        self.live(token, false)
+    }
+
+    fn live(&self, token: &str, refresh: bool) -> Result<Option<Session>> {
         let id = digest(token);
         let t = now();
         let db = self.db.lock();
-        let row: Option<(String, i64, i64, i64, i64)> = db
-            .query_row("SELECT csrf, last_seen, expires, revoked, reauth_until FROM sessions WHERE id = ?1", params![id], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
-            })
-            .optional()?;
-        let Some((csrf, last_seen, expires, revoked, reauth_until)) = row else { return Ok(None) };
-        if revoked != 0 || t as i64 >= expires || t.saturating_sub(last_seen as u64) > self.idle {
+        let Some(s) = store::session(&db, &id)? else { return Ok(None) };
+        let idle = t.saturating_sub(s.last_seen);
+        if s.revoked || t >= s.expires || idle > self.idle {
             return Ok(None);
         }
-        let username: String = db.query_row("SELECT username FROM owner WHERE id = 1", [], |r| r.get(0))?;
-        Ok(Some(Session { id, username, csrf, reauth_until: reauth_until.max(0) as u64 }))
+        if refresh && idle >= 30 {
+            store::touch(&db, &id, t)?;
+        }
+        Ok(Some(Session { id, username: s.username, csrf: s.csrf, reauth_until: s.reauth_until }))
     }
 
     /// Step-up: checks the owner's password again and, if right, lets this session perform
     /// sensitive actions until `now + 10 min` (returned, Unix ms). A wrong password counts as a
     /// failed login for `ip` (the same limits; the caller checks `rate_limited` first).
     pub fn reauth(&self, session_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
-        let hash: Option<String> = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0)).optional()?;
-        let ok = match &hash {
-            Some(h) => verify_password(password, h),
-            None => {
-                verify_password(password, &self.dummy_hash);
-                false
-            }
-        };
-        let db = self.db.lock();
-        if !ok {
-            drop(db);
+        let Some(hash) = self.check_password(password)? else {
             self.failed(ip);
-            audit_ip(&self.db.lock(), "reauth_failed", "", ip)?;
+            store::failed(&self.db.lock(), store::Failed::StepUp, &ip.to_string())?;
             return Ok(None);
-        }
+        };
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
-        let n = db.execute("UPDATE sessions SET reauth_until = ?1 WHERE id = ?2 AND revoked = 0", params![until as i64, session_id])?;
-        if n == 0 {
-            return Ok(None);
-        }
-        audit_ip(&db, "reauth", &session_id[..12.min(session_id.len())], ip)?;
-        Ok(Some(until))
+        Ok(store::step_up(&mut self.db.lock(), session_id, until, &hash, &ip.to_string())?.then_some(until))
+    }
+
+    /// The owner's stored hash when `password` matches it. Takes as long when there is no owner.
+    fn check_password(&self, password: &str) -> Result<Option<String>> {
+        let hash = store::owner(&self.db.lock())?.map(|o| o.hash);
+        let ok = verify_password(password, hash.as_deref().unwrap_or(&self.dummy_hash));
+        Ok(hash.filter(|_| ok))
     }
 
     /// M10: step-up for a mobile device (`POST /api/v2/mobile/reauth`, a signed request): the
     /// owner's password again, with the same failure limits as [`Auth::reauth`]. Sets the
     /// device's `reauth_until`; None for a wrong password or a device that is gone or revoked.
     pub fn reauth_mobile(&self, device_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
-        let hash: Option<String> = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0)).optional()?;
-        let ok = match &hash {
-            Some(h) => verify_password(password, h),
-            None => {
-                verify_password(password, &self.dummy_hash);
-                false
-            }
-        };
+        let hash = self.check_password(password)?;
         let actor = format!("device:{device_id}");
         let audit_as = |db: &Connection, event: &str| db::audit(db, &db::Audit { event, detail: device_id, actor: &actor, machine_id: None, ip: &ip.to_string() });
-        if !ok {
+        let Some(hash) = hash else {
             self.failed(ip);
             audit_as(&self.db.lock(), "reauth_failed")?;
             return Ok(None);
-        }
+        };
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
         let db = self.db.lock();
-        let n = db.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL", params![until as i64, device_id])?;
+        let n = db.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, device_id, hash])?;
         if n == 0 {
             return Ok(None);
         }
@@ -357,68 +314,39 @@ impl Auth {
     }
 
     pub fn revoke(&self, id: &str) -> Result<bool> {
-        let db = self.db.lock();
-        let n = db.execute("UPDATE sessions SET revoked = 1 WHERE id = ?1 AND revoked = 0", params![id])?;
-        audit(&db, "revoke", &id[..12.min(id.len())])?;
-        Ok(n > 0)
+        store::revoke(&mut self.db.lock(), id)
     }
 
     pub fn revoke_others(&self, keep: &str) -> Result<usize> {
-        let db = self.db.lock();
-        Ok(db.execute("UPDATE sessions SET revoked = 1 WHERE id != ?1 AND revoked = 0", params![keep])?)
+        store::revoke_others(&self.db.lock(), keep)
     }
 
     pub fn sessions(&self, current: &str) -> Result<Vec<SessionInfo>> {
-        let t = now() as i64;
-        let db = self.db.lock();
-        let mut q = db.prepare("SELECT id, created, last_seen, expires, user_agent, address FROM sessions WHERE revoked = 0 AND expires > ?1 ORDER BY last_seen DESC")?;
-        let rows = q.query_map(params![t], |r| {
-            let id: String = r.get(0)?;
-            Ok(SessionInfo {
-                current: id == current,
-                id,
-                created: r.get::<_, i64>(1)? as u64,
-                last_seen: r.get::<_, i64>(2)? as u64,
-                expires: r.get::<_, i64>(3)? as u64,
-                user_agent: r.get(4)?,
-                address: r.get(5)?,
-            })
-        })?;
-        Ok(rows.filter_map(Result::ok).filter(|s| (now().saturating_sub(s.last_seen)) <= self.idle).collect())
+        let t = now();
+        let all = store::sessions(&self.db.lock(), t)?;
+        Ok(all
+            .into_iter()
+            .filter(|s| t.saturating_sub(s.last_seen) <= self.idle)
+            .map(|s| SessionInfo { current: s.id == current, id: s.id, created: s.created, last_seen: s.last_seen, expires: s.expires, user_agent: s.user_agent, address: s.address })
+            .collect())
     }
 
     /// Changes the password after checking the current one; every other session is revoked.
     /// A wrong current password counts as a failed login for `ip` (the same limits as login and
     /// step-up; the caller checks `rate_limited` first) and is audited `password_change_failed`.
     pub fn change_password(&self, session_id: &str, current: &str, new: &str, ip: IpAddr) -> Result<bool> {
-        let hash: String = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0))?;
-        if !verify_password(current, &hash) {
+        let Some(hash) = self.check_password(current)? else {
             self.failed(ip);
-            audit_ip(&self.db.lock(), "password_change_failed", "", ip)?;
+            store::failed(&self.db.lock(), store::Failed::PasswordChange, &ip.to_string())?;
             return Ok(false);
-        }
+        };
         let new_hash = hash_password(new)?;
-        let db = self.db.lock();
-        db.execute("UPDATE owner SET hash = ?1 WHERE id = 1", params![new_hash])?;
-        db.execute("UPDATE sessions SET revoked = 1 WHERE id != ?1", params![session_id])?;
-        audit_ip(&db, "password_changed", "", ip)?;
-        Ok(true)
+        store::change_password(&mut self.db.lock(), session_id, &hash, &new_hash, &ip.to_string())
     }
 
     pub fn audit_tail(&self, n: usize) -> Result<Vec<(u64, String, String)>> {
-        let db = self.db.lock();
-        let mut q = db.prepare("SELECT ts, event, detail FROM audit ORDER BY rowid DESC LIMIT ?1")?;
-        let rows = q.query_map(params![n as i64], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?, r.get(2)?)))?;
-        Ok(rows.filter_map(Result::ok).collect())
+        crate::store::audit::tail(&self.db.lock(), n)
     }
-}
-
-fn audit(db: &Connection, event: &str, detail: &str) -> Result<()> {
-    db::audit(db, &db::Audit { event, detail, actor: "owner", machine_id: None, ip: "" })
-}
-
-fn audit_ip(db: &Connection, event: &str, detail: &str, ip: IpAddr) -> Result<()> {
-    db::audit(db, &db::Audit { event, detail, actor: "owner", machine_id: None, ip: &ip.to_string() })
 }
 
 fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
@@ -597,6 +525,24 @@ mod tests {
         assert!(a.session(&t1).unwrap().is_some());
         assert!(a.session(&t2).unwrap().is_none());
         assert!(a.login("owner", "a brand new passphrase", ip, "x").unwrap().is_some());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A password change that lands between the check of a password and the new session wins.
+    #[test]
+    fn a_password_changed_meanwhile_opens_nothing() {
+        let d = temp("pwrace");
+        let a = Auth::open(&d, 3600, 600).unwrap();
+        let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
+        a.setup(t.trim(), "owner", "correct horse battery").unwrap();
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        let (_, s) = a.login("owner", "correct horse battery", ip, "one").unwrap().unwrap();
+        let checked = a.check_password("correct horse battery").unwrap().unwrap();
+        assert!(a.change_password(&s.id, "correct horse battery", "a brand new passphrase", ip).unwrap());
+        let n = store::NewSession { id: "x", csrf: "c", now: now(), expires: now() + 60, user_agent: "", ip: "127.0.0.1" };
+        assert!(!store::sign_in(&mut a.db.lock(), n, &checked).unwrap());
+        assert!(!store::step_up(&mut a.db.lock(), &s.id, u64::MAX >> 1, &checked, "127.0.0.1").unwrap());
+        assert_eq!(a.sessions(&s.id).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(d);
     }
 

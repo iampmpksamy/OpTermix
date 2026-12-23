@@ -8,6 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/m13/pg-test-db.sh
 work=${M13_TARGET:-$(mktemp -d)}
+same() { [[ $2 == "$3" ]] || { printf 'store-test: unexpected %s:\n  %s\n' "$1" "$2"; exit 1; }; }
 trap 'docker rm -fv "$c" >/dev/null 2>&1; rm -f "$out"; [[ -n ${M13_TARGET:-} ]] || docker run --rm --network none -v "$work:/w" --entrypoint find "$image" /w -mindepth 1 -delete >/dev/null 2>&1; [[ -n ${M13_TARGET:-} ]] || rm -rf "$work"' EXIT
 rust=$(sed -nE 's/^FROM (rust:[^ ]+) AS gateway/\1/p' deployment/self-host/Dockerfile)
 mkdir -p "$work/target" "$work/cargo"
@@ -25,6 +26,8 @@ ALTER ROLE optermix_app PASSWORD 'store-test';
 INSERT INTO identity.organizations (id, name, slug, created_at, updated_at) VALUES ('0a000000-0000-7000-8000-00000000000a', 'default', 'default', now(), now());
 INSERT INTO identity.users (id, username, is_instance_admin, status, created_at, updated_at) VALUES ('00000000-0000-7000-8000-0000000a0001', 'owner', true, 'active', now(), now()),
   ('00000000-0000-7000-8000-000000000099', 'other', false, 'active', now(), now());
+UPDATE identity.users SET password_hash = 'hash-1' WHERE username = 'owner';
+INSERT INTO platform.hub_instance (id, hub_id, name, public_key, connectors_enabled, mobile_enabled, created_at, rev) VALUES (1, uuidv7(), 'Hub', decode(repeat('00', 32), 'hex'), false, false, now(), 1);
 INSERT INTO identity.memberships (id, organization_id, user_id, role_code, status, created_at) VALUES (uuidv7(), '0a000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000a0001', 'owner', 'active', now());
 SQL
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" _on_postgres --test-threads=1 | tee "$out"
@@ -32,7 +35,14 @@ SQL
 n=$(sed -nE 's/^test result: ok\. ([0-9]+) passed.*/\1/p' "$out"); [[ ${n:-0} -ge 1 ]] || { echo "store-test: no test ran"; exit 1; }
 # What the tests left in the audit is a valid chain with one event for each change, and names no value.
 [[ $("${sql[@]}" -XAtq -c 'SET SESSION AUTHORIZATION optermix_worker; SELECT count(*) FROM optermix.verify_audit()') == 0 ]] || { echo "store-test: the audit chain is broken"; exit 1; }
-[[ $("${sql[@]}" -XAtq -c "SELECT string_agg(actor_kind || ':' || (detail->>'keys'), ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type = 'preferences.changed'") == 'user:["theme", "font"] device:["font"] user:["terminal_line_height", "terminal_line_height"]' ]] || { echo "store-test: unexpected audit events"; exit 1; }
+same "audit events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(actor_kind || ':' || (detail->>'keys'), ' ' ORDER BY chain_seq) FROM activity.security_audit_events WHERE event_type = 'preferences.changed'")" \
+  'user:["theme", "font"] device:["font"] user:["terminal_line_height", "terminal_line_height"]'
+# Names, outcomes, chains and actors of the sign-in events, as design/database/EVENT-SCHEMA.md has them.
+same "sign-in events" "$("${sql[@]}" -XAtq -c "SELECT string_agg(DISTINCT concat_ws(':', event_type, outcome, actor_kind, CASE WHEN organization_id IS NULL THEN 'hub' ELSE 'org' END) COLLATE \"C\", ' ' ORDER BY concat_ws(':', event_type, outcome, actor_kind, CASE WHEN organization_id IS NULL THEN 'hub' ELSE 'org' END) COLLATE \"C\") FROM activity.security_audit_events WHERE event_type ~ '^(auth|hub)[.]'")" \
+  'auth.password.change_failed:failure:user:org auth.password.changed:success:user:org auth.session.revoked:success:user:org auth.signin.failed:failure:unknown:hub auth.signin.succeeded:success:user:org auth.stepup.failed:failure:user:org auth.stepup.granted:success:user:org hub.connectors.changed:success:user:hub hub.mobile.changed:success:user:hub hub.renamed:success:user:hub'
+# Every security change is in the journal that a rollback needs (ROLLBACK-SECURITY.md RS3, RG-6).
+same "security journal" "$("${sql[@]}" -XAtq -c "SELECT string_agg(kind || '=' || n, ' ' ORDER BY kind) FROM (SELECT kind, count(*) AS n FROM platform.security_journal WHERE kind IN ('password_changed','session_added','session_revoked') AND actor_user_id IS NOT NULL GROUP BY kind) j")" \
+  'password_changed=1 session_added=4 session_revoked=3'
 # A role that is not safe is refused before anything is served.
 "${sql[@]}" -XAtq -c 'ALTER ROLE optermix_app BYPASSRLS'
 "${run[@]}" --network "container:$c" -e OPTERMIX_TEST_PG=postgres://optermix_app:store-test@127.0.0.1/optermix -e CI_STORE_TEST=1 --tmpfs /tmp "$rust" "$program" preferences_on_postgres > "$out" 2>&1
