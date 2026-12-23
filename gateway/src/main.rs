@@ -31,6 +31,7 @@ mod prefs;
 mod proxy;
 mod registry;
 mod relay;
+mod store;
 mod sync_ws;
 mod to_postgres;
 mod workspace;

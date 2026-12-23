@@ -36,7 +36,8 @@
 #![allow(clippy::result_large_err)]
 
 use crate::api_v2::{change, fail, internal, owner, parse};
-use crate::db::{self, Audit};
+use crate::db;
+use crate::store::prefs as store;
 use crate::workspace_ops::{OpState, op_begin, op_finish, read_body};
 use crate::{AppState, proxy};
 use anyhow::Result;
@@ -49,7 +50,7 @@ use optermix_protocol::prefs as rp;
 use optermix_protocol::wire_connector::{PrefChange, PrefResult, PrefsLocal, PrefsResult};
 use optermix_protocol::wire_sync::{PrefsPatch, PrefsState, Topic};
 use optermix_protocol::{ids, limits};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::net::SocketAddr;
 
@@ -63,10 +64,18 @@ pub enum Actor<'a> {
 }
 
 impl Actor<'_> {
-    fn updated_by(&self) -> String {
+    pub fn updated_by(&self) -> String {
         match self {
             Actor::Owner { session_tag, .. } => format!("owner:{session_tag}"),
             Actor::Device { device_id, .. } => format!("device:{device_id}"),
+        }
+    }
+
+    /// Who, on which machine and from where, for the audit.
+    pub fn audit(&self) -> (String, Option<&str>, &str) {
+        match self {
+            Actor::Owner { ip, .. } => ("owner".to_owned(), None, ip),
+            Actor::Device { device_id, machine_id, ip } => (format!("device:{device_id}"), Some(machine_id), ip),
         }
     }
 }
@@ -82,61 +91,19 @@ pub struct Changed {
 /// The allow-listed preferences as the Hub holds them (rows of other keys are never shown).
 pub fn state(db: &Connection) -> PrefsState {
     let mut out = PrefsState::default();
-    let Ok(mut q) = db.prepare("SELECT key, value, rev FROM prefs ORDER BY key") else { return out };
-    let rows = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)));
-    for (k, v, rev) in rows.into_iter().flatten().flatten() {
+    for (k, v, rev) in store::all(db).unwrap_or_default() {
         if rp::is_synced_pref(&k) {
-            out.values.insert(k.clone(), serde_json::from_str(&v).unwrap_or(Value::Null));
-            out.revs.insert(k, rev.max(0) as u64);
+            out.values.insert(k.clone(), v);
+            out.revs.insert(k, rev);
         }
     }
     out
 }
 
-fn current(db: &Connection, key: &str) -> Result<(Value, u64)> {
-    let row: Option<(String, i64)> = db.query_row("SELECT value, rev FROM prefs WHERE key = ?1", params![key], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-    Ok(match row {
-        Some((v, rev)) => (serde_json::from_str(&v).unwrap_or(Value::Null), rev.max(0) as u64),
-        None => (Value::Null, 0),
-    })
-}
-
 /// Applies already-checked changes, each a compare-and-set on its own key, in one transaction.
 /// Returns one result per change (in order) and the keys that changed; audits `prefs_changed`
 /// (keys only) when any did.
-pub fn apply(db: &mut Connection, changes: &[PrefChange], actor: Actor<'_>, now: u64) -> Result<(Vec<PrefResult>, Vec<Changed>)> {
-    let tx = db.transaction()?;
-    let mut results = Vec::with_capacity(changes.len());
-    let mut changed = Vec::new();
-    for c in changes {
-        let (cur, rev) = current(&tx, &c.key)?;
-        if rp::same(&c.key, &c.value, &cur) {
-            // Nothing to choose between: the Hub already holds this preference.
-            results.push(PrefResult { key: c.key.clone(), ok: true, rev, current: None });
-        } else if c.base_rev == rev {
-            let next = rev + 1;
-            tx.execute(
-                "INSERT INTO prefs (key, value, rev, updated, updated_by) VALUES (?1, ?2, ?3, ?4, ?5) \
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, rev = excluded.rev, updated = excluded.updated, updated_by = excluded.updated_by",
-                params![c.key, c.value.to_string(), next as i64, now as i64, actor.updated_by()],
-            )?;
-            results.push(PrefResult { key: c.key.clone(), ok: true, rev: next, current: None });
-            changed.push(Changed { key: c.key.clone(), value: c.value.clone(), rev: next });
-        } else {
-            results.push(PrefResult { key: c.key.clone(), ok: false, rev, current: Some(cur) });
-        }
-    }
-    if !changed.is_empty() {
-        let keys = changed.iter().map(|c| c.key.as_str()).collect::<Vec<_>>().join(",");
-        let (who, machine, ip) = match actor {
-            Actor::Owner { ip, .. } => ("owner".to_owned(), None, ip),
-            Actor::Device { device_id, machine_id, ip } => (format!("device:{device_id}"), Some(machine_id), ip),
-        };
-        db::audit(&tx, &Audit { event: "prefs_changed", detail: &keys, actor: &who, machine_id: machine, ip })?;
-    }
-    tx.commit()?;
-    Ok((results, changed))
-}
+pub use store::apply;
 
 /// Applies the changes ([`apply`]) and publishes what changed: the sync bus events (topic `prefs`,
 /// the raw value and its rev) under the same database lock as the commit, so two writers' events
@@ -157,7 +124,7 @@ pub fn commit(st: &AppState, changes: &[PrefChange], actor: Actor<'_>, now: u64)
 
 /// The Hub's value of a key a change names (`null`, rev 0 for a key outside the allow-list).
 fn current_of(db: &Connection, key: &str) -> Result<(Value, u64)> {
-    if rp::is_synced_pref(key) { current(db, key) } else { Ok((Value::Null, 0)) }
+    if rp::is_synced_pref(key) { store::current(db, key) } else { Ok((Value::Null, 0)) }
 }
 
 /// The Hub's answer to a `prefs.local` it does not take (a machine not reviewed yet): every change

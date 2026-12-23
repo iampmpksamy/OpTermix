@@ -22,7 +22,7 @@ use std::str::FromStr;
 
 const MAP: &str = include_str!("../migrations/import/sqlite3-map.sql");
 /// The newest migration this import was written for.
-const TARGET_SCHEMA: &str = "0009_import";
+const TARGET_SCHEMA: &str = "0010_hub_start";
 const DAY_MS: i64 = 86_400_000;
 /// 2020-01-01: an older audit time is a broken clock, not history.
 const OLDEST_S: i64 = 1_577_836_800;
