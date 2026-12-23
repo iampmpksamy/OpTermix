@@ -14,7 +14,7 @@ macro_rules! migrations {
 /// A released migration is never edited; a change is a new one at the end.
 pub const MIGRATIONS: &[(&str, &str)] = migrations![
     "0001_ids_and_context", "0002_schema", "0003_row_security", "0004_partitions_and_checks", "0005_identity_and_emergency_access", "0006_audit_chain_and_retention", "0007_knowledge_and_search", "0008_backup_records",
-    "0009_import", "0010_hub_start", "0011_hub_settings", "0012_new_hub", "0013_schema_version",
+    "0009_import", "0010_hub_start", "0011_hub_settings", "0012_new_hub", "0013_schema_version", "0014_one_client_per_shared_machine",
 ];
 
 /// The schema this program needs.
