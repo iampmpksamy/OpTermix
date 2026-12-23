@@ -324,6 +324,7 @@ pub(crate) fn stepped(a: crate::auth::Answer<u64>) -> Response {
     use crate::auth::Answer;
     match a {
         Answer::Yes(until) => Json(json!({"reauth_until": until})).into_response(),
+        Answer::Limited => fail(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many failed attempts; wait ten minutes", Value::Null),
         Answer::NeedsCode => fail(StatusCode::UNAUTHORIZED, "second_factor_required", "Enter the code from your authenticator app, or a recovery code", Value::Null),
         Answer::Wrong => fail(StatusCode::UNAUTHORIZED, "bad_credentials", "Wrong password or code", Value::Null),
     }

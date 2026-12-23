@@ -39,7 +39,8 @@ until the owner sets it up in Settings › Account.
 | A code seen while it is typed | it is used up in the transaction that accepts it |
 | Password and code phished together | not stopped (THREAT-MODEL residual); passkeys come with M17 |
 | A sealed secret moved to another person's row | does not open |
-| Somebody with a terminal in the Hub's container | can make the recovery file and still needs the password. The same person can read the data folder today |
+| Somebody with a terminal in the Hub's container | **not stopped.** They can read `/data`: the database address and `hub.key`. With those they can change the database as the Hub does, the password and the second factor included. It was the same with `gateway.db`. Terminals under another account than the Hub's would end it (M17) |
+| A password somebody knows, tried without a code | refused, and written to the audit as `login_code_missing` |
 | Turned off unnoticed | needs password and code; audit and security journal |
 
 ## Open

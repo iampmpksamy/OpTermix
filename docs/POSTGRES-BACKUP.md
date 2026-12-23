@@ -51,4 +51,8 @@ For `--until`, choose a set made **before** that moment instead of `latest`. The
 database's own manifest and the audit chains. Then set `OPTERMIX_PGDATA_VOLUME` in `.env` to the new volume and run
 `./install.sh --no-build`. Compose warns that it did not create that volume; that is expected.
 
+**A restore also undoes security changes** made after the restored moment: a device revoked since is valid again, so is a browser that
+was signed out, and the earlier password. After the switch, check My devices and Signed-in browsers in Settings, revoke again what must not be
+there, and change the password if it was changed for a reason.
+
 Delete key files after use. A backup made after a restore starts a new history, so keep the older sets until you are sure.

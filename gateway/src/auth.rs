@@ -110,7 +110,36 @@ pub struct Auth {
     /// A real Argon2id hash verified against when the username is wrong, so timing does not
     /// tell an attacker whether the owner's name was right.
     dummy_hash: String,
+    /// Held while an attempt is asked for and counted.
+    turn: Mutex<()>,
     sealer: Option<Arc<factor::Sealer>>,
+}
+
+/// See [`Auth::attempt`].
+struct Attempt<'a> {
+    auth: &'a Auth,
+    key: IpAddr,
+    at: u64,
+}
+
+impl Attempt<'_> {
+    /// It was no failure (right, or nothing could be checked): it does not count.
+    fn right(self) {
+        let gone = |l: &mut Vec<u64>| {
+            if let Some(i) = l.iter().rposition(|t| *t == self.at) {
+                l.remove(i);
+            }
+        };
+        let mut per = self.auth.failures.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(l) = per.get_mut(&self.key) {
+            gone(l);
+            if l.is_empty() {
+                per.remove(&self.key);
+            }
+        }
+        drop(per);
+        gone(&mut self.auth.global_failures.lock().unwrap_or_else(|p| p.into_inner()));
+    }
 }
 
 /// What came of a password, and a code where one is needed.
@@ -120,6 +149,8 @@ pub enum Answer<T> {
     Wrong,
     /// The password is right; the person has a second factor and sent no code.
     NeedsCode,
+    /// Too many failures: nothing was checked.
+    Limited,
 }
 
 impl<T> Answer<T> {
@@ -128,6 +159,7 @@ impl<T> Answer<T> {
             Answer::Yes(t) => Answer::Yes(f(t)),
             Answer::Wrong => Answer::Wrong,
             Answer::NeedsCode => Answer::NeedsCode,
+            Answer::Limited => Answer::Limited,
         }
     }
     #[cfg(test)]
@@ -163,6 +195,7 @@ impl Auth {
             max_age,
             idle,
             dummy_hash: hash_password(&random_token(24))?,
+            turn: Mutex::new(()),
             sealer: None,
         })
     }
@@ -229,6 +262,18 @@ impl Auth {
         let mut global = self.global_failures.lock().unwrap_or_else(|p| p.into_inner());
         global.retain(|t| *t > cutoff);
         mine >= PER_IP_FAILURES || global.len() >= GLOBAL_FAILURES
+    }
+
+    /// Takes one attempt for `ip`, counted as failed until [`Attempt::right`] says otherwise; `None` when the limit is reached. Asking
+    /// and counting are one step, so requests sent together cannot all pass before the first one fails, and only so many checks (each
+    /// needs 19 MiB) run at a time.
+    fn attempt(&self, ip: IpAddr) -> Option<Attempt<'_>> {
+        let _turn = self.turn.lock().unwrap_or_else(|p| p.into_inner());
+        if self.rate_limited(ip) {
+            return None;
+        }
+        self.failed(ip);
+        Some(Attempt { auth: self, key: crate::proxy::rate_key(ip), at: now() })
     }
 
     /// Counts a failed password check (login, setup, step-up, password change) against `ip` and
@@ -305,8 +350,21 @@ impl Auth {
     /// Token for the cookie and session on success.
     pub fn login(&self, username: &str, password: &str, code: Option<&str>, ip: IpAddr, user_agent: &str) -> Result<Answer<(String, Session)>> {
         let address = ip.to_string();
-        match self.check(Some(username), password, code)? {
-            Check::NeedsCode => return Ok(Answer::NeedsCode),
+        let Some(attempt) = self.attempt(ip) else { return Ok(Answer::Limited) };
+        let checked = match self.check(Some(username), password, code) {
+            Ok(c) => c,
+            Err(e) => {
+                attempt.right();
+                return Err(e);
+            }
+        };
+        match checked {
+            Check::NeedsCode => {
+                attempt.right();
+                // Somebody knows the password: the owner should be able to see that.
+                store::failed(&self.db.lock(), store::Failed::CodeMissing, &address)?;
+                return Ok(Answer::NeedsCode);
+            }
             Check::Wrong => {}
             Check::Right(username, checked) => {
                 let token = random_token(32);
@@ -319,11 +377,11 @@ impl Auth {
                 // not be followed by a new one for the old password.
                 if store::sign_in(&mut self.db.lock(), store::NewSession { id: &id, csrf: &csrf, now: t, expires: t + self.max_age, user_agent: &ua, ip: &address }, checked)? {
                     self.used(&proof);
+                    attempt.right();
                     return Ok(Answer::Yes((token, Session { id, username, csrf, reauth_until: 0 })));
                 }
             }
         }
-        self.failed(ip);
         store::failed(&self.db.lock(), store::Failed::SignIn, &address)?;
         Ok(Answer::Wrong)
     }
@@ -364,10 +422,20 @@ impl Auth {
 
     /// Checks password and code, then does `act` with them. What is wrong counts like a failed sign-in and is recorded by `failed`.
     fn act(&self, password: &str, code: Option<&str>, ip: IpAddr, failed: impl Fn(&Store) -> Result<()>, act: impl FnOnce(&mut Store, store::Checked) -> Result<bool>) -> Result<Answer<()>> {
-        match self.check(None, password, code)? {
-            Check::NeedsCode => Ok(Answer::NeedsCode),
+        let Some(attempt) = self.attempt(ip) else { return Ok(Answer::Limited) };
+        let checked = match self.check(None, password, code) {
+            Ok(c) => c,
+            Err(e) => {
+                attempt.right();
+                return Err(e);
+            }
+        };
+        match checked {
+            Check::NeedsCode => {
+                attempt.right();
+                Ok(Answer::NeedsCode)
+            }
             Check::Wrong => {
-                self.failed(ip);
                 failed(&self.db.lock())?;
                 Ok(Answer::Wrong)
             }
@@ -376,9 +444,12 @@ impl Auth {
                 let done = act(&mut self.db.lock(), checked)?;
                 if done {
                     self.used(&proof);
-                } else if proof != Proof::Nothing {
+                    attempt.right();
+                } else if proof == Proof::Nothing {
+                    // The password changed meanwhile, or the session or device ended: not a guess.
+                    attempt.right();
+                } else {
                     // A code that was used a moment ago, or a recovery code that is none of the person's.
-                    self.failed(ip);
                     failed(&self.db.lock())?;
                 }
                 Ok(if done { Answer::Yes(()) } else { Answer::Wrong })
@@ -414,6 +485,7 @@ impl Auth {
 
     /// The app's first code: on success the recovery codes, shown once. A wrong code counts like a failed sign-in.
     pub fn confirm_factor(&self, session_id: &str, id: &str, code: &str, ip: IpAddr) -> Result<Option<Vec<String>>> {
+        let Some(attempt) = self.attempt(ip) else { return Ok(None) };
         let offered = store::offered_factor(&self.db.lock())?.filter(|f| f.id == id);
         let step = match (&offered, factor::app_code(code)) {
             (Some(f), Some(c)) => factor::step_of(&self.sealer.as_ref().context("no Hub key")?.open(&f.sealed, &f.id)?, &c, now(), 0),
@@ -423,9 +495,9 @@ impl Auth {
         if let Some(step) = step
             && store::confirm_factor(&self.db.lock(), id, step, &hashes, session_id, &ip.to_string())?
         {
+            attempt.right();
             return Ok(Some(codes));
         }
-        self.failed(ip);
         Ok(None)
     }
 
@@ -561,6 +633,28 @@ mod tests {
         let b = Auth::open(&restored, 3600, 600).unwrap();
         assert!(!b.needs_setup().unwrap());
         assert!(b.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "x").unwrap().yes().is_some());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// M13 review: the limit was asked before the slow check and counted after it, so attempts sent together all passed.
+    #[test]
+    fn attempts_at_the_same_moment_share_the_limit() {
+        let d = temp("burst");
+        let a = Auth::open(&d, 3600, 600).unwrap();
+        let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
+        a.setup(t.trim(), "owner", "correct horse battery").unwrap();
+        let ip: IpAddr = "10.4.4.4".parse().unwrap();
+        let all: Vec<_> = std::thread::scope(|s| {
+            let h: Vec<_> = (0..40).map(|_| s.spawn(|| a.login("owner", "a guess at it", None, ip, "ua").unwrap())).collect();
+            h.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert_eq!((all.iter().filter(|r| matches!(r, Answer::Wrong)).count(), all.iter().filter(|r| matches!(r, Answer::Limited)).count()), (PER_IP_FAILURES, 40 - PER_IP_FAILURES));
+        // The right password does not use the limit up, however often.
+        let ip: IpAddr = "10.4.4.5".parse().unwrap();
+        for _ in 0..PER_IP_FAILURES + 2 {
+            assert!(a.login("owner", "correct horse battery", None, ip, "ua").unwrap().yes().is_some());
+        }
+        assert!(!a.rate_limited(ip));
         let _ = std::fs::remove_dir_all(d);
     }
 

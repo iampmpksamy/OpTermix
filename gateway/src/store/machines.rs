@@ -870,8 +870,9 @@ pub mod pg {
         uuid_of(IdKind::Machine, id).context("not a machine id")
     }
 
-    /// Everything that hangs on a machine's row follows it: the alias, the present link, the owner's grant.
-    fn follow(t: &mut PgTx<'_>, u: &str, m: &MachineRow) -> Result<()> {
+    /// Everything that hangs on a machine's row follows it: the alias, the present link, and for one that is `new` (made or come back) the
+    /// owner's grant. A grant that was taken away from a machine in use stays away.
+    fn follow(t: &mut PgTx<'_>, u: &str, m: &MachineRow, new: bool) -> Result<()> {
         let device = m.owner_device.as_deref().and_then(|d| uuid_of(IdKind::Device, d));
         let (route, alias, gone) = (m.route.clone(), m.hub_alias.clone(), m.deleted.is_some());
         t.run(async |c| {
@@ -906,7 +907,7 @@ pub mod pg {
                     .execute(&mut *c)
                     .await?;
             }
-            crate::store::pairing::pg::grant_owner(c, u, "registry").await
+            if new { crate::store::pairing::pg::grant_owner(c, u, "registry").await } else { Ok(()) }
         })
     }
 
@@ -948,7 +949,8 @@ pub mod pg {
                 .await?;
                 Ok(())
             })?;
-            self.save(m)
+            self.save(m)?;
+            if m.deleted.is_some() { Ok(()) } else { follow(self, &u, m, true) }
         }
 
         fn save(&mut self, m: &MachineRow) -> Result<()> {
@@ -959,7 +961,7 @@ pub mod pg {
                 Ok(sqlx::query(
                     "UPDATE infrastructure.machines SET display_name = $2, role = $3, route = $4, owner_device_id = $5::uuid, core_id = $6, core_name = $7, core_version = $8, os = $9, arch = $10, hostname = $11, app_version = $12,
                             capabilities = $13::jsonb, roots = $14::jsonb, state = $15, state_since = to_timestamp($16 / 1000.0), why = $17, reviewed = $18, last_seen_at = to_timestamp($19 / 1000.0), rev = $20,
-                            deleted_at = to_timestamp($21 / 1000.0), identity_note = $22 WHERE id = $1::uuid",
+                            deleted_at = to_timestamp($21 / 1000.0), identity_note = $22 WHERE id = $1::uuid RETURNING old.deleted_at IS NOT NULL",
                 )
                 .bind(&u)
                 .bind(&m.display_name)
@@ -983,12 +985,13 @@ pub mod pg {
                 .bind(m.rev as i64)
                 .bind(o(m.deleted))
                 .bind(&m.identity_note)
-                .execute(c)
+                .fetch_optional(c)
                 .await?
-                .rows_affected())
+                .map(|r| r.try_get::<bool, _>(0))
+                .transpose()?)
             })?;
-            anyhow::ensure!(n == 1, "machine {} was not stored", m.id);
-            follow(self, &u, m)
+            let Some(was_forgotten) = n else { anyhow::bail!("machine {} was not stored", m.id) };
+            follow(self, &u, m, was_forgotten && m.deleted.is_none())
         }
 
         fn delete(&mut self, id: &str) -> Result<()> {

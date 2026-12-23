@@ -50,7 +50,7 @@ hub() { pgc --progress quiet run --rm --no-deps -T -e OPTERMIX_HUB_LOG=warn -e O
 data() { pgc --progress quiet run --rm --no-deps -T --entrypoint sh gateway -euc "$1"; }                # a step in the data folder
 healthy() { local n=$1; for _ in $(seq "$n"); do [[ $(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$2" 2>/dev/null)" 2>/dev/null) == healthy ]] && return 0; sleep 1; done; return 1; }
 secret() { head -c 30 /dev/urandom | base64 -w0 | tr '+/' '-_'; }
-migrator() { local p; p=$(secret); psql <<<"ALTER ROLE optermix_migrator PASSWORD '$p'" || die "PostgreSQL does not answer"; export OPTERMIX_HUB_MIGRATE_URL="postgres://optermix_migrator:$p@postgres/optermix"; }
+migrator() { local p; p=$(secret); psql <<<"ALTER ROLE optermix_migrator PASSWORD '$p'" || { say "PostgreSQL does not answer" >&2; return 1; }; export OPTERMIX_HUB_MIGRATE_URL="postgres://optermix_migrator:$p@postgres/optermix"; }
 no_migrator() { psql <<<"ALTER ROLE optermix_migrator PASSWORD NULL" >/dev/null 2>&1 || true; }
 trap no_migrator EXIT
 ask() {
@@ -65,20 +65,22 @@ dir=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.work
 [[ -n $dir && $(realpath -m "$dir") == "$(pwd -P)" ]] || die "the Hub of this project was created from ${dir:-another folder}, not this one; nothing was changed"
 healthy 90 postgres || die "PostgreSQL does not run here: put COMPOSE_PROFILES=postgres,backup in .env, run ./install.sh, then try again"
 
-if [[ $what == migrate ]]; then migrator; hub migrate-postgres; exit 0; fi
+if [[ $what == migrate ]]; then migrator || exit 1; hub migrate-postgres; exit 0; fi
 
 # Stops the Hub on PostgreSQL and brings it back on SQLite; leaves it stopped when that is not safe. Called in a condition, where
 # `set -e` does not act: every step says itself what its failure means.
 back() {
   docker compose stop gateway >/dev/null 2>&1 || true
   local stopped; stopped=$(date +%s)
-  migrator
+  migrator || return 1
   data 'rm -f /data/postgres-move/back.db' || return 1
   hub to-sqlite /data/postgres-move/gateway.db /data/postgres-move/gateway.db.hub.key /data/postgres-move/back.db || return 1
+  trap '' INT TERM HUP      # the file and .env change together
   data 'n=/data/gateway.db.closed-$(date -u +%Y%m%dT%H%M%SZ); if [ -e /data/gateway.db ]; then mv /data/gateway.db "$n"; fi; mv /data/postgres-move/back.db /data/gateway.db; rm -f /data/database-url' || return 1
   # Taken out of the list wherever it stands.
   local f="$sep$with$sep"; f=${f/"$sep$overlay$sep"/$sep}; f=${f#"$sep"}; f=${f%"$sep"}
   set_files "$f" || return 1
+  trap - INT TERM HUP
   # A signed request that was caught before the stop is too old after two minutes.
   local left=$(( stopped + 121 - $(date +%s) )); if (( left > 0 )); then say "waiting $left s before the Hub starts"; sleep "$left"; fi
   docker compose up -d --no-build gateway >/dev/null 2>&1 && healthy 90 gateway
@@ -88,9 +90,13 @@ if [[ $what == to-sqlite ]]; then
   on_postgres || die "this Hub is on SQLite already"
   data 'test -f /data/postgres-move/gateway.db' || die "the imported copy (/data/postgres-move) is gone; without it there is no way back"
   ask "The Hub stops for about three minutes and comes back on SQLite. Go on?"
-  if back; then say "the Hub runs on SQLite again. PostgreSQL still runs and keeps its data; another move starts with a new database"; exit 0; fi
-  if ! grep -qF "$overlay" .env; then die "the data is back in gateway.db, but the Hub does not get healthy: docker compose logs gateway"; fi
+  # Stopped half-way (Ctrl-C, a lost connection to this computer): the Hub starts again on whichever database .env names.
+  trap 'no_migrator; docker compose up -d --no-build gateway >/dev/null 2>&1 || true; echo "move-database: interrupted; the Hub was started again" >&2' EXIT
+  if back; then trap no_migrator EXIT; say "the Hub runs on SQLite again. PostgreSQL still runs and keeps its data; another move starts with a new database"; exit 0; fi
+  if ! grep -qF "$overlay" .env; then trap no_migrator EXIT; die "the data is back in gateway.db, but the Hub does not get healthy: docker compose logs gateway"; fi
   docker compose up -d --no-build gateway >/dev/null 2>&1 || true
+  trap no_migrator EXIT
+  healthy 90 gateway || die "not safe or not possible (see above), and the Hub does not get healthy: docker compose logs gateway"
   die "not safe or not possible (see above); the Hub runs on PostgreSQL as before"
 fi
 
@@ -107,11 +113,11 @@ if [[ $(psql <<<"SELECT to_regclass('platform.hub_instance') IS NOT NULL") == t 
   docker compose exec -T postgres psql -Xq -v ON_ERROR_STOP=1 -d optermix -f /docker-entrypoint-initdb.d/10-optermix.sql >/dev/null
   say "the database of the earlier move is kept as $old"
 fi
-migrator
+migrator || exit 1
 hub migrate-postgres
 app=$(secret); psql <<<"ALTER ROLE optermix_app PASSWORD '$app'"
 
-closed=0
+closing=0 closed=0
 undo() {
   trap no_migrator EXIT
   if (( closed )); then
@@ -119,11 +125,15 @@ undo() {
     if back; then die "the move did not work; the Hub runs on SQLite with all its data"; fi
     die "the move did not work and the way back stopped (see above). Nothing is lost: the imported copy is /data/postgres-move, the data since then is in PostgreSQL"
   fi
+  # The file may be closed although the command did not say so. Nothing was written since the copy: the copy takes its place.
+  if (( closing )); then data 'cp /data/postgres-move/gateway.db /data/.gateway.db.back; chmod 600 /data/.gateway.db.back; mv -f /data/.gateway.db.back /data/gateway.db; rm -f /data/gateway.db-wal /data/gateway.db-shm /data/gateway.db-journal' || true; fi
   docker compose up -d --no-build gateway >/dev/null 2>&1 || true
   no_migrator
-  echo "move-database: the move did not work (see above); the Hub runs on SQLite as before" >&2
+  if healthy 90 gateway; then echo "move-database: the move did not work (see above); the Hub runs on SQLite as before" >&2
+  else echo "move-database: the move did not work (see above) and the Hub does not get healthy: docker compose logs gateway. A copy of its data is in $keep; ./restore.sh $keep brings it back" >&2; fi
   exit 1
 }
+keep='the folder backups'
 trap undo EXIT
 say "stopping the Hub"
 docker compose stop gateway >/dev/null 2>&1
@@ -135,7 +145,7 @@ mv "$keep/gateway.db.hub.key" "$keep/hub.key"; ( cd "$keep" && sha256sum gateway
 say "a copy is in $keep (sensitive: it holds hub.key)"
 hub to-postgres /data/postgres-move/gateway.db /data/postgres-move/gateway.db.hub.key
 printf 'postgres://optermix_app:%s@postgres/optermix\n' "$app" | pgc --progress quiet run --rm --no-deps -T --entrypoint sh gateway -euc 'umask 077; cat > /data/database-url'
-hub close-sqlite; closed=1
+closing=1; hub close-sqlite; closed=1
 set_files "$with"
 say "starting the Hub on PostgreSQL"
 docker compose up -d --no-build gateway >/dev/null 2>&1

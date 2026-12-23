@@ -53,4 +53,9 @@ if ! { "${prepare[@]}" && "${base[@]}" --user 999:999 --group-add "$uid" --tmpfs
   docker volume rm "$target" >/dev/null 2>&1 || true      # made by this run
   die "nothing was restored; the volume $target was removed again"
 fi
+cat >&2 <<'TXT'
+restore: ATTENTION: security changes made after that moment are undone too. In the restored database a device you revoked since, a
+restore: browser you signed out, your earlier password and a second factor you turned off are valid again. After the switch: check My devices and
+restore: Signed-in browsers in Settings, revoke again what must not be there, and change the password if it changed for a reason.
+TXT
 echo "restore: ready in the volume $target. To use it: OPTERMIX_PGDATA_VOLUME=$target in .env, then ./install.sh --no-build. The current volume stays."

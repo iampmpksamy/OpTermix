@@ -15,6 +15,14 @@ pub enum Store {
 }
 
 impl Store {
+    /// The daily work of a PostgreSQL database, to run without holding this handle.
+    pub fn upkeep(&self) -> Option<impl FnOnce() -> Result<Vec<String>> + Send + 'static> {
+        match self {
+            Store::Lite(_) => None,
+            Store::Pg(p) => Some(p.upkeep()),
+        }
+    }
+
     /// A second factor needs PostgreSQL (M13-S8).
     pub fn has_second_factors(&self) -> bool {
         matches!(self, Store::Pg(_))

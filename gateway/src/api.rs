@@ -258,6 +258,7 @@ async fn login(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
     let result = tokio::task::spawn_blocking(move || st2.auth.login(&b.username, &b.password, b.code.as_deref(), ip, &ua)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
     let (token, s) = match result {
         auth::Answer::Yes(r) => r,
+        auth::Answer::Limited => return Err(err(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many failed sign-ins; wait ten minutes")),
         auth::Answer::NeedsCode => return Err(err(StatusCode::UNAUTHORIZED, "second_factor_required", "Enter the code from your authenticator app, or a recovery code")),
         auth::Answer::Wrong => return Err(err(StatusCode::UNAUTHORIZED, "bad_credentials", if b_code { "Wrong name, password or code" } else { "Wrong name or password" })),
     };
@@ -305,6 +306,7 @@ async fn password(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Soc
     let ok = tokio::task::spawn_blocking(move || st2.auth.change_password(&s.id, &b.current, b.code.as_deref(), &b.new, ip)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
     match ok {
         auth::Answer::Yes(()) => {}
+        auth::Answer::Limited => return Err(err(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many failed attempts; wait ten minutes")),
         auth::Answer::NeedsCode => return Err(err(StatusCode::FORBIDDEN, "second_factor_required", "Enter the code from your authenticator app, or a recovery code")),
         auth::Answer::Wrong => return Err(err(StatusCode::FORBIDDEN, "bad_credentials", "The current password or the code is wrong")),
     }
