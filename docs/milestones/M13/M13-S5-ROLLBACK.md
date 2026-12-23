@@ -28,9 +28,16 @@ run 2026-12-23: **21 pass, 0 fail**. CI builds 0.15.0 from its tag and runs it i
 | RG-3 a failed replay is refused | met: one revocation taken out of the journal; the independent check finds it |
 | RG-4 a restriction of the owner blocks | met: a narrowed grant, and a lost owner role |
 | RG-5 another person's device is refused | met; the test puts the person into the database, since the Hub cannot add one yet |
-| RG-6 the journal is complete | **partly**: triggers write it in the change's own transaction, and the Hub refuses to start when one is missing, switched off or leaves out an operation. A test per route that asserts its row is open |
+| RG-6 the journal is complete | met: `scripts/m13/journal-test.sh` changes credentials through every route and both rotation messages of a real Hub, 24 pass: each writes exactly its entries, in one transaction. The Hub refuses to start when a trigger is missing, switched off or leaves out an operation |
 | RG-7 audit | met: the replayed and reconciling rows, and the events since the move; PostgreSQL's chain still verifies. That the encrypted backup holds it is shown by `backup-drill.sh` |
 | RG-8 ordinary writes follow PostgreSQL, the rest is in the report | met |
+
+## The schema
+
+`optermix-hub migrate-postgres` (as `optermix_migrator`) applies the migrations that are missing, each in one transaction and recorded
+with its SHA-256, in an empty database and at every upgrade. They are part of the program. The Hub starts only on exactly the schema
+it was built for: an older, a newer or an edited one is refused with what to do. `scripts/m13/pg-migrate.sh` stays for the tests;
+`cutover-test.sh` (30 pass) shows that both agree on every checksum.
 
 ## Acceptance of ROLLBACK-PLAN section 7
 

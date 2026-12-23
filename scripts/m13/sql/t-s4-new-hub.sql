@@ -18,3 +18,9 @@ SELECT proto.expect('S4.07', 'refuses a journal trigger that is switched off', '
 SELECT proto.expect('S4.08', 'refuses a missing one', 'changes of identity.memberships are not written to the security journal', proto.problems_after('DROP TRIGGER security_journal ON identity.memberships'));
 SELECT proto.expect('S4.09', 'refuses one that leaves out deletions', 'changes of identity.users are not written to the security journal',
   proto.problems_after('DROP TRIGGER security_journal ON identity.users; CREATE TRIGGER security_journal AFTER INSERT OR UPDATE ON identity.users FOR EACH ROW EXECUTE FUNCTION platform.journal_trg()'));
+-- 0013: of schema_migrations the Hub sees the schema's own rows, not the import's counts or the cutover.
+INSERT INTO platform.schema_migrations (version, kind, applied_at, checksum) VALUES ('test-import', 'sqlite_import', now(), 'x');
+SET SESSION AUTHORIZATION optermix_app;
+SELECT proto.expect('S4.10', 'the Hub sees which migrations there are, and nothing else in that table', 'ddl', (SELECT string_agg(DISTINCT kind, ',') FROM platform.schema_migrations));
+RESET SESSION AUTHORIZATION;
+DELETE FROM platform.schema_migrations WHERE version = 'test-import';

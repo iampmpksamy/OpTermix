@@ -12,11 +12,9 @@ trap '[[ -z $pid ]] || kill "$pid" 2>/dev/null; docker rm -fv "$c" >/dev/null 2>
 pass=0; fail=0
 ok() { if [[ $1 == 0 ]]; then pass=$((pass + 1)); echo "PASS $2"; else fail=$((fail + 1)); echo "FAIL $2"; tail -n 4 "$work/log" 2>/dev/null | cut -c1-300; fi; }
 q() { "${sql[@]}" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
-scripts/m13/pg-migrate.sh "${sql[@]}" >/dev/null || exit 1
 admin() { docker exec -i "$c" psql -U postgres -d postgres -Xq -v ON_ERROR_STOP=1 "$@" >/dev/null; }
 fresh() { admin -c 'SET client_min_messages = warning' -c 'DROP DATABASE IF EXISTS optermix WITH (FORCE)' -c 'CREATE DATABASE optermix TEMPLATE clean' -c 'REVOKE ALL ON DATABASE optermix FROM PUBLIC' -c 'GRANT CONNECT ON DATABASE optermix TO optermix_migrator, optermix_app, optermix_worker'; }
 q "ALTER ROLE optermix_migrator PASSWORD 'cutover'; ALTER ROLE optermix_app PASSWORD 'cutover'"
-admin -c 'ALTER DATABASE optermix RENAME TO clean'; fresh
 at=$(docker port "$c" 5432/tcp | head -n 1)
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'); base=http://127.0.0.1:$port
 data=$work/data; mkdir -p "$data" "$work/ws"; chmod 700 "$data"
@@ -33,6 +31,13 @@ post() { curl -sS -o "$work/answer" -w '%{http_code}' -b "$work/jar" -c "$work/j
 code() { curl -sS -o "$work/answer" -w '%{http_code}' -b "$work/jar" "$base$1"; }
 hub_id() { curl -fsS "$base/api/v2/hub" | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d["hub_id"], d.get("fingerprint"))'; }
 on_pg=OPTERMIX_HUB_DATABASE_URL_FILE=$work/url
+! start "$on_pg" && grep -q 'older than this Hub' "$work/log"; ok $? "the Hub does not start on a database without its schema"
+"${migrate[@]}" migrate-postgres > "$work/log" 2>&1 && grep -q 'applied 0001_' "$work/log"; ok $? "the Hub's program makes the schema"
+"${migrate[@]}" migrate-postgres > "$work/log" 2>&1 && grep -q 'nothing to do' "$work/log" && [[ $(scripts/m13/pg-migrate.sh "${sql[@]}" | grep -vc '^have') == 0 ]]; ok $? "a second time there is nothing to do, and the development script agrees on every checksum"
+[[ $(q "SET SESSION AUTHORIZATION optermix_app; SELECT count(*) FROM optermix.startup_problems()") == 0 ]]; ok $? "the start-up check finds nothing"
+q "INSERT INTO platform.schema_migrations VALUES ('9999_later', 'ddl', now(), 'x')"; ! start "$on_pg" && grep -q 'from a newer Hub' "$work/log"; ok $? "it does not start on a newer schema"
+q "DELETE FROM platform.schema_migrations WHERE version = '9999_later'"
+admin -c 'ALTER DATABASE optermix RENAME TO clean'; fresh
 
 # The Hub as it is today
 start; ok $? "a Hub on SQLite starts"

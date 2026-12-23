@@ -3,7 +3,7 @@
 # and record it with its SHA-256 in platform.schema_migrations. A recorded migration is skipped; one
 # whose file changed since is refused.
 #   scripts/m13/pg-migrate.sh <psql command...>     e.g. docker exec -i <container> psql -U postgres -d optermix
-# Development and tests only: the Hub gets its own runner with M13-S4.
+# Development and tests only: an install uses `optermix-hub migrate-postgres` (gateway/src/pg_schema.rs).
 set -euo pipefail
 cd "$(dirname "$0")/../../gateway/migrations"
 rows=

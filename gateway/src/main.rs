@@ -27,6 +27,7 @@ mod link;
 mod machines;
 mod mobile;
 mod pairing;
+mod pg_schema;
 mod prefs;
 mod proxy;
 mod registry;
@@ -241,6 +242,13 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&report)?);
             return Ok(());
         }
+        // M13-S5 (#110): the schema of the PostgreSQL database, before the first import and at every upgrade.
+        Some("migrate-postgres") => {
+            let url = std::env::var("OPTERMIX_HUB_MIGRATE_URL").context("set OPTERMIX_HUB_MIGRATE_URL to the address of the database, as optermix_migrator")?;
+            let done = pg_schema::migrate(&url).await?;
+            println!("{}", if done.is_empty() { format!("nothing to do: the schema is {}", pg_schema::newest()) } else { format!("applied {}", done.join(", ")) });
+            return Ok(());
+        }
         // M13-S4c (#109): closes gateway.db for good once all of it is in PostgreSQL.
         Some("close-sqlite") => {
             let url = std::env::var("OPTERMIX_HUB_MIGRATE_URL").context("set OPTERMIX_HUB_MIGRATE_URL to the address of the imported database, as optermix_migrator")?;
@@ -255,7 +263,7 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&to_sqlite::run(copy, hub_key, &to, &cfg.data_dir, &url).await?)?);
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>, close-sqlite, to-sqlite <copy> <hub.key> <new file>)"),
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, migrate-postgres, to-postgres <gateway.db> <hub.key>, close-sqlite, to-sqlite <copy> <hub.key> <new file>)"),
         None => {}
     }
     #[cfg(unix)]
