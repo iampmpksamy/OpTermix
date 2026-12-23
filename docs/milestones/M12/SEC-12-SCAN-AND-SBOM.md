@@ -117,3 +117,10 @@ findings, fixed in the next commit:
   policy now compares versions as dpkg does and blocks only when a newer bookworm build exists
   (that image: 0 blocking; the live 0.12.0 image: 72);
 - `hub-suites` lifetime (see M12-S8 report).
+
+## Later advisories
+
+- 2026-12-23: the scan began to fail on unchanged lockfiles. `domutils` 4.0.2 (six advisories, only
+  through `@angular/build`, not in the shipped web app) is updated to 4.1.2. GHSA-cggx-vw4r-j93f
+  (bcprov-jdk18on 1.80.2, fixed in 1.85) is only in `androidLintTool`, never in the APK: exception until
+  2027-06-14, owner approved 2026-12-23, like the two bcprov exceptions before it.
