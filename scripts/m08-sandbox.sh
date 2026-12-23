@@ -39,6 +39,7 @@
 #   REA_CORE          core binary (default .tools/vendor-core-linux/0.1.22/herdr-core; must be in the checkout)
 #   REA_GW_BIN        Hub binary (default gateway/target/debug/optermix-hub); other REA_GW_* pass through
 #   M08_SCOPE=0       hub-start without the systemd --user scope (default: CPUQuota=200%, MemoryMax=2G)
+#   M08_PG_NEW        a program that makes a PostgreSQL database: the Hub runs on it (scripts/m13/pg-suites.sh)
 #   M08_KEYRING_PASSWORD  password of the throwaway sandbox keyring (default rea-m08-sandbox)
 #
 # Refusals: HC_SESSION empty, 'default', 'herdr-rea' or 'herdr-rea-web' (or not rea-m08-<run>-<dev>);
@@ -422,6 +423,8 @@ print(json.dumps({"env": {k: os.environ[k] for k in keys}, "unset": unsets, "uns
     rm -rf "$D"; enter_device "$run" hub
     H=$D/hub; mkdir -p "$H/data" "$H/ws"; chmod 700 "$H" "$H/data"
     ws=${4:-$H/ws}
+    # M13-S4c: M08_PG_NEW is a program that makes an empty PostgreSQL database and writes its address into the given file.
+    if [[ -n ${M08_PG_NEW:-} ]]; then "$M08_PG_NEW" "$H/database-url" >&2 || die "no PostgreSQL database for the Hub"; fi
     {
       echo '#!/usr/bin/env bash'
       echo '# Written by scripts/m08-sandbox.sh hub-start: the Hub on its sandbox device (data kept on restart).'
@@ -430,6 +433,7 @@ print(json.dumps({"env": {k: os.environ[k] for k in keys}, "unset": unsets, "uns
       printf 'eval "$(M08_SANDBOX_ROOT=%q REA_CORE=%q bash %q env %q hub)"\n' "$SB" "$CORE_REAL" "$SELF" "$run"
       printf 'export REA_GW_BIND=127.0.0.1:%s REA_GW_DATA=%q REA_GW_HC=%q REA_GW_CORE_SESSION=%q REA_GW_ROOTS=%q\n' \
         "$port" "$H/data" "$D/bin/hc" "$SESSION" "$ws${REA_EXTRA_ROOTS:+,$REA_EXTRA_ROOTS}"
+      [[ -z ${M08_PG_NEW:-} ]] || printf 'export OPTERMIX_HUB_DATABASE_URL_FILE=%q\n' "$H/database-url"
       printf 'export REA_GW_COOKIE_SECURE=%q REA_GW_LOG=%q\n' "${REA_GW_COOKIE_SECURE:-0}" "${REA_GW_LOG:-info}"
       for v in $(compgen -e); do
         case "$v" in REA_GW_BIND|REA_GW_DATA|REA_GW_HC|REA_GW_CORE_SESSION|REA_GW_ROOTS|REA_GW_COOKIE_SECURE|REA_GW_LOG|REA_GW_BIN) ;;
@@ -443,7 +447,7 @@ print(json.dumps({"env": {k: os.environ[k] for k in keys}, "unset": unsets, "uns
       fi
       printf 'echo $! > %q\n' "$H/gw.pid"
       printf 'for _ in $(seq 100); do curl -fsS http://127.0.0.1:%s/api/v1/health >/dev/null 2>&1 && exit 0; sleep 0.1; done\n' "$port"
-      echo 'echo "the Hub did not answer /api/v1/health in 10 s" >&2; exit 1'
+      printf 'echo "the Hub did not answer /api/v1/health in 10 s; its log ends:" >&2; tail -n 5 %q >&2; exit 1\n' "$H/gateway.log"
     } > "$H/launch.sh"
     bash "$H/launch.sh"
     verify_live >/dev/null || { verify_live >&2 || true; die "the Hub's sockets are not confined; stop it with hub-stop"; }

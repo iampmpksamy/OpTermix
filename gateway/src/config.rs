@@ -56,6 +56,9 @@ pub struct Config {
     /// M08 `REA_GW_CLIENT_IP_HEADER`: the header a trusted proxy controls, `x-forwarded-for`
     /// (default) or `cf-connecting-ip` (Cloudflare Tunnel in front). See proxy.rs.
     pub client_ip_header: crate::proxy::ClientIpHeader,
+    /// M13 `OPTERMIX_HUB_DATABASE_URL_FILE`: a file with the PostgreSQL address (role `optermix_app`). Unset: SQLite in the data
+    /// folder. A file, not the address itself: terminals on the Hub inherit its environment.
+    pub database_url_file: Option<PathBuf>,
 }
 
 /// HERDR REA M12-S5 (#100, BRAND-MIGRATION-PLAN G4 step 1): every Hub setting also has an
@@ -248,6 +251,7 @@ impl Config {
             hub_name: env("REA_HUB_NAME").map(|n| parse_hub_name(&n)).transpose()?,
             trusted_proxies: crate::proxy::parse_list(&env("REA_GW_TRUSTED_PROXIES").unwrap_or_default()).with_context(|| label("REA_GW_TRUSTED_PROXIES"))?,
             client_ip_header: crate::proxy::parse_header(env("REA_GW_CLIENT_IP_HEADER").as_deref())?,
+            database_url_file: raw("OPTERMIX_HUB_DATABASE_URL_FILE").map(PathBuf::from),
         })
     }
 

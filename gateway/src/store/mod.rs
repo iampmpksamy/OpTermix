@@ -31,7 +31,7 @@ pub mod tests {
             eprintln!("skipped: no OPTERMIX_TEST_PG");
             return None;
         };
-        Some(super::pg::Pg::open(&url).unwrap())
+        Some(super::pg::Pg::open(&url, || anyhow::bail!("the test database has no owner")).unwrap())
     }
 }
 
@@ -40,6 +40,7 @@ pub mod tests {
 pub mod pg {
     use anyhow::{Context, Result, anyhow};
     use futures_util::future::BoxFuture;
+    use optermix_protocol::ids::IdKind;
     use sqlx::postgres::{PgConnectOptions, PgConnection};
     use sqlx::{Connection as _, Row as _};
     use std::str::FromStr;
@@ -54,6 +55,13 @@ pub mod pg {
     }
 
     type Job = Box<dyn FnOnce(&Runtime, &mut PgConnection) -> Fate + Send>;
+
+    /// The identity a new Hub writes into an empty database.
+    pub struct NewHub {
+        pub hub_id: String,
+        pub name: String,
+        pub public_key: Vec<u8>,
+    }
 
     /// What a job says about the connection it used.
     enum Fate {
@@ -72,8 +80,9 @@ pub mod pg {
     }
 
     impl Pg {
-        /// Signs in as `optermix_app` and refuses a database or role that is not safe to serve from.
-        pub fn open(url: &str) -> Result<Pg> {
+        /// Signs in as `optermix_app` and refuses a database or role that is not safe to serve from. `new` is asked only when
+        /// the database has no Hub yet.
+        pub fn open(url: &str, new: impl FnOnce() -> Result<NewHub> + Send + 'static) -> Result<Pg> {
             let options = PgConnectOptions::from_str(url).map_err(|_| anyhow!("the PostgreSQL address is not valid"))?.application_name("optermix-hub");
             let (jobs, inbox) = mpsc::channel::<Job>();
             let (ready, opened) = mpsc::channel();
@@ -82,7 +91,7 @@ pub mod pg {
                     Ok(rt) => rt,
                     Err(e) => return drop(ready.send(Err(anyhow!(e)))),
                 };
-                let mut conn = match rt.block_on(start(&options)) {
+                let mut conn = match rt.block_on(start(&options, Some(new))) {
                     Ok((c, scope)) => {
                         let _ = ready.send(Ok(scope));
                         Some(c)
@@ -92,7 +101,7 @@ pub mod pg {
                 while let Ok(job) = inbox.recv() {
                     if conn.is_none() {
                         // The safety check runs again: the role or the schema may have changed meanwhile.
-                        conn = rt.block_on(start(&options)).map(|(c, _)| c).inspect_err(|e| tracing::warn!("PostgreSQL: {e:#}")).ok();
+                        conn = rt.block_on(start(&options, None::<fn() -> Result<NewHub>>)).map(|(c, _)| c).inspect_err(|e| tracing::warn!("PostgreSQL: {e:#}")).ok();
                     }
                     // Without a connection the job is dropped; its caller gets an error. So does the caller of a job that
                     // panics: its connection is given up with whatever it had begun, and the thread goes on.
@@ -187,14 +196,24 @@ pub mod pg {
         e.chain().filter_map(|c| c.downcast_ref::<sqlx::Error>()).any(lost)
     }
 
-    async fn start(options: &PgConnectOptions) -> Result<(PgConnection, Scope)> {
+    async fn start(options: &PgConnectOptions, new: Option<impl FnOnce() -> Result<NewHub>>) -> Result<(PgConnection, Scope)> {
         let mut c = PgConnection::connect_with(options).await.context("cannot sign in to PostgreSQL")?;
         let problems: Vec<String> = sqlx::query("SELECT optermix.startup_problems()").fetch_all(&mut c).await.context("the start-up check cannot run")?.iter().map(|r| r.try_get(0)).collect::<Result<_, _>>()?;
         if !problems.is_empty() {
             return Err(anyhow!("PostgreSQL is not safe to use: {}", problems.join("; ")));
         }
         // The first organization and its owner: what the import made (MIGRATION-PLAN.md section 3.1).
-        let r = sqlx::query("SELECT user_id::text, organization_id::text FROM optermix.first_owner()").fetch_optional(&mut c).await?.ok_or_else(|| anyhow!("the database has no owner; import the Hub's data first"))?;
+        const OWNER: &str = "SELECT user_id::text, organization_id::text FROM optermix.first_owner()";
+        let mut r = sqlx::query(OWNER).fetch_optional(&mut c).await?;
+        if r.is_none()
+            && let Some(new) = new
+        {
+            let h = new()?;
+            let id = crate::to_postgres::uuid_of(IdKind::Hub, &h.hub_id).context("not a Hub id")?;
+            sqlx::query("SELECT optermix.new_hub($1::uuid, $2, $3, $4)").bind(id).bind(crate::store::machines::pg::legacy(&h.hub_id)).bind(h.name).bind(h.public_key).execute(&mut c).await.context("cannot make a new Hub in PostgreSQL")?;
+            r = sqlx::query(OWNER).fetch_optional(&mut c).await?;
+        }
+        let r = r.ok_or_else(|| anyhow!("the database has no active owner"))?;
         Ok((c, Scope { user: r.try_get(0)?, org: r.try_get(1)? }))
     }
 }

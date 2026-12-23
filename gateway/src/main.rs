@@ -120,6 +120,7 @@ impl State {
             hub_name: None,
             trusted_proxies: vec![],
             client_ip_header: proxy::ClientIpHeader::default(),
+            database_url_file: None,
         };
         f(&mut cfg);
         let opened = db::open(data_dir, None).unwrap();
@@ -215,6 +216,7 @@ async fn main() -> Result<()> {
         // A consistent online copy of the database (SQLite backup API), for backup.sh.
         Some("backup") => {
             let to = args.get(1).context("usage: optermix-hub backup <file>")?;
+            anyhow::ensure!(cfg.database_url_file.is_none(), "this Hub uses PostgreSQL: the service backup saves it (docs/POSTGRES-BACKUP.md)");
             match db::backup(&cfg.data_dir, std::path::Path::new(to))? {
                 Some(key) => println!("backed up to {to}, and the Hub identity key to {} (sensitive; a restore needs both)", key.display()),
                 None => println!("backed up to {to} (no hub.key yet: this database gets its key when the Hub migrates it)"),
@@ -245,7 +247,11 @@ async fn main() -> Result<()> {
     if unsafe { libc_geteuid() } == 0 && config::setting("REA_GW_ALLOW_ROOT").as_deref() != Some("1") {
         anyhow::bail!("refusing to run as root: run the gateway as an ordinary user (OPTERMIX_HUB_ALLOW_ROOT=1, or the old REA_GW_ALLOW_ROOT=1, overrides)");
     }
-    let opened = db::open(&cfg.data_dir, cfg.hub_name.as_deref()).context("open the gateway database")?;
+    let opened = match &cfg.database_url_file {
+        Some(f) => db::open_postgres(&cfg.data_dir, f, cfg.hub_name.as_deref()).inspect(|_| tracing::info!("database: PostgreSQL")),
+        None => db::open(&cfg.data_dir, cfg.hub_name.as_deref()),
+    }
+    .context("open the gateway database")?;
     if let Some(m) = &opened.migration {
         match (&m.backup, &m.backup_sha256) {
             (Some(b), Some(sha)) => tracing::warn!("gateway.db migrated from schema {} to {}; the previous database is backed up at {} (sha256 {sha})", m.from, m.to, b.display()),

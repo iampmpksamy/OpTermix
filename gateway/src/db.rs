@@ -15,7 +15,9 @@
 //! - v3 (M10, ADR-21) only adds: the `mobile_devices` and `mobile_nonces` tables, two columns on
 //!   `pairing_requests` and one on `hub`. No existing row changes.
 
+use crate::store::auth::pg as pg_auth;
 use crate::store::hub::Store;
+use crate::store::pg::{NewHub, Pg};
 use crate::hubkey::{self, HubKey};
 use anyhow::{Context, Result, bail};
 use optermix_protocol::ids::{self, IdKind};
@@ -25,6 +27,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 pub const SCHEMA_VERSION: i64 = 3;
 pub const DB_FILE: &str = "gateway.db";
+/// The `user_version` of a gateway.db whose Hub moved to PostgreSQL: every older Hub refuses it before it writes anything.
+pub const FENCED: i64 = 1000;
 pub const BACKUP_DIR: &str = "backups";
 
 /// The 0.7.0 schema (user_version 1), verbatim.
@@ -299,6 +303,9 @@ pub fn open(data_dir: &Path, hub_name: Option<&str>) -> Result<Opened> {
     set_mode(&db_path, 0o600)?;
     // Refuse a newer schema before anything (not even the journal mode) is written.
     let v = user_version(&conn)?;
+    if v == FENCED {
+        bail!("this Hub moved to PostgreSQL and gateway.db is closed for good: set OPTERMIX_HUB_DATABASE_URL_FILE, or restore a backup to go back");
+    }
     if v > SCHEMA_VERSION {
         bail!("gateway.db is from a newer gateway (schema {v}); refusing to change it");
     }
@@ -357,6 +364,36 @@ fn migrate(conn: &mut Connection, from: i64, key: &HubKey, name: &str, backup: O
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;
     Ok(())
+}
+
+/// M13-S4c: the Hub on PostgreSQL. `url_file` holds the address. The data folder keeps the Hub's key and the set-up token.
+pub fn open_postgres(data_dir: &Path, url_file: &Path, hub_name: Option<&str>) -> Result<Opened> {
+    std::fs::create_dir_all(data_dir)?;
+    set_mode(data_dir, 0o700).context("the data folder must be private")?;
+    let url = std::fs::read_to_string(url_file).with_context(|| format!("cannot read {}", url_file.display()))?;
+    // Two databases of one Hub that both take changes could never be brought together again.
+    let old = data_dir.join(DB_FILE);
+    if old.exists() && user_version(&Connection::open_with_flags(&old, OpenFlags::SQLITE_OPEN_READ_ONLY)?)? != FENCED {
+        bail!("{} is still in use by a Hub on SQLite: import it and close it first, or start without OPTERMIX_HUB_DATABASE_URL_FILE", old.display());
+    }
+    let had_key = data_dir.join(hubkey::FILE).exists();
+    let (dir, name) = (data_dir.to_owned(), hub_name.map(str::to_owned).unwrap_or_else(host_name));
+    let pg = Pg::open(url.trim(), move || {
+        let (key, _) = HubKey::load_or_create(&dir)?;
+        Ok(NewHub { hub_id: ids::new_id(IdKind::Hub), name, public_key: key.public_bytes().to_vec() })
+    })?;
+    let key = HubKey::load(data_dir)?;
+    let mut hub = pg_auth::hub(&pg, &pg.scope)?;
+    if !key.matches(&hub.pubkey) {
+        bail!("hub.key does not match this database's Hub identity ({} vs {}): restore the hub.key that belongs to it; paired devices trust only that key", key.fingerprint, hubkey::fingerprint_of(&hub.pubkey));
+    }
+    if let Some(n) = hub_name
+        && n != hub.name
+    {
+        pg_auth::rename_hub(&pg, &pg.scope, n)?;
+        hub.name = n.to_owned();
+    }
+    Ok(Opened { db: Arc::new(Db { conn: Mutex::new(Store::Pg(pg)) }), key, key_created: !had_key, hub, migration: None })
 }
 
 pub fn hub_row(conn: &Connection) -> Result<Option<HubRow>> {
@@ -503,6 +540,27 @@ pub(crate) mod tests {
         }
         assert_eq!(name_or_default("box"), "box");
         assert_eq!(name_or_default("  box\n"), "box");
+    }
+
+    /// M13-S4c: a Hub never runs on PostgreSQL beside a gateway.db that still takes changes, and SQLite never opens a closed one.
+    #[test]
+    fn one_database_at_a_time() {
+        let d = temp("one-database");
+        drop(open(&d, None).unwrap());
+        let url = d.join("url");
+        std::fs::write(&url, "not an address\n").unwrap();
+        let e = |r: Result<Opened>| format!("{:#}", r.err().unwrap());
+        assert!(e(open_postgres(&d, &url, None)).contains("still in use by a Hub on SQLite"));
+        let c = Connection::open(d.join(DB_FILE)).unwrap();
+        c.pragma_update(None, "journal_mode", "DELETE").unwrap();
+        c.pragma_update(None, "user_version", FENCED).unwrap();
+        drop(c);
+        let before = file_sha(&d.join(DB_FILE));
+        assert!(e(open_postgres(&d, &url, None)).contains("address is not valid"), "the closed file does not stop it");
+        assert!(e(open(&d, None)).contains("moved to PostgreSQL"));
+        assert_eq!(file_sha(&d.join(DB_FILE)), before, "not a byte changed");
+        assert!(e(open_postgres(&d, &d.join("none"), None)).contains("cannot read"));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     pub fn temp(name: &str) -> PathBuf {

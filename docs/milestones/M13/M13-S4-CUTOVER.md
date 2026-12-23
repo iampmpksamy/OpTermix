@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases; next is the setting that chooses one |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases, and `OPTERMIX_HUB_DATABASE_URL_FILE` chooses one. Open: step-up for emergency access, the suites that read `gateway.db` themselves |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -14,7 +14,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 
 The Hub has about 210 SQL statements in 14 files, called from about 200 places that hold the one database lock. They move
 into `gateway/src/store/` area by area, each with its PostgreSQL version and one test that runs the same steps on both.
-**SQLite stays the only database a Hub can use** until every area has moved.
+**SQLite stays the database of every install** until S4c; no release or compose file sets PostgreSQL.
 
 | Area | State |
 |---|---|
@@ -51,7 +51,19 @@ still the one that was checked. Each of them and its audit event are one transac
 **On PostgreSQL only:** an approval also writes the machine's link and its owner's grant, as the import does for every machine, and a key or core that
 belongs to a person who cannot be seen is refused without saying whose it is.
 
-**Open for S4c:** creating the owner of a new Hub directly on PostgreSQL.
+**Choosing the database.** `OPTERMIX_HUB_DATABASE_URL_FILE` names a file with the PostgreSQL address (role `optermix_app`). It is
+a file because terminals on the Hub inherit its environment. Without it the Hub uses SQLite as before.
+
+- The callers use one handle (`gateway/src/store/hub.rs`) that picks the version of an operation; they do not know which database it is.
+- **A new Hub can start on an empty PostgreSQL database** (migration `0012_new_hub`). Its organization and owner exist from the
+  first start, the owner without a password; the first set-up, with the token of the data folder, gives them a name and one.
+- The Hub refuses to start on PostgreSQL while a `gateway.db` in its data folder still takes changes, and SQLite refuses a file
+  that was closed for the move (`user_version` 1000). Two diverging Hubs cannot come from a wrong setting.
+- `hub.key` stays in the data folder and must match the database. `optermix-hub backup` refuses on PostgreSQL: the service `backup` does it.
+
+**Real Hubs on PostgreSQL, 2026-12-23** (`scripts/m13/pg-suites.sh`, each Hub in a new empty database): gateway-pairing, sync,
+connector, files and machines pass, and the audit chain of every database is whole. CI runs them in `hub-suites`. The suites
+pairing, mobile and security look into `gateway.db` themselves and still need a way to look into PostgreSQL.
 
 `scripts/m13/store-test.sh` runs the PostgreSQL side, checks the audit chain it leaves, and that a role with too many rights is
 refused before anything is served. CI runs it in `self-host-image`.

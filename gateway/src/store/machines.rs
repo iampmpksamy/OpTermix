@@ -862,7 +862,7 @@ pub mod pg {
     }
 
     /// An id with more than 128 bits keeps its text.
-    fn legacy(id: &str) -> Option<String> {
+    pub fn legacy(id: &str) -> Option<String> {
         id.as_bytes().get(3).is_some_and(|b| *b > b'7').then(|| id.to_owned())
     }
 

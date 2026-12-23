@@ -763,6 +763,9 @@ jobs:
       # M13-S4 (#109): the databases these real Hubs wrote (throwaway owners, keys and devices) go through the import.
       - name: Import the suites' databases into PostgreSQL
         run: scripts/m13/import-suites.sh "$RUNNER_TEMP/hub-databases"
+      # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
+      - name: Hub suites on PostgreSQL
+        run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing sync connector files machines
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
