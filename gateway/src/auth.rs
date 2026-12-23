@@ -105,6 +105,35 @@ pub struct Auth {
     /// A real Argon2id hash verified against when the username is wrong, so timing does not
     /// tell an attacker whether the owner's name was right.
     dummy_hash: String,
+    /// Held while an attempt is asked for and counted.
+    turn: Mutex<()>,
+}
+
+/// See [`Auth::attempt`].
+struct Attempt<'a> {
+    auth: &'a Auth,
+    key: IpAddr,
+    at: u64,
+}
+
+impl Attempt<'_> {
+    /// It was no failure (right, or nothing could be checked): it does not count.
+    fn right(self) {
+        let gone = |l: &mut Vec<u64>| {
+            if let Some(i) = l.iter().rposition(|t| *t == self.at) {
+                l.remove(i);
+            }
+        };
+        let mut per = self.auth.failures.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(l) = per.get_mut(&self.key) {
+            gone(l);
+            if l.is_empty() {
+                per.remove(&self.key);
+            }
+        }
+        drop(per);
+        gone(&mut self.auth.global_failures.lock().unwrap_or_else(|p| p.into_inner()));
+    }
 }
 
 impl Auth {
@@ -124,6 +153,7 @@ impl Auth {
             max_age,
             idle,
             dummy_hash: hash_password(&random_token(24))?,
+            turn: Mutex::new(()),
         })
     }
 
@@ -192,6 +222,18 @@ impl Auth {
         mine >= PER_IP_FAILURES || global.len() >= GLOBAL_FAILURES
     }
 
+    /// Takes one attempt for `ip`, counted as failed until [`Attempt::right`] says otherwise; `None` when the limit is reached. Asking
+    /// and counting are one step, so requests sent together cannot all pass before the first one fails, and only so many checks (each
+    /// needs 19 MiB) run at a time.
+    fn attempt(&self, ip: IpAddr) -> Option<Attempt<'_>> {
+        let _turn = self.turn.lock().unwrap_or_else(|p| p.into_inner());
+        if self.rate_limited(ip) {
+            return None;
+        }
+        self.failed(ip);
+        Some(Attempt { auth: self, key: crate::proxy::rate_key(ip), at: now() })
+    }
+
     /// Counts a failed password check (login, setup, step-up, password change) against `ip` and
     /// overall. Past MAX_TRACKED addresses, those with no failure inside WINDOW are dropped.
     pub fn failed(&self, ip: IpAddr) {
@@ -222,6 +264,8 @@ impl Auth {
 
     /// Returns (token for the cookie, session) on success.
     pub fn login(&self, username: &str, password: &str, ip: IpAddr, user_agent: &str) -> Result<Option<(String, Session)>> {
+        // Too many failures meanwhile: nothing is checked.
+        let Some(attempt) = self.attempt(ip) else { return Ok(None) };
         let owner: Option<(String, String)> = self
             .db
             .lock()
@@ -238,10 +282,10 @@ impl Auth {
             }
         };
         if !ok {
-            self.failed(ip);
             audit_ip(&self.db.lock(), "login_failed", &ip.to_string(), ip)?;
             return Ok(None);
         }
+        attempt.right();
         let username = owner.unwrap().0;
         let token = random_token(32);
         let csrf = random_token(32);
@@ -303,6 +347,8 @@ impl Auth {
     /// sensitive actions until `now + 10 min` (returned, Unix ms). A wrong password counts as a
     /// failed login for `ip` (the same limits; the caller checks `rate_limited` first).
     pub fn reauth(&self, session_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
+        // Too many failures meanwhile: nothing is checked.
+        let Some(attempt) = self.attempt(ip) else { return Ok(None) };
         let hash: Option<String> = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0)).optional()?;
         let ok = match &hash {
             Some(h) => verify_password(password, h),
@@ -314,10 +360,10 @@ impl Auth {
         let db = self.db.lock();
         if !ok {
             drop(db);
-            self.failed(ip);
             audit_ip(&self.db.lock(), "reauth_failed", "", ip)?;
             return Ok(None);
         }
+        attempt.right();
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
         let n = db.execute("UPDATE sessions SET reauth_until = ?1 WHERE id = ?2 AND revoked = 0", params![until as i64, session_id])?;
         if n == 0 {
@@ -331,6 +377,8 @@ impl Auth {
     /// owner's password again, with the same failure limits as [`Auth::reauth`]. Sets the
     /// device's `reauth_until`; None for a wrong password or a device that is gone or revoked.
     pub fn reauth_mobile(&self, device_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
+        // Too many failures meanwhile: nothing is checked.
+        let Some(attempt) = self.attempt(ip) else { return Ok(None) };
         let hash: Option<String> = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0)).optional()?;
         let ok = match &hash {
             Some(h) => verify_password(password, h),
@@ -342,10 +390,10 @@ impl Auth {
         let actor = format!("device:{device_id}");
         let audit_as = |db: &Connection, event: &str| db::audit(db, &db::Audit { event, detail: device_id, actor: &actor, machine_id: None, ip: &ip.to_string() });
         if !ok {
-            self.failed(ip);
             audit_as(&self.db.lock(), "reauth_failed")?;
             return Ok(None);
         }
+        attempt.right();
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
         let db = self.db.lock();
         let n = db.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL", params![until as i64, device_id])?;
@@ -391,12 +439,14 @@ impl Auth {
     /// A wrong current password counts as a failed login for `ip` (the same limits as login and
     /// step-up; the caller checks `rate_limited` first) and is audited `password_change_failed`.
     pub fn change_password(&self, session_id: &str, current: &str, new: &str, ip: IpAddr) -> Result<bool> {
+        // Too many failures meanwhile: nothing is checked.
+        let Some(attempt) = self.attempt(ip) else { return Ok(false) };
         let hash: String = self.db.lock().query_row("SELECT hash FROM owner WHERE id = 1", [], |r| r.get(0))?;
         if !verify_password(current, &hash) {
-            self.failed(ip);
             audit_ip(&self.db.lock(), "password_change_failed", "", ip)?;
             return Ok(false);
         }
+        attempt.right();
         let new_hash = hash_password(new)?;
         let db = self.db.lock();
         db.execute("UPDATE owner SET hash = ?1 WHERE id = 1", params![new_hash])?;
@@ -494,6 +544,30 @@ mod tests {
         let b = Auth::open(&restored, 3600, 600).unwrap();
         assert!(!b.needs_setup().unwrap());
         assert!(b.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "x").unwrap().is_some());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Review of 2026-12-24: the limit was asked before the slow check and counted after it, so attempts sent together all passed.
+    #[test]
+    fn attempts_at_the_same_moment_share_the_limit() {
+        let d = temp("burst");
+        let a = Auth::open(&d, 3600, 600).unwrap();
+        let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
+        a.setup(t.trim(), "owner", "correct horse battery").unwrap();
+        let ip: IpAddr = "10.4.4.4".parse().unwrap();
+        let all: Vec<_> = std::thread::scope(|s| {
+            let h: Vec<_> = (0..40).map(|_| s.spawn(|| a.login("owner", "a guess at it", ip, "ua").unwrap())).collect();
+            h.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert!(all.iter().all(|r| r.is_none()));
+        let checked: i64 = a.db.lock().query_row("SELECT COUNT(*) FROM audit WHERE event = 'login_failed'", [], |r| r.get(0)).unwrap();
+        assert_eq!(checked as usize, PER_IP_FAILURES, "the others were not checked at all");
+        // The right password does not use the limit up, however often.
+        let ip: IpAddr = "10.4.4.5".parse().unwrap();
+        for _ in 0..PER_IP_FAILURES + 2 {
+            assert!(a.login("owner", "correct horse battery", ip, "ua").unwrap().is_some());
+        }
+        assert!(!a.rate_limited(ip));
         let _ = std::fs::remove_dir_all(d);
     }
 
