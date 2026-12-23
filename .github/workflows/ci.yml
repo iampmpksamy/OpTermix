@@ -488,7 +488,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -567,6 +567,9 @@ jobs:
       # M13-S7 (#112): encrypted backup, loss of the database, restore from the copy with the off-host key.
       - name: PostgreSQL backup and restore drill
         run: scripts/m13/backup-drill.sh ci 10001
+      # M13 (#109, #110): an install moves to PostgreSQL and back, and recovers to a chosen second twice.
+      - name: Install drill, SQLite to PostgreSQL and back
+        run: scripts/m13/install-drill.sh ci 10001
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host
