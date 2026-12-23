@@ -69,6 +69,7 @@
 use crate::corewatch::{publish_machine, publish_removed, publish_terminal, publish_workspace};
 use crate::db::{self, Audit};
 use crate::devices::{self, DeviceError, KeyUsed, Notice};
+use crate::store::devices as store;
 use crate::{AppState, machines, proxy};
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
@@ -1376,11 +1377,22 @@ fn on_connected(st: &AppState, link: &Link, hello: &Hello, used: KeyUsed, now: u
     let caps = serde_json::to_string(&hello.policy.capabilities).unwrap_or_else(|_| "{}".into());
     let roots: Vec<Value> = hello.policy.roots.iter().map(|r| json!({"id": r.id, "label": r.label})).collect();
     {
-        let db = st.db.lock();
-        let _ = db.execute(
-            "UPDATE devices SET last_seen = ?1, last_ip = ?2, app_version = ?3, connector_version = ?4, capabilities = ?5 WHERE id = ?6",
-            rusqlite::params![now as i64, link.ip, hello.app_version, hello.connector_version, caps, link.device_id],
-        );
+        let mut db = st.db.lock();
+        // device_connected at most once an hour per device.
+        let seen = store::Connected {
+            id: &link.device_id,
+            machine_id: &link.machine_id,
+            now,
+            ip: &link.ip,
+            app_version: &hello.app_version,
+            connector_version: &hello.connector_version,
+            capabilities: &caps,
+            previous_key: used == KeyUsed::Previous,
+            audit_every_ms: limits::DEVICE_CONNECTED_AUDIT_MS,
+        };
+        if let Err(e) = store::connected(&mut db, seen) {
+            tracing::warn!("{}: the connection was not recorded: {e:#}", link.device_id);
+        }
         // A held link's core is not the machine's: its name and version are not recorded.
         let (core_name, core_version) = match link.held() {
             None => (Some(hello.core.name.as_str()), Some(hello.core.version.as_str())),
@@ -1404,14 +1416,6 @@ fn on_connected(st: &AppState, link: &Link, hello: &Hello, used: KeyUsed, now: u
                 link.machine_id
             ],
         );
-        // device_connected at most once an hour per device.
-        let recent: i64 = db
-            .query_row("SELECT COUNT(*) FROM audit WHERE event = 'device_connected' AND actor = ?1 AND ts > ?2", rusqlite::params![format!("device:{}", link.device_id), (db::now_s() as i64) - (limits::DEVICE_CONNECTED_AUDIT_MS / 1000) as i64], |r| r.get(0))
-            .unwrap_or(0);
-        if recent == 0 {
-            let detail = if used == KeyUsed::Previous { "previous key" } else { "" };
-            let _ = db::audit(&db, &Audit { event: "device_connected", detail, actor: &format!("device:{}", link.device_id), machine_id: Some(&link.machine_id), ip: &link.ip });
-        }
     }
     lock(&st.devices.online).insert(link.device_id.clone());
     let _ = st.notices.send(Notice::Device(link.device_id.clone()));
@@ -1471,7 +1475,7 @@ fn on_disconnected(st: &AppState, link: &Link, actor: &mut Actor, end: &End) {
         let _ = st.notices.send(Notice::Device(link.device_id.clone()));
     }
     let now = db::now_ms();
-    let _ = st.db.lock().execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", rusqlite::params![now as i64, link.device_id]);
+    let _ = store::last_seen(&st.db.lock(), &link.device_id, now);
     if link.held().is_none() && !still_same {
         actor.flush_cache(true);
         if !still {
@@ -1810,7 +1814,7 @@ impl Actor {
                 let roots: Vec<Value> = p.policy.roots.iter().map(|r| json!({"id": r.id, "label": r.label})).collect();
                 let db = self.st.db.lock();
                 let _ = db.execute("UPDATE machines SET capabilities = ?1, roots = ?2, rev = rev + 1 WHERE id = ?3", rusqlite::params![caps, Value::Array(roots).to_string(), self.link.machine_id]);
-                let _ = db.execute("UPDATE devices SET capabilities = ?1 WHERE id = ?2", rusqlite::params![caps, self.link.device_id]);
+                let _ = store::set_capabilities(&db, &self.link.device_id, &caps);
                 drop(db);
                 publish_machine(&self.st, &self.link.machine_id);
                 // Layout edits on or off: the workspace is editable or read-only on the web.

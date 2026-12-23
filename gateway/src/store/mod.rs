@@ -10,6 +10,7 @@
 
 pub mod audit;
 pub mod auth;
+pub mod devices;
 pub mod ops;
 pub mod prefs;
 
