@@ -52,10 +52,11 @@
 // The run is destroyed at the end. Evidence holds no key material, codes or tokens.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign as edSign, verify as edVerify } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as hubDb from "./hub-db.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -276,22 +277,6 @@ function upgradeStatus(base, path, protocol, extra = {}) {
   });
 }
 
-/** Python's sqlite3 on the sandbox Hub's database: a SELECT's rows as JSON, an UPDATE's row count. */
-function sqlite(dataDir, sql, ...args) {
-  return JSON.parse(execFileSync("python3", ["-I", "-c", `import sqlite3,sys,time,json
-c=sqlite3.connect(sys.argv[1], timeout=10)
-past=int(time.time()*1000)-1
-cur=c.execute(sys.argv[2], tuple(past if a == "PAST" else a for a in sys.argv[3:]))
-out=[list(r) for r in cur.fetchall()] if sys.argv[2].lstrip().upper().startswith("SELECT") else cur.rowcount
-c.commit(); c.close()
-print(json.dumps(out))`, `${dataDir}/gateway.db`, sql, ...args], { encoding: "utf8" }).trim());
-}
-/** The whole database as SQL text (python's iterdump), for the leak scans. */
-function sqlDump(dataDir) {
-  return execFileSync("python3", ["-I", "-c", `import sqlite3,sys
-c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro", uri=True)
-sys.stdout.write("\\n".join(c.iterdump()))`, `${dataDir}/gateway.db`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-}
 /** Every regular file under `dir` (links not followed), minus `skip(path)`. */
 function filesUnder(dir, skip) {
   const outFiles = [];
@@ -368,9 +353,9 @@ try {
     attrs[0].startsWith(`${cookieName}=`) && A.token.length >= 32 && lower.includes("httponly") && lower.includes("secure") && lower.includes("samesite=strict") && lower.includes("path=/") && !lower.some((x) => x.startsWith("domain")),
     attrs.slice(1).join("; "));
   const tokenSha = createHash("sha256").update(A.token).digest("hex");
-  const dbRows = sqlite(info.data, "SELECT id FROM sessions");
-  const dbBytes0 = Buffer.concat([readFileSync(`${info.data}/gateway.db`), existsSync(`${info.data}/gateway.db-wal`) ? readFileSync(`${info.data}/gateway.db-wal`) : Buffer.alloc(0)]);
-  record("TM-12", "the database holds the session token's SHA-256 only (sessions.id), never the token", dbRows.some((x) => x[0] === tokenSha) && !dbBytes0.includes(A.token) && !sqlDump(info.data).includes(A.token),
+  const dbRows = hubDb.query(info.data, "SELECT id FROM sessions");
+  const dbBytes0 = hubDb.bytes(info.data);
+  record("TM-12", "the database holds the session token's SHA-256 only (sessions.id), never the token", dbRows.some((x) => x[0] === tokenSha) && !dbBytes0.includes(A.token) && !hubDb.dump(info.data).includes(A.token),
     `${dbRows.length} session row(s)`);
   record("TM-26", "the setup token file is gone once the owner exists", !existsSync(info.setup_token_file), existsSync(info.setup_token_file) ? "still there" : "removed");
 
@@ -552,7 +537,7 @@ try {
 
   // ======================= destructive ops (audited) =======================
   const audit0 = auditLines("a").length;
-  const hubAudit0 = sqlite(info.data, "SELECT COUNT(*) FROM audit")[0][0];
+  const hubAudit0 = hubDb.query(info.data, "SELECT COUNT(*) FROM audit")[0][0];
   const vRm = (await coreA.call("doc.get", { name: "herdr-app" })).version;
   const rm = await A.call("POST", `/api/v2/machines/${MA}/workspace/ops`, { op_id: opId(), issued_at: Date.now(), base_version: vRm, edits: [{ op: "space.remove", space_id: sp, terminals: "end" }] });
   const ended = await until(async () => { const g = await coreA.call("terminal.get", { terminal: T }).catch(() => null); return !g || g.state !== "live"; }, 8000, 200);
@@ -639,7 +624,7 @@ try {
     exactOk && tooBig[0] === 4413 && badKind[0] === 4400 && short[0] === 4400, JSON.stringify({ exactOk, tooBig, badKind, short }));
   await sleep(300);
   // TM-06: the credential expires (moved in the sandbox database: the Hub reads expires on every connect).
-  const moved = sqlite(info.data, "UPDATE devices SET expires = ? WHERE id = ?", "PAST", DB);
+  const moved = hubDb.query(info.data, "UPDATE devices SET expires = ? WHERE id = ?", "PAST", DB);
   R = await rawAuth(keyB, DB);
   await R.waitClose();
   const expiredRaw = [R.closed, R.reason, R.msgs.some((m) => m.t === "welcome")];
@@ -766,7 +751,7 @@ try {
   record("TM-27", "destructive op: revoking device A (step-up) answers 200", rvA.status === 200, `${rvA.status}`);
 
   // ======================= TM-27: audit entries and no typed input in either audit store =======================
-  const hubRows = sqlite(info.data, "SELECT event, detail, actor, COALESCE(machine_id, '') FROM audit");
+  const hubRows = hubDb.query(info.data, "SELECT event, detail, actor, COALESCE(machine_id, '') FROM audit");
   const newConn = auditLines("a").slice(audit0);
   const has = (ev, pred = () => true) => hubRows.some((x) => x[0] === ev && pred(x));
   const destructive = {
@@ -803,7 +788,7 @@ try {
     return rel[1] === "bin" || p.endsWith(`${sep}hub.key`) || p.endsWith(`${sep}connector${sep}device.key`) || p.endsWith(".sock");
   };
   const files = filesUnder(runDir, skip);
-  const dump = sqlDump(info.data);
+  const dump = hubDb.dump(info.data);
   const hits = [];
   let bytes = 0;
   const kinds = new Set();
@@ -814,7 +799,7 @@ try {
     kinds.add(relative(runDir, f).split(sep).slice(1, 3).join("/"));
     for (const [label, s] of secrets) if (s && s.length >= 8 && data.includes(s)) hits.push(`${label} in ${relative(runDir, f).split(sep).slice(0, 4).join("/")}`);
   }
-  for (const [label, s] of secrets) if (typeof s === "string" && s.length >= 8 && dump.includes(s)) hits.push(`${label} in the gateway.db SQL dump`);
+  for (const [label, s] of secrets) if (typeof s === "string" && s.length >= 8 && dump.includes(s)) hits.push(`${label} in the dump of the Hub database`);
   // Controls: the scan does read the database (the token's hash and A's public key are there).
   const controls = dump.includes(tokenSha) && dump.includes(PA.device?.device_id ?? "none");
   record("TM-26", "a scan of every file the run made (Hub data and a full SQL dump of gateway.db, the Hub log, both connector homes with connector.log, audit.jsonl, status.json and registry.json, the app homes and the cores' state): no owner password, setup token, pairing code, session token, device seed or Hub seed outside their own key files",
@@ -825,9 +810,9 @@ try {
   const before = readFileSync(connFile("a", "audit.jsonl"));
   const shaBefore = createHash("sha256").update(before).digest("hex");
   sandbox(["hub-stop", RUN]);
-  for (const f of ["gateway.db", "gateway.db-wal", "gateway.db-shm"]) rmSync(join(info.data, f), { force: true });
+  const wiped = hubDb.wipe(info.data);
   const after = readFileSync(connFile("a", "audit.jsonl"));
-  record("TM-11", "wiping the Hub's database leaves the desktop's audit.jsonl untouched (same SHA-256, every line)", !existsSync(join(info.data, "gateway.db")) && createHash("sha256").update(after).digest("hex") === shaBefore && before.length > 0,
+  record("TM-11", "wiping the Hub's database leaves the desktop's audit.jsonl untouched (same SHA-256, every line)", wiped && createHash("sha256").update(after).digest("hex") === shaBefore && before.length > 0,
     `${before.toString("utf8").split("\n").filter(Boolean).length} lines`);
 } catch (e) {
   record("run", "the run completed", false, e.stack || String(e));

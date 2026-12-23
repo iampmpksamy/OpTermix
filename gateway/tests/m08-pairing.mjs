@@ -15,9 +15,10 @@
 // a lost approval answer, password-change limits, Bearer on /api/v1).
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as hubDb from "./hub-db.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -105,17 +106,6 @@ const hubEnvB = { REA_HUB_CONNECTORS: "0", REA_GW_TRUSTED_PROXIES: "", REA_HUB_N
 if (process.env.REA_GW_CLIENT_IP_HEADER !== undefined) { console.error("unset REA_GW_CLIENT_IP_HEADER first"); process.exit(2); }
 // Polls of one request at most once a second (the connector polls every 3 s).
 const POLL_GAP = 1100;
-// Reads or moves stored values (an UPDATE's "PAST" argument is now - 1 ms: the Hub reads expiry
-// times on every request, nothing is cached). Prints a SELECT's first value, an UPDATE's row count.
-function sqlite(dataDir, sql, ...args) {
-  return execFileSync("python3", ["-I", "-c", `import sqlite3,sys,time
-c=sqlite3.connect(sys.argv[1], timeout=10)
-past=int(time.time()*1000)-1
-cur=c.execute(sys.argv[2], tuple(past if a == "PAST" else a for a in sys.argv[3:]))
-n=cur.fetchone()[0] if sys.argv[2].lstrip().upper().startswith("SELECT") else cur.rowcount
-c.commit(); c.close()
-print(n)`, `${dataDir}/gateway.db`, sql, ...args], { encoding: "utf8" }).trim();
-}
 const codes = []; // every pairing code seen, for the leak scan at the end
 
 let infoA, infoB;
@@ -248,7 +238,7 @@ try {
   record("a poll less than a second after the last one gives 429 rate_limited (review fix: polls were unlimited)", r.status === 429 && r.json?.error?.code === "rate_limited", `${r.status} ${r.json?.error?.code}`);
   await sleep(POLL_GAP);
   r = await A.device("POST", `/api/v2/pairing/requests/${req1.request_id}/poll`, pollBody(hub, req1.request_id, dev1, Date.now() + 10));
-  const claimedState = sqlite(infoA.data, "SELECT COUNT(*) FROM pairing_requests WHERE id = ? AND state = 'claimed'", req1.request_id);
+  const claimedState = hubDb.value(infoA.data, "SELECT COUNT(*) FROM pairing_requests WHERE id = ? AND state = 'claimed'", req1.request_id);
   record("a lost approval answer can be fetched again: the request's key gets the same 200 approved, the request stays claimed (review fix)",
     r.status === 200 && JSON.stringify(r.json) === JSON.stringify(approvedAnswer) && claimedState === "1", `${r.status} ${JSON.stringify(r.json)} rowcount=${claimedState}`);
   r = await A.call("GET", "/api/v2/devices");
@@ -312,7 +302,7 @@ try {
   r = await A.device("POST", `/api/v2/pairing/requests/${id3}/poll`, p3);
   const flood = [];
   for (let i = 0; i < 20; i++) flood.push((await A.device("POST", `/api/v2/pairing/requests/${id3}/poll`, p3)).status);
-  const replayRows = sqlite(infoA.data, "SELECT COUNT(*) FROM audit WHERE event = 'pairing_replay' AND detail = ?", `${id3} poll`);
+  const replayRows = hubDb.value(infoA.data, "SELECT COUNT(*) FROM audit WHERE event = 'pairing_replay' AND detail = ?", `${id3} poll`);
   record("a replayed poll gives 409 replayed; a flood of replays gives 429 and is audited once (review fix)",
     okPoll.status === 200 && r.status === 409 && r.json?.error?.code === "replayed" && flood.every((x) => x === 429) && replayRows === "1",
     `${okPoll.status} ${r.status} flood=${[...new Set(flood)].join(",")} audited=${replayRows}`);
@@ -394,7 +384,7 @@ try {
   const id6 = req6.json?.request_id;
   const pendingBefore = await A.device("POST", `/api/v2/pairing/requests/${id6}/poll`, pollBody(hub, id6, dev6));
   // First the window's 10 minutes end; the request (10 minutes from its own creation) lives on.
-  const movedW = sqlite(infoA.data, "UPDATE pairing_windows SET expires = ? WHERE id = ?", "PAST", w6.window_id);
+  const movedW = hubDb.value(infoA.data, "UPDATE pairing_windows SET expires = ? WHERE id = ?", "PAST", w6.window_id);
   r = await A.device("POST", "/api/v2/pairing/requests", pairBody(hub, w6.code, deviceKey()), { ip: "198.51.100.48" });
   const hubAfterExpiry = (await A.call("GET", "/api/v2/hub")).json;
   record("an expired window: the right code gives 404 and pairing_open is false (TM-04)",
@@ -407,7 +397,7 @@ try {
     listExpiredWindow.requests.some((x) => x.request_id === id6) && stillPending.status === 200 && stillPending.json?.state === "pending",
     `${JSON.stringify(listExpiredWindow?.window)} ${listExpiredWindow?.requests?.length} poll=${stillPending.status}`);
   // Then the request's own 10 minutes end.
-  const movedR = sqlite(infoA.data, "UPDATE pairing_requests SET expires = ? WHERE id = ?", "PAST", id6);
+  const movedR = hubDb.value(infoA.data, "UPDATE pairing_requests SET expires = ? WHERE id = ?", "PAST", id6);
   await sleep(POLL_GAP);
   const expiredPoll = await A.device("POST", `/api/v2/pairing/requests/${id6}/poll`, pollBody(hub, id6, dev6, Date.now() + 1));
   const expiredApprove = await A.call("POST", `/api/v2/pairing/requests/${id6}/approve`, { fingerprint_confirmed: true });
@@ -423,7 +413,7 @@ try {
   const dev7 = deviceKey(), core7 = coreId();
   const req7 = (await A.device("POST", "/api/v2/pairing/requests", pairBody(hub, w7.code, dev7, { core: core7, name: "Old PC" }), { ip: "198.51.100.49" })).json;
   const ap7 = (await A.call("POST", `/api/v2/pairing/requests/${req7.request_id}/approve`, { fingerprint_confirmed: true })).json;
-  const expiredRows = sqlite(infoA.data, "UPDATE devices SET expires = ? WHERE id = ?", "PAST", ap7.device_id);
+  const expiredRows = hubDb.value(infoA.data, "UPDATE devices SET expires = ? WHERE id = ?", "PAST", ap7.device_id);
   r = await A.call("POST", "/api/v2/pairing/windows");
   const w8 = r.json; codes.push(w8?.code);
   const dev8 = deviceKey();
@@ -458,7 +448,7 @@ try {
   // ---- password change: a session cannot guess the password without limit (review fix) ----
   const pwSeen = [];
   for (let i = 0; i < 6; i++) pwSeen.push((await A.call("POST", "/api/v1/auth/password", { current: "guess number " + i, new: "a brand new passphrase" }, { headers: { "x-forwarded-for": "203.0.113.40" } })).status);
-  const pwAudit = sqlite(infoA.data, "SELECT COUNT(*) FROM audit WHERE event = 'password_change_failed' AND ip = ?", "203.0.113.40");
+  const pwAudit = hubDb.value(infoA.data, "SELECT COUNT(*) FROM audit WHERE event = 'password_change_failed' AND ip = ?", "203.0.113.40");
   record("wrong current passwords on POST /api/v1/auth/password count like failed sign-ins: the sixth gives 429, each is audited with the address",
     pwSeen.slice(0, 5).every((s) => s === 403) && pwSeen[5] === 429 && pwAudit === "5", `${pwSeen.join(",")} audit=${pwAudit}`);
 
@@ -489,20 +479,17 @@ try {
   // ---- audit: events present, no codes or keys ----
   r = await A.call("GET", "/api/v1/admin/info", undefined, { cookie: loginB.cookie, csrf: loginB.csrf });
   const events = new Set((r.json?.audit || []).map((a) => a.event));
-  const dbBytes = Buffer.concat([readFileSync(`${infoA.data}/gateway.db`), existsSync(`${infoA.data}/gateway.db-wal`) ? readFileSync(`${infoA.data}/gateway.db-wal`) : Buffer.alloc(0)]);
+  const dbBytes = hubDb.bytes(infoA.data);
   const logBytes = readFileSync(infoA.log);
   const leaks = [];
   for (const c of codes.filter(Boolean)) for (const form of [c, c.replace("-", "")]) { if (dbBytes.includes(form)) leaks.push("db:" + form.slice(0, 3)); if (logBytes.includes(form)) leaks.push("log:" + form.slice(0, 3)); }
   const seed = readFileSync(`${infoA.data}/hub.key`);
-  if (logBytes.includes(seed.toString("hex")) || logBytes.includes(seed.toString("base64url")) || dbBytes.includes(seed)) leaks.push("hub.key seed");
+  if (logBytes.includes(seed.toString("hex")) || logBytes.includes(seed.toString("base64url")) || dbBytes.includes(seed) || dbBytes.includes(seed.toString("hex"))) leaks.push("hub.key seed");
   for (const t of [l1.cookie, l2.cookie, loginB.cookie].map((c) => c.split("=")[1])) if (t && (dbBytes.includes(t) || logBytes.includes(t))) leaks.push("session token");
   if (logBytes.includes(PW) || dbBytes.includes(PW)) leaks.push("password");
   record("audit and logs: pairing and device events recorded; no codes, seeds, session tokens or passwords in gateway.db or the log (TM-26/27)",
     leaks.length === 0 && r.status === 200 && ["login_failed"].every((e) => events.has(e)), leaks.join(",") || [...events].join(","));
-  const auditRows = execFileSync("python3", ["-I", "-c", `import sqlite3,sys,json
-c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro", uri=True)
-print(json.dumps([list(r) for r in c.execute("SELECT event, actor, ip FROM audit WHERE event IN ('pairing_window_opened','pairing_requested','pairing_approved','pairing_denied','pairing_replay','pairing_bad_code','pairing_window_closed','connectors_enabled','device_revoked','device_renamed','reauth')")]))`, `${infoA.data}/gateway.db`], { encoding: "utf8" });
-  const rows = JSON.parse(auditRows);
+  const rows = hubDb.query(infoA.data, "SELECT event, actor, ip FROM audit WHERE event IN ('pairing_window_opened','pairing_requested','pairing_approved','pairing_denied','pairing_replay','pairing_bad_code','pairing_window_closed','connectors_enabled','device_revoked','device_renamed','reauth')");
   const kinds = new Set(rows.map((x) => x[0]));
   record("audit rows for every pairing and device event, with the client address",
     ["pairing_window_opened", "pairing_requested", "pairing_approved", "pairing_denied", "pairing_replay", "pairing_bad_code", "pairing_window_closed", "connectors_enabled", "device_revoked", "device_renamed", "reauth"].every((k) => kinds.has(k)) &&

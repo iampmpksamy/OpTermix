@@ -97,6 +97,20 @@ struct Source {
 }
 
 impl Source {
+    /// One hash of every value in every table: the same for a database and its copy, whatever their files look like.
+    fn content_sha256(&self) -> String {
+        let mut all = Sha256::new();
+        for (t, (cols, rows)) in &self.tables {
+            let mut lines: Vec<String> = rows.iter().map(|r| json!(r).to_string()).collect();
+            lines.sort_unstable();
+            all.update(format!("{t} {} {}\n", cols.join(","), lines.len()));
+            for l in &lines {
+                all.update(l);
+                all.update("\n");
+            }
+        }
+        hex::encode(all.finalize())
+    }
     fn rows(&self, t: &str) -> Rows {
         let (cols, rows) = &self.tables[t];
         rows.iter().map(|r| cols.iter().cloned().zip(r.iter().cloned()).collect()).collect()
@@ -128,6 +142,13 @@ fn read_source(o: &Options, live_dir: &Path) -> Result<Source> {
     if version != crate::db::SCHEMA_VERSION {
         bail!("E_SCHEMA_VERSION: the copy has schema {version}, only {} is imported (start the last SQLite release once to move an older one)", crate::db::SCHEMA_VERSION);
     }
+    let s = Source { tables: read_tables(&src)? };
+    prechecks(&s, o)?;
+    Ok(s)
+}
+
+/// Every row of a whole, undamaged schema 3 database.
+fn read_tables(src: &Connection) -> Result<BTreeMap<&'static str, (Vec<String>, Vec<Vec<Cell>>)>> {
     let mut have: Vec<String> = src.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     have.sort();
     let mut want = TABLES.map(str::to_owned).to_vec();
@@ -144,11 +165,9 @@ fn read_source(o: &Options, live_dir: &Path) -> Result<Source> {
     }
     let mut tables = BTreeMap::new();
     for t in TABLES {
-        tables.insert(t, read_table(&src, t)?);
+        tables.insert(t, read_table(src, t)?);
     }
-    let s = Source { tables };
-    prechecks(&s, o)?;
-    Ok(s)
+    Ok(tables)
 }
 
 fn prechecks(s: &Source, o: &Options) -> Result<()> {
@@ -579,14 +598,54 @@ pub async fn run(o: &Options, live_dir: &Path, url: &str) -> Result<Value> {
         let d: String = d.try_get(0)?;
         tx.execute(AssertSqlSafe(d)).await?;
     }
+    // `close-sqlite` compares the live file with this: what was written to it after the copy would be lost.
+    let mut kept = report["rows"].clone();
+    kept[CONTENT] = json!(s.content_sha256());
     sqlx::query("INSERT INTO platform.schema_migrations (version, kind, applied_at, checksum, source_sha256, row_counts, validated_at) VALUES ('sqlite-import', 'sqlite_import', now(), $1, $2, $3::jsonb, clock_timestamp())")
-        .bind(hex::encode(Sha256::digest(MAP))).bind(&before).bind(report["rows"].to_string()).execute(&mut *tx).await?;
+        .bind(hex::encode(Sha256::digest(MAP))).bind(&before).bind(kept.to_string()).execute(&mut *tx).await?;
     if o.dry_run {
         tx.rollback().await?;
     } else {
         tx.commit().await?;
     }
     Ok(report)
+}
+
+/// The key of the source's content hash in `schema_migrations.row_counts`.
+const CONTENT: &str = "source_content_sha256";
+
+/// `optermix-hub close-sqlite`: the last step before the Hub starts on PostgreSQL (MIGRATION-PLAN.md section 7, steps 4 and 6). It closes
+/// the live gateway.db for every Hub on SQLite, but only when all that is in it was imported, and records the time. Safe to repeat.
+pub async fn close_sqlite(data_dir: &Path, url: &str) -> Result<Value> {
+    let path = data_dir.join(crate::db::DB_FILE);
+    let options = PgConnectOptions::from_str(url).map_err(|_| anyhow::anyhow!("E_TARGET_URL: OPTERMIX_HUB_MIGRATE_URL is not a PostgreSQL address"))?;
+    let mut conn = PgConnection::connect_with(&options).await.context("E_TARGET_URL: cannot sign in to PostgreSQL")?;
+    if one_i64(&mut conn, "SELECT has_table_privilege('platform.schema_migrations', 'INSERT')::int::bigint").await? != 1 {
+        bail!("E_TARGET_ROLE: this runs as optermix_migrator, like the import");
+    }
+    let imported: Option<String> = sqlx::query("SELECT row_counts->>$1 FROM platform.schema_migrations WHERE kind = 'sqlite_import'").bind(CONTENT).fetch_optional(&mut conn).await?.map(|r| r.try_get(0)).transpose()?.flatten();
+    let Some(imported) = imported else { bail!("E_NOT_IMPORTED: this PostgreSQL database holds no import; run to-postgres first") };
+    let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE).with_context(|| format!("no file {}", path.display()))?;
+    db.busy_timeout(std::time::Duration::from_secs(1))?;
+    // One file without side files, so that a Hub that refuses it changes nothing. SQLite allows this only when nobody else has it open.
+    let mode: String = db.pragma_update_and_check(None, "journal_mode", "DELETE", |r| r.get(0)).context("E_IN_USE: stop the Hub first")?;
+    if mode != "delete" {
+        bail!("E_IN_USE: stop the Hub first");
+    }
+    db.execute_batch("BEGIN EXCLUSIVE").context("E_IN_USE: stop the Hub first")?;
+    let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if version != crate::db::SCHEMA_VERSION && version != crate::db::FENCED {
+        bail!("E_SCHEMA_VERSION: gateway.db has schema {version}");
+    }
+    let content = Source { tables: read_tables(&db)? }.content_sha256();
+    if content != imported {
+        bail!("E_SOURCE_CHANGED: gateway.db changed after the copy that was imported, or it is another Hub's; import a new copy into an empty database");
+    }
+    db.pragma_update(None, "user_version", crate::db::FENCED)?;
+    db.execute_batch("COMMIT")?;
+    sqlx::query("INSERT INTO platform.schema_migrations (version, kind, applied_at, checksum) VALUES ('cutover', 'cutover', clock_timestamp(), $1) ON CONFLICT (version) DO NOTHING").bind(&content).execute(&mut conn).await?;
+    let at: String = sqlx::query("SELECT to_char(applied_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM platform.schema_migrations WHERE version = 'cutover'").fetch_one(&mut conn).await?.try_get(0)?;
+    Ok(json!({"closed": path.display().to_string(), "content_sha256": content, "cutover_at": at}))
 }
 
 #[cfg(test)]
