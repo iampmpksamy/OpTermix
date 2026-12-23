@@ -400,22 +400,21 @@ async fn put_settings(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
     };
     let mut turned_off = false;
     {
-        let db = st.db.lock();
+        use crate::store::auth::{Setting, set};
+        let mut db = st.db.lock();
         let res = (|| -> anyhow::Result<()> {
             if let Some(on) = b.connectors_enabled
                 && on != st.hub.connectors_enabled()
             {
                 turned_off = !on;
-                db.execute("UPDATE hub SET connectors_enabled = ?1, rev = rev + 1 WHERE id = 1", rusqlite::params![on as i64])?;
-                db::audit(&db, &Audit { event: "connectors_enabled", detail: if on { "on" } else { "off" }, actor: "owner", machine_id: None, ip: &ip })?;
+                set(&mut db, Setting::Connectors(on), &ip)?;
                 st.hub.set_connectors_enabled(on);
             }
             if let Some(on) = b.mobile_enabled
                 && on != st.hub.mobile_enabled()
             {
                 turned_off |= !on;
-                db.execute("UPDATE hub SET mobile_enabled = ?1, rev = rev + 1 WHERE id = 1", rusqlite::params![on as i64])?;
-                db::audit(&db, &Audit { event: "mobile_enabled", detail: if on { "on" } else { "off" }, actor: "owner", machine_id: None, ip: &ip })?;
+                set(&mut db, Setting::Mobile(on), &ip)?;
                 st.hub.set_mobile_enabled(on);
                 // Off: open mobile sockets re-check themselves now and close.
                 st.mobile.bump();
@@ -423,8 +422,7 @@ async fn put_settings(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo
             if let Some(n) = &name
                 && *n != st.hub.name()
             {
-                db.execute("UPDATE hub SET name = ?1, rev = rev + 1 WHERE id = 1", rusqlite::params![n])?;
-                db::audit(&db, &Audit { event: "hub_renamed", detail: "", actor: "owner", machine_id: None, ip: &ip })?;
+                set(&mut db, Setting::Name(n), &ip)?;
                 st.hub.set_name(n);
             }
             Ok(())

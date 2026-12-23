@@ -70,7 +70,8 @@ pub fn apply(db: &mut Connection, changes: &[PrefChange], actor: Actor<'_>, now:
 #[allow(dead_code)] // until the cutover (S4c)
 pub mod pg {
     use super::*;
-    use crate::store::pg::{Event, Pg, Scope, audit};
+    use crate::store::audit::pg::{Event, write};
+    use crate::store::pg::{Pg, Scope};
     use anyhow::Context;
     use serde_json::json;
     use sqlx::Row as _;
@@ -131,7 +132,7 @@ pub mod pg {
                     results.push(result);
                 }
                 if !changed.is_empty() {
-                    audit(c, Event { event_type: "preferences.changed", outcome: "success", actor: &who, machine_id: machine.as_deref(), ip: &ip, detail: json!({"keys": keys(&changed)}) }).await?;
+                    write(c, Event { event: "prefs_changed", actor: &who, machine_id: machine.as_deref(), ip: &ip, detail: json!({"keys": keys(&changed)}) }).await?;
                 }
                 Ok((results, changed))
             })

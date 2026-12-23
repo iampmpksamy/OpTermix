@@ -1,0 +1,121 @@
+//! Security audit events: SQLite `audit`, PostgreSQL `activity.security_audit_events`. The Hub names an event as it does
+//! today (`login`, `device_revoked`); PostgreSQL stores the names of design/database/EVENT-SCHEMA.md, and reading gives
+//! today's names back, so what a client sees does not change.
+
+use anyhow::Result;
+use rusqlite::{Connection, params};
+
+/// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
+/// as they move.
+const NAMES: [(&str, &str); 12] = [
+    ("setup", "hub.setup"),
+    ("hub_renamed", "hub.renamed"),
+    ("connectors_enabled", "hub.connectors.changed"),
+    ("mobile_enabled", "hub.mobile.changed"),
+    ("login", "auth.signin.succeeded"),
+    ("login_failed", "auth.signin.failed"),
+    ("reauth", "auth.stepup.granted"),
+    ("reauth_failed", "auth.stepup.failed"),
+    ("password_changed", "auth.password.changed"),
+    ("password_change_failed", "auth.password.change_failed"),
+    ("revoke", "auth.session.revoked"),
+    ("prefs_changed", "preferences.changed"),
+];
+const OTHER: &str = "hub.event.";
+
+#[allow(dead_code)] // until the cutover (S4c)
+pub fn stored_name(event: &str) -> String {
+    NAMES.iter().find(|n| n.0 == event).map_or_else(|| format!("{OTHER}{event}"), |n| n.1.to_owned())
+}
+
+#[allow(dead_code)]
+fn todays_name(stored: &str) -> String {
+    NAMES.iter().find(|n| n.1 == stored).map_or_else(|| stored.strip_prefix(OTHER).unwrap_or(stored).to_owned(), |n| n.0.to_owned())
+}
+
+/// The newest `n` events: time (Unix seconds), name, detail.
+pub fn tail(db: &Connection, n: usize) -> Result<Vec<(u64, String, String)>> {
+    let mut q = db.prepare("SELECT ts, event, detail FROM audit ORDER BY rowid DESC LIMIT ?1")?;
+    let rows = q.query_map(params![n as i64], |r| Ok((r.get::<_, i64>(0)? as u64, r.get(1)?, r.get(2)?)))?;
+    Ok(rows.filter_map(Result::ok).collect())
+}
+
+#[allow(dead_code)] // until the cutover (S4c)
+pub mod pg {
+    use super::*;
+    use crate::store::pg::{Pg, Scope};
+    use crate::to_postgres::uuid_of;
+    use anyhow::anyhow;
+    use optermix_protocol::ids::IdKind;
+    use serde_json::Value;
+    use sqlx::Row as _;
+    use sqlx::postgres::PgConnection;
+    use std::str::FromStr;
+
+    /// One event, named as today. The database sets its time and its place in the chain.
+    pub struct Event<'a> {
+        pub event: &'a str,
+        /// `owner` (the scope's person), `device:<dv_>` or `system`.
+        pub actor: &'a str,
+        pub machine_id: Option<&'a str>,
+        pub ip: &'a str,
+        /// `{"text": …}` holds today's detail text where an event has no fields of its own.
+        pub detail: Value,
+    }
+
+    /// Whether the event belongs to the Hub and not to an organization: its settings, and a sign-in that failed, because
+    /// nobody has proved who they are.
+    fn of_the_hub(event: &str) -> bool {
+        matches!(event, "setup" | "db_migrated" | "hub_renamed" | "connectors_enabled" | "mobile_enabled" | "login_failed")
+    }
+
+    fn outcome(event: &str) -> &'static str {
+        match event {
+            e if e.ends_with("_failed") => "failure",
+            "input_refused" | "terminal_start_refused" | "mobile_bad_signature" | "mobile_unknown_device" => "denied",
+            _ => "success",
+        }
+    }
+
+    pub async fn write(c: &mut PgConnection, e: Event<'_>) -> Result<()> {
+        let device = e.actor.strip_prefix("device:").map(|d| uuid_of(IdKind::Device, d).ok_or_else(|| anyhow!("not a device id"))).transpose()?;
+        let machine = e.machine_id.map(|m| uuid_of(IdKind::Machine, m).ok_or_else(|| anyhow!("not a machine id"))).transpose()?;
+        let actor = match e.actor {
+            _ if device.is_some() => "device",
+            "system" => "system",
+            _ if e.event == "login_failed" => "unknown",
+            _ => "user",
+        };
+        sqlx::query(
+            "INSERT INTO activity.security_audit_events (id, received_at, occurred_at, organization_id, event_type, outcome, actor_kind, actor_user_id, actor_device_id, machine_id, source_ip, detail)
+             VALUES (uuidv7(), clock_timestamp(), clock_timestamp(), CASE WHEN $8 THEN NULL ELSE optermix.setting_org() END, $1, $2, $3, CASE WHEN $3 = 'user' THEN optermix.setting_user() END,
+               $4::uuid, $5::uuid, $6::inet, $7::jsonb)",
+        )
+        .bind(stored_name(e.event))
+        .bind(outcome(e.event))
+        .bind(actor)
+        .bind(device)
+        .bind(machine)
+        .bind(std::net::IpAddr::from_str(e.ip).ok().map(|i| i.to_string()))
+        .bind(e.detail.to_string())
+        .bind(of_the_hub(e.event))
+        .execute(c)
+        .await?;
+        Ok(())
+    }
+
+    pub fn tail(pg: &Pg, scope: &Scope, n: usize) -> Result<Vec<(u64, String, String)>> {
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                let rows = sqlx::query(
+                    "SELECT extract(epoch FROM received_at)::bigint, coalesce(detail->>'legacy_event', event_type), coalesce(legacy_detail, detail->>'text', detail::text)
+                       FROM activity.security_audit_events ORDER BY received_at DESC, id DESC LIMIT $1",
+                )
+                .bind(n as i64)
+                .fetch_all(c)
+                .await?;
+                rows.iter().map(|r| Ok((r.try_get::<i64, _>(0)?.max(0) as u64, todays_name(&r.try_get::<String, _>(1)?), r.try_get(2)?))).collect()
+            })
+        })
+    }
+}

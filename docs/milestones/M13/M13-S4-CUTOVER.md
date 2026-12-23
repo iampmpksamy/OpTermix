@@ -5,7 +5,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 | Part | What | State |
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
-| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 2 of 8 areas |
+| S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: 3 of 8 areas |
 | S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
@@ -20,8 +20,8 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 |---|---|
 | Preferences | **done**: the pilot |
 | Operation receipts (`op_log`) | **done** |
-| Hub row, audit, sign-in and browser sessions | next |
-| Devices | |
+| Hub settings, sign-in, browser sessions, password, reading the audit | **done** |
+| Devices | next |
 | Phones and their request nonces | |
 | Pairing windows and requests | |
 | Machines, cores, layout cache | |
@@ -39,6 +39,12 @@ into `gateway/src/store/` area by area, each with its PostgreSQL version and one
 - `sqlx` queries are checked by the tests, not at compile time: the committed query data that needs would have to be made
   against a live database at every change. The design recommended compile-time checks; running each operation on both
   databases finds the same mistakes and wrong answers as well.
+
+**Found on the way, fixed for today's Hub too:** a password change that landed between the check of a password and the new
+session left a session that the *old* password had opened. Signing in, step-up and the change itself now store only if the password is
+still the one that was checked. Each of them and its audit event are one transaction now.
+
+**Open for S4c:** creating the owner of a new Hub directly on PostgreSQL. A step-up of a phone moves with the phones.
 
 `scripts/m13/store-test.sh` runs the PostgreSQL side, checks the audit chain it leaves, and that a role with too many rights is
 refused before anything is served. CI runs it in `self-host-image`.
