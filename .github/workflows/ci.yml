@@ -540,6 +540,9 @@ jobs:
         run: |
           python3 -I scripts/compose-postgres.test.py -v
           scripts/m13/postgres-service.sh ci 10001
+      # M13-S2 (#107): the migrations on an empty database, then the tenant isolation tests.
+      - name: PostgreSQL schema (roles, forced row security, composite tenant keys)
+        run: scripts/m13/pg-schema-test.sh
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host
