@@ -34,6 +34,7 @@ mod relay;
 mod store;
 mod sync_ws;
 mod to_postgres;
+mod to_sqlite;
 mod workspace;
 mod workspace_ops;
 mod ws;
@@ -246,7 +247,15 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&to_postgres::close_sqlite(&cfg.data_dir, &url).await?)?);
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>, close-sqlite)"),
+        // M13-S5 (#110): a gateway.db for the previous Hub, with every security change since the move.
+        Some("to-sqlite") => {
+            let [copy, hub_key, to] = <[_; 3]>::try_from(args[1..].iter().map(std::path::PathBuf::from).collect::<Vec<_>>())
+                .map_err(|_| anyhow::anyhow!("usage: optermix-hub to-sqlite <the imported copy of gateway.db> <its hub.key> <new file>"))?;
+            let url = std::env::var("OPTERMIX_HUB_MIGRATE_URL").context("set OPTERMIX_HUB_MIGRATE_URL to the address of the Hub's database, as optermix_migrator")?;
+            println!("{}", serde_json::to_string_pretty(&to_sqlite::run(copy, hub_key, &to, &cfg.data_dir, &url).await?)?);
+            return Ok(());
+        }
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>, close-sqlite, to-sqlite <copy> <hub.key> <new file>)"),
         None => {}
     }
     #[cfg(unix)]

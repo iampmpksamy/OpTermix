@@ -177,6 +177,10 @@ pass on the M13 code (the prototype above is evidence for the design only):
 8. **RG-8 Ordinary writes.** Preferences, machine and device names, Hub settings changed after `T0`
    follow PostgreSQL; everything not replayed is in the report.
 
+**Built 2026-12-23 (M13-S5):** `optermix-hub to-sqlite`; what was measured and what is still open:
+`docs/milestones/M13/M13-S5-ROLLBACK.md`. Two rules became more exact there. RS6: a grant that ended because the owner forgot the
+machine, or that was given again, is no restriction. Section 4: narrowed scopes are applied, not only an earlier end.
+
 ## 9. Scope: every future database migration (owner, 2026-12-11)
 
 Source: owner decision, 2026-12-11 (M11 closure instructions, section 3, and roadmap item 4),

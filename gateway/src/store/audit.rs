@@ -65,7 +65,7 @@ pub fn stored_name(event: &str) -> String {
 }
 
 #[allow(dead_code)]
-fn todays_name(stored: &str) -> String {
+pub fn todays_name(stored: &str) -> String {
     NAMES.iter().find(|n| n.1 == stored).map_or_else(|| stored.strip_prefix(OTHER).unwrap_or(stored).to_owned(), |n| n.0.to_owned())
 }
 
