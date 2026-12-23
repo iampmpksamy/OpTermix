@@ -170,6 +170,11 @@ fn read_tables(src: &Connection) -> Result<BTreeMap<&'static str, (Vec<String>, 
     Ok(tables)
 }
 
+/// The content hash of a finished copy, after every check of the import.
+pub(crate) fn source_content(o: &Options, live_dir: &Path) -> Result<String> {
+    Ok(read_source(o, live_dir)?.content_sha256())
+}
+
 fn prechecks(s: &Source, o: &Options) -> Result<()> {
     use IdKind::*;
     if s.tables["owner"].1.len() != 1 || s.tables["hub"].1.len() != 1 {
@@ -339,7 +344,7 @@ const MS: &str = "(extract(epoch FROM $) * 1000)::bigint";
 const S: &str = "extract(epoch FROM $)::bigint";
 
 /// `a=b` pairs: source column = target expression; `ms:`/`s:` convert a time, `ip:` an address.
-fn select(pairs: &[(&str, &str)], from: &str) -> String {
+pub(crate) fn select(pairs: &[(&str, &str)], from: &str) -> String {
     let cols: Vec<String> = pairs
         .iter()
         .map(|(name, e)| {
@@ -643,8 +648,8 @@ pub async fn close_sqlite(data_dir: &Path, url: &str) -> Result<Value> {
     }
     db.pragma_update(None, "user_version", crate::db::FENCED)?;
     db.execute_batch("COMMIT")?;
-    sqlx::query("INSERT INTO platform.schema_migrations (version, kind, applied_at, checksum) VALUES ('cutover', 'cutover', clock_timestamp(), $1) ON CONFLICT (version) DO NOTHING").bind(&content).execute(&mut conn).await?;
-    let at: String = sqlx::query("SELECT to_char(applied_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM platform.schema_migrations WHERE version = 'cutover'").fetch_one(&mut conn).await?.try_get(0)?;
+    sqlx::query("INSERT INTO platform.schema_migrations (version, kind, applied_at, checksum, row_counts) SELECT 'cutover-T0', 'cutover', clock_timestamp(), $1, jsonb_build_object('journal_seq', coalesce(max(seq), 0)) FROM platform.security_journal ON CONFLICT (version) DO NOTHING").bind(&content).execute(&mut conn).await?;
+    let at: String = sqlx::query("SELECT to_char(applied_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM platform.schema_migrations WHERE version = 'cutover-T0'").fetch_one(&mut conn).await?.try_get(0)?;
     Ok(json!({"closed": path.display().to_string(), "content_sha256": content, "cutover_at": at}))
 }
 

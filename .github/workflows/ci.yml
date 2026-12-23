@@ -705,7 +705,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # the v0.7.0 and v0.9.1 tags for the migration suites
+          fetch-depth: 0  # the v0.7.0, v0.9.1 and v0.15.0 tags for the migration suites
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
@@ -729,7 +729,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools/old-hubs
-          key: rea-old-hubs-v0.7.0-v0.9.1-${{ env.RUST_TOOLCHAIN }}
+          key: rea-old-hubs-v0.7.0-v0.9.1-v0.15.0-${{ env.RUST_TOOLCHAIN }}
       - name: Fetch and verify Linux herdr-core 0.1.22
         run: |
           dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
@@ -752,6 +752,9 @@ jobs:
           git worktree add -f "$RUNNER_TEMP/v091" v0.9.1
           cargo build --locked --release --manifest-path "$RUNNER_TEMP/v091/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t091"
           cp "$RUNNER_TEMP/t091/release/optermix-hub" .tools/old-hubs/optermix-hub-0.9.1
+          git worktree add -f "$RUNNER_TEMP/v0150" v0.15.0
+          cargo build --locked --release --manifest-path "$RUNNER_TEMP/v0150/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t0150"
+          cp "$RUNNER_TEMP/t0150/release/optermix-hub" .tools/old-hubs/optermix-hub-0.15.0
       - name: Hub suites (each in its own sandbox; all run even if one fails)
         env:
           OLD_GATEWAY_070: .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
@@ -764,7 +767,10 @@ jobs:
       - name: Import the suites' databases into PostgreSQL
         run: scripts/m13/import-suites.sh "$RUNNER_TEMP/hub-databases"
       - name: Move a Hub from SQLite to PostgreSQL and back
-        run: scripts/m13/cutover-test.sh .tools/old-hubs/optermix-hub-0.9.1
+        run: scripts/m13/cutover-test.sh .tools/old-hubs/optermix-hub-0.15.0
+      # M13-S5 (#110): gate RG-1 to RG-8, against the last release that keeps its data in SQLite.
+      - name: Way back from PostgreSQL with every security change
+        run: scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines

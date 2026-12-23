@@ -82,10 +82,10 @@ refused before anything is served. CI runs it in `self-host-image`.
 
 `scripts/m13/cutover-test.sh` moves a real Hub with these steps. Local run 2026-12-23 with the released 0.15.0 as the old Hub:
 **25 pass, 0 fail**. Same Hub id and key, same password, the browser stays signed in, the audit chain is whole across the move, the
-old Hub leaves the closed file byte-identical, and the copy brings the Hub on SQLite back. CI runs it with 0.9.1.
+old Hub leaves the closed file byte-identical, and the copy brings the Hub on SQLite back. CI runs it too.
 
-Not part of it yet: an installer step for all this, desktops and phones during the move, and the rollback after PostgreSQL took
-writes (S5).
+Not part of it yet: an installer step for all this. Desktops and phones across the move, and the way back after PostgreSQL took
+writes: [M13-S5-ROLLBACK.md](M13-S5-ROLLBACK.md).
 
 ## S4a: the import
 
@@ -120,7 +120,7 @@ machine that is not reached through SSH. The answer of an operation on the Hub's
 |---|---|
 | 1 no difference; each bad copy stops with its own error | met |
 | 2 on a copy of the owner's database: same identity, password, sessions, devices | **open**: needs S4b and the owner's go-ahead |
-| 3 an old image refuses the fenced file | met: 0.15.0 locally, 0.9.1 in CI |
+| 3 an old image refuses the fenced file | met with 0.15.0 |
 | 4 refuses a filled target, another schema, the live file; keeps ids above 128 bits | met |
 | 5 a failed transformation leaves the target empty and the source unchanged | met: a write that fails half-way, and a row that arrives changed |
 | 6 rollback gates | **open**: S4c and S5 |

@@ -37,6 +37,11 @@ CREATE FUNCTION optermix.startup_problems() RETURNS SETOF text LANGUAGE sql STAB
   UNION ALL SELECT format('schema %s has no table', s) FROM unnest(ARRAY['identity','infrastructure','synchronization','activity','orchestration','knowledge','platform']) s
              WHERE NOT EXISTS (SELECT 1 FROM ours WHERE nspname = s)
   UNION ALL SELECT format('row-level security is not enabled and forced on %s', oid::regclass) FROM ours WHERE NOT (relrowsecurity AND relforcerowsecurity)
+  UNION ALL SELECT format('changes of %s are not written to the security journal', t)
+              FROM unnest(ARRAY['identity.devices','identity.authentication_sessions','identity.users','identity.memberships','infrastructure.machine_grants','identity.service_identities',
+                                'infrastructure.credential_references','identity.emergency_access']) t
+             WHERE NOT EXISTS (SELECT 1 FROM pg_trigger g JOIN pg_proc p ON p.oid = g.tgfoid JOIN pg_namespace n ON n.oid = p.pronamespace
+                                WHERE g.tgrelid = to_regclass(t) AND g.tgenabled IN ('O','A') AND (n.nspname, p.proname) = ('platform', 'journal_trg') AND g.tgtype = 29)
   UNION ALL SELECT format('role %s has a privilege on the partition %s', current_user, oid::regclass) FROM ours
              WHERE relispartition AND has_table_privilege(oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
   UNION ALL SELECT format('foreign key %s on %s does not include organization_id', k.conname, k.conrelid::regclass)

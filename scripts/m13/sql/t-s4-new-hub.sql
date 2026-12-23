@@ -13,3 +13,8 @@ RESET SESSION AUTHORIZATION;
 SELECT proto.expect('S4.05', 'its owner may add only an administrator without a password', '(is_instance_admin AND (password_hash IS NULL))',
   (SELECT pg_get_expr(polwithcheck, polrelid) FROM pg_policy WHERE polname = 'ctx_new_hub' AND polrelid = 'identity.users'::regclass));
 SELECT proto.expect('S4.06', 'start-up check still finds nothing', 'none', proto.problems_after('SELECT 1'));
+-- RG-6 (ROLLBACK-SECURITY.md): the Hub does not start when a security change could go unrecorded.
+SELECT proto.expect('S4.07', 'refuses a journal trigger that is switched off', 'changes of identity.devices are not written to the security journal', proto.problems_after('ALTER TABLE identity.devices DISABLE TRIGGER security_journal'));
+SELECT proto.expect('S4.08', 'refuses a missing one', 'changes of identity.memberships are not written to the security journal', proto.problems_after('DROP TRIGGER security_journal ON identity.memberships'));
+SELECT proto.expect('S4.09', 'refuses one that leaves out deletions', 'changes of identity.users are not written to the security journal',
+  proto.problems_after('DROP TRIGGER security_journal ON identity.users; CREATE TRIGGER security_journal AFTER INSERT OR UPDATE ON identity.users FOR EACH ROW EXECUTE FUNCTION platform.journal_trg()'));
