@@ -18,6 +18,7 @@ mod corewatch;
 mod db;
 mod devices;
 mod endpoint;
+mod factor;
 mod files_v2;
 mod hostkey;
 mod hubkey;
@@ -255,6 +256,12 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&to_postgres::close_sqlite(&cfg.data_dir, &url).await?)?);
             return Ok(());
         }
+        // M13-S8 (#113): for whoever lost the phone and the recovery codes and can reach this folder.
+        Some("recovery-file") => {
+            let path = auth::make_recovery_file(&cfg.data_dir)?;
+            println!("{}: within an hour, sign in with your name, your password and its content as the code. The second factor is then off.", path.display());
+            return Ok(());
+        }
         // M13-S5 (#110): a gateway.db for the previous Hub, with every security change since the move.
         Some("to-sqlite") => {
             let [copy, hub_key, to] = <[_; 3]>::try_from(args[1..].iter().map(std::path::PathBuf::from).collect::<Vec<_>>())
@@ -263,7 +270,7 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&to_sqlite::run(copy, hub_key, &to, &cfg.data_dir, &url).await?)?);
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, migrate-postgres, to-postgres <gateway.db> <hub.key>, close-sqlite, to-sqlite <copy> <hub.key> <new file>)"),
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, migrate-postgres, to-postgres <gateway.db> <hub.key>, close-sqlite, recovery-file, to-sqlite <copy> <hub.key> <new file>)"),
         None => {}
     }
     #[cfg(unix)]
@@ -291,7 +298,7 @@ async fn main() -> Result<()> {
         Ok(n) => tracing::info!("{n} desktop machine(s) offline until their link connects again"),
         Err(e) => tracing::warn!("could not reset desktop machine states: {e:#}"),
     }
-    let auth = auth::Auth::new(opened.db.clone(), &cfg.data_dir, cfg.session_max, cfg.session_idle)?;
+    let auth = auth::Auth::new(opened.db.clone(), &cfg.data_dir, cfg.session_max, cfg.session_idle)?.sealing(opened.key.sealer.clone());
     if let Some(path) = auth.ensure_setup_token()? {
         // Appliance installs (CasaOS / 6DAiNAS-OS) show container logs to the admin but give no
         // shell: there the token is printed until the owner exists (it is deleted after setup).

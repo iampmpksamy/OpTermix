@@ -82,6 +82,9 @@ async fn blocked(c: &mut PgConnection, owner: &str, since: i64) -> Result<()> {
     if !ok {
         bail!("E_ROLLBACK_BLOCKED: the owner was suspended, or is no longer owner or Instance Administrator; SQLite has no such owner");
     }
+    if sqlx::query("SELECT EXISTS (SELECT 1 FROM identity.second_factors WHERE user_id = $1::uuid AND confirmed_at IS NOT NULL)").bind(owner).fetch_one(&mut *c).await?.try_get(0)? {
+        bail!("E_ROLLBACK_BLOCKED: a second factor is on, and SQLite would let the password alone in again; the owner removes it first (Settings)");
+    }
     // Forgetting a machine ends its grant and is no restriction; a grant that was given again does not count either.
     let lost = sqlx::query(
         "SELECT j.seq FROM platform.security_journal j CROSS JOIN LATERAL (SELECT (j.detail->'old'->>'machine_id')::uuid AS machine, ARRAY(SELECT jsonb_array_elements_text(j.detail->'old'->'capabilities')) AS caps) o
@@ -124,6 +127,8 @@ async fn replay(c: &mut PgConnection, db: &Connection, owner: &str, since: i64, 
             // Checked by `blocked`, against what holds now.
             "user_status_changed" | "instance_admin_changed" | "membership_removed" | "membership_role_changed" | "membership_changed" | "grant_revoked" | "grant_changed" | "grant_deleted" if own => "no restriction of the owner is left",
             "password_changed" | "user_status_changed" | "instance_admin_changed" | "membership_removed" | "membership_role_changed" | "membership_changed" | "grant_revoked" | "grant_changed" | "grant_deleted" => "nothing to do: that person has no access on SQLite",
+            // One that is on stopped this in `blocked`.
+            "second_factor_added" | "second_factor_removed" => "no second factor is on now",
             "user_added" | "user_changed" | "user_deleted" | "membership_added" | "grant_issued" => "not replayed: gives nothing on SQLite",
             k if ["service_identity_", "credential_", "emergency_access_"].iter().any(|p| k.starts_with(p)) => "not replayed: does not exist on SQLite",
             k => bail!("E_ROLLBACK_BLOCKED: unknown entry {k} in the security journal ({seq})"),

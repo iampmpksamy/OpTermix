@@ -4,6 +4,7 @@
 
 use crate::db::{self, Audit};
 use anyhow::Result;
+use crate::store::auth::Checked;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -133,9 +134,9 @@ fn by_phone(db: &Connection, event: &str, id: &str, ip: &str) -> Result<()> {
 
 /// Lets a phone do sensitive things until `until`, for an owner's password that matched `verified`. `false`: the phone is
 /// gone or revoked, or the password was changed since it was checked.
-pub fn step_up(db: &mut Connection, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool> {
+pub fn step_up(db: &mut Connection, id: &str, until: u64, verified: impl Into<Checked>, ip: &str) -> Result<bool> {
     let tx = db.transaction()?;
-    if tx.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, id, verified])? == 0 {
+    if tx.execute("UPDATE mobile_devices SET reauth_until = ?1 WHERE id = ?2 AND revoked IS NULL AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, id, verified.into().hash])? == 0 {
         return Ok(false);
     }
     by_phone(&tx, "reauth", id, ip)?;
@@ -177,7 +178,7 @@ pub fn accept(db: &mut Connection, r: Request<'_>) -> Result<Accepted> {
 pub mod pg {
     use super::*;
     use crate::store::audit::pg::{Event, write};
-    use crate::store::auth::pg::still;
+    use crate::store::auth::pg::passes;
     use crate::store::pg::{Pg, Scope};
     use crate::to_postgres::uuid_of;
     use optermix_protocol::ids::IdKind;
@@ -266,12 +267,12 @@ pub mod pg {
         })
     }
 
-    pub fn step_up(pg: &Pg, scope: &Scope, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool> {
+    pub fn step_up(pg: &Pg, scope: &Scope, id: &str, until: u64, verified: impl Into<Checked>, ip: &str) -> Result<bool> {
         let Some(u) = uuid_of(IdKind::Device, id) else { return Ok(false) };
-        let (id, verified, ip) = (id.to_owned(), verified.to_owned(), ip.to_owned());
+        let (id, verified, ip) = (id.to_owned(), verified.into(), ip.to_owned());
         pg.tx(scope, move |c| {
             Box::pin(async move {
-                if !still(c, &verified).await? || live(c, &u).await? != Some(true) {
+                if live(c, &u).await? != Some(true) || passes(c, &verified, &ip).await?.is_none() {
                     return Ok(false);
                 }
                 let done = sqlx::query("UPDATE identity.devices SET reauth_until = to_timestamp($2 / 1000.0) WHERE id = $1::uuid").bind(&u).bind(until as i64).execute(&mut *c).await?;
@@ -433,7 +434,7 @@ mod tests {
         let r = Request { device: &b, nonce: "x", keep_until: T, now: T, purge: true, seen: None };
         assert_eq!(super::pg::accept(&p, &other, r).unwrap(), Accepted::Revoked);
         assert_eq!(super::pg::revoke(&p, &other, &b, "x", "owner", "", T).unwrap(), Revoked::NotFound);
-        assert!(!super::pg::step_up(&p, &other, &b, T, &hash, "").unwrap());
+        assert!(!super::pg::step_up(&p, &other, &b, T, hash.as_str(), "").unwrap());
         assert_eq!(super::pg::get(&p, &scope, &b).unwrap().unwrap().revoked, None);
     }
 }

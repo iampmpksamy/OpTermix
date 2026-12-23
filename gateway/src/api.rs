@@ -234,6 +234,9 @@ async fn setup(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
 struct LoginBody {
     username: String,
     password: String,
+    /// M13-S8: the authenticator app's code, a recovery code or the recovery file's content.
+    #[serde(default)]
+    code: Option<String>,
 }
 
 async fn login(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<LoginBody>) -> R<Response> {
@@ -246,14 +249,17 @@ async fn login(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
     if st.auth.rate_limited(ip) {
         return Err(err(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many failed sign-ins; wait ten minutes"));
     }
-    if b.password.len() > auth::MAX_PASSWORD || b.username.len() > 64 {
+    if b.password.len() > auth::MAX_PASSWORD || b.username.len() > 64 || b.code.as_ref().is_some_and(|c| c.len() > auth::MAX_CODE) {
         return Err(bad("Too long"));
     }
     let ua = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
+    let b_code = b.code.is_some();
     let st2 = st.clone();
-    let result = tokio::task::spawn_blocking(move || st2.auth.login(&b.username, &b.password, ip, &ua)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
-    let Some((token, s)) = result else {
-        return Err(err(StatusCode::UNAUTHORIZED, "bad_credentials", "Wrong name or password"));
+    let result = tokio::task::spawn_blocking(move || st2.auth.login(&b.username, &b.password, b.code.as_deref(), ip, &ua)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
+    let (token, s) = match result {
+        auth::Answer::Yes(r) => r,
+        auth::Answer::NeedsCode => return Err(err(StatusCode::UNAUTHORIZED, "second_factor_required", "Enter the code from your authenticator app, or a recovery code")),
+        auth::Answer::Wrong => return Err(err(StatusCode::UNAUTHORIZED, "bad_credentials", if b_code { "Wrong name, password or code" } else { "Wrong name or password" })),
     };
     let mut res = Json(json!({"username": s.username, "csrf": s.csrf})).into_response();
     res.headers_mut().insert(header::SET_COOKIE, set_cookie(&st, &token, st.cfg.session_max));
@@ -277,6 +283,8 @@ async fn me(State(st): State<AppState>, headers: HeaderMap) -> R<Json<Value>> {
 struct PasswordBody {
     current: String,
     new: String,
+    #[serde(default)]
+    code: Option<String>,
 }
 
 async fn password(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Json(b): Json<PasswordBody>) -> R<Json<Value>> {
@@ -287,16 +295,18 @@ async fn password(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Soc
     if st.auth.rate_limited(ip) {
         return Err(err(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many wrong passwords; wait ten minutes"));
     }
-    if b.current.len() > auth::MAX_PASSWORD {
+    if b.current.len() > auth::MAX_PASSWORD || b.code.as_ref().is_some_and(|c| c.len() > auth::MAX_CODE) {
         return Err(bad("Too long"));
     }
     if let Some(p) = auth::password_problem(&b.new) {
         return Err(bad(p));
     }
     let st2 = st.clone();
-    let ok = tokio::task::spawn_blocking(move || st2.auth.change_password(&s.id, &b.current, &b.new, ip)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
-    if !ok {
-        return Err(err(StatusCode::FORBIDDEN, "bad_credentials", "The current password is wrong"));
+    let ok = tokio::task::spawn_blocking(move || st2.auth.change_password(&s.id, &b.current, b.code.as_deref(), &b.new, ip)).await.map_err(|e| internal(e.into()))?.map_err(internal)?;
+    match ok {
+        auth::Answer::Yes(()) => {}
+        auth::Answer::NeedsCode => return Err(err(StatusCode::FORBIDDEN, "second_factor_required", "Enter the code from your authenticator app, or a recovery code")),
+        auth::Answer::Wrong => return Err(err(StatusCode::FORBIDDEN, "bad_credentials", "The current password or the code is wrong")),
     }
     Ok(Json(json!({"ok": true, "other_sessions": "revoked"})))
 }
@@ -804,7 +814,7 @@ mod tests {
     fn owner(st: &AppState) -> (String, String) {
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         (format!("{}={token}", st.cfg.cookie_name()), s.csrf)
     }
 
