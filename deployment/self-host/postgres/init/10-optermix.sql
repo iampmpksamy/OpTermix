@@ -11,8 +11,9 @@ CREATE ROLE optermix_migrator LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATER
 CREATE ROLE optermix_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;        -- the Hub
 CREATE ROLE optermix_worker LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;     -- the Hub's background jobs
 CREATE ROLE optermix_ctx NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;      -- owns the context functions only
--- The migrator may become the owner or the context role; it never inherits what they own.
-GRANT optermix_owner, optermix_ctx TO optermix_migrator WITH INHERIT FALSE, SET TRUE;
+CREATE ROLE optermix_retention NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; -- owns the audit check and the expiry functions
+-- The migrator may become the owner, the context or the retention role; it never inherits what they own.
+GRANT optermix_owner, optermix_ctx, optermix_retention TO optermix_migrator WITH INHERIT FALSE, SET TRUE;
 ALTER ROLE optermix_migrator SET timezone = 'UTC';
 ALTER ROLE optermix_app SET timezone = 'UTC';
 ALTER ROLE optermix_worker SET timezone = 'UTC';
@@ -20,9 +21,9 @@ ALTER ROLE optermix_worker SET timezone = 'UTC';
 REVOKE ALL ON DATABASE optermix FROM PUBLIC;
 GRANT CONNECT ON DATABASE optermix TO optermix_migrator, optermix_app, optermix_worker;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO optermix_owner, optermix_migrator, optermix_app, optermix_worker, optermix_ctx;   -- the extensions' types
+GRANT USAGE ON SCHEMA public TO optermix_owner, optermix_migrator, optermix_app, optermix_worker, optermix_ctx, optermix_retention;   -- the extensions' types
 DO $$ DECLARE s text; BEGIN
   FOREACH s IN ARRAY ARRAY['identity','infrastructure','synchronization','activity','orchestration','knowledge','platform','optermix'] LOOP
     EXECUTE format('CREATE SCHEMA %I AUTHORIZATION optermix_owner', s);
-    EXECUTE format('GRANT USAGE ON SCHEMA %I TO optermix_app, optermix_worker, optermix_migrator, optermix_ctx', s);
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO optermix_app, optermix_worker, optermix_migrator, optermix_ctx, optermix_retention', s);
   END LOOP; END $$;

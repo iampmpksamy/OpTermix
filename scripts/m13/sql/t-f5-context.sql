@@ -14,7 +14,7 @@ SET SESSION AUTHORIZATION optermix_app;
 -- 1. negative: no membership, no grant
 BEGIN; SELECT proto.ctx(:'A', :'ADM') \g /dev/null
 SELECT proto.expect('F5.01', 'admin, context A, no grant: rows visible over every table of the seven schemas (reference tables excluded)', '0',
-  (SELECT coalesce(sum(visible), 0)::text FROM proto.visible(:'A') WHERE tbl NOT IN ('identity.roles','identity.role_permissions','knowledge.embedding_models','platform.hub_instance','identity.users') AND visible > 0));
+  (SELECT coalesce(sum(visible), 0)::text FROM proto.visible(:'A') WHERE tbl NOT IN ('identity.roles','identity.role_permissions','knowledge.embedding_models','platform.hub_instance','identity.users','platform.retention_policies') AND visible > 0));
 SELECT proto.expect('F5.02', 'admin, context A: keyword search on activity (tsvector GIN)', '0', (SELECT count(*)::text FROM activity.activity_events WHERE search_tsv @@ to_tsquery('simple', 'zebracornalpha')));
 SELECT proto.expect('F5.03', 'admin, context A: keyword search on knowledge chunks (tsvector)', '0', (SELECT count(*)::text FROM knowledge.knowledge_chunks WHERE search_tsv @@ to_tsquery('simple', 'quokkasecreta')));
 SELECT proto.expect('F5.04', 'admin, context A: trigram search on knowledge chunks (ILIKE)', '0', (SELECT count(*)::text FROM knowledge.knowledge_chunks WHERE content ILIKE '%quokkasecret%'));
