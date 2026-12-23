@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 /// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
 /// as they move.
-const NAMES: [(&str, &str); 16] = [
+const NAMES: [(&str, &str); 23] = [
     ("setup", "hub.setup"),
     ("hub_renamed", "hub.renamed"),
     ("connectors_enabled", "hub.connectors.changed"),
@@ -24,6 +24,13 @@ const NAMES: [(&str, &str); 16] = [
     ("device_renamed", "device.renamed"),
     ("device_revoked", "device.revoked"),
     ("device_rotated", "device.key.rotated"),
+    ("pairing_window_opened", "device.pairing.window_opened"),
+    ("pairing_window_closed", "device.pairing.window_closed"),
+    ("pairing_requested", "device.pairing.requested"),
+    ("pairing_approved", "device.paired"),
+    ("pairing_denied", "device.pairing.denied"),
+    ("pairing_bad_code", "device.pairing.bad_code"),
+    ("pairing_replay", "device.pairing.replayed"),
 ];
 const OTHER: &str = "hub.event.";
 
@@ -75,6 +82,8 @@ pub mod pg {
 
     fn outcome(event: &str) -> &'static str {
         match event {
+            "pairing_bad_code" => "failure",
+            "pairing_denied" | "pairing_replay" => "denied",
             e if e.ends_with("_failed") => "failure",
             "input_refused" | "terminal_start_refused" | "mobile_bad_signature" | "mobile_unknown_device" => "denied",
             _ => "success",
