@@ -93,6 +93,7 @@ RULES = [
     (DOCKER, r"^FROM rust:1\.95\.0-slim-bookworm@sha256:" + H64, "image.rust:1.95.0-slim-bookworm", 1, "eq"),
     (DOCKER, r"^FROM debian:bookworm-slim@sha256:" + H64, "image.debian:bookworm-slim", 2, "eq"),
     ("deployment/self-host/compose.yaml", r"image: caddy:2\.11\.9-alpine@sha256:" + H64, "image.caddy:2.11.9-alpine", 1, "eq"),
+    ("deployment/self-host/compose.yaml", r"image: pgvector/pgvector:1\.0\.0-pg18-bookworm@sha256:" + H64, "image.pgvector/pgvector:1.0.0-pg18-bookworm", 1, "eq"),
     # the desktop's pinned install and update (M12-S2, #97)
     (PIN, r'^pub const VERSION: &str = "([^"]*)";', "core.version", 1, "eq"),
     (PIN, r'^pub const LAST_CHECKED: &str = "([^"]*)";', "core.last_checked", 1, "eq"),
