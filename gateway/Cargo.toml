@@ -34,6 +34,7 @@ tokio-tungstenite = "0.29.0"
 tower-http = { version = "0.7.1", features = ["fs", "set-header", "limit"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki"] }
 
 [dev-dependencies]
 # Router tests drive the real app with `ServiceExt::oneshot` (already in the build through axum).

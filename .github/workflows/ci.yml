@@ -554,6 +554,11 @@ jobs:
         env:
           M13_PG_IMAGE: optermix-postgres:ci-uid10001
         run: scripts/m13/pg-schema-test.sh
+      # M13-S4 (#109): the import from SQLite, from the Hub image, on generated data.
+      - name: Import from SQLite into PostgreSQL
+        env:
+          M13_PG_IMAGE: optermix-postgres:ci-uid10001
+        run: scripts/m13/import-test.sh optermix-hub:ci-uid10001
       # M13-S7 (#112): encrypted backup, loss of the database, restore from the copy with the off-host key.
       - name: PostgreSQL backup and restore drill
         run: scripts/m13/backup-drill.sh ci 10001

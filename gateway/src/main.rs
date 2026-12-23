@@ -32,6 +32,7 @@ mod proxy;
 mod registry;
 mod relay;
 mod sync_ws;
+mod to_postgres;
 mod workspace;
 mod workspace_ops;
 mod ws;
@@ -219,7 +220,24 @@ async fn main() -> Result<()> {
             }
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>)"),
+        // M13-S4 (#109): the import into PostgreSQL. This Hub does not run on PostgreSQL yet.
+        Some("to-postgres") => {
+            let (mut files, mut dry_run, mut sign_out_all) = (Vec::new(), false, false);
+            for a in &args[1..] {
+                match a.as_str() {
+                    "--dry-run" => dry_run = true,
+                    "--sign-out-all" => sign_out_all = true,
+                    a if a.starts_with('-') => anyhow::bail!("unknown option {a}"),
+                    a => files.push(std::path::PathBuf::from(a)),
+                }
+            }
+            let [source, hub_key] = <[_; 2]>::try_from(files).map_err(|_| anyhow::anyhow!("usage: optermix-hub to-postgres <copy of gateway.db> <copy of hub.key> [--dry-run] [--sign-out-all]"))?;
+            let url = std::env::var("OPTERMIX_HUB_MIGRATE_URL").context("set OPTERMIX_HUB_MIGRATE_URL to the address of the empty database, as optermix_migrator")?;
+            let report = to_postgres::run(&to_postgres::Options { source, hub_key, dry_run, sign_out_all }, &cfg.data_dir, &url).await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            return Ok(());
+        }
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>)"),
         None => {}
     }
     #[cfg(unix)]
