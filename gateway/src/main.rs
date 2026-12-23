@@ -223,7 +223,7 @@ async fn main() -> Result<()> {
             }
             return Ok(());
         }
-        // M13-S4 (#109): the import into PostgreSQL. This Hub does not run on PostgreSQL yet.
+        // M13-S4 (#109): the import into PostgreSQL.
         Some("to-postgres") => {
             let (mut files, mut dry_run, mut sign_out_all) = (Vec::new(), false, false);
             for a in &args[1..] {
@@ -240,7 +240,13 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&report)?);
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>)"),
+        // M13-S4c (#109): closes gateway.db for good once all of it is in PostgreSQL.
+        Some("close-sqlite") => {
+            let url = std::env::var("OPTERMIX_HUB_MIGRATE_URL").context("set OPTERMIX_HUB_MIGRATE_URL to the address of the imported database, as optermix_migrator")?;
+            println!("{}", serde_json::to_string_pretty(&to_postgres::close_sqlite(&cfg.data_dir, &url).await?)?);
+            return Ok(());
+        }
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, to-postgres <gateway.db> <hub.key>, close-sqlite)"),
         None => {}
     }
     #[cfg(unix)]

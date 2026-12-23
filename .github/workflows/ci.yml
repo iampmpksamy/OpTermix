@@ -763,6 +763,8 @@ jobs:
       # M13-S4 (#109): the databases these real Hubs wrote (throwaway owners, keys and devices) go through the import.
       - name: Import the suites' databases into PostgreSQL
         run: scripts/m13/import-suites.sh "$RUNNER_TEMP/hub-databases"
+      - name: Move a Hub from SQLite to PostgreSQL and back
+        run: scripts/m13/cutover-test.sh .tools/old-hubs/optermix-hub-0.9.1
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines

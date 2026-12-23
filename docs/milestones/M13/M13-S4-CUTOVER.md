@@ -6,7 +6,7 @@ The largest slice of M13, done in three parts. Each part leaves `main` releasabl
 |---|---|---|
 | S4a | The import: `optermix-hub to-postgres` | **built, 2026-12-23** |
 | S4b | The Hub's own reads and writes on PostgreSQL, chosen by a setting; the start-up check; second-factor step-up for emergency access; the same test suites against both databases | **started, 2026-12-23**: all 8 areas read and write both databases, and `OPTERMIX_HUB_DATABASE_URL_FILE` chooses one. Open: step-up for emergency access |
-| S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | not started |
+| S4c | The cutover: write freeze, fenced SQLite file, compatibility and rollback gates RG-1 to RG-8 with S5 | **started, 2026-12-23**: the old file is closed by a command, the move is tested end to end; the rollback after PostgreSQL took writes is S5 |
 
 **The live Hub is migrated only after all three, the rollback drill of S5, and the owner's word.**
 
@@ -70,6 +70,23 @@ tables in the shape of SQLite, so each check is written once. The leak scans of 
 `scripts/m13/store-test.sh` runs the PostgreSQL side, checks the audit chain it leaves, and that a role with too many rights is
 refused before anything is served. CI runs it in `self-host-image`.
 
+## S4c: the move
+
+`optermix-hub close-sqlite`, with the Hub stopped and `OPTERMIX_HUB_MIGRATE_URL` as for the import, closes the live `gateway.db`:
+
+- **Only when all of it was imported.** The import records a hash of every value in the source; the command computes it again from
+  the live file. Something written after the copy: `E_SOURCE_CHANGED`, nothing is closed.
+- Refuses while a Hub has the file open (`E_IN_USE`), without an import, and as the Hub's own role.
+- Sets `user_version` to 1000, which every Hub on SQLite refuses before it writes, and records the time of the cutover in
+  `platform.schema_migrations`. Repeating it changes neither.
+
+`scripts/m13/cutover-test.sh` moves a real Hub with these steps. Local run 2026-12-23 with the released 0.15.0 as the old Hub:
+**25 pass, 0 fail**. Same Hub id and key, same password, the browser stays signed in, the audit chain is whole across the move, the
+old Hub leaves the closed file byte-identical, and the copy brings the Hub on SQLite back. CI runs it with 0.9.1.
+
+Not part of it yet: an installer step for all this, desktops and phones during the move, and the rollback after PostgreSQL took
+writes (S5).
+
 ## S4a: the import
 
 `optermix-hub to-postgres <copy of gateway.db> <copy of hub.key> [--dry-run] [--sign-out-all]`, with the address of the empty
@@ -103,7 +120,7 @@ machine that is not reached through SSH. The answer of an operation on the Hub's
 |---|---|
 | 1 no difference; each bad copy stops with its own error | met |
 | 2 on a copy of the owner's database: same identity, password, sessions, devices | **open**: needs S4b and the owner's go-ahead |
-| 3 an old image refuses the fenced file | **open**: S4c |
+| 3 an old image refuses the fenced file | met: 0.15.0 locally, 0.9.1 in CI |
 | 4 refuses a filled target, another schema, the live file; keeps ids above 128 bits | met |
 | 5 a failed transformation leaves the target empty and the source unchanged | met: a write that fails half-way, and a row that arrives changed |
 | 6 rollback gates | **open**: S4c and S5 |
