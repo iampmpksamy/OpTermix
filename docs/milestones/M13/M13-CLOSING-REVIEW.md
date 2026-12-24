@@ -10,8 +10,8 @@ reported 15 findings. Each was checked against the code before it was accepted; 
 | 3 | A move that failed just after closing the old file left no Hub running and said otherwise | medium | fixed, and in the install drill |
 | 4 | A PostgreSQL server that stops answering froze the Hub | medium | fixed with time limits on both sides; the drill freezes the server |
 | 5 | A second restore of the same backup set could write over the WAL of the first | medium | fixed: a restored server archives where its history begins |
-| 6 | Rows without a client column (layouts, sightings, sessions, audit, ...) are visible to a person limited to another client | medium, once a Hub has more people | **open**: before the first Hub with a second person |
-| 7 | Taking a person's last client away lets them see all clients | medium, as 6 | **open**, as 6 |
+| 6 | Rows without a client column (layouts, sightings, sessions, audit, ...) are visible to a person limited to another client | medium, once a Hub has more people | fixed in 0017: such a row is seen only through a machine, task or entry the person may see, or when it is about themselves. A test refuses a new table without a rule |
+| 7 | Taking a person's last client away lets them see all clients | medium, as 6 | fixed in 0017: being limited is stored with the membership; without a client left they see only what has no client |
 | 8 | A way back that failed early could leave the Hub stopped | low | fixed |
 | 9 | A Hub moved without a backup job could not be upgraded | low | fixed: `install.sh --without-backup` |
 | 10 | Restoring a backup brings revoked devices back, without a word | low | the script and the guide say so; it lies in the nature of a restore |
@@ -41,3 +41,9 @@ when this was noticed until the owner signed on 2026-12-24 and decided to keep t
   network. PostgreSQL is on a second network that the Hub joins; its address is trusted only if `OPTERMIX_HUB_TRUSTED_PROXIES` names that
   network, which nothing does. The recommended closing (a Unix socket or mTLS between proxy and Hub) was not built when this review was made (since then: [M13-AR7-PROXY-SOCKET.md](M13-AR7-PROXY-SOCKET.md));
   the owner accepted AR-7 only on the condition that it is, before a release offers PostgreSQL.
+
+## Rows without a client
+
+A machine, task or workspace whose client is empty is still visible to everybody in the organization, limited people too (0003).
+That is the meaning of "no client" in the design, not an oversight: whoever limits a person in M14 or M17 must see which machines have
+no client. What a limited person sees of other people (now: nobody) is decided there as well.
