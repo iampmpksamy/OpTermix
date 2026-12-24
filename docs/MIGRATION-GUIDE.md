@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.15.1 to 0.16.0: PostgreSQL, if you want it](#0151-to-0160-postgresql-if-you-want-it): the Hub image only; the
+  way back is the 0.15.1 image, for a Hub on PostgreSQL after `move-database.sh to-sqlite`.
 - [0.15.0 to 0.15.1: the sign-in limit](#0150-to-0151-the-sign-in-limit): the Hub image only; the
   way back is the 0.15.0 image.
 - [0.14.x to 0.15.0: `opx`, and `hc` from the bundled core](#014x-to-0150-opx-and-hc-from-the-bundled-core):
@@ -23,6 +25,17 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.15.1 to 0.16.0: PostgreSQL, if you want it
+
+The upgrade changes the Hub image only: the Hub stays on SQLite, schema 3, with the same data and settings. Self-hosted
+Compose: set `OPTERMIX_VERSION=0.16.0` in `.env` (or keep the default of the new `compose.yaml`) and run `./install.sh`. CasaOS
+tile: apply the 0.16.0 `deployment/casaos/docker-compose.yml`. The desktop packages and the Android app change only their
+version. Going back: the 0.15.1 image (the 0.15.1 file on CasaOS); devices, keys and kept terminals stay as they were.
+
+Moving to PostgreSQL is a separate step that you choose ([SELF-HOST-DEPLOYMENT.md](SELF-HOST-DEPLOYMENT.md#postgresql-optional)).
+0.15.1 and older cannot read PostgreSQL and refuse the closed SQLite file, so run `./move-database.sh to-sqlite` before you go
+back to them.
 
 ## 0.15.0 to 0.15.1: the sign-in limit
 

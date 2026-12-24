@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-24
+
+### New
+- **Self-hosted Hub: PostgreSQL, if you want it.** `move-database.sh to-postgres` moves a Hub from SQLite to a PostgreSQL that runs beside it, and `to-sqlite` brings it back with every change made since. Devices, keys and signed-in browsers survive the move. Nothing moves by itself: an upgraded Hub stays on SQLite.
+- **On PostgreSQL: a second factor.** Signing in can ask for a code from an authenticator app as well as the password, with recovery codes for a lost phone. It is off until the owner turns it on in Settings.
+- **On PostgreSQL: encrypted backups.** A daily backup and every change after it are encrypted to keys whose private halves never are on the Hub's host; `restore-postgres.sh` restores to a chosen second.
+- **On PostgreSQL: an audit log that shows tampering.** Each entry is chained to the one before it, and the Hub checks the chain every day.
+- **CasaOS tile:** `move-tile.sh` does the same for the tile. It is tested on a copy of the tile, not yet with CasaOS itself.
+
 ### Security
 - **Self-hosted Hub: a socket for the reverse proxy.** With `OPTERMIX_HUB_PROXY_SOCKET` the proxy reaches the Hub over a Unix socket that lets in only the proxy's user, and only there does a header name the visitor's address. Before, every program on the Hub's host could choose the address used for the sign-in limit and the audit log. `OPTERMIX_HUB_TRUSTED_PROXIES` keeps working on SQLite.
 

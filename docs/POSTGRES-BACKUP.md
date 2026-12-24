@@ -1,7 +1,8 @@
 # PostgreSQL backups: keys, copies, restore
 
-**The Hub does not use PostgreSQL yet.** Until the release that moves to it, back up the Hub with `backup.sh`
-([SELF-HOST-DEPLOYMENT.md](SELF-HOST-DEPLOYMENT.md)). This page is for the services `postgres` and `backup`, which are off by default.
+For a Hub that keeps its data in PostgreSQL (optional, from 0.16.0). A Hub on SQLite, the default, is backed up with `backup.sh`
+([SELF-HOST-DEPLOYMENT.md](SELF-HOST-DEPLOYMENT.md)). The services `postgres` and `backup` are off by default; how to move is in
+[SELF-HOST-DEPLOYMENT.md](SELF-HOST-DEPLOYMENT.md#postgresql-optional).
 
 ## What is backed up
 
