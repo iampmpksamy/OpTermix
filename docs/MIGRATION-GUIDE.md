@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.15.0 to 0.15.1: the sign-in limit](#0150-to-0151-the-sign-in-limit): the Hub image only; the
+  way back is the 0.15.0 image.
 - [0.14.x to 0.15.0: `opx`, and `hc` from the bundled core](#014x-to-0150-opx-and-hc-from-the-bundled-core):
   the Hub image only changes its version; the way back is the 0.14.1 image and packages.
 - [0.14.0 to 0.14.1: terminals start in bash](#0140-to-0141-terminals-start-in-bash): the Hub
@@ -21,6 +23,15 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.15.0 to 0.15.1: the sign-in limit
+
+0.15.1 fixes the Hub's limit on wrong passwords, which attempts sent at the same moment could pass.
+Update every self-hosted Hub. Nothing of the data or the settings changes. Self-hosted Compose: set
+`OPTERMIX_VERSION=0.15.1` in `.env` (or keep the default of the new `compose.yaml`) and run
+`./install.sh`. CasaOS tile: apply the 0.15.1 `deployment/casaos/docker-compose.yml`. The desktop
+packages and the Android app change only their version. Going back: the 0.15.0 image (the 0.15.0
+file on CasaOS), which has the flaw again; devices, keys and kept terminals stay as they were.
 
 ## 0.14.x to 0.15.0: `opx`, and `hc` from the bundled core
 
