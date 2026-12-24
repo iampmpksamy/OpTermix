@@ -116,6 +116,9 @@ fn msg(m: &HubMsg) -> Message {
 
 async fn close_with(socket: &mut WebSocket, code: u16, reason: &'static str) {
     let _ = socket.send(Message::Close(Some(CloseFrame { code, reason: Utf8Bytes::from_static(reason) }))).await;
+    // Dropping the socket over unread messages resets the connection, and the client may then never see the code: what it still
+    // sends is read and thrown away until it answers the close, for a second at most.
+    let _ = tokio::time::timeout(Duration::from_secs(1), async { while let Some(Ok(_)) = socket.recv().await {} }).await;
 }
 
 /// An event's text for one socket: `holder.you` set when the holder is this socket's session.
@@ -427,6 +430,44 @@ mod tests {
         // A steady 5 pings a second is never refused.
         let mut l = Limits::new();
         assert!((0..600).all(|i| l.admit(false, t0 + Duration::from_millis(200 * i))));
+    }
+
+    /// The close code arrives although the client was still sending: closing over unread messages resets the connection.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_flooding_client_gets_the_close_code() {
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message as M;
+        let app = axum::Router::new().route("/", axum::routing::get(|ws: WebSocketUpgrade| async {
+            ws.on_upgrade(|mut s| async move {
+                let _ = s.recv().await;
+                close_with(&mut s, close::RATE, "rate").await;
+            })
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let at = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let mut lost = 0;
+        for _ in 0..50 {
+            let tcp = tokio::net::TcpStream::connect(at).await.unwrap();
+            let (mut c, _) = tokio_tungstenite::client_async(format!("ws://{at}/"), tcp).await.unwrap();
+            // Still sending after the Hub closed. A browser whose sending fails reports 1006 and never reads the code.
+            let mut reset = false;
+            for _ in 0..3 {
+                for _ in 0..20 {
+                    reset |= c.send(M::text(r#"{"type":"ping"}"#)).await.is_err();
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let mut code = None;
+            while let Some(Ok(m)) = c.next().await {
+                if let M::Close(Some(f)) = m {
+                    code = Some(u16::from(f.code));
+                }
+            }
+            lost += usize::from(reset || code != Some(close::RATE));
+        }
+        server.abort();
+        assert_eq!(lost, 0, "of 50 clients, so many did not learn why");
     }
 
     #[test]

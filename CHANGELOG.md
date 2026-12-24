@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.
+
 ## [0.16.0] - 2026-12-24
 
 ### New
