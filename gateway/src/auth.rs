@@ -7,7 +7,11 @@
 //! real client address (proxy.rs) and are recorded in `audit.ip`.
 
 use crate::db::{self, Db};
-use anyhow::{Result, bail};
+use crate::factor;
+use crate::store::auth::Proof;
+use crate::store::hub::Store;
+use anyhow::{Context, Result, bail};
+use optermix_protocol::ids::{self, IdKind};
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
 use base64::Engine;
@@ -22,6 +26,7 @@ use std::sync::Mutex;
 
 pub const MIN_PASSWORD: usize = 12;
 pub const MAX_PASSWORD: usize = 1024;
+pub const MAX_CODE: usize = 64;
 /// Failed logins allowed per address in WINDOW, and for everyone together.
 const PER_IP_FAILURES: usize = 5;
 const GLOBAL_FAILURES: usize = 30;
@@ -105,6 +110,40 @@ pub struct Auth {
     /// A real Argon2id hash verified against when the username is wrong, so timing does not
     /// tell an attacker whether the owner's name was right.
     dummy_hash: String,
+    sealer: Option<Arc<factor::Sealer>>,
+}
+
+/// What came of a password, and a code where one is needed.
+#[derive(Debug, PartialEq)]
+pub enum Answer<T> {
+    Yes(T),
+    Wrong,
+    /// The password is right; the person has a second factor and sent no code.
+    NeedsCode,
+}
+
+impl<T> Answer<T> {
+    fn map<U>(self, f: impl FnOnce(T) -> U) -> Answer<U> {
+        match self {
+            Answer::Yes(t) => Answer::Yes(f(t)),
+            Answer::Wrong => Answer::Wrong,
+            Answer::NeedsCode => Answer::NeedsCode,
+        }
+    }
+    #[cfg(test)]
+    pub fn yes(self) -> Option<T> {
+        match self {
+            Answer::Yes(t) => Some(t),
+            _ => None,
+        }
+    }
+}
+
+enum Check {
+    /// The person's name and what the database checks again.
+    Right(String, store::Checked),
+    Wrong,
+    NeedsCode,
 }
 
 impl Auth {
@@ -124,7 +163,14 @@ impl Auth {
             max_age,
             idle,
             dummy_hash: hash_password(&random_token(24))?,
+            sealer: None,
         })
+    }
+
+    /// With the key that seals authenticator secrets.
+    pub fn sealing(mut self, sealer: Arc<factor::Sealer>) -> Auth {
+        self.sealer = Some(sealer);
+        self
     }
 
     pub fn needs_setup(&self) -> Result<bool> {
@@ -213,35 +259,73 @@ impl Auth {
         self.failures.lock().unwrap().len()
     }
 
-    /// Returns (token for the cookie, session) on success.
-    pub fn login(&self, username: &str, password: &str, ip: IpAddr, user_agent: &str) -> Result<Option<(String, Session)>> {
+    /// Checks the password and, when the person has a second factor, `code`: six digits of the app, a recovery code or the content
+    /// of the recovery file. What it returns is checked once more, and used up, by the transaction that acts on it.
+    fn check(&self, username: Option<&str>, password: &str, code: Option<&str>) -> Result<Check> {
         let owner = store::owner(&self.db.lock())?;
-        let ok = match &owner {
-            Some(o) => {
-                let pw = verify_password(password, &o.hash);
-                same(&o.username, username) && pw
-            }
-            None => {
-                verify_password(password, &self.dummy_hash);
-                false
-            }
+        // As long when there is no such person.
+        let right = verify_password(password, owner.as_ref().map_or(&self.dummy_hash, |o| &o.hash));
+        let Some(o) = owner.filter(|o| right && username.is_none_or(|u| same(&o.username, u))) else { return Ok(Check::Wrong) };
+        let factor = store::factor(&self.db.lock())?;
+        let Some(f) = factor else { return Ok(Check::Right(o.username, store::Checked { hash: o.hash, proof: Proof::Nothing })) };
+        let Some(code) = code.map(str::trim).filter(|c| !c.is_empty()) else { return Ok(Check::NeedsCode) };
+        let proof = if let Some(digits) = factor::app_code(code) {
+            let secret = self.sealer.as_ref().context("no Hub key")?.open(&f.sealed, &f.id)?;
+            factor::step_of(&secret, &digits, now(), f.last_step).map(Proof::App)
+        } else if let Some(h) = factor::recovery_hash(code) {
+            Some(Proof::Recovery(h))
+        } else {
+            self.recovery_file().filter(|t| same(t, code)).map(|_| Proof::File)
         };
+        Ok(proof.map_or(Check::Wrong, |proof| Check::Right(o.username, store::Checked { hash: o.hash, proof })))
+    }
+
+    /// The content of the recovery file (`optermix-hub recovery-file`), for an hour after it was made.
+    fn recovery_file(&self) -> Option<String> {
+        let path = self.recovery_path();
+        let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().unwrap_or_default();
+        if age.as_secs() > 3600 {
+            let _ = std::fs::remove_file(&path);
+            return None;
+        }
+        std::fs::read_to_string(path).ok().map(|t| t.trim().to_owned()).filter(|t| t.len() >= 24)
+    }
+
+    fn recovery_path(&self) -> PathBuf {
+        self.setup_token_path.with_file_name(RECOVERY_FILE)
+    }
+
+    /// The recovery file is good for one use.
+    fn used(&self, proof: &Proof) {
+        if *proof == Proof::File {
+            let _ = std::fs::remove_file(self.recovery_path());
+        }
+    }
+
+    /// Token for the cookie and session on success.
+    pub fn login(&self, username: &str, password: &str, code: Option<&str>, ip: IpAddr, user_agent: &str) -> Result<Answer<(String, Session)>> {
         let address = ip.to_string();
-        if let Some(o) = owner.filter(|_| ok) {
-            let token = random_token(32);
-            let csrf = random_token(32);
-            let id = digest(&token);
-            let t = now();
-            let ua: String = user_agent.chars().take(200).collect();
-            // Only if the password is still the one that was checked: a change in between ends every session, and must
-            // not be followed by a new one for the old password.
-            if store::sign_in(&mut self.db.lock(), store::NewSession { id: &id, csrf: &csrf, now: t, expires: t + self.max_age, user_agent: &ua, ip: &address }, &o.hash)? {
-                return Ok(Some((token, Session { id, username: o.username, csrf, reauth_until: 0 })));
+        match self.check(Some(username), password, code)? {
+            Check::NeedsCode => return Ok(Answer::NeedsCode),
+            Check::Wrong => {}
+            Check::Right(username, checked) => {
+                let token = random_token(32);
+                let csrf = random_token(32);
+                let id = digest(&token);
+                let t = now();
+                let ua: String = user_agent.chars().take(200).collect();
+                let proof = checked.proof.clone();
+                // Only if the password is still the one that was checked: a change in between ends every session, and must
+                // not be followed by a new one for the old password.
+                if store::sign_in(&mut self.db.lock(), store::NewSession { id: &id, csrf: &csrf, now: t, expires: t + self.max_age, user_agent: &ua, ip: &address }, checked)? {
+                    self.used(&proof);
+                    return Ok(Answer::Yes((token, Session { id, username, csrf, reauth_until: 0 })));
+                }
             }
         }
         self.failed(ip);
         store::failed(&self.db.lock(), store::Failed::SignIn, &address)?;
-        Ok(None)
+        Ok(Answer::Wrong)
     }
 
     /// The live session for a cookie token, refreshing its idle clock.
@@ -273,35 +357,85 @@ impl Auth {
     /// Step-up: checks the owner's password again and, if right, lets this session perform
     /// sensitive actions until `now + 10 min` (returned, Unix ms). A wrong password counts as a
     /// failed login for `ip` (the same limits; the caller checks `rate_limited` first).
-    pub fn reauth(&self, session_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
-        let Some(hash) = self.check_password(password)? else {
-            self.failed(ip);
-            store::failed(&self.db.lock(), store::Failed::StepUp, &ip.to_string())?;
-            return Ok(None);
-        };
+    pub fn reauth(&self, session_id: &str, password: &str, code: Option<&str>, ip: IpAddr) -> Result<Answer<u64>> {
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
-        Ok(store::step_up(&mut self.db.lock(), session_id, until, &hash, &ip.to_string())?.then_some(until))
+        self.act(password, code, ip, |db| store::failed(db, store::Failed::StepUp, &ip.to_string()), |db, c| store::step_up(db, session_id, until, c, &ip.to_string())).map(|a| a.map(|()| until))
     }
 
-    /// The owner's stored hash when `password` matches it. Takes as long when there is no owner.
-    fn check_password(&self, password: &str) -> Result<Option<String>> {
-        let hash = store::owner(&self.db.lock())?.map(|o| o.hash);
-        let ok = verify_password(password, hash.as_deref().unwrap_or(&self.dummy_hash));
-        Ok(hash.filter(|_| ok))
+    /// Checks password and code, then does `act` with them. What is wrong counts like a failed sign-in and is recorded by `failed`.
+    fn act(&self, password: &str, code: Option<&str>, ip: IpAddr, failed: impl Fn(&Store) -> Result<()>, act: impl FnOnce(&mut Store, store::Checked) -> Result<bool>) -> Result<Answer<()>> {
+        match self.check(None, password, code)? {
+            Check::NeedsCode => Ok(Answer::NeedsCode),
+            Check::Wrong => {
+                self.failed(ip);
+                failed(&self.db.lock())?;
+                Ok(Answer::Wrong)
+            }
+            Check::Right(_, checked) => {
+                let proof = checked.proof.clone();
+                let done = act(&mut self.db.lock(), checked)?;
+                if done {
+                    self.used(&proof);
+                } else if proof != Proof::Nothing {
+                    // A code that was used a moment ago, or a recovery code that is none of the person's.
+                    self.failed(ip);
+                    failed(&self.db.lock())?;
+                }
+                Ok(if done { Answer::Yes(()) } else { Answer::Wrong })
+            }
+        }
     }
 
     /// M10: step-up for a mobile device (`POST /api/v2/mobile/reauth`, a signed request): the
-    /// owner's password again, with the same failure limits as [`Auth::reauth`]. Sets the
-    /// device's `reauth_until`; None for a wrong password or a device that is gone or revoked.
-    pub fn reauth_mobile(&self, device_id: &str, password: &str, ip: IpAddr) -> Result<Option<u64>> {
-        let hash = self.check_password(password)?;
-        let Some(hash) = hash else {
-            self.failed(ip);
-            crate::store::hub::phones::step_up_failed(&self.db.lock(), device_id, &ip.to_string())?;
-            return Ok(None);
-        };
+    /// owner's password (and code) again, with the same failure limits as [`Auth::reauth`]. Sets the
+    /// device's `reauth_until`; `Wrong` also for a device that is gone or revoked.
+    pub fn reauth_mobile(&self, device_id: &str, password: &str, code: Option<&str>, ip: IpAddr) -> Result<Answer<u64>> {
+        use crate::store::hub::phones;
         let until = db::now_ms() + optermix_protocol::limits::REAUTH_MS;
-        Ok(crate::store::hub::phones::step_up(&mut self.db.lock(), device_id, until, &hash, &ip.to_string())?.then_some(until))
+        self.act(password, code, ip, |db| phones::step_up_failed(db, device_id, &ip.to_string()), |db, c| phones::step_up(db, device_id, until, c, &ip.to_string())).map(|a| a.map(|()| until))
+    }
+
+    // ---- M13-S8: the second factor
+
+    /// Whether this Hub can have one, whether it is on, and how many recovery codes are left.
+    pub fn factor_state(&self) -> Result<(bool, bool, u64)> {
+        let db = self.db.lock();
+        Ok((db.has_second_factors(), store::factor(&db)?.is_some(), store::recovery_codes_left(&db)?))
+    }
+
+    /// A new authenticator app that waits for its first code: its id and secret. `None`: one is in use already.
+    pub fn offer_factor(&self) -> Result<Option<(String, [u8; 20])>> {
+        let secret = factor::new_secret();
+        // The id binds the sealed secret to its row.
+        let id = crate::to_postgres::uuid_of(IdKind::Op, &ids::new_id(IdKind::Op)).context("a new id")?;
+        let sealed = self.sealer.as_ref().context("no Hub key")?.seal(&secret, &id)?;
+        Ok(store::offer_factor(&self.db.lock(), &store::Factor { id: id.clone(), sealed, last_step: 0 })?.then_some((id, secret)))
+    }
+
+    /// The app's first code: on success the recovery codes, shown once. A wrong code counts like a failed sign-in.
+    pub fn confirm_factor(&self, session_id: &str, id: &str, code: &str, ip: IpAddr) -> Result<Option<Vec<String>>> {
+        let offered = store::offered_factor(&self.db.lock())?.filter(|f| f.id == id);
+        let step = match (&offered, factor::app_code(code)) {
+            (Some(f), Some(c)) => factor::step_of(&self.sealer.as_ref().context("no Hub key")?.open(&f.sealed, &f.id)?, &c, now(), 0),
+            _ => None,
+        };
+        let (codes, hashes) = recovery_codes();
+        if let Some(step) = step
+            && store::confirm_factor(&self.db.lock(), id, step, &hashes, session_id, &ip.to_string())?
+        {
+            return Ok(Some(codes));
+        }
+        self.failed(ip);
+        Ok(None)
+    }
+
+    pub fn remove_factor(&self, ip: IpAddr) -> Result<bool> {
+        store::remove_factor(&self.db.lock(), &ip.to_string())
+    }
+
+    pub fn renew_recovery_codes(&self, ip: IpAddr) -> Result<Option<Vec<String>>> {
+        let (codes, hashes) = recovery_codes();
+        Ok(store::new_recovery_codes(&self.db.lock(), &hashes, &ip.to_string())?.then_some(codes))
     }
 
     pub fn revoke(&self, id: &str) -> Result<bool> {
@@ -325,19 +459,32 @@ impl Auth {
     /// Changes the password after checking the current one; every other session is revoked.
     /// A wrong current password counts as a failed login for `ip` (the same limits as login and
     /// step-up; the caller checks `rate_limited` first) and is audited `password_change_failed`.
-    pub fn change_password(&self, session_id: &str, current: &str, new: &str, ip: IpAddr) -> Result<bool> {
-        let Some(hash) = self.check_password(current)? else {
-            self.failed(ip);
-            store::failed(&self.db.lock(), store::Failed::PasswordChange, &ip.to_string())?;
-            return Ok(false);
-        };
+    pub fn change_password(&self, session_id: &str, current: &str, code: Option<&str>, new: &str, ip: IpAddr) -> Result<Answer<()>> {
         let new_hash = hash_password(new)?;
-        store::change_password(&mut self.db.lock(), session_id, &hash, &new_hash, &ip.to_string())
+        self.act(current, code, ip, |db| store::failed(db, store::Failed::PasswordChange, &ip.to_string()), |db, c| store::change_password(db, session_id, c, &new_hash, &ip.to_string()))
     }
 
     pub fn audit_tail(&self, n: usize) -> Result<Vec<(u64, String, String)>> {
         crate::store::hub::audit::tail(&self.db.lock(), n)
     }
+}
+
+fn recovery_codes() -> (Vec<String>, Vec<[u8; 32]>) {
+    let codes: Vec<String> = (0..factor::RECOVERY_CODES).map(|_| factor::new_recovery_code()).collect();
+    let hashes = codes.iter().filter_map(|c| factor::recovery_hash(c)).collect();
+    (codes, hashes)
+}
+
+/// The recovery file's name in the data folder.
+pub const RECOVERY_FILE: &str = "recovery-token";
+
+/// `optermix-hub recovery-file`: a way in for whoever lost the phone and the recovery codes and can reach the Hub's data folder. Its
+/// content counts as the code of ONE sign-in, together with the password, within an hour; the second factor ends with it.
+pub fn make_recovery_file(data_dir: &Path) -> Result<PathBuf> {
+    let path = data_dir.join(RECOVERY_FILE);
+    let _ = std::fs::remove_file(&path);
+    write_private(&path, format!("{}\n", random_token(24)).as_bytes())?;
+    Ok(path)
 }
 
 fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
@@ -385,9 +532,9 @@ mod tests {
         let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
         a.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        assert!(a.login("owner", "wrong password!!", ip, "ua").unwrap().is_none());
-        assert!(a.login("nobody", "correct horse battery", ip, "ua").unwrap().is_none());
-        let (token, s) = a.login("owner", "correct horse battery", ip, "ua").unwrap().unwrap();
+        assert!(a.login("owner", "wrong password!!", None, ip, "ua").unwrap().yes().is_none());
+        assert!(a.login("nobody", "correct horse battery", None, ip, "ua").unwrap().yes().is_none());
+        let (token, s) = a.login("owner", "correct horse battery", None, ip, "ua").unwrap().yes().unwrap();
         assert_eq!(a.session(&token).unwrap().unwrap().id, s.id);
         // The database holds a digest, never the cookie value.
         let stored: i64 = a.db.lock().query_row("SELECT COUNT(*) FROM sessions WHERE id = ?1", params![token], |r| r.get(0)).unwrap();
@@ -413,7 +560,7 @@ mod tests {
         std::fs::copy(&key_copy, restored.join("hub.key")).unwrap();
         let b = Auth::open(&restored, 3600, 600).unwrap();
         assert!(!b.needs_setup().unwrap());
-        assert!(b.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "x").unwrap().is_some());
+        assert!(b.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "x").unwrap().yes().is_some());
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -424,7 +571,7 @@ mod tests {
         let ip: IpAddr = "10.0.0.9".parse().unwrap();
         for _ in 0..PER_IP_FAILURES {
             assert!(!a.rate_limited(ip));
-            let _ = a.login("x", "y", ip, "ua");
+            let _ = a.login("x", "y", None, ip, "ua");
         }
         assert!(a.rate_limited(ip));
         assert!(!a.rate_limited("10.0.0.10".parse().unwrap()));
@@ -481,23 +628,23 @@ mod tests {
         let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
         a.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let ip: IpAddr = "10.1.2.3".parse().unwrap();
-        let (token, s) = a.login("owner", "correct horse battery", ip, "ua").unwrap().unwrap();
+        let (token, s) = a.login("owner", "correct horse battery", None, ip, "ua").unwrap().yes().unwrap();
         assert!(!a.session(&token).unwrap().unwrap().stepped_up(crate::db::now_ms()), "a new session is not stepped up");
-        assert!(a.reauth(&s.id, "wrong password!!", ip).unwrap().is_none());
+        assert!(a.reauth(&s.id, "wrong password!!", None, ip).unwrap().yes().is_none());
         assert!(!a.session(&token).unwrap().unwrap().stepped_up(crate::db::now_ms()));
-        let until = a.reauth(&s.id, "correct horse battery", ip).unwrap().unwrap();
+        let until = a.reauth(&s.id, "correct horse battery", None, ip).unwrap().yes().unwrap();
         let now = crate::db::now_ms();
         assert!(until > now && until <= now + optermix_protocol::limits::REAUTH_MS);
         let live = a.session(&token).unwrap().unwrap();
         assert!(live.stepped_up(now) && !live.stepped_up(until));
         // Wrong step-up passwords count like failed logins.
         for _ in 0..PER_IP_FAILURES - 1 {
-            let _ = a.reauth(&s.id, "still wrong!!", ip);
+            let _ = a.reauth(&s.id, "still wrong!!", None, ip);
         }
         assert!(a.rate_limited(ip));
         // A revoked session cannot step up.
         a.revoke(&s.id).unwrap();
-        assert!(a.reauth(&s.id, "correct horse battery", "10.9.9.9".parse().unwrap()).unwrap().is_none());
+        assert!(a.reauth(&s.id, "correct horse battery", None, "10.9.9.9".parse().unwrap()).unwrap().yes().is_none());
         let ips: Vec<String> = a.db.lock().prepare("SELECT ip FROM audit WHERE event IN ('login', 'reauth', 'reauth_failed')").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
         assert!(!ips.is_empty() && ips.iter().all(|i| i == "10.1.2.3"), "audit rows carry the client address: {ips:?}");
         let _ = std::fs::remove_dir_all(d);
@@ -510,13 +657,13 @@ mod tests {
         let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
         a.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        let (t1, s1) = a.login("owner", "correct horse battery", ip, "one").unwrap().unwrap();
-        let (t2, _) = a.login("owner", "correct horse battery", ip, "two").unwrap().unwrap();
-        assert!(!a.change_password(&s1.id, "not it at all", "a brand new passphrase", ip).unwrap());
-        assert!(a.change_password(&s1.id, "correct horse battery", "a brand new passphrase", ip).unwrap());
+        let (t1, s1) = a.login("owner", "correct horse battery", None, ip, "one").unwrap().yes().unwrap();
+        let (t2, _) = a.login("owner", "correct horse battery", None, ip, "two").unwrap().yes().unwrap();
+        assert!(!a.change_password(&s1.id, "not it at all", None, "a brand new passphrase", ip).unwrap().yes().is_some());
+        assert!(a.change_password(&s1.id, "correct horse battery", None, "a brand new passphrase", ip).unwrap().yes().is_some());
         assert!(a.session(&t1).unwrap().is_some());
         assert!(a.session(&t2).unwrap().is_none());
-        assert!(a.login("owner", "a brand new passphrase", ip, "x").unwrap().is_some());
+        assert!(a.login("owner", "a brand new passphrase", None, ip, "x").unwrap().yes().is_some());
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -528,12 +675,12 @@ mod tests {
         let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
         a.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        let (_, s) = a.login("owner", "correct horse battery", ip, "one").unwrap().unwrap();
-        let checked = a.check_password("correct horse battery").unwrap().unwrap();
-        assert!(a.change_password(&s.id, "correct horse battery", "a brand new passphrase", ip).unwrap());
+        let (_, s) = a.login("owner", "correct horse battery", None, ip, "one").unwrap().yes().unwrap();
+        let checked = match a.check(None, "correct horse battery", None).unwrap() { Check::Right(_, c) => c, _ => panic!("the right password") };
+        assert!(a.change_password(&s.id, "correct horse battery", None, "a brand new passphrase", ip).unwrap().yes().is_some());
         let n = store::NewSession { id: "x", csrf: "c", now: now(), expires: now() + 60, user_agent: "", ip: "127.0.0.1" };
-        assert!(!store::sign_in(&mut a.db.lock(), n, &checked).unwrap());
-        assert!(!store::step_up(&mut a.db.lock(), &s.id, u64::MAX >> 1, &checked, "127.0.0.1").unwrap());
+        assert!(!store::sign_in(&mut a.db.lock(), n, checked.clone()).unwrap());
+        assert!(!store::step_up(&mut a.db.lock(), &s.id, u64::MAX >> 1, checked, "127.0.0.1").unwrap());
         assert_eq!(a.sessions(&s.id).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(d);
     }
@@ -546,10 +693,10 @@ mod tests {
         let t = std::fs::read_to_string(a.ensure_setup_token().unwrap().unwrap()).unwrap();
         a.setup(t.trim(), "owner", "correct horse battery").unwrap();
         let ip: IpAddr = "10.3.3.3".parse().unwrap();
-        let (_, s) = a.login("owner", "correct horse battery", ip, "ua").unwrap().unwrap();
+        let (_, s) = a.login("owner", "correct horse battery", None, ip, "ua").unwrap().yes().unwrap();
         for i in 0..PER_IP_FAILURES {
             assert!(!a.rate_limited(ip), "{i}");
-            assert!(!a.change_password(&s.id, "guess guess guess", "a brand new passphrase", ip).unwrap());
+            assert!(!a.change_password(&s.id, "guess guess guess", None, "a brand new passphrase", ip).unwrap().yes().is_some());
         }
         assert!(a.rate_limited(ip), "the sixth guess is refused before checking");
         let n: i64 = a.db.lock().query_row("SELECT COUNT(*) FROM audit WHERE event = 'password_change_failed' AND ip = '10.3.3.3'", [], |r| r.get(0)).unwrap();

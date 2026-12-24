@@ -1157,6 +1157,7 @@ dependencies = [
  "hyper-util",
  "optermix-protocol",
  "rand 0.10.4",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",

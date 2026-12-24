@@ -47,9 +47,16 @@
               <form class="pwf" (ngSubmit)="changePassword()">
                 <label class="field"><span>Current password</span><input type="password" name="cur" [(ngModel)]="pw.current" autocomplete="current-password" /></label>
                 <label class="field"><span>New password (12 characters or more)</span><input type="password" name="new" [(ngModel)]="pw.next" autocomplete="new-password" /></label>
-                <div><button class="btn primary" type="submit" [disabled]="!pw.current || pw.next.length < 12">Change password</button></div>
+                @if (pwCode()) {
+                  <label class="field"><span>Code from your authenticator app, or a recovery code</span><input name="code" [(ngModel)]="pw.code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" /></label>
+                }
+                <div><button class="btn primary" type="submit" [disabled]="!pw.current || pw.next.length < 12 || (pwCode() && !pw.code)">Change password</button></div>
               </form>
               @if (pwMsg()) { <p class="hint" role="status">{{ pwMsg() }}</p> }
+            </div>
+            <div class="card box">
+              <h2>Authenticator app</h2>
+              <rea-second-factor />
             </div>
             <div class="card box">
               <h2>Signed-in browsers</h2>

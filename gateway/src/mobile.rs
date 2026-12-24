@@ -793,6 +793,9 @@ pub async fn hello(State(st): State<AppState>, headers: HeaderMap, body: Bytes) 
 #[serde(deny_unknown_fields)]
 struct ReauthBody {
     password: String,
+    /// M13-S8: needed when the person has a second factor.
+    #[serde(default)]
+    code: Option<String>,
 }
 
 /// `POST /api/v2/mobile/reauth {password}` (signed): step-up for this device for 10 minutes,
@@ -807,13 +810,12 @@ pub async fn reauth(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<S
         Ok(b) => b,
         Err(r) => return r,
     };
-    if b.password.len() > crate::auth::MAX_PASSWORD {
+    if b.password.len() > crate::auth::MAX_PASSWORD || b.code.as_ref().is_some_and(|c| c.len() > crate::auth::MAX_CODE) {
         return api_v2::fail(StatusCode::BAD_REQUEST, "invalid", "Too long", Value::Null);
     }
     let st2 = st.clone();
-    match tokio::task::spawn_blocking(move || st2.auth.reauth_mobile(&ctx.device_id, &b.password, ip)).await {
-        Ok(Ok(Some(until))) => Json(json!({"reauth_until": until})).into_response(),
-        Ok(Ok(None)) => api_v2::fail(StatusCode::UNAUTHORIZED, "bad_credentials", "Wrong password", Value::Null),
+    match tokio::task::spawn_blocking(move || st2.auth.reauth_mobile(&ctx.device_id, &b.password, b.code.as_deref(), ip)).await {
+        Ok(Ok(a)) => api_v2::stepped(a),
         Ok(Err(e)) => api_v2::internal(e),
         Err(e) => api_v2::internal(e),
     }
@@ -1284,8 +1286,8 @@ mod tests {
         st.hub.set_mobile_enabled(false);
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
-        st.auth.reauth(&s.id, "correct horse battery", "127.0.0.1".parse().unwrap()).unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
+        st.auth.reauth(&s.id, "correct horse battery", None, "127.0.0.1".parse().unwrap()).unwrap().yes().unwrap();
         let cookie = format!("{}={token}", st.cfg.cookie_name());
         let h = [("origin", "http://127.0.0.1:8787"), ("cookie", cookie.as_str()), ("x-csrf-token", s.csrf.as_str()), ("content-type", "application/json")];
         let (status, v) = call(&st, Method::GET, "/api/v2/hub", &[], Body::empty()).await;

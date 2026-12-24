@@ -707,7 +707,7 @@ pub(crate) mod tests {
     fn owner(st: &AppState) -> (String, String, String) {
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         (format!("{}={token}", st.cfg.cookie_name()), s.csrf, s.id)
     }
 

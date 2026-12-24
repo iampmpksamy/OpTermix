@@ -46,6 +46,40 @@ pub struct NewSession<'a> {
     pub ip: &'a str,
 }
 
+/// What was shown beside the password. The database checks it again in the transaction that uses it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Proof {
+    /// Nothing: right only while the person has no second factor.
+    Nothing,
+    /// A code of the authenticator app, of this time step.
+    App(u64),
+    /// The hash of a recovery code.
+    Recovery([u8; 32]),
+    /// The one-time file from the Hub's data folder: the second factor ends with it.
+    File,
+}
+
+/// A password that was right, by its stored hash, and what came with it.
+#[derive(Clone, Debug)]
+pub struct Checked {
+    pub hash: String,
+    pub proof: Proof,
+}
+
+impl From<&str> for Checked {
+    fn from(hash: &str) -> Checked {
+        Checked { hash: hash.to_owned(), proof: Proof::Nothing }
+    }
+}
+
+/// An authenticator app: its secret is sealed (`crate::factor`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Factor {
+    pub id: String,
+    pub sealed: Vec<u8>,
+    pub last_step: u64,
+}
+
 /// What a step-up, a sign-in or a password change failed at; the name of its audit event.
 #[derive(Clone, Copy)]
 pub enum Failed {
@@ -110,9 +144,10 @@ pub fn create_owner(db: &mut Connection, username: &str, hash: &str, now: u64) -
 
 /// Stores a session for a password that matched `verified`. `false`: the password was changed since it was checked, so
 /// nothing was stored. Sessions that ended more than a day ago are removed.
-pub fn sign_in(db: &mut Connection, s: NewSession<'_>, verified: &str) -> Result<bool> {
+pub fn sign_in(db: &mut Connection, s: NewSession<'_>, verified: impl Into<Checked>) -> Result<bool> {
+    let verified = verified.into();
     let tx = db.transaction()?;
-    if owner(&tx)?.is_none_or(|o| o.hash != verified) {
+    if owner(&tx)?.is_none_or(|o| o.hash != verified.hash) {
         return Ok(false);
     }
     tx.execute(
@@ -147,9 +182,10 @@ pub fn touch(db: &Connection, id: &str, now: u64) -> Result<()> {
 
 /// Lets a session do sensitive things until `until` (Unix ms), for a password that matched `verified`. `false`: the session
 /// ended, or the password was changed since it was checked.
-pub fn step_up(db: &mut Connection, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool> {
+pub fn step_up(db: &mut Connection, id: &str, until: u64, verified: impl Into<Checked>, ip: &str) -> Result<bool> {
+    let verified = verified.into();
     let tx = db.transaction()?;
-    if tx.execute("UPDATE sessions SET reauth_until = ?1 WHERE id = ?2 AND revoked = 0 AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, id, verified])? == 0 {
+    if tx.execute("UPDATE sessions SET reauth_until = ?1 WHERE id = ?2 AND revoked = 0 AND EXISTS (SELECT 1 FROM owner WHERE hash = ?3)", params![until as i64, id, verified.hash])? == 0 {
         return Ok(false);
     }
     by_owner(&tx, "reauth", short(id), ip)?;
@@ -183,9 +219,10 @@ pub fn sessions(db: &Connection, now: u64) -> Result<Vec<Listed>> {
 
 /// Stores a new password hash and ends every other session, for a password that matched `verified`. `false`: another change
 /// was faster, nothing changed.
-pub fn change_password(db: &mut Connection, keep: &str, verified: &str, new: &str, ip: &str) -> Result<bool> {
+pub fn change_password(db: &mut Connection, keep: &str, verified: impl Into<Checked>, new: &str, ip: &str) -> Result<bool> {
+    let verified = verified.into();
     let tx = db.transaction()?;
-    if tx.execute("UPDATE owner SET hash = ?1 WHERE id = 1 AND hash = ?2", params![new, verified])? == 0 {
+    if tx.execute("UPDATE owner SET hash = ?1 WHERE id = 1 AND hash = ?2", params![new, verified.hash])? == 0 {
         return Ok(false);
     }
     revoke_others(&tx, keep)?;
@@ -206,6 +243,29 @@ pub fn set(db: &mut Connection, s: Setting<'_>, ip: &str) -> Result<()> {
     by_owner(&tx, event, detail, ip)?;
     tx.commit()?;
     Ok(())
+}
+
+// A second factor exists only on PostgreSQL: the last SQLite release has no place for it, and a way back must stay possible.
+pub fn factor(_: &Connection) -> Result<Option<Factor>> {
+    Ok(None)
+}
+pub fn offered_factor(_: &Connection) -> Result<Option<Factor>> {
+    Ok(None)
+}
+pub fn offer_factor(_: &Connection, _: &Factor) -> Result<bool> {
+    anyhow::bail!("a second factor needs PostgreSQL")
+}
+pub fn confirm_factor(_: &Connection, _: &str, _: u64, _: &[[u8; 32]], _: &str, _: &str) -> Result<bool> {
+    anyhow::bail!("a second factor needs PostgreSQL")
+}
+pub fn remove_factor(_: &Connection, _: &str) -> Result<bool> {
+    Ok(false)
+}
+pub fn new_recovery_codes(_: &Connection, _: &[[u8; 32]], _: &str) -> Result<bool> {
+    Ok(false)
+}
+pub fn recovery_codes_left(_: &Connection) -> Result<u64> {
+    Ok(0)
 }
 
 /// The same operations on PostgreSQL. The scope's person is the owner. Ended sessions stay for as long as the audit that names
@@ -276,22 +336,168 @@ pub mod pg {
         })
     }
 
+    impl Proof {
+        /// As `factor_method` stores it.
+        pub fn method(&self) -> Option<&'static str> {
+            match self {
+                Proof::App(_) => Some("totp"),
+                Proof::Recovery(_) => Some("recovery_code"),
+                Proof::Nothing | Proof::File => None,
+            }
+        }
+    }
+
+    /// Whether the password is still the one that was checked, and what came with it is enough; uses it up. The answer is the proof
+    /// that counted: `Nothing` when the person has no second factor, whatever was sent.
+    pub async fn passes(c: &mut PgConnection, v: &Checked, ip: &str) -> Result<Option<Proof>> {
+        if !still(c, &v.hash).await? {
+            return Ok(None);
+        }
+        // `still` holds the person's row, so nobody turns the factor on or uses the same code meanwhile.
+        if sqlx::query("SELECT 1 FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL").fetch_optional(&mut *c).await?.is_none() {
+            return Ok(Some(Proof::Nothing));
+        }
+        let used = match &v.proof {
+            Proof::Nothing => false,
+            Proof::App(step) => sqlx::query("UPDATE identity.second_factors SET last_step = $1 WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL AND last_step < $1").bind(*step as i64).execute(&mut *c).await?.rows_affected() == 1,
+            Proof::Recovery(h) => {
+                let used = sqlx::query("UPDATE identity.recovery_codes SET used_at = clock_timestamp() WHERE user_id = optermix.setting_user() AND code_hash = $1 AND used_at IS NULL").bind(&h[..]).execute(&mut *c).await?.rows_affected() == 1;
+                if used {
+                    by_owner(c, "recovery_code_used", "", ip).await?;
+                }
+                used
+            }
+            Proof::File => {
+                drop_factor(c).await?;
+                by_owner(c, "second_factor_reset", "", ip).await?;
+                true
+            }
+        };
+        Ok(used.then(|| v.proof.clone()))
+    }
+
+    async fn drop_factor(c: &mut PgConnection) -> Result<bool> {
+        sqlx::query("DELETE FROM identity.recovery_codes WHERE user_id = optermix.setting_user()").execute(&mut *c).await?;
+        Ok(sqlx::query("DELETE FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL").execute(&mut *c).await?.rows_affected() == 1)
+    }
+
+    async fn store_codes(c: &mut PgConnection, codes: &[[u8; 32]]) -> Result<()> {
+        sqlx::query("DELETE FROM identity.recovery_codes WHERE user_id = optermix.setting_user()").execute(&mut *c).await?;
+        for h in codes {
+            sqlx::query("INSERT INTO identity.recovery_codes (user_id, code_hash, created_at) VALUES (optermix.setting_user(), $1, clock_timestamp())").bind(&h[..]).execute(&mut *c).await?;
+        }
+        Ok(())
+    }
+
+    /// Holds the person's row, as `still` does.
+    async fn hold(c: &mut PgConnection) -> Result<()> {
+        sqlx::query("SELECT 1 FROM identity.users WHERE id = optermix.setting_user() FOR UPDATE").execute(c).await?;
+        Ok(())
+    }
+
+    fn read(pg: &Pg, scope: &Scope, which: &'static str) -> Result<Option<Factor>> {
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                let r = sqlx::query(which).fetch_optional(c).await?;
+                r.map(|r| Ok(Factor { id: r.try_get(0)?, sealed: r.try_get(1)?, last_step: r.try_get::<i64, _>(2)?.max(0) as u64 })).transpose()
+            })
+        })
+    }
+
+    /// The authenticator app in use.
+    pub fn factor(pg: &Pg, scope: &Scope) -> Result<Option<Factor>> {
+        read(pg, scope, "SELECT id::text, secret, last_step FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL")
+    }
+
+    /// One that waits for its first code, ten minutes at most.
+    pub fn offered_factor(pg: &Pg, scope: &Scope) -> Result<Option<Factor>> {
+        read(pg, scope, "SELECT id::text, secret, last_step FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NULL AND created_at > clock_timestamp() - interval '10 minutes'")
+    }
+
+    /// Stores an app that waits for its first code, in place of an earlier one. `false`: one is in use already.
+    pub fn offer_factor(pg: &Pg, scope: &Scope, f: &Factor) -> Result<bool> {
+        let f = f.clone();
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                hold(c).await?;
+                if sqlx::query("SELECT 1 FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL").fetch_optional(&mut *c).await?.is_some() {
+                    return Ok(false);
+                }
+                sqlx::query("DELETE FROM identity.second_factors WHERE user_id = optermix.setting_user()").execute(&mut *c).await?;
+                sqlx::query("INSERT INTO identity.second_factors (id, user_id, kind, secret, created_at) VALUES ($1::uuid, optermix.setting_user(), 'totp', $2, clock_timestamp())").bind(f.id).bind(f.sealed).execute(c).await?;
+                Ok(true)
+            })
+        })
+    }
+
+    /// The first code was right: the app is in use from now on, with new recovery codes; every other browser signs in again.
+    pub fn confirm_factor(pg: &Pg, scope: &Scope, id: &str, step: u64, codes: &[[u8; 32]], session: &str, ip: &str) -> Result<bool> {
+        let (id, codes, session, ip) = (id.to_owned(), codes.to_vec(), session.to_owned(), ip.to_owned());
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                hold(c).await?;
+                let n = sqlx::query("UPDATE identity.second_factors SET confirmed_at = clock_timestamp(), last_step = $2 WHERE id = $1::uuid AND user_id = optermix.setting_user() AND confirmed_at IS NULL AND created_at > clock_timestamp() - interval '10 minutes'")
+                    .bind(id).bind(step as i64).execute(&mut *c).await?.rows_affected();
+                if n != 1 {
+                    return Ok(false);
+                }
+                store_codes(c, &codes).await?;
+                sqlx::query("UPDATE identity.authentication_sessions SET factor_method = 'totp', factor_verified_at = clock_timestamp(), assurance = 'password+second_factor' WHERE token_hash = $1").bind(&session).execute(&mut *c).await?;
+                end(c, &session, true, "second_factor_added").await?;
+                by_owner(c, "second_factor_added", "", &ip).await?;
+                Ok(true)
+            })
+        })
+    }
+
+    pub fn remove_factor(pg: &Pg, scope: &Scope, ip: &str) -> Result<bool> {
+        let ip = ip.to_owned();
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                hold(c).await?;
+                let had = drop_factor(c).await?;
+                if had {
+                    by_owner(c, "second_factor_removed", "", &ip).await?;
+                }
+                Ok(had)
+            })
+        })
+    }
+
+    /// New recovery codes in place of all earlier ones. `false`: there is no second factor.
+    pub fn new_recovery_codes(pg: &Pg, scope: &Scope, codes: &[[u8; 32]], ip: &str) -> Result<bool> {
+        let (codes, ip) = (codes.to_vec(), ip.to_owned());
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                hold(c).await?;
+                if sqlx::query("SELECT 1 FROM identity.second_factors WHERE user_id = optermix.setting_user() AND confirmed_at IS NOT NULL").fetch_optional(&mut *c).await?.is_none() {
+                    return Ok(false);
+                }
+                store_codes(c, &codes).await?;
+                by_owner(c, "recovery_codes_renewed", "", &ip).await?;
+                Ok(true)
+            })
+        })
+    }
+
+    pub fn recovery_codes_left(pg: &Pg, scope: &Scope) -> Result<u64> {
+        pg.tx(scope, |c| Box::pin(async move { Ok(sqlx::query("SELECT count(*) FROM identity.recovery_codes WHERE user_id = optermix.setting_user() AND used_at IS NULL").fetch_one(c).await?.try_get::<i64, _>(0)?.max(0) as u64) }))
+    }
+
     /// Whether `hash` is still the password; keeps it so until the transaction ends.
-    pub async fn still(c: &mut PgConnection, hash: &str) -> Result<bool> {
+    async fn still(c: &mut PgConnection, hash: &str) -> Result<bool> {
         Ok(sqlx::query("SELECT 1 FROM identity.users WHERE id = optermix.setting_user() AND status = 'active' AND password_hash = $1 FOR UPDATE").bind(hash).fetch_optional(c).await?.is_some())
     }
 
-    pub fn sign_in(pg: &Pg, scope: &Scope, s: NewSession<'_>, verified: &str) -> Result<bool> {
-        let (id, csrf, ua, ip, verified) = (s.id.to_owned(), s.csrf.to_owned(), s.user_agent.to_owned(), s.ip.to_owned(), verified.to_owned());
+    pub fn sign_in(pg: &Pg, scope: &Scope, s: NewSession<'_>, verified: impl Into<Checked>) -> Result<bool> {
+        let (id, csrf, ua, ip, verified) = (s.id.to_owned(), s.csrf.to_owned(), s.user_agent.to_owned(), s.ip.to_owned(), verified.into());
         let (now, expires) = (s.now as i64, s.expires as i64);
         pg.tx(scope, move |c| {
             Box::pin(async move {
-                if !still(c, &verified).await? {
-                    return Ok(false);
-                }
+                let Some(with) = passes(c, &verified, &ip).await? else { return Ok(false) };
                 sqlx::query(
-                    "INSERT INTO identity.authentication_sessions (token_hash, user_id, assurance, csrf, created_at, last_seen_at, expires_at, user_agent, address)
-                     VALUES ($1, optermix.setting_user(), 'password', $2, to_timestamp($3), to_timestamp($3), to_timestamp($4), $5, $6::inet)",
+                    "INSERT INTO identity.authentication_sessions (token_hash, user_id, assurance, csrf, created_at, last_seen_at, expires_at, user_agent, address, factor_method, factor_verified_at)
+                     VALUES ($1, optermix.setting_user(), CASE WHEN $7::text IS NULL THEN 'password' ELSE 'password+second_factor' END, $2, to_timestamp($3), to_timestamp($3), to_timestamp($4), $5, $6::inet, $7, CASE WHEN $7 IS NOT NULL THEN clock_timestamp() END)",
                 )
                 .bind(&id)
                 .bind(&csrf)
@@ -299,6 +505,7 @@ pub mod pg {
                 .bind(expires)
                 .bind(&ua)
                 .bind(&ip)
+                .bind(with.method())
                 .execute(&mut *c)
                 .await?;
                 by_owner(c, "login", &ip, &ip).await?;
@@ -338,17 +545,17 @@ pub mod pg {
         })
     }
 
-    pub fn step_up(pg: &Pg, scope: &Scope, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool> {
-        let (id, verified, ip) = (id.to_owned(), verified.to_owned(), ip.to_owned());
+    pub fn step_up(pg: &Pg, scope: &Scope, id: &str, until: u64, verified: impl Into<Checked>, ip: &str) -> Result<bool> {
+        let (id, verified, ip) = (id.to_owned(), verified.into(), ip.to_owned());
         pg.tx(scope, move |c| {
             Box::pin(async move {
-                if !still(c, &verified).await? {
+                if sqlx::query("SELECT 1 FROM identity.authentication_sessions WHERE token_hash = $1 AND revoked_at IS NULL FOR UPDATE").bind(&id).fetch_optional(&mut *c).await?.is_none() {
                     return Ok(false);
                 }
-                let done = sqlx::query("UPDATE identity.authentication_sessions SET reauth_until = to_timestamp($2 / 1000.0) WHERE token_hash = $1 AND revoked_at IS NULL").bind(&id).bind(until as i64).execute(&mut *c).await?;
-                if done.rows_affected() == 0 {
-                    return Ok(false);
-                }
+                let Some(with) = passes(c, &verified, &ip).await? else { return Ok(false) };
+                sqlx::query("UPDATE identity.authentication_sessions SET reauth_until = to_timestamp($2 / 1000.0), factor_method = $3, factor_verified_at = CASE WHEN $3::text IS NOT NULL THEN clock_timestamp() END,
+                        assurance = CASE WHEN $3 IS NOT NULL THEN 'password+second_factor' ELSE assurance END WHERE token_hash = $1")
+                    .bind(&id).bind(until as i64).bind(with.method()).execute(&mut *c).await?;
                 by_owner(c, "reauth", short(&id), &ip).await?;
                 Ok(true)
             })
@@ -397,11 +604,11 @@ pub mod pg {
         })
     }
 
-    pub fn change_password(pg: &Pg, scope: &Scope, keep: &str, verified: &str, new: &str, ip: &str) -> Result<bool> {
-        let (keep, verified, new, ip) = (keep.to_owned(), verified.to_owned(), new.to_owned(), ip.to_owned());
+    pub fn change_password(pg: &Pg, scope: &Scope, keep: &str, verified: impl Into<Checked>, new: &str, ip: &str) -> Result<bool> {
+        let (keep, verified, new, ip) = (keep.to_owned(), verified.into(), new.to_owned(), ip.to_owned());
         pg.tx(scope, move |c| {
             Box::pin(async move {
-                if !still(c, &verified).await? {
+                if passes(c, &verified, &ip).await?.is_none() {
                     return Ok(false);
                 }
                 let done = sqlx::query("UPDATE identity.users SET password_hash = $1, password_changed_at = clock_timestamp(), updated_at = clock_timestamp(), rev = rev + 1 WHERE id = optermix.setting_user()").bind(&new).execute(&mut *c).await?;
@@ -558,5 +765,51 @@ mod tests {
         assert_eq!(super::pg::owner(&p, &scope).unwrap().unwrap().hash, "hash-2");
         assert_eq!(super::pg::revoke_others(&p, &other, "x").unwrap(), 0);
         assert!(!super::pg::session(&p, &scope, &a).unwrap().unwrap().revoked);
+    }
+
+    /// Everything a second factor can be asked, on PostgreSQL. Runs after `sign_in_on_postgres` (`hash-2` is the password) and leaves
+    /// none behind.
+    #[test]
+    fn sign_in_with_a_second_factor_on_postgres() {
+        use super::pg as db;
+        let Some(p) = crate::store::tests::postgres() else { return };
+        let s = p.scope.clone();
+        let with = |proof: Proof| Checked { hash: "hash-2".into(), proof };
+        let me = "f".repeat(64);
+        assert!(db::sign_in(&p, &s, new(&me, T), "hash-2").unwrap());
+        assert_eq!((db::factor(&p, &s).unwrap(), db::recovery_codes_left(&p, &s).unwrap()), (None, 0));
+        // Offered twice: the second one counts; neither is on before its first code.
+        let f = |n: u8| Factor { id: format!("0f000000-0000-4000-8000-00000000000{n}"), sealed: vec![n; 48], last_step: 0 };
+        assert!(db::offer_factor(&p, &s, &f(1)).unwrap() && db::offer_factor(&p, &s, &f(2)).unwrap());
+        assert_eq!((db::offered_factor(&p, &s).unwrap(), db::factor(&p, &s).unwrap()), (Some(f(2)), None));
+        assert!(db::step_up(&p, &s, &me, 5, "hash-2", IP).unwrap(), "not on yet");
+        let codes = [[1u8; 32], [2; 32]];
+        assert!(!db::confirm_factor(&p, &s, &f(1).id, 100, &codes, &me, IP).unwrap(), "the one that was replaced");
+        let other = "9".repeat(64);
+        assert!(db::sign_in(&p, &s, new(&other, T), "hash-2").unwrap());
+        assert!(db::confirm_factor(&p, &s, &f(2).id, 100, &codes, &me, IP).unwrap() && !db::confirm_factor(&p, &s, &f(2).id, 101, &codes, &me, IP).unwrap());
+        assert!(db::session(&p, &s, &other).unwrap().unwrap().revoked && !db::session(&p, &s, &me).unwrap().unwrap().revoked, "every other browser signs in again");
+        assert_eq!((db::factor(&p, &s).unwrap(), db::recovery_codes_left(&p, &s).unwrap()), (Some(Factor { last_step: 100, ..f(2) }), 2));
+        assert!(!db::offer_factor(&p, &s, &f(3)).unwrap(), "one is on");
+        // The password alone opens nothing now, wherever it is asked.
+        assert!(!db::sign_in(&p, &s, new(&"8".repeat(64), T), "hash-2").unwrap() && !db::step_up(&p, &s, &me, 5, "hash-2", IP).unwrap() && !db::change_password(&p, &s, &me, "hash-2", "hash-3", IP).unwrap());
+        // A code counts once, and an older one not at all.
+        assert!(db::sign_in(&p, &s, new(&"8".repeat(64), T), with(Proof::App(101))).unwrap() && !db::step_up(&p, &s, &me, 5, with(Proof::App(101)), IP).unwrap() && !db::step_up(&p, &s, &me, 5, with(Proof::App(99)), IP).unwrap());
+        assert!(db::step_up(&p, &s, &me, 5, with(Proof::App(102)), IP).unwrap());
+        // With a wrong password it is not used up.
+        assert!(!db::step_up(&p, &s, &me, 5, Checked { hash: "hash-0".into(), proof: Proof::App(103) }, IP).unwrap() && db::step_up(&p, &s, &me, 5, with(Proof::App(103)), IP).unwrap());
+        assert!(!db::step_up(&p, &s, &me, 5, with(Proof::Recovery([9; 32])), IP).unwrap() && db::step_up(&p, &s, &me, 5, with(Proof::Recovery([1; 32])), IP).unwrap() && !db::step_up(&p, &s, &me, 5, with(Proof::Recovery([1; 32])), IP).unwrap());
+        assert_eq!(db::recovery_codes_left(&p, &s).unwrap(), 1);
+        assert!(db::new_recovery_codes(&p, &s, &[[3; 32]], IP).unwrap() && !db::step_up(&p, &s, &me, 5, with(Proof::Recovery([2; 32])), IP).unwrap(), "earlier codes ended");
+        // Another person sees none of it.
+        let them = Scope { user: crate::store::tests::OTHER.into(), org: s.org.clone() };
+        assert_eq!((db::factor(&p, &them).unwrap(), db::recovery_codes_left(&p, &them).unwrap(), db::remove_factor(&p, &them, IP).unwrap()), (None, 0, false));
+        // The file from the data folder ends it; so does removing it.
+        assert!(db::step_up(&p, &s, &me, 5, with(Proof::File), IP).unwrap());
+        assert_eq!((db::factor(&p, &s).unwrap(), db::recovery_codes_left(&p, &s).unwrap()), (None, 0));
+        assert!(db::offer_factor(&p, &s, &f(4)).unwrap() && db::confirm_factor(&p, &s, &f(4).id, 200, &codes, &me, IP).unwrap() && db::remove_factor(&p, &s, IP).unwrap() && !db::remove_factor(&p, &s, IP).unwrap());
+        assert!(!db::new_recovery_codes(&p, &s, &codes, IP).unwrap() && db::step_up(&p, &s, &me, 5, "hash-2", IP).unwrap());
+        let tail: Vec<String> = audit::pg::tail(&p, &s, 30).unwrap().into_iter().map(|e| e.1).filter(|e| e.contains("factor") || e.contains("recovery")).collect();
+        assert_eq!(tail, ["second_factor_removed", "second_factor_added", "second_factor_reset", "recovery_codes_renewed", "recovery_code_used", "second_factor_added"]);
     }
 }

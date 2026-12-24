@@ -47,6 +47,10 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/hub", get(hub))
         .route("/auth/reauth", post(reauth))
+        .route("/auth/mfa", get(mfa_state))
+        .route("/auth/mfa/totp", post(totp_begin).delete(totp_remove))
+        .route("/auth/mfa/totp/confirm", post(totp_confirm))
+        .route("/auth/recovery-codes", post(recovery_codes))
         .route("/settings/ecosystem", get(settings).put(put_settings))
         .route("/runtime", get(runtime))
         .route("/pairing/windows", post(open_window))
@@ -285,6 +289,9 @@ async fn hub(State(st): State<AppState>) -> Response {
 #[serde(deny_unknown_fields)]
 struct ReauthBody {
     password: String,
+    /// M13-S8: needed when the person has a second factor.
+    #[serde(default)]
+    code: Option<String>,
 }
 
 /// `POST /api/v2/auth/reauth {password}`: step-up for 10 minutes, rate-limited like login.
@@ -301,15 +308,113 @@ async fn reauth(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socke
         Ok(b) => b,
         Err(r) => return r,
     };
-    if b.password.len() > crate::auth::MAX_PASSWORD {
+    if b.password.len() > crate::auth::MAX_PASSWORD || b.code.as_ref().is_some_and(|c| c.len() > crate::auth::MAX_CODE) {
         return fail(StatusCode::BAD_REQUEST, "invalid", "Too long", Value::Null);
     }
     let st2 = st.clone();
-    match blocking(move || st2.auth.reauth(&s.id, &b.password, ip)).await {
-        Ok(Ok(Some(until))) => Json(json!({"reauth_until": until})).into_response(),
-        Ok(Ok(None)) => fail(StatusCode::UNAUTHORIZED, "bad_credentials", "Wrong password", Value::Null),
+    match blocking(move || st2.auth.reauth(&s.id, &b.password, b.code.as_deref(), ip)).await {
+        Ok(Ok(a)) => stepped(a),
         Ok(Err(e)) => internal(e),
         Err(r) => r,
+    }
+}
+
+/// The answer to a step-up, of a browser or a phone.
+pub(crate) fn stepped(a: crate::auth::Answer<u64>) -> Response {
+    use crate::auth::Answer;
+    match a {
+        Answer::Yes(until) => Json(json!({"reauth_until": until})).into_response(),
+        Answer::NeedsCode => fail(StatusCode::UNAUTHORIZED, "second_factor_required", "Enter the code from your authenticator app, or a recovery code", Value::Null),
+        Answer::Wrong => fail(StatusCode::UNAUTHORIZED, "bad_credentials", "Wrong password or code", Value::Null),
+    }
+}
+
+// ---- M13-S8 (#113): the second factor ------------------------------------------------------------
+
+fn no_factor_here() -> Response {
+    fail(StatusCode::CONFLICT, "needs_postgres", "A second factor needs a Hub that keeps its data in PostgreSQL", Value::Null)
+}
+
+/// `GET /api/v2/auth/mfa` → `{available, totp, recovery_codes_left}`.
+async fn mfa_state(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(r) = owner(&st, &headers) {
+        return r;
+    }
+    match st.auth.factor_state() {
+        Ok((available, on, left)) => Json(json!({"available": available, "totp": on, "recovery_codes_left": left})).into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+/// `POST /api/v2/auth/mfa/totp` (step-up) → `{enrolment_id, secret, otpauth_uri}`, the secret shown once. Nothing is on yet.
+async fn totp_begin(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    let s = match stepped_up(&st, &headers) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    if !st.db.lock().has_second_factors() {
+        return no_factor_here();
+    }
+    match st.auth.offer_factor() {
+        Ok(Some((id, secret))) => Json(json!({"enrolment_id": id, "secret": crate::factor::base32(&secret), "otpauth_uri": crate::factor::otpauth_uri(&secret, &st.hub.name(), &s.username)})).into_response(),
+        Ok(None) => fail(StatusCode::CONFLICT, "already_on", "A second factor is on already; remove it first", Value::Null),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TotpConfirm {
+    enrolment_id: String,
+    code: String,
+}
+
+/// `POST /api/v2/auth/mfa/totp/confirm {enrolment_id, code}` (step-up) → `{codes}`: the recovery codes, shown once. Only now is it on,
+/// and every other browser signs in again.
+async fn totp_confirm(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: Bytes) -> Response {
+    let s = match stepped_up(&st, &headers) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    let ip = client_ip(&st, peer, &headers);
+    if st.auth.rate_limited(ip) {
+        return fail(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many failed attempts; wait ten minutes", Value::Null);
+    }
+    let b: TotpConfirm = match parse(&body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    if !st.db.lock().has_second_factors() {
+        return no_factor_here();
+    }
+    match st.auth.confirm_factor(&s.id, &b.enrolment_id, &b.code, ip) {
+        Ok(Some(codes)) => Json(json!({"codes": codes})).into_response(),
+        Ok(None) => fail(StatusCode::UNPROCESSABLE_ENTITY, "bad_code", "That code is not right now. Check the time on both devices; after ten minutes, start again", Value::Null),
+        Err(e) => internal(e),
+    }
+}
+
+/// `DELETE /api/v2/auth/mfa/totp` (step-up, which needs a code while it is on).
+async fn totp_remove(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    if let Err(r) = stepped_up(&st, &headers) {
+        return r;
+    }
+    match st.auth.remove_factor(client_ip(&st, peer, &headers)) {
+        Ok(true) => Json(json!({"totp": false})).into_response(),
+        Ok(false) => fail(StatusCode::NOT_FOUND, "not_found", "There is no second factor", Value::Null),
+        Err(e) => internal(e),
+    }
+}
+
+/// `POST /api/v2/auth/recovery-codes` (step-up) → `{codes}`; every earlier code ends.
+async fn recovery_codes(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    if let Err(r) = stepped_up(&st, &headers) {
+        return r;
+    }
+    match st.auth.renew_recovery_codes(client_ip(&st, peer, &headers)) {
+        Ok(Some(codes)) => Json(json!({"codes": codes})).into_response(),
+        Ok(None) => fail(StatusCode::NOT_FOUND, "not_found", "There is no second factor", Value::Null),
+        Err(e) => internal(e),
     }
 }
 
@@ -1412,7 +1517,7 @@ pub(crate) mod tests {
     pub(crate) fn owner_cookie(st: &AppState) -> String {
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, _) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, _) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         format!("{}={token}", st.cfg.cookie_name())
     }
 
@@ -1506,7 +1611,7 @@ pub(crate) mod tests {
         let st = crate::State::for_tests(&dir, true);
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         let cookie = format!("{}={token}", st.cfg.cookie_name());
         let (key, _) = optermix_protocol::auth::KeyPair::generate();
         let dev = optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Device, [1; 16]);
@@ -1543,7 +1648,7 @@ pub(crate) mod tests {
         let st = crate::State::for_tests(&dir, true);
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         let cookie = format!("{}={token}", st.cfg.cookie_name());
         let h = [("origin", ORIGIN), ("cookie", cookie.as_str()), ("x-csrf-token", s.csrf.as_str()), ("content-type", "application/json")];
         let (link, mut out, mut cmd) = crate::link::tests::test_link("dv_a", "mc_a", &"a".repeat(32), 64, None);
@@ -1620,7 +1725,7 @@ pub(crate) mod tests {
         let st = crate::State::for_tests(&dir, true);
         let t = std::fs::read_to_string(st.auth.ensure_setup_token().unwrap().unwrap()).unwrap();
         st.auth.setup(t.trim(), "owner", "correct horse battery").unwrap();
-        let (token, s) = st.auth.login("owner", "correct horse battery", "127.0.0.1".parse().unwrap(), "test").unwrap().unwrap();
+        let (token, s) = st.auth.login("owner", "correct horse battery", None, "127.0.0.1".parse().unwrap(), "test").unwrap().yes().unwrap();
         let cookie = format!("{}={token}", st.cfg.cookie_name());
         let h = [("origin", ORIGIN), ("cookie", cookie.as_str()), ("x-csrf-token", s.csrf.as_str()), ("content-type", "application/json")];
         let get = [("cookie", cookie.as_str())];

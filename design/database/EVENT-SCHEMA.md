@@ -262,6 +262,7 @@ lists 64 items. `*_ref` fields point to a row or object the reader must be autho
 | `auth.mfa.challenged` | `factor`, `result` |
 | `auth.session.revoked` | `session_ref`, `reason` (`sign_out`, `admin`, `password_changed`, `expired`) |
 | `auth.stepup.granted` | `session_ref`, `valid_until` |
+| `auth.factor.added`, `auth.factor.removed`, `auth.factor.reset` (by the recovery file), `auth.recovery_code.used`, `auth.recovery_code.renewed` | `text`; never a code; added 2026-12-24 (M13-S8) |
 | `auth.stepup.failed`, `auth.password.changed`, `auth.password.change_failed` | none of their own; added 2026-12-23 (M13-S4b) |
 
 ### 10.2 SSH and vault (S, `hub_api` or `vault`)

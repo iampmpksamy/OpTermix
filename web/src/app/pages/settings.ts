@@ -13,6 +13,7 @@ import { deviceIconName, deviceType, isMobile, keyStoreText, machineDot, roleLab
 import { Device, MachineSync } from '../core/wire';
 import { PREF_GROUPS, PREF_INFO, PRESET_THEMES, PrefInfo, parsePref, prefInput, prefText } from '../core/prefs';
 import { Icon, IconName } from '../ui/icon';
+import { SecondFactor } from '../ui/second-factor';
 import { CHIP, ChipStatus, StatusChip } from '../ui/status-chip';
 
 export const SECTIONS: { id: string; label: string; icon: IconName }[] = [
@@ -47,7 +48,7 @@ export interface PrefConflict {
  */
 @Component({
   selector: 'rea-settings',
-  imports: [FormsModule, RouterLink, DatePipe, DisplayTextPipe, Icon, StatusChip],
+  imports: [FormsModule, RouterLink, DatePipe, DisplayTextPipe, Icon, StatusChip, SecondFactor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings.css',
   templateUrl: './settings.html',
@@ -75,7 +76,9 @@ export class SettingsPage implements OnDestroy {
 
   // account
   protected sessions = signal<Awaited<ReturnType<HubApi['sessions']>>>([]);
-  protected pw = { current: '', next: '' };
+  protected pw = { current: '', next: '', code: '' };
+  /** The Hub asks for a code of the second factor too. */
+  protected pwCode = signal(false);
   protected pwMsg = signal('');
   // server
   protected eco = signal<any>(null);
@@ -200,10 +203,13 @@ export class SettingsPage implements OnDestroy {
   protected async changePassword() {
     this.pwMsg.set('');
     try {
-      await this.hub.changePassword(this.pw.current, this.pw.next);
-      this.pw = { current: '', next: '' };
+      await this.hub.changePassword(this.pw.current, this.pw.next, this.pw.code.trim() || undefined);
+      this.pw = { current: '', next: '', code: '' };
+      this.pwCode.set(false);
       this.pwMsg.set('Password changed. Every other browser was signed out.');
     } catch (e) {
+      this.pw.code = '';
+      if ((e as ApiError).code === 'second_factor_required') this.pwCode.set(true);
       this.pwMsg.set(errorText(e));
     }
   }

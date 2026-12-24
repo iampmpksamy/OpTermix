@@ -775,6 +775,7 @@ jobs:
       - name: Way back from PostgreSQL with every security change
         run: |
           scripts/m13/journal-test.sh
+          scripts/m13/factor-test.sh
           scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL

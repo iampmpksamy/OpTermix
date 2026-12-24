@@ -76,15 +76,18 @@ compose_files() {
     if [[ -f $f ]]; then printf '%s%s' "$sep" "$f"; return; fi
   done
 }
+# `config --images gateway` also names what the Hub depends on, in any order: PostgreSQL's image is not the Hub's. It reads to the end:
+# a closed pipe would end this script without a word.
+hub_image() { awk '!/^optermix-postgres:/ && !n++'; }
 if (( build )); then
   sep=${COMPOSE_PATH_SEPARATOR:-$(env_value COMPOSE_PATH_SEPARATOR)}; sep=${sep:-:}
   build_files="$(compose_files "$sep")${sep}compose.build.yaml"
   # Only the build commands get it (not exported: backup.sh keeps its own same-folder guard).
   dcb() { COMPOSE_FILE=$build_files COMPOSE_PATH_SEPARATOR=$sep docker compose "$@"; }
   dcb config --quiet
-  target=$(dcb config --images gateway | head -n1)
+  target=$(dcb config --images gateway | hub_image)
 else
-  target=$(docker compose config --images gateway | head -n1)
+  target=$(docker compose config --images gateway | hub_image)
 fi
 tag=${target##*:}
 want=${tag%-uid*}

@@ -15,6 +15,11 @@ pub enum Store {
 }
 
 impl Store {
+    /// A second factor needs PostgreSQL (M13-S8).
+    pub fn has_second_factors(&self) -> bool {
+        matches!(self, Store::Pg(_))
+    }
+
     /// Runs `f` as one transaction. A refusal or an error changes nothing. `f` owns what it needs: on PostgreSQL it runs on the
     /// session's thread.
     pub fn rules<T, E>(&self, f: impl FnOnce(&mut dyn Registry) -> Result<T, E> + Send + 'static) -> Result<T, E>
@@ -83,16 +88,23 @@ both! { audit:
 both! { auth:
     fn owner(db: &Store) -> Result<Option<Owner>>;
     fn create_owner(db: &mut Store, username: &str, hash: &str, now: u64) -> Result<bool>;
-    fn sign_in(db: &mut Store, s: NewSession<'_>, verified: &str) -> Result<bool>;
+    fn sign_in(db: &mut Store, s: NewSession<'_>, verified: impl Into<crate::store::auth::Checked>) -> Result<bool>;
     fn failed(db: &Store, what: Failed, ip: &str) -> Result<()>;
     fn session(db: &Store, id: &str) -> Result<Option<SessionRow>>;
     fn touch(db: &Store, id: &str, now: u64) -> Result<()>;
-    fn step_up(db: &mut Store, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool>;
+    fn step_up(db: &mut Store, id: &str, until: u64, verified: impl Into<crate::store::auth::Checked>, ip: &str) -> Result<bool>;
     fn revoke(db: &mut Store, id: &str) -> Result<bool>;
     fn revoke_others(db: &Store, keep: &str) -> Result<usize>;
     fn sessions(db: &Store, now: u64) -> Result<Vec<Listed>>;
-    fn change_password(db: &mut Store, keep: &str, verified: &str, new: &str, ip: &str) -> Result<bool>;
+    fn change_password(db: &mut Store, keep: &str, verified: impl Into<crate::store::auth::Checked>, new: &str, ip: &str) -> Result<bool>;
     fn set(db: &mut Store, s: Setting<'_>, ip: &str) -> Result<()>;
+    fn factor(db: &Store) -> Result<Option<Factor>>;
+    fn offered_factor(db: &Store) -> Result<Option<Factor>>;
+    fn offer_factor(db: &Store, f: &Factor) -> Result<bool>;
+    fn confirm_factor(db: &Store, id: &str, step: u64, codes: &[[u8; 32]], session: &str, ip: &str) -> Result<bool>;
+    fn remove_factor(db: &Store, ip: &str) -> Result<bool>;
+    fn new_recovery_codes(db: &Store, codes: &[[u8; 32]], ip: &str) -> Result<bool>;
+    fn recovery_codes_left(db: &Store) -> Result<u64>;
 }
 
 both! { devices:
@@ -134,7 +146,7 @@ both! { phones:
     fn list(db: &Store) -> Result<Vec<MobileRow>>;
     fn rename(db: &mut Store, id: &str, name: &str, base_rev: u64, ip: &str) -> Result<bool>;
     fn revoke(db: &mut Store, id: &str, reason: &str, actor: &str, ip: &str, now: u64) -> Result<Revoked>;
-    fn step_up(db: &mut Store, id: &str, until: u64, verified: &str, ip: &str) -> Result<bool>;
+    fn step_up(db: &mut Store, id: &str, until: u64, verified: impl Into<crate::store::auth::Checked>, ip: &str) -> Result<bool>;
     fn step_up_failed(db: &Store, id: &str, ip: &str) -> Result<()>;
     fn nonce_seen(db: &Store, device: &str, nonce: &str) -> Result<bool>;
     fn accept(db: &mut Store, r: Request<'_>) -> Result<Accepted>;
