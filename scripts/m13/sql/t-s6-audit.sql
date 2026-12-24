@@ -30,7 +30,8 @@ SELECT proto.expect('S6.10', 'the writer cannot choose sequence or hash', 'true'
 SELECT proto.expect_try('S6.11', 'an event dated back is refused', '22023', format('SELECT proto.ev(%L, now() - interval ''1 day'')', :'C'));
 SELECT proto.expect_try('S6.12', 'an event for another organization is refused', '42501', format('SELECT proto.ev(%L, now())', :'A'));
 SELECT proto.expect_try('S6.13', 'the application cannot read or change a chain head', '42501', 'UPDATE activity.audit_chain_heads SET last_seq = 0');
-SELECT proto.expect_try('S6.14', 'the application cannot run the expiry', '42501', 'SELECT * FROM optermix.run_retention()');
+SELECT proto.expect_try('S6.14', 'the application may run the expiry as a whole (0016), which removes only what is due', 'ACCEPTED', 'SELECT * FROM optermix.run_retention()');
+SELECT proto.expect_try('S6.14b', '... and cannot delete an audit event itself', '42501', 'DELETE FROM activity.security_audit_events');
 SELECT proto.expect_try('S6.15', 'or drop a month', '42501', 'SELECT platform.drop_audit_partition(''security_audit_events_200001'')');
 COMMIT;
 BEGIN; SELECT proto.ctx(NULL, NULL) \g /dev/null

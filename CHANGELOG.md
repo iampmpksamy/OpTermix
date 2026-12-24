@@ -1,5 +1,10 @@
 # Herdr changelog
 
+## [0.15.1] - 2026-12-24
+
+### Security
+- **Hub: the limit on wrong passwords also holds for attempts sent at the same moment.** The Hub asked whether the limit was reached before the slow password check and counted the failure after it, so many attempts sent together could all be checked. An attempt now counts from the moment it is taken. This covers signing in, confirming your password for a sensitive action, and changing it. Every self-hosted Hub should be updated; the desktop and Android apps change only their version.
+
 ## [0.15.0] - 2026-12-17
 
 ### New

@@ -336,6 +336,32 @@ async fn main() -> Result<()> {
     let pairing = pairing::Pairing::new(opened.db.clone(), notices.clone());
     let (bus, watch, leases, shutdown) = State::s5(&core, &opened.db);
     let mobile = mobile::Mobile::new(opened.db.clone(), notices.clone());
+    // M13: months ahead, expiry and the check of the audit chains, a minute after the start and then every day.
+    let db = opened.db.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        loop {
+            let work = db.lock().upkeep();
+            let Some(work) = work else { return };
+            let wait = match tokio::task::spawn_blocking(work).await {
+                Ok(Ok(said)) => {
+                    for s in said {
+                        tracing::info!("database upkeep: {s}");
+                    }
+                    24 * 3600
+                }
+                Ok(Err(e)) => {
+                    tracing::error!("database upkeep: {e:#}");
+                    3600
+                }
+                Err(e) => {
+                    tracing::error!("database upkeep: {e}");
+                    3600
+                }
+            };
+            tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+        }
+    });
     let state = Arc::new(State { cfg, auth, core, terminals, db: opened.db, hub, devices, pairing, notices, bus, watch, leases, shutdown, links: link::Links::default(), mobile });
     // S5: the Hub-core watcher, the notices → bus forwarder and the lease expiry ticker.
     corewatch::spawn(state.clone());

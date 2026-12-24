@@ -148,6 +148,10 @@ restore() {
   fi
   echo "restored $set$([[ -n $until ]] && echo " up to $until"); last change $(psql -XAtq -h /tmp -U postgres -d optermix -c "SELECT coalesce(pg_last_xact_replay_timestamp()::text, 'in the base backup')")"
   kill -INT $pid; wait $pid || true
+  # Archiving was off: the server that runs on this folder archives where the new history begins, so that another restore from the
+  # same set takes another number and never writes over this one's WAL files.
+  mkdir -p "$data/pg_wal/archive_status"
+  local h; for h in "$data"/pg_wal/*.history; do [[ -f $h ]] && { rm -f "$data/pg_wal/archive_status/${h##*/}.done"; : > "$data/pg_wal/archive_status/${h##*/}.ready"; }; done
   [[ $(pg_controldata -D "$data" | sed -n 's/^Database cluster state: *//p') == "shut down" ]] || die "the restored cluster did not stop cleanly"
   [[ -z $problems ]] || die "the audit chain has a problem: $problems"
   echo "audit chains verified"

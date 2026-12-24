@@ -38,3 +38,15 @@ SELECT proto.expect_try('S10.14', 'once client 1''s people are gone, client 2''s
 SELECT proto.expect_try('S10.15', 'a revoked grant does not come back beside them', '23514', $q$UPDATE infrastructure.machine_grants SET revoked_at = NULL WHERE machine_id = '0a000000-0000-7000-8000-000000005201' AND grantee_user_id = '00000000-0000-7000-8000-000000005101'$q$);
 ROLLBACK;
 SELECT proto.expect('S10.16', 'start-up check still finds nothing', 'none', proto.problems_after('SELECT 1'));
+-- 0016: upkeep and the longer start-up check
+SELECT proto.expect('S13.01', 'six months ahead exist in both tables', '12', (SELECT count(*)::text FROM unnest(ARRAY['activity_events','security_audit_events']) t, generate_series(0, 5) i WHERE to_regclass(format('activity.%I', t || '_' || to_char((now() AT TIME ZONE 'UTC') + make_interval(months => i), 'YYYYMM'))) IS NOT NULL));
+SELECT proto.expect('S13.02', 'start-up refuses when next month has none', 'activity.security_audit_events has no partition for ' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYY-MM'),
+  proto.problems_after(format('DROP TABLE activity.%I CASCADE', 'security_audit_events_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYYMM'))));
+SELECT proto.expect('S13.03', 'start-up refuses without the second factor''s journal', 'the trigger security_journal on identity.second_factors is missing or switched off', proto.problems_after('ALTER TABLE identity.second_factors DISABLE TRIGGER security_journal'));
+SELECT proto.expect('S13.04', 'start-up refuses without the one-client rule', 'the trigger one_client on infrastructure.machine_grants is missing or switched off', proto.problems_after('DROP TRIGGER one_client ON infrastructure.machine_grants'));
+BEGIN;
+DO $$ BEGIN EXECUTE format('DROP TABLE activity.%I CASCADE', 'security_audit_events_' || to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '3 months', 'YYYYMM')); END $$;
+SET LOCAL SESSION AUTHORIZATION optermix_app;
+SELECT proto.expect('S13.05', 'the Hub''s role makes the month that is missing', '1', platform.make_months_ahead()::text);
+SELECT proto.expect_try('S13.06', 'but no month of its choice', '42501', 'SELECT platform.ensure_partitions(''2040-01-01''::date, 12)');
+ROLLBACK;

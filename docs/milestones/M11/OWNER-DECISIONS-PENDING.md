@@ -418,12 +418,12 @@ The owner: architecture approval is **not** blanket residual-risk acceptance.
 | Id | State | Reviewed with test evidence in |
 |---|---|---|
 | AR-1 | gate retained; not re-accepted | M16 (before its merge) |
-| AR-2 | gate retained; not re-accepted; OC-16 below is decided | M13 (before its merge) |
+| AR-2 | **re-accepted by the owner 2026-12-24** (#250): people of one client only on Hub-owned machines, until separated | M13; the signature came after the merge of #295 to #300 |
 | AR-3 | gate retained; not re-accepted; re-acceptance only after the three closing tests pass | before M15 stores a real key |
 | AR-4 | gate retained; not re-accepted | M17 (with Q11 in place from M14) |
 | AR-5 | unchanged (basis unchanged; no renewal needed) | — |
 | AR-6 | gate retained; not re-accepted; basis changes under core 0.1.23 | M12-S4 (with test T1) |
-| AR-7 | gate retained; not re-accepted | M13 (before its merge) |
+| AR-7 | **accepted by the owner 2026-12-24 as a stop-gap** (#250): the proxy hop must be closed before a release offers PostgreSQL | M13; the signature came after the merge of #295 to #300 |
 | AR-8 to AR-11 | proposed, **not accepted**; each keeps its condition | AR-11 before M16 ingestion; AR-8, AR-9 before M19; AR-10 before M22 |
 | R6 residual | not accepted; R6 resume safety is a mandatory M12-S4 gate | M12-S4 (with T4) |
 

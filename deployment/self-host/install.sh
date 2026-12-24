@@ -5,6 +5,7 @@
 #                           compose.build.yaml; compose.yaml alone never builds), start it
 #   install.sh --no-build   start the existing image named by .env (a rollback, or applying .env
 #                           changes) without building anything
+#   install.sh --without-backup   a Hub on PostgreSQL that has no backup job: upgrade it anyway
 #
 # It builds only when OPTERMIX_VERSION is this tree's version (gateway/Cargo.toml; that version plus a
 # -suffix is fine), and never over an existing tag it did not build from this version: the image
@@ -18,11 +19,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 die() { echo "install: $*" >&2; exit 1; }
-build=1
+build=1 without_backup=0
 for a in "$@"; do
   case $a in
     --no-build) build=0 ;;
-    *) echo "usage: install.sh [--no-build]" >&2; exit 2 ;;
+    --without-backup) without_backup=1 ;;
+    *) echo "usage: install.sh [--no-build] [--without-backup]" >&2; exit 2 ;;
   esac
 done
 command -v docker >/dev/null || { echo "Docker is required" >&2; exit 1; }
@@ -131,7 +133,8 @@ if [[ -n $current_id ]]; then
   if [[ $current != "$target" ]]; then
     echo "replacing $current with $target: backing up first"
     if (( on_postgres )); then
-      docker compose exec -T backup optermix-backup run || die "no backup of PostgreSQL could be made (service backup); nothing was changed"
+      if (( without_backup )); then echo "install: upgrading WITHOUT a backup of PostgreSQL, as you asked"
+      else docker compose exec -T backup optermix-backup run || die "no backup of PostgreSQL could be made (service backup, docs/POSTGRES-BACKUP.md); nothing was changed. --without-backup goes on anyway: a failed upgrade then cannot be undone"; fi
     else
       ./backup.sh
     fi

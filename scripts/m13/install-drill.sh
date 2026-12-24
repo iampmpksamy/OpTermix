@@ -51,6 +51,9 @@ healthy backup; ok $? "the backup job is healthy"
 ! move to-postgres --yes && grep -q E_TRANSFORM_FAILED "$tmp/log" && ! in_env && healthy gateway && [[ $(call GET /api/v1/sessions) == 200 ]]; ok $? "a move that fails half-way: the Hub runs on SQLite as before, the browser is still signed in"
 sql -c 'GRANT INSERT ON identity.users TO optermix_migrator'
 
+# One that fails after the old file was closed: the record of the cutover cannot be written
+sql -c "CREATE FUNCTION public.no_cutover() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN IF NEW.kind = 'cutover' THEN RAISE EXCEPTION 'drill'; END IF; RETURN NEW; END \$\$; CREATE TRIGGER no_cutover BEFORE INSERT ON platform.schema_migrations FOR EACH ROW EXECUTE FUNCTION public.no_cutover()"
+! move to-postgres --yes && grep -q 'the Hub runs on SQLite as before' "$tmp/log" && ! in_env && healthy gateway && [[ $(hub hub_id) == "$id" && $(call GET /api/v1/sessions) == 200 ]]; ok $? "a move that fails after the old file was closed: the Hub runs on SQLite as before"
 s=$(date +%s); move to-postgres --yes; ok $? "the move to PostgreSQL ($(( $(date +%s) - s )) s)"
 in_env && docker compose logs --no-color gateway 2>&1 | grep -q 'database: PostgreSQL'; ok $? "the Hub runs on PostgreSQL"
 [[ $(hub hub_id) == "$id" && $(docker compose exec -T gateway sha256sum /data/hub.key) == "$key" && $(call GET /api/v1/sessions) == 200 ]]; ok $? "same Hub, same key, the browser is still signed in"
@@ -62,6 +65,16 @@ copy=$(ls -d backups/*-before-postgres | tail -n 1)
 ! ./restore.sh "$copy" > "$tmp/log" 2>&1 && grep -q 'is on PostgreSQL' "$tmp/log"; ok $? "restore.sh does not put a SQLite file under a Hub on PostgreSQL"
 ./install.sh --no-build > "$tmp/log" 2>&1 && healthy gateway && in_env && grep -q 'nothing to do: the schema' "$tmp/log" && [[ $(call GET /api/v1/sessions) == 200 ]]; ok $? "install.sh keeps it on PostgreSQL and checks the schema first"
 ! ./move-database.sh to-postgres --yes > "$tmp/log" 2>&1 && grep -q 'on PostgreSQL already' "$tmp/log"; ok $? "a second move is refused"
+docker compose exec -T gateway mv /data/postgres-move/gateway.db.hub.key /data/postgres-move/aside
+! move to-sqlite --yes && grep -q 'runs on PostgreSQL as before' "$tmp/log" && in_env && [[ $(hub hub_id) == "$id" && $(call GET /api/v1/sessions) == 200 ]]; ok $? "a way back that is refused: the Hub runs on PostgreSQL as before"
+docker compose exec -T gateway mv /data/postgres-move/aside /data/postgres-move/gateway.db.hub.key
+
+# A database that stops answering, without closing a connection
+docker compose pause postgres >/dev/null 2>&1; s=$(date +%s)
+for _ in $(seq 30); do curl -sS -m 60 -o /dev/null -b "$tmp/jar" "$base/api/v1/sessions" & done; sleep 2
+curl -fsS -m 45 "$base/api/v1/health" >/dev/null; ok $? "the Hub still answers while PostgreSQL is frozen (after $(( $(date +%s) - s )) s)"
+wait; docker compose unpause postgres >/dev/null 2>&1; sleep 3
+for _ in 1 2 3 4 5; do [[ $(call GET /api/v1/sessions) == 200 ]] && break; sleep 2; done; [[ $(call GET /api/v1/sessions) == 200 ]]; ok $? "and works again afterwards, without a restart"
 
 # Recovery to a chosen second, on two runs in a row (ROLLBACK-PLAN.md 7.3); the owner signs in on what came back (#112)
 rename "Before"; ok $? "a change before the moment t"
@@ -78,8 +91,12 @@ done
 for n in 1 2; do
   ./restore-postgres.sh "$first" "${project}_r$n" --until "$t" < "$tmp/backup.key" > "$tmp/log" 2>&1 && use "${project}_r$n" && [[ $(hub hub_id)/$(hub name) == "$id/Before" ]] && login "$pw"; ok $? "run $n: restored to t, the same Hub has the first change and not the second, and its owner signs in"
 done
+docker run --rm --network none --user 999:999 -v "${project}_wal:/wal" --entrypoint ls "$image" /wal | grep -qE '^0000000[2-9]\.history'; ok $? "a restored server archives where its history begins, so another restore of the same set gets its own"
 use "" && [[ $(hub name) == After ]]; ok $? "the volume in use was not touched"
 docker compose up -d --no-build backup >/dev/null 2>&1; login "$pw"
+
+for _ in $(seq 75); do docker compose logs --no-color gateway > "$tmp/gw" 2>&1; grep -q "database upkeep" "$tmp/gw" && break; sleep 1; done      # a minute after the start
+grep -q "database upkeep: done" "$tmp/gw" && ! grep "database upkeep" "$tmp/gw" | grep -q ERROR; ok $? "the Hub did its daily upkeep"
 
 # Back, and forward again
 s=$(date +%s); move to-sqlite --yes; ok $? "the way back to SQLite ($(( $(date +%s) - s )) s, of which 120 are waiting)"
@@ -88,7 +105,7 @@ s=$(date +%s); move to-sqlite --yes; ok $? "the way back to SQLite ($(( $(date +
 rename "On SQLite again"; ok $? "it takes changes"
 move to-postgres --yes; ok $? "the move forward again"
 [[ $(hub hub_id)/$(hub name) == "$id/On SQLite again" && $(call GET /api/v1/sessions) == 200 ]]; ok $? "with what was changed in between"
-[[ $(sql -c "SELECT count(*) FROM pg_database WHERE datname LIKE 'optermix\_until\_%'") == 1 ]] && [[ $(sql -c "SELECT bool_or(has_database_privilege('optermix_app', datname, 'CONNECT')) FROM pg_database WHERE datname LIKE 'optermix\_until\_%'") == f ]]; ok $? "the database of the first move is kept, and the Hub's role cannot open it"
+[[ $(sql -c "SELECT count(*) FROM pg_database WHERE datname LIKE 'optermix\_until\_%'") == 2 ]] && [[ $(sql -c "SELECT bool_or(has_database_privilege('optermix_app', datname, 'CONNECT')) FROM pg_database WHERE datname LIKE 'optermix\_until\_%'") == f ]]; ok $? "the databases of the earlier moves are kept, the failed one's too, and the Hub's role cannot open it"
 [[ $(sql -c 'SET SESSION AUTHORIZATION optermix_worker' -c 'SELECT count(*) FROM optermix.verify_audit()') == 0 ]]; ok $? "the audit chain is whole across all moves"
 echo "install-drill: $pass pass, $fail fail"
 [[ $fail == 0 ]]

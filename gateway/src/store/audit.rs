@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 /// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
 /// as they move.
-const NAMES: [(&str, &str); 53] = [
+const NAMES: [(&str, &str); 54] = [
     ("setup", "hub.setup"),
     ("hub_renamed", "hub.renamed"),
     ("connectors_enabled", "hub.connectors.changed"),
@@ -56,6 +56,7 @@ const NAMES: [(&str, &str); 53] = [
     ("mobile_bad_signature", "device.mobile.bad_signature"),
     ("mobile_unknown_device", "device.mobile.unknown_device"),
     ("db_migrated", "hub.database.migrated"),
+    ("login_code_missing", "auth.signin.code_missing"),
     ("second_factor_added", "auth.factor.added"),
     ("second_factor_removed", "auth.factor.removed"),
     ("second_factor_reset", "auth.factor.reset"),
@@ -118,7 +119,7 @@ pub mod pg {
     /// Whether the event belongs to the Hub and not to an organization: its settings, and a sign-in that failed, because
     /// nobody has proved who they are.
     pub fn of_the_hub(event: &str) -> bool {
-        matches!(event, "setup" | "db_migrated" | "hub_renamed" | "connectors_enabled" | "mobile_enabled" | "login_failed")
+        matches!(event, "setup" | "db_migrated" | "hub_renamed" | "connectors_enabled" | "mobile_enabled" | "login_failed" | "login_code_missing")
     }
 
     fn outcome(event: &str) -> &'static str {
@@ -126,7 +127,7 @@ pub mod pg {
             "pairing_bad_code" => "failure",
             "pairing_denied" | "pairing_replay" => "denied",
             e if e.ends_with("_failed") => "failure",
-            "input_refused" | "terminal_start_refused" | "mobile_bad_signature" | "mobile_unknown_device" => "denied",
+            "login_code_missing" | "input_refused" | "terminal_start_refused" | "mobile_bad_signature" | "mobile_unknown_device" => "denied",
             _ => "success",
         }
     }
@@ -137,7 +138,7 @@ pub mod pg {
         let actor = match e.actor {
             _ if device.is_some() => "device",
             "system" => "system",
-            _ if e.event == "login_failed" => "unknown",
+            _ if matches!(e.event, "login_failed" | "login_code_missing") => "unknown",
             _ => "user",
         };
         sqlx::query(

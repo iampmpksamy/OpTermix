@@ -86,6 +86,8 @@ pub enum Failed {
     SignIn,
     StepUp,
     PasswordChange,
+    /// The password was right and no code came: somebody knows the password.
+    CodeMissing,
 }
 
 impl Failed {
@@ -94,6 +96,7 @@ impl Failed {
             Failed::SignIn => "login_failed",
             Failed::StepUp => "reauth_failed",
             Failed::PasswordChange => "password_change_failed",
+            Failed::CodeMissing => "login_code_missing",
         }
     }
 }
@@ -162,7 +165,7 @@ pub fn sign_in(db: &mut Connection, s: NewSession<'_>, verified: impl Into<Check
 
 /// Records a wrong password.
 pub fn failed(db: &Connection, what: Failed, ip: &str) -> Result<()> {
-    by_owner(db, what.event(), if matches!(what, Failed::SignIn) { ip } else { "" }, ip)
+    by_owner(db, what.event(), if matches!(what, Failed::SignIn | Failed::CodeMissing) { ip } else { "" }, ip)
 }
 
 pub fn session(db: &Connection, id: &str) -> Result<Option<SessionRow>> {
@@ -516,7 +519,7 @@ pub mod pg {
 
     pub fn failed(pg: &Pg, scope: &Scope, what: Failed, ip: &str) -> Result<()> {
         let ip = ip.to_owned();
-        pg.tx(scope, move |c| Box::pin(async move { by_owner(c, what.event(), if matches!(what, Failed::SignIn) { &ip } else { "" }, &ip).await }))
+        pg.tx(scope, move |c| Box::pin(async move { by_owner(c, what.event(), if matches!(what, Failed::SignIn | Failed::CodeMissing) { &ip } else { "" }, &ip).await }))
     }
 
     pub fn session(pg: &Pg, scope: &Scope, id: &str) -> Result<Option<SessionRow>> {
