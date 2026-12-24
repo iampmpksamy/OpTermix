@@ -107,6 +107,7 @@ keeps working and trusts no header.
   must not run as the Hub's own user either, because the Hub's terminals do.
 - What it does not stop: root on the host, and a container that runs as root **and** is given this folder.
 - `move-database.sh to-postgres` asks for this instead of `OPTERMIX_HUB_TRUSTED_PROXIES`.
+- The CasaOS tile gets the socket and PostgreSQL with `deployment/casaos/move-tile.sh`.
 
 ## Tailscale
 

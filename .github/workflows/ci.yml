@@ -573,6 +573,15 @@ jobs:
       # M13 (#250, AR-7): only the proxy names the client address.
       - name: Proxy socket with the real Caddy
         run: scripts/m13/proxy-test.sh ci 10001
+      # M13 (#109, #110): the CasaOS tile moves to PostgreSQL and back. Its images and its data belong to uid 1000.
+      - name: Tile drill, SQLite to PostgreSQL and back
+        run: |
+          docker build -q --build-arg REA_UID=1000 -f deployment/self-host/Dockerfile -t optermix-hub:ci-uid1000 .
+          docker build -q --build-arg REA_UID=1000 -f deployment/self-host/postgres/Dockerfile -t optermix-postgres:ci-uid1000 .
+          tree=$(mktemp -d); git archive HEAD deployment scripts/m13 gateway/migrations | tar -x -C "$tree"; mkdir "$tree/tmp"
+          sudo chown -R 1000:1000 "$tree"
+          sudo setpriv --reuid=1000 --regid=1000 --groups="$(getent group docker | cut -d: -f3)" \
+            env HOME="$tree/tmp" TMPDIR="$tree/tmp" "$tree/scripts/m13/tile-drill.sh" ci
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host
