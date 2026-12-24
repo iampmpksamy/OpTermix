@@ -15,9 +15,12 @@ FROM pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef4
 # PostgreSQL itself stays at the version of the pinned image: only Debian's own packages are updated.
 # gosu (a program that changes the user) goes: the containers never start as root.
 RUN rm -f /etc/apt/sources.list.d/pgdg.list /usr/local/bin/gosu \
- && apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
+ && apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* && install -d -m 0755 /etc/optermix
 COPY --from=age /out/age /out/age-keygen /usr/local/bin/
 COPY --chmod=0755 deployment/self-host/postgres/optermix-backup /usr/local/bin/
+# compose.yaml mounts these two over themselves; the CasaOS tile has no folder to mount them from.
+COPY --chmod=0644 deployment/self-host/postgres/pg_hba.conf /etc/optermix/pg_hba.conf
+COPY --chmod=0644 deployment/self-host/postgres/init/10-optermix.sql /docker-entrypoint-initdb.d/10-optermix.sql
 # The backup job runs as the Hub's uid (it reads hub.key) under the name of its database role: PostgreSQL knows it
 # by that name on the local socket, so it needs no password.
 ARG REA_UID=10001

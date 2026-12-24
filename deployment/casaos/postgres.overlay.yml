@@ -1,0 +1,105 @@
+# OpTermix: what PostgreSQL adds to the CasaOS tile (M13). Not a tile by itself: ./move-tile.sh lays it over the file of the
+# installed tile, so that every setting made there stays. The services are those of deployment/self-host/compose.yaml, where
+# each line is explained; the differences are the fixed names and the folders beside the tile's data.
+services:
+  gateway:
+    image: optermix-hub:${TILE_VERSION:?}-uid1000
+    networks:
+      internal: {}
+    environment:
+      # Only cloudflared (root on the host) may use the socket, and only there a header names the visitor. The port stays
+      # for the health check and for a tunnel that was not switched yet; there every visitor has the network's address.
+      OPTERMIX_HUB_TRUSTED_PROXIES: !reset null
+      OPTERMIX_HUB_PROXY_SOCKET: /run/proxy/hub.sock
+      OPTERMIX_HUB_PROXY_UID: "0"
+    volumes:
+      - {type: bind, source: "${TILE_FOLDER:?}/proxy", target: /run/proxy}
+
+  postgres:
+    container_name: ${TILE_NAME:?}-postgres
+    image: &image optermix-postgres:${TILE_VERSION:?}-uid1000
+    pull_policy: never
+    restart: unless-stopped
+    user: "999:999"
+    networks: [internal]
+    entrypoint:
+      - bash
+      - -euc
+      - |
+        POSTGRES_PASSWORD=$$(head -c 32 /dev/urandom | base64 -w0); export POSTGRES_PASSWORD
+        exec docker-entrypoint.sh "$$@"
+      - postgres
+    command: [postgres, -c, hba_file=/etc/optermix/pg_hba.conf, -c, shared_buffers=256MB, -c, wal_keep_size=512MB,
+      -c, archive_mode=on, -c, archive_timeout=60, -c, "archive_command=optermix-backup wal %p %f"]
+    environment:
+      POSTGRES_DB: optermix
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256 --data-checksums
+      OPTERMIX_BACKUP_PUBLIC_KEY: ${OPTERMIX_BACKUP_PUBLIC_KEY:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - pgsocket:/var/run/postgresql
+      - wal:/wal
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    healthcheck:
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, postgres, -d, optermix]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.0
+    shm_size: 256m
+    stop_grace_period: 60s
+
+  backup:
+    container_name: ${TILE_NAME:?}-backup
+    image: *image
+    pull_policy: never
+    restart: unless-stopped
+    user: "1000:1000"
+    group_add: ["999"]
+    network_mode: none
+    depends_on: {postgres: {condition: service_healthy}}
+    entrypoint: [optermix-backup]
+    command: [schedule]
+    environment:
+      OPTERMIX_BACKUP_PUBLIC_KEY: ${OPTERMIX_BACKUP_PUBLIC_KEY:?}
+      OPTERMIX_RECOVERY_PUBLIC_KEY: ${OPTERMIX_RECOVERY_PUBLIC_KEY:?}
+      OPTERMIX_BACKUP_HOUR: "${OPTERMIX_BACKUP_HOUR:-2}"
+      OPTERMIX_BACKUP_KEEP_DAYS: "${OPTERMIX_BACKUP_KEEP_DAYS:-14}"
+    volumes:
+      - pgsocket:/var/run/postgresql
+      - wal:/wal
+      - {type: bind, source: "${TILE_FOLDER:?}/backups", target: /backups}
+      - {type: bind, source: "${TILE_FOLDER:?}/data", target: /data, read_only: true}
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    healthcheck:
+      test: [CMD, optermix-backup, health]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 15m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 10s
+
+networks:
+  internal:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${TILE_SUBNET:-172.31.93.0/28}
+
+volumes:
+  pgdata:
+  wal:
+  pgsocket:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=999,gid=999,mode=0755"}
