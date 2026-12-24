@@ -119,7 +119,7 @@ machine that is not reached through SSH. The answer of an operation on the Hub's
 | Item | Result |
 |---|---|
 | 1 no difference; each bad copy stops with its own error | met |
-| 2 on a copy of the owner's database: same identity, password, sessions, devices | **open**: needs S4b and the owner's go-ahead |
+| 2 on a copy of the owner's database: same identity, password, sessions, devices | **data part met** 2026-12-24 with the owner's go-ahead: `scripts/m13/owner-copy-test.sh`, 19 pass, 0 fail, on a copy of the live Hub's backup. **Left for the day of the move:** the owner signs in, a paired phone connects, a revoked one is refused, and a live browser session stays (the copy held none). See below |
 | 3 an old image refuses the fenced file | met with 0.15.0 |
 | 4 refuses a filled target, another schema, the live file; keeps ids above 128 bits | met |
 | 5 a failed transformation leaves the target empty and the source unchanged | met: a write that fails half-way, and a row that arrives changed |
@@ -144,3 +144,19 @@ SSH machines). Six of them locally on 2026-12-23: all pass; the first version fa
 ### Rollback
 
 Nothing calls the command by itself: revert the change.
+
+## The copy of the owner's database (2026-12-24)
+
+`scripts/m13/owner-copy-test.sh <backup folder> <new image> <previous image>`, with the Hub built from main at `266d45c3` and the
+released 0.15.1 as the previous one. No container had a network, the live Hub was not touched, the working copy was deleted at the end,
+and no name, address, id or count of the owner's devices is recorded here.
+
+- **To PostgreSQL:** 589 fields compared, no difference; `gateway.db` and `hub.key` keep their SHA-256. A second comparison, without the
+  importer's code, agrees on the Hub's id and key, the password hash, and every device's id, key, fingerprint, expiry and revocation.
+- **Cutover:** 0.15.1 refuses the closed file and changes no byte; the new Hub starts on PostgreSQL, is the same Hub, changes no
+  credential by starting, and the audit chains verify.
+- **And back:** `to-sqlite` writes a file with the same credentials, and 0.15.1 starts on it as the same Hub.
+- **Not shown:** nobody signed in and no real phone connected, because that needs the owner's password and the phones' own keys. The
+  same steps pass over the wire with generated owners and devices in `cutover-test.sh` and `rollback-test.sh`.
+
+The same script passes 19 of 19 on generated data with 80 devices and live, revoked and expired sessions.
