@@ -6,7 +6,7 @@ reported 15 findings. Each was checked against the code before it was accepted; 
 | # | Finding | Severity | What was done |
 |---|---|---|---|
 | 1 | Nobody made new monthly partitions: a Hub on PostgreSQL could write no audit event, and with it no sign-in and no revocation, three to four months after its setup | high | fixed: made at every start and every day; the Hub refuses to start when this or the next month is missing. Expiry and the check of the audit chains run daily too |
-| 2 | Sign-in limits were asked before the slow check and counted after it, so attempts sent together all passed | high | fixed: an attempt counts from the moment it is taken. A test sends 40 at once: 5 are checked. **It is in the released versions too, 0.15.0 included** |
+| 2 | Sign-in limits were asked before the slow check and counted after it, so attempts sent together all passed | high | fixed: an attempt counts from the moment it is taken. A test sends 40 at once: 5 are checked. It was in the released versions too, up to 0.15.0; 0.15.1 fixes it |
 | 3 | A move that failed just after closing the old file left no Hub running and said otherwise | medium | fixed, and in the install drill |
 | 4 | A PostgreSQL server that stops answering froze the Hub | medium | fixed with time limits on both sides; the drill freezes the server |
 | 5 | A second restore of the same backup set could write over the WAL of the first | medium | fixed: a restored server archives where its history begins |
@@ -30,7 +30,8 @@ PostgreSQL, the writing half of `store/audit.rs`, `hubkey.rs`, the web interface
 ## Process: a gate that was passed without its signature
 
 `#250` asks for the owner's signature on AR-2 and AR-7 before the merge of the M13 code that changes their premise. PRs #295 to #300 were
-merged on 2026-12-23 without it. No release and no install contains or uses that code. No M13 code has been merged since this was noticed.
+merged on 2026-12-23 without it. No release and no install contains or uses that code. No M13 code was merged from
+when this was noticed until the owner signed on 2026-12-24 and decided to keep them; #301 followed the signature.
 
 ## Evidence for AR-2 and AR-7
 
@@ -38,4 +39,5 @@ merged on 2026-12-23 without it. No release and no install contains or uses that
   itself, people of one client only can be granted access; the database refuses the rest (S10, 16 tests). A Hub still has one person.
 - **AR-7** (a local process can choose the client address): the services M13 adds are PostgreSQL and the backup job. The backup job has no
   network. PostgreSQL is on a second network that the Hub joins; its address is trusted only if `OPTERMIX_HUB_TRUSTED_PROXIES` names that
-  network, which nothing does. The recommended closing (a Unix socket or mTLS between proxy and Hub) is **not built**.
+  network, which nothing does. The recommended closing (a Unix socket or mTLS between proxy and Hub) is **not built**;
+  the owner accepted AR-7 only on the condition that it is, before a release offers PostgreSQL.
