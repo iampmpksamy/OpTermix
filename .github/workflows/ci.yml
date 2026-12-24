@@ -570,6 +570,9 @@ jobs:
       # M13 (#109, #110): an install moves to PostgreSQL and back, and recovers to a chosen second twice.
       - name: Install drill, SQLite to PostgreSQL and back
         run: scripts/m13/install-drill.sh ci 10001
+      # M13 (#250, AR-7): only the proxy names the client address.
+      - name: Proxy socket with the real Caddy
+        run: scripts/m13/proxy-test.sh ci 10001
       - name: Compose smoke test (127.0.0.1 only, healthy, non-root, read-only)
         run: |
           cd deployment/self-host

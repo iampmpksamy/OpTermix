@@ -46,6 +46,10 @@ for _ in $(seq 60); do docker compose exec -T backup optermix-backup health >/de
 healthy backup; ok $? "the backup job is healthy"
 ! ./move-database.sh to-postgres < /dev/null > "$tmp/log" 2>&1 && ! in_env; ok $? "nothing moves without a yes"
 
+echo OPTERMIX_HUB_TRUSTED_PROXIES=172.31.255.1/32 >> .env; docker compose up -d --no-build gateway > "$tmp/log" 2>&1; healthy gateway
+! move to-postgres --yes && grep -q 'OPTERMIX_HUB_PROXY_SOCKET' "$tmp/log" && ! in_env; ok $? "nothing moves while the Hub trusts an address that other programs share"
+sed -i '/TRUSTED_PROXIES/d' .env; docker compose up -d --no-build gateway > "$tmp/log" 2>&1; healthy gateway
+
 # A move that fails after the Hub stopped
 "$root/scripts/m13/pg-migrate.sh" docker exec -i "$project-postgres-1" psql -d optermix >/dev/null; sql -c 'REVOKE INSERT ON identity.users FROM optermix_migrator'
 ! move to-postgres --yes && grep -q E_TRANSFORM_FAILED "$tmp/log" && ! in_env && healthy gateway && [[ $(call GET /api/v1/sessions) == 200 ]]; ok $? "a move that fails half-way: the Hub runs on SQLite as before, the browser is still signed in"

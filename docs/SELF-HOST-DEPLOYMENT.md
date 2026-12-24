@@ -78,18 +78,35 @@ window and fingerprint check as a desktop, and is listed and revoked under My de
    own local CA (`tls internal`): install its root certificate on your devices
    (`docker compose cp https:/data/caddy/pki/authorities/local/root.crt .`; plain `docker
    compose`: only with this deployment's own `OPTERMIX_PROJECT`, see above).
-4. Client addresses: set `OPTERMIX_HUB_TRUSTED_PROXIES` to this deployment's network subnet, which
+4. Client addresses: set `OPTERMIX_HUB_PROXY_SOCKET=/run/proxy/hub.sock`, then `./install.sh`
+   ([the proxy socket](#the-proxy-socket)). Without it (or the older way) every browser has Caddy's
+   address, and five failed sign-ins from anyone lock everyone out for ten minutes.
+   The older way, which a Hub on PostgreSQL refuses: set `OPTERMIX_HUB_TRUSTED_PROXIES` to this deployment's network subnet, which
    `./install.sh` prints (network `<OPTERMIX_PROJECT>_default`; never another project's, such as the
    CasaOS app's `herdr-rea_default`). By hand, from this folder:
    `docker network inspect "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}' "$(docker compose ps -q gateway)")" -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}'`.
-   Keep `OPTERMIX_HUB_CLIENT_IP_HEADER=x-forwarded-for`, then `./install.sh --no-build`. Without it
-   every browser has Caddy's address, and five failed sign-ins from anyone lock everyone out for
-   ten minutes. Caddy replaces `X-Forwarded-For` with the address it sees and drops
+   Keep `OPTERMIX_HUB_CLIENT_IP_HEADER=x-forwarded-for`, then `./install.sh --no-build`. Caddy replaces `X-Forwarded-For` with the address it sees and drops
    `Cf-Connecting-Ip`/`True-Client-Ip`, so a browser cannot choose its own address. Programs on
    this host using the published 127.0.0.1 port come from that network's gateway address and are
    trusted too: any local account or host-network container can then choose its reported address
    (accepted risk; only the global sign-in limit still applies to them, see
    [MIGRATION-GUIDE.md](MIGRATION-GUIDE.md#new-settings)).
+
+## The proxy socket
+
+Every program on this host reaches the published port from one address, the proxy too, so an address
+cannot tell them apart. With `OPTERMIX_HUB_PROXY_SOCKET` the Hub also listens on a Unix socket, where
+the kernel says which user is at the other end. Only `OPTERMIX_HUB_PROXY_UID` (default 0, root) is let
+in, and only there does a header name the client (`OPTERMIX_HUB_CLIENT_IP_HEADER` says which). The port
+keeps working and trusts no header.
+
+- The Caddy profile needs the one setting. For a proxy on the host also set `OPTERMIX_PROXY_DIR` to a
+  folder of the host, made with `sudo install -d -o <OPTERMIX_UID> -m 0755 <folder>`, and point the proxy
+  at `<folder>/hub.sock` (cloudflared: `service: unix:<folder>/hub.sock`).
+- A proxy that runs in a container as uid 65534 (`nobody`) cannot be told apart and is refused; a proxy
+  must not run as the Hub's own user either, because the Hub's terminals do.
+- What it does not stop: root on the host, and a container that runs as root **and** is given this folder.
+- `move-database.sh to-postgres` asks for this instead of `OPTERMIX_HUB_TRUSTED_PROXIES`.
 
 ## Tailscale
 
@@ -103,8 +120,11 @@ Only behind Cloudflare Access (an identity policy) **and** the gateway's own log
 tunnel at `http://127.0.0.1:8787`, set `OPTERMIX_HUB_ORIGINS=https://<your hostname>` and
 `OPTERMIX_HUB_COOKIE_SECURE=1`. Never publish the gateway without both layers.
 
-cloudflared reaches the published port through docker-proxy, so the gateway sees every request
-from this deployment's network gateway address. Trust exactly that address and Cloudflare's
+For the visitors' addresses use [the proxy socket](#the-proxy-socket) with
+`OPTERMIX_HUB_CLIENT_IP_HEADER=cf-connecting-ip`, and point the tunnel at the socket instead.
+
+The older way: cloudflared reaches the published port through docker-proxy, so the gateway sees every
+request from this deployment's network gateway address. Trust exactly that address and Cloudflare's
 header: `OPTERMIX_HUB_TRUSTED_PROXIES=<gateway>/32`, with the address `./install.sh` prints (by hand,
 from this folder: `docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}} {{end}}' "$(docker compose ps -q gateway)"`;
 never another project's network such as the CasaOS app's `herdr-rea_default`), and

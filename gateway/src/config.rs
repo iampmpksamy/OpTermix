@@ -56,6 +56,9 @@ pub struct Config {
     /// M08 `REA_GW_CLIENT_IP_HEADER`: the header a trusted proxy controls, `x-forwarded-for`
     /// (default) or `cf-connecting-ip` (Cloudflare Tunnel in front). See proxy.rs.
     pub client_ip_header: crate::proxy::ClientIpHeader,
+    /// M13 (AR-7) `OPTERMIX_HUB_PROXY_SOCKET`, `OPTERMIX_HUB_PROXY_UID` (default 0): a Unix socket for the reverse proxy, and the
+    /// only user let in there. Excludes `trusted_proxies`.
+    pub proxy_socket: Option<(PathBuf, u32)>,
     /// M13 `OPTERMIX_HUB_DATABASE_URL_FILE`: a file with the PostgreSQL address (role `optermix_app`). Unset: SQLite in the data
     /// folder. A file, not the address itself: terminals on the Hub inherit its environment.
     pub database_url_file: Option<PathBuf>,
@@ -215,6 +218,27 @@ pub fn valid_name(s: &str) -> bool {
     !s.is_empty() && s.len() <= 64 && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
 
+/// The proxy socket and its user from the two settings; `proxies`: `OPTERMIX_HUB_TRUSTED_PROXIES` is set too.
+fn parse_proxy_socket(path: Option<&str>, uid: Option<&str>, proxies: bool) -> Result<Option<(PathBuf, u32)>> {
+    let Some(path) = path else {
+        if uid.is_some() {
+            bail!("OPTERMIX_HUB_PROXY_UID needs OPTERMIX_HUB_PROXY_SOCKET");
+        }
+        return Ok(None);
+    };
+    if proxies {
+        bail!("OPTERMIX_HUB_PROXY_SOCKET replaces {}: leave that one empty", label("REA_GW_TRUSTED_PROXIES"));
+    }
+    if !path.starts_with('/') {
+        bail!("OPTERMIX_HUB_PROXY_SOCKET is a full path, not {path:?}");
+    }
+    let uid = uid.unwrap_or("0").parse().ok().context("OPTERMIX_HUB_PROXY_UID is the number of the proxy's user")?;
+    if uid == 65534 {
+        bail!("OPTERMIX_HUB_PROXY_UID cannot be 65534: the kernel gives that number to every user it cannot name");
+    }
+    Ok(Some((PathBuf::from(path), uid)))
+}
+
 impl Config {
     pub fn from_env() -> Result<Config> {
         let bind: SocketAddr = env("REA_GW_BIND").unwrap_or_else(|| "127.0.0.1:8787".into()).parse().with_context(|| label("REA_GW_BIND"))?;
@@ -251,6 +275,7 @@ impl Config {
             hub_name: env("REA_HUB_NAME").map(|n| parse_hub_name(&n)).transpose()?,
             trusted_proxies: crate::proxy::parse_list(&env("REA_GW_TRUSTED_PROXIES").unwrap_or_default()).with_context(|| label("REA_GW_TRUSTED_PROXIES"))?,
             client_ip_header: crate::proxy::parse_header(env("REA_GW_CLIENT_IP_HEADER").as_deref())?,
+            proxy_socket: parse_proxy_socket(raw("OPTERMIX_HUB_PROXY_SOCKET").as_deref(), raw("OPTERMIX_HUB_PROXY_UID").as_deref(), env("REA_GW_TRUSTED_PROXIES").is_some())?,
             database_url_file: raw("OPTERMIX_HUB_DATABASE_URL_FILE").map(PathBuf::from),
         })
     }
@@ -334,6 +359,20 @@ mod tests {
         assert!(valid_name("rea-m07-a"));
         for bad in ["", "-x", "a/b", "a b", "a;b", "../x"] {
             assert!(!valid_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_proxy_socket_stands_alone() {
+        let p = |path, uid, proxies| parse_proxy_socket(path, uid, proxies);
+        assert_eq!(p(None, None, true).unwrap(), None);
+        assert_eq!(p(Some("/run/proxy/hub.sock"), None, false).unwrap(), Some((PathBuf::from("/run/proxy/hub.sock"), 0)));
+        assert_eq!(p(Some("/run/proxy/hub.sock"), Some("65532"), false).unwrap().unwrap().1, 65532);
+        for bad in [p(Some("/run/proxy/hub.sock"), None, true), p(Some("hub.sock"), None, false), p(None, Some("0"), false)] {
+            assert!(bad.is_err());
+        }
+        for uid in ["root", "-1", "65534", "0x0"] {
+            assert!(p(Some("/run/proxy/hub.sock"), Some(uid), false).is_err(), "{uid}");
         }
     }
 }

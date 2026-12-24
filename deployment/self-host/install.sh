@@ -127,6 +127,9 @@ else
 fi
 # M13: a Hub on PostgreSQL (./move-database.sh put compose.postgres.yaml into COMPOSE_FILE).
 on_postgres=0; if [[ $(env_value COMPOSE_FILE)${COMPOSE_FILE:-} == *compose.postgres.yaml* ]]; then on_postgres=1; fi
+if (( on_postgres )) && docker compose config --format json | grep -qE '"(OPTERMIX_HUB|REA_GW)_TRUSTED_PROXIES": "[^"]'; then
+  die "a Hub on PostgreSQL does not trust an address that other programs share: empty OPTERMIX_HUB_TRUSTED_PROXIES in .env and set OPTERMIX_HUB_PROXY_SOCKET instead (.env.example). Nothing was changed"
+fi
 current_id=$(docker compose ps -q gateway || true)
 if [[ -n $current_id ]]; then
   current=$(docker inspect -f '{{.Config.Image}}' "$current_id")
@@ -167,6 +170,7 @@ gw_id=$(docker compose ps -q gateway)
 read -r net_name net_id net_gw < <(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.NetworkID}} {{$v.Gateway}}{{"\n"}}{{end}}' "$gw_id" | head -n1) || true
 if [[ -n ${net_id:-} ]]; then
   subnet=$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$net_id" | tr ' ' '\n' | grep -m1 '\.' || true)
+  echo "Behind a proxy: set OPTERMIX_HUB_PROXY_SOCKET (.env.example). The older way, not with PostgreSQL:"
   echo "Network $net_name: subnet ${subnet:-?}, gateway ${net_gw:-?}. OPTERMIX_HUB_TRUSTED_PROXIES: ${subnet:-<subnet>} behind the Caddy profile; ${net_gw:-<gateway>}/32 with OPTERMIX_HUB_CLIENT_IP_HEADER=cf-connecting-ip behind cloudflared on this host; empty otherwise."
 fi
 # A migrated database: where the automatic pre-migration copy is (and its SHA-256).

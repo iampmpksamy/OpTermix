@@ -5,6 +5,8 @@ Runs `docker compose config` on a copy in a temporary folder: nothing is started
 import json, os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
+# Made after 0.12.x: no older Hub knows them, so they have only the new name.
+NEW_ONLY = {"OPTERMIX_HUB_PROXY_SOCKET", "OPTERMIX_HUB_PROXY_UID"}
 SELF_HOST = Path(__file__).resolve().parent.parent / "deployment/self-host"
 
 
@@ -35,7 +37,8 @@ class ComposeNames(unittest.TestCase):
         self.assertEqual(e["OPTERMIX_HUB_ORIGINS"], f"http://127.0.0.1:{port},http://localhost:{port}")
         new = [k for k in e if k.startswith("OPTERMIX_HUB_")]
         self.assertGreaterEqual(len(new), 12)
-        for k in new:
+        self.assertEqual(NEW_ONLY - set(new), set())
+        for k in set(new) - NEW_ONLY:
             x = k[len("OPTERMIX_HUB_"):]
             old = f"REA_GW_{x}" if f"REA_GW_{x}" in e else f"REA_HUB_{x}"
             self.assertEqual(e[old], e[k], f"{old} and {k} carry one value")
