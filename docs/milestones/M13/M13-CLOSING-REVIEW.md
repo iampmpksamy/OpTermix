@@ -39,5 +39,5 @@ when this was noticed until the owner signed on 2026-12-24 and decided to keep t
   itself, people of one client only can be granted access; the database refuses the rest (S10, 16 tests). A Hub still has one person.
 - **AR-7** (a local process can choose the client address): the services M13 adds are PostgreSQL and the backup job. The backup job has no
   network. PostgreSQL is on a second network that the Hub joins; its address is trusted only if `OPTERMIX_HUB_TRUSTED_PROXIES` names that
-  network, which nothing does. The recommended closing (a Unix socket or mTLS between proxy and Hub) is **not built**;
+  network, which nothing does. The recommended closing (a Unix socket or mTLS between proxy and Hub) was not built when this review was made (since then: [M13-AR7-PROXY-SOCKET.md](M13-AR7-PROXY-SOCKET.md));
   the owner accepted AR-7 only on the condition that it is, before a release offers PostgreSQL.

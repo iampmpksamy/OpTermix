@@ -17,6 +17,9 @@
 //!   `CF-Connecting-IP` value first, then `X-Forwarded-For` as above (the contract's rule).
 //!
 //! A header that does not parse as one IP address is ignored, never guessed at.
+//!
+//! An address is no proof of being the proxy: every program on the host reaches the published port from the same one (AR-7).
+//! With `OPTERMIX_HUB_PROXY_SOCKET` the proxy comes over a Unix socket instead, and the port trusts no header at all.
 
 use anyhow::{Result, bail};
 use axum::http::HeaderMap;
@@ -168,6 +171,84 @@ pub fn client_ip(trusted_proxies: &[Cidr], header: ClientIpHeader, peer: SocketA
     last_trusted.unwrap_or(peer_ip)
 }
 
+/// The client address of a request that came over the proxy socket: what the proxy's header says. `0.0.0.0` when it says nothing
+/// usable; such requests share one limit.
+fn behind(header: ClientIpHeader, headers: &HeaderMap) -> IpAddr {
+    let proxy = IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+    client_ip(&[Cidr { net: proxy, prefix: 32 }], header, SocketAddr::new(proxy, 0), headers)
+}
+
+/// For the server behind the proxy socket: from here on the client is the peer, and the headers that named it are gone.
+#[cfg(unix)]
+pub async fn from_socket(axum::extract::State(header): axum::extract::State<ClientIpHeader>, mut req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    let ip = behind(header, req.headers());
+    for h in ["cf-connecting-ip", "x-forwarded-for"] {
+        req.headers_mut().remove(h);
+    }
+    req.extensions_mut().insert(axum::extract::ConnectInfo(SocketAddr::new(ip, 0)));
+    next.run(req).await
+}
+
+/// `OPTERMIX_HUB_PROXY_SOCKET` (AR-7): the Unix socket a reverse proxy uses instead of the port. The kernel says which user is at
+/// the other end, so only the proxy's own (`OPTERMIX_HUB_PROXY_UID`) can name a client address; anybody else is hung up on.
+#[cfg(unix)]
+pub struct ProxySocket {
+    listener: tokio::net::UnixListener,
+    uid: u32,
+    warned: Option<std::time::Instant>,
+}
+
+#[cfg(unix)]
+impl ProxySocket {
+    /// Makes the socket, in place of one a former Hub left. Everybody may connect to the file: who it is decides, not its mode.
+    pub fn bind(path: &std::path::Path, uid: u32) -> Result<ProxySocket> {
+        use anyhow::Context;
+        use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+        match std::fs::symlink_metadata(path) {
+            Ok(m) if m.file_type().is_socket() => std::fs::remove_file(path).with_context(|| format!("remove the old {}", path.display()))?,
+            Ok(_) => bail!("{} exists and is not a socket", path.display()),
+            Err(_) => {}
+        }
+        let listener = tokio::net::UnixListener::bind(path).with_context(|| format!("make the socket {}", path.display()))?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o666))?;
+        Ok(ProxySocket { listener, uid, warned: None })
+    }
+}
+
+#[cfg(unix)]
+impl axum::serve::Listener for ProxySocket {
+    type Io = tokio::net::UnixStream;
+    type Addr = tokio::net::unix::SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        loop {
+            let (io, addr) = match self.listener.accept().await {
+                Ok(c) => c,
+                Err(e) => {
+                    tracing::error!("proxy socket: {e}");
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    continue;
+                }
+            };
+            match io.peer_cred() {
+                Ok(c) if c.uid() == self.uid => return (io, addr),
+                who => {
+                    // Once a minute: anybody on the host can cause it.
+                    if self.warned.is_none_or(|t| t.elapsed().as_secs() >= 60) {
+                        self.warned = Some(std::time::Instant::now());
+                        let who = who.map_or_else(|e| e.to_string(), |c| format!("uid {}", c.uid()));
+                        tracing::warn!("proxy socket: refused a connection from {who}; the proxy is uid {} (OPTERMIX_HUB_PROXY_UID)", self.uid);
+                    }
+                }
+            }
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        self.listener.local_addr()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +383,51 @@ mod tests {
         assert_ne!(rate_key(ip("2001:db8:1:2::1")), rate_key(ip("2001:db8:1:3::1")));
         assert_eq!(rate_key(ip("198.51.100.7")), ip("198.51.100.7"), "IPv4 unchanged");
         assert_eq!(rate_key(ip("::ffff:198.51.100.7")), ip("198.51.100.7"), "IPv4-mapped is IPv4");
+    }
+
+    #[test]
+    fn over_the_socket_the_proxys_header_names_the_client() {
+        assert_eq!(behind(CF, &h(&[("cf-connecting-ip", "203.0.113.7"), ("x-forwarded-for", "198.51.100.1")])), ip("203.0.113.7"));
+        assert_eq!(behind(XFF, &h(&[("cf-connecting-ip", "203.0.113.7"), ("x-forwarded-for", "10.9.9.9, 198.51.100.1")])), ip("198.51.100.1"));
+        for none in [h(&[]), h(&[("x-forwarded-for", "nonsense")]), h(&[("cf-connecting-ip", "203.0.113.7")])] {
+            assert_eq!(behind(XFF, &none), ip("0.0.0.0"));
+        }
+    }
+
+    /// One request to a Hub's proxy socket that lets in `uid`: what the handler saw as peer and headers, or nothing when hung up on.
+    #[cfg(unix)]
+    async fn ask(dir: &std::path::Path, uid: u32) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let path = dir.join("hub.sock");
+        let seen = |axum::extract::ConnectInfo(p): axum::extract::ConnectInfo<SocketAddr>, h: HeaderMap| async move { format!("{} {}", p.ip(), h.contains_key("cf-connecting-ip") || h.contains_key("x-forwarded-for")) };
+        let app = axum::Router::new().route("/", axum::routing::get(seen)).layer(axum::middleware::from_fn_with_state(CF, from_socket));
+        let socket = ProxySocket::bind(&path, uid).unwrap();
+        let server = tokio::spawn(async move { axum::serve(socket, app).await });
+        let mut c = tokio::net::UnixStream::connect(&path).await.unwrap();
+        let _ = c.write_all(b"GET / HTTP/1.1\r\nHost: hub\r\nCF-Connecting-IP: 203.0.113.7\r\nX-Forwarded-For: 198.51.100.1\r\nConnection: close\r\n\r\n").await;
+        let mut out = String::new();
+        let _ = c.read_to_string(&mut out).await;
+        server.abort();
+        out
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn only_the_proxys_user_gets_through_the_socket() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = std::env::temp_dir().join(format!("optermix-proxy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let me = std::fs::metadata(&dir).unwrap().uid();
+        let out = ask(&dir, me).await;
+        assert!(out.starts_with("HTTP/1.1 200") && out.ends_with("203.0.113.7 false"), "{out}");
+        assert_eq!(std::fs::metadata(dir.join("hub.sock")).unwrap().permissions().mode() & 0o777, 0o666);
+        // The socket left behind is replaced. Another user's connection gets no answer at all.
+        assert_eq!(ask(&dir, me + 1).await, "");
+        // Anything that is no socket stays.
+        std::fs::remove_file(dir.join("hub.sock")).unwrap();
+        std::fs::write(dir.join("hub.sock"), "mine").unwrap();
+        assert!(ProxySocket::bind(&dir.join("hub.sock"), me).is_err());
+        assert_eq!(std::fs::read_to_string(dir.join("hub.sock")).unwrap(), "mine");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

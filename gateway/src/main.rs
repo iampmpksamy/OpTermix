@@ -123,6 +123,7 @@ impl State {
             hub_name: None,
             trusted_proxies: vec![],
             client_ip_header: proxy::ClientIpHeader::default(),
+            proxy_socket: None,
             database_url_file: None,
         };
         f(&mut cfg);
@@ -277,6 +278,16 @@ async fn main() -> Result<()> {
     if unsafe { libc_geteuid() } == 0 && config::setting("REA_GW_ALLOW_ROOT").as_deref() != Some("1") {
         anyhow::bail!("refusing to run as root: run the gateway as an ordinary user (OPTERMIX_HUB_ALLOW_ROOT=1, or the old REA_GW_ALLOW_ROOT=1, overrides)");
     }
+    #[cfg(unix)]
+    if let Some((_, uid)) = &cfg.proxy_socket
+        && *uid == unsafe { libc_geteuid() }
+    {
+        // Every terminal of the Hub runs as this user, and could name any client address.
+        anyhow::bail!("OPTERMIX_HUB_PROXY_UID is the Hub's own user ({uid}): run the proxy as another one");
+    }
+    if cfg.database_url_file.is_some() && !cfg.trusted_proxies.is_empty() {
+        tracing::warn!("{} trusts an address, which every program on this host may share; use OPTERMIX_HUB_PROXY_SOCKET instead", config::label("REA_GW_TRUSTED_PROXIES"));
+    }
     let opened = match &cfg.database_url_file {
         Some(f) => db::open_postgres(&cfg.data_dir, f, cfg.hub_name.as_deref()).inspect(|_| tracing::info!("database: PostgreSQL")),
         None => db::open(&cfg.data_dir, cfg.hub_name.as_deref()),
@@ -372,8 +383,20 @@ async fn main() -> Result<()> {
     let stopping = state.shutdown.clone();
     let after = state.clone();
     let listener = tokio::net::TcpListener::bind(bind).await.with_context(|| format!("bind {bind}"))?;
+    let app = app(state);
+    #[cfg(unix)]
+    let by_socket = match &after.cfg.proxy_socket {
+        None => None,
+        Some((path, uid)) => {
+            let socket = proxy::ProxySocket::bind(path, *uid).context("OPTERMIX_HUB_PROXY_SOCKET")?;
+            tracing::info!("proxy socket {} for uid {uid}; the port trusts no client-address header", path.display());
+            let served = app.clone().layer(middleware::from_fn_with_state(after.cfg.client_ip_header, proxy::from_socket));
+            let mut stop = after.shutdown.subscribe();
+            Some(tokio::spawn(async move { axum::serve(socket, served).with_graceful_shutdown(async move { _ = stop.wait_for(|s| *s).await }).await }))
+        }
+    };
     tracing::info!("optermix-hub {} on http://{bind}", env!("CARGO_PKG_VERSION"));
-    axum::serve(listener, app(state).into_make_service_with_connect_info::<std::net::SocketAddr>())
+    axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .with_graceful_shutdown(async move {
             // Whichever comes first: Ctrl+C, or SIGTERM (what `docker stop` sends). Windows (the
             // test-only gateway.exe of ci-connector) has Ctrl+C only.
@@ -392,6 +415,11 @@ async fn main() -> Result<()> {
             stopping.send_replace(true);
         })
         .await?;
+    #[cfg(unix)]
+    if let Some(s) = by_socket {
+        s.await??;
+        _ = after.cfg.proxy_socket.as_ref().map(|(p, _)| std::fs::remove_file(p));
+    }
     // axum does not wait for upgraded sockets: give the terminal sockets up to 3 s to finish, so
     // a v1 controller's lease is released before the process ends (TM-22; the next Hub process
     // would otherwise find it and its M07 client would come back as an observer).

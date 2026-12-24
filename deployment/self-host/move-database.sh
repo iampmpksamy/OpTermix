@@ -103,6 +103,10 @@ fi
 # ---- to-postgres
 if on_postgres; then die "this Hub is on PostgreSQL already"; fi
 [[ $(docker inspect -f '{{.State.Running}}' "$id") == true ]] || die "the Hub does not run; start it first"
+# Containers beside the Hub (PostgreSQL, the backup job) must not be able to choose a client address (AR-7).
+if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" | grep -qE '^(OPTERMIX_HUB|REA_GW)_TRUSTED_PROXIES=.'; then
+  die "OPTERMIX_HUB_TRUSTED_PROXIES trusts an address that other programs share. Empty it, set OPTERMIX_HUB_PROXY_SOCKET instead (.env.example), run ./install.sh, then try again; nothing was changed"
+fi
 if (( need_backup )); then healthy 5 backup || die "the service backup is not healthy, so nothing would save PostgreSQL (docs/POSTGRES-BACKUP.md; --without-backup moves anyway)"; fi
 ask "The Hub stops for a minute or two and comes back on PostgreSQL. Terminals inside its container end. Go on?"
 old=

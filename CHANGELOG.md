@@ -1,5 +1,10 @@
 # Herdr changelog
 
+## [Unreleased]
+
+### Security
+- **Self-hosted Hub: a socket for the reverse proxy.** With `OPTERMIX_HUB_PROXY_SOCKET` the proxy reaches the Hub over a Unix socket that lets in only the proxy's user, and only there does a header name the visitor's address. Before, every program on the Hub's host could choose the address used for the sign-in limit and the audit log. `OPTERMIX_HUB_TRUSTED_PROXIES` keeps working on SQLite.
+
 ## [0.15.1] - 2026-12-24
 
 ### Security
