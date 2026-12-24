@@ -20,7 +20,8 @@ cleanup() {
 trap cleanup EXIT
 pass=0; fail=0
 ok() { if [[ $1 == 0 ]]; then pass=$((pass + 1)); echo "PASS $2"; else fail=$((fail + 1)); echo "FAIL $2"; tail -n 12 "$tmp/log" | cut -c1-300; fi; }
-sed -E "s,herdr-rea-gateway,$TILE-gateway,; s,^name: .*,name: $TILE,; s,/DATA/AppData/herdr-rea,$folder,; s,published: .*,published: \"$port\",; s,172\.31\.92\.0/24,$front,; s,gateway: 172\.31\.92\.1,gateway: ${front%.*}.1,
+app_id=herdr-rea  # name-check: keep (the kept CasaOS app id)
+sed -E "s,$app_id-gateway,$TILE-gateway,; s,^name: .*,name: $TILE,; s,/DATA/AppData/$app_id,$folder,; s,published: .*,published: \"$port\",; s,172\.31\.92\.0/24,$front,; s,gateway: 172\.31\.92\.1,gateway: ${front%.*}.1,
   s,(TRUSTED_PROXIES: ).*,\1${front%.*}.1/32,; s,(ORIGINS: ).*,\1$origin,; s,(LOG_SETUP_TOKEN: ).*,\1\"0\",; s,(image: ).*,\1$new," "$root/deployment/casaos/docker-compose.yml" > "$tmp/installed.yml"
 grep -E '/DATA/AppData|172\.31\.92|"8792"' "$tmp/installed.yml" | grep -v '^ *#' && { echo "the live tile's values are left in the drill's file" >&2; exit 3; }
 cat > "$tmp/apply" <<A

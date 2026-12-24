@@ -22,7 +22,8 @@ usage() { sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 what=${1:-}; [[ $# -gt 0 ]] && shift
 yes=0; args=()
 for a in "$@"; do case $a in --yes) yes=1 ;; -*) usage ;; *) args+=("$a") ;; esac; done
-tile=${TILE:-herdr-rea}; hub=$tile-gateway; pg=$tile-postgres
+tile=${TILE:-herdr-rea}  # name-check: keep (the kept CasaOS app id)
+hub=$tile-gateway; pg=$tile-postgres
 [[ $tile =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "TILE is not an app name"
 [[ $(id -u) != 0 ]] || die "run it as the user who owns the tile's data, not as root"
 data=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$hub" 2>/dev/null) || die "no container $hub"
