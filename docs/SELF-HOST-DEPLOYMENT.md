@@ -109,6 +109,20 @@ keeps working and trusts no header.
 - `move-database.sh to-postgres` asks for this instead of `OPTERMIX_HUB_TRUSTED_PROXIES`.
 - The CasaOS tile gets the socket and PostgreSQL with `deployment/casaos/move-tile.sh`.
 
+## PostgreSQL (optional)
+
+The Hub keeps its data in SQLite (`/data/gateway.db`) unless you move it. PostgreSQL adds a second factor at sign-in,
+encrypted daily backups with recovery to a chosen second, and an audit log whose changes can be detected. It needs up to 1.3 GB more memory.
+
+1. Make the two backup keys on another computer ([POSTGRES-BACKUP.md](POSTGRES-BACKUP.md)); put the public ones and
+   `COMPOSE_PROFILES=postgres,backup` into `.env`, then `./install.sh`. The Hub still runs on SQLite.
+2. Behind a proxy, use [the proxy socket](#the-proxy-socket), not `OPTERMIX_HUB_TRUSTED_PROXIES`.
+3. `./move-database.sh to-postgres`. The Hub stops for a minute or two. A move that fails starts it on SQLite again.
+4. `./move-database.sh to-sqlite` brings it back with every change; it is refused while a second factor is on.
+
+On the CasaOS tile: `deployment/casaos/move-tile.sh` (`prepare`, `apply-ready`, `to-postgres`, `to-sqlite`), which nobody has run with
+CasaOS itself yet. The Hub's `workspace` and `home` folders are not in the PostgreSQL backups.
+
 ## Tailscale
 
 Keep the gateway on 127.0.0.1 and run `tailscale serve --bg 8787` on the host (your tailnet only,
