@@ -1,0 +1,43 @@
+{
+ "component": "herdr-core",
+ "version": "0.1.22",
+ "pinned": true,
+ "date": "2026-12-26",
+ "run": "https://github.com/iampmpksamy/OpTermix/actions/runs/51914225456",
+ "verification": {
+  "linux-x86_64": "PASS",
+  "windows-x86_64": "PASS"
+ },
+ "runtime": {
+  "hub": "ci.yml on this commit",
+  "connector": "ci.yml on this commit",
+  "desktop-linux": "ci.yml on this commit",
+  "desktop-windows": "ci.yml on this commit",
+  "web": "ci.yml on this commit",
+  "core-swap": "ci.yml on this commit"
+ },
+ "drill": "none",
+ "cells": [
+  {
+   "cell": "linux-x86_64",
+   "version": "0.1.22",
+   "archive_sha256": "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df",
+   "archive": "PASS",
+   "binary_sha256": "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f",
+   "signature": "none published (Linux)",
+   "version_probe": "PASS",
+   "run_id": "51914225456"
+  },
+  {
+   "cell": "windows-x86_64",
+   "version": "0.1.22",
+   "archive_sha256": "37cae9d6c522e205efcdb55a42d354285f41b8cbb4c6e60fb505b73b151966c9",
+   "archive": "PASS",
+   "binary_sha256": "9ad0b288251befa6ec6000fbc27e46073af5f9f19717be3bf762e9b876070f7b",
+   "signature": "PASS",
+   "signature_detail": "status Valid; signer CN=herdr, O=herdr, L=Wilmington, S=Delaware, C=US; root CN=Microsoft Identity Verification Root Certificate Authority 2020, O=Microsoft Corporation, C=US; timestamped True",
+   "version_probe": "UNTESTED",
+   "run_id": "51914225456"
+  }
+ ]
+}
