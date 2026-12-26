@@ -968,15 +968,43 @@ async fn add_machine(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<
         Ok(b) => b,
         Err(r) => return r,
     };
+    if let Some(op) = &b.op_id {
+        // The answer that is kept holds the id only; the machine is read as it is now.
+        use crate::workspace_ops::{OpState, op_begin};
+        match op_begin(&st, op, "owner", "", "machine_add", &serde_json::to_vec(&b).unwrap_or_default(), db::now_ms()) {
+            Err(r) => return r,
+            Ok(OpState::Done(_, v)) if v.get("machine_id").is_some() => return added(&st, v["machine_id"].as_str().unwrap_or("")),
+            Ok(OpState::Done(code, v)) => return (code, Json(v)).into_response(),
+            Ok(OpState::Run) => {}
+        }
+    }
     let ip = client_ip(&st, peer, &headers).to_string();
     let name = b.name.as_deref().map(str::trim).filter(|n| !n.is_empty());
     match crate::import::add_to_hub_core(&st, b.target.trim(), name, b.fingerprint(), None, &ip).await {
-        Ok(a) => match crate::machines::get(&st.db.lock(), &a.machine_id) {
-            Ok(Some(m)) => Json(m.view()).into_response(),
-            Ok(None) => fail(StatusCode::NOT_FOUND, "not_found", "No such machine", Value::Null),
-            Err(e) => internal(e),
-        },
-        Err(e) => add_err(e),
+        Ok(a) => {
+            if let Some(op) = &b.op_id {
+                crate::workspace_ops::op_finish(&st, op, StatusCode::OK, &json!({"machine_id": a.machine_id}));
+            }
+            added(&st, &a.machine_id)
+        }
+        Err(e) => {
+            // Nothing was added: the same request may be sent again.
+            if let Some(op) = &b.op_id
+                && let Err(e) = crate::store::hub::ops::forget(&st.db.lock(), op)
+            {
+                tracing::warn!("op_log: {e:#}");
+            }
+            add_err(e)
+        }
+    }
+}
+
+fn added(st: &AppState, id: &str) -> Response {
+    match crate::machines::get(&st.db.lock(), id) {
+        Ok(Some(m)) if m.deleted.is_none() => Json(m.view()).into_response(),
+        Ok(Some(_)) => gone(),
+        Ok(None) => fail(StatusCode::NOT_FOUND, "not_found", "No such machine", Value::Null),
+        Err(e) => internal(e),
     }
 }
 

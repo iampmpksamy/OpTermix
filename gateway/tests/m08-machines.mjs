@@ -219,13 +219,20 @@ try {
   record("another fingerprint than the machine shows is 409 fingerprint_mismatch; known_hosts untouched",
     r.status === 409 && r.json?.error?.code === "fingerprint_mismatch" && r.json?.fingerprint === keyFpr && sha(hubKnown) === knownBefore, `${r.status} ${r.json?.error?.code}`);
   let t0 = Date.now();
-  r = await A.call("POST", "/api/v2/machines", { target: TARGET, name: "fx", host_key_fpr_confirmed: keyFpr });
+  const addOnce = { op_id: "op_0" + "a".repeat(25), target: TARGET, name: "fx", host_key_fpr_confirmed: keyFpr };
+  const wrongFirst = await A.call("POST", "/api/v2/machines", { ...addOnce, target: "nobody@127.0.0.1:1" });
+  const sent = [A.call("POST", "/api/v2/machines", addOnce), A.call("POST", "/api/v2/machines", addOnce)];
+  const both = await Promise.all(sent); r = both.find((x) => x.status === 200) ?? both[0];
   const FX = r.json?.machine_id, CX = r.json?.core_id;
   metrics.add_ms = Date.now() - t0;
   const known = readFileSync(hubKnown, "utf8");
   record("adding with the confirmed fingerprint: a hub-ssh row, and exactly that key written to the Hub's known_hosts",
     r.status === 200 && r.json?.route === "hub-ssh" && /^[0-9a-f]{32}$/.test(CX ?? "") && known.trim().split("\n").length === 1 && known.startsWith(`[127.0.0.1]:${FPORT} ssh-ed25519 `),
     `${r.status} ${r.json?.route} ${r.json?.state} ${metrics.add_ms} ms`);
+  const again = await A.call("POST", "/api/v2/machines", addOnce), other = await A.call("POST", "/api/v2/machines", { ...addOnce, name: "fy" });
+  record("the same op_id again gives the same machine and one record, also when both are sent at once; another request with it is refused; one that failed can be sent again (M14-S5)",
+    wrongFirst.status >= 400 && both.filter((x) => x.status === 200).length >= 1 && both.every((x) => (x.status === 200 && x.json.machine_id === FX) || (x.status === 409 && x.json.error.code === "busy")) && again.status === 200 && again.json.machine_id === FX && other.status === 422 && (await hubM()).filter((m) => m.route === "hub-ssh" && !m.deleted).length === 1,
+    `${wrongFirst.status} ${both.map((x) => `${x.status} ${x.json?.error?.code ?? ""}`)} ${again.status} ${other.status}`);
   record("the add is bound at once (online within 10 s)", await until(async () => (await A.call("GET", `/api/v2/machines/${FX}`)).json?.state === "online", 10000), "");
   r = await A.call("POST", "/api/v2/machines/host-key", { target: TARGET });
   record("host-key preview now says trusted", r.json?.trust === "trusted" && r.json?.known?.[0]?.fingerprint === keyFpr, `${r.json?.trust}`);

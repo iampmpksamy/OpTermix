@@ -8,8 +8,9 @@
 | 2a. Groups, tags and favourites on the Hub | built, below |
 | 2b. The list with filters on the web (board `V2-Web-Machine-Registry`) | built, below |
 | 2c. Giving access to a whole group | built, below |
-| 3. Adding a machine with an `op_id`, and from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | open; the credential steps on these boards are M15 |
-| 4. SSH fixtures for M15 | open |
+| 3a. Adding a machine with an `op_id` | built, below |
+| 3b. Adding a machine from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | waits for the owner: it gives phones and desktops a right they do not have today |
+| 4. SSH fixtures for M15 | built, below |
 
 ## Part 1: what two screens show
 
@@ -64,3 +65,16 @@ machines that opens, and that machines added later are included. The line then s
 ended from each. The same three routes take it, with `group_id`; the machine has to be in the group. `nas_admin` is never given to a group.
 
 Tests: `m14-groups` (17 checks), `access.spec.ts`, and by hand in Chrome.
+
+## Part 3a: a repeated request adds one machine
+
+`POST /api/v2/machines` takes an `op_id`. The same request with the same id gives the machine of the first one, also when both are under way at once
+(the second hears `busy`). Another request with the id is refused. One that failed added nothing and may be sent again. The web keeps the id
+until it has an answer. Test: `m08-machines`, against an SSH server.
+
+## Part 4: SSH servers for the tests of M15
+
+`scripts/m14-ssh-fixtures.sh up <run>` makes four: one that takes only a key, one that takes a password once and then the key that was appended, a
+jump host, and one behind it without a port or a way out. Host keys, the account's key and the password are made for the run. `down` removes
+all of it by name. `selftest` (12 checks, in CI) shows each promise, that nothing of one run opens another, that a changed host key is
+refused, and that no key or password is in the settings or logs of a container (TM-26).

@@ -56,6 +56,26 @@ describe('the machines page', () => {
     expect(p.api.labels).toHaveBeenCalledTimes(2);
   });
 
+  it('adds with the same id until it has an answer, and with another one for another machine', async () => {
+    const ids: string[] = [];
+    const fpr = 'SHA256:' + 'A'.repeat(43);
+    let fails = true;
+    const addSshMachine = vi.fn(async (_n: string, _t: string, _f: string, id: string) => { ids.push(id); if (fails) throw new ApiError(0, 'offline', 'x'); return machine('new'); });
+    const p = await open(L, { addSshMachine, hostKey: vi.fn(async () => ({ fingerprint: fpr, trust: 'unknown', key_type: 'ssh-ed25519', known: [], known_as: 'x' })) });
+    const type = (label: string, v: string) => { const i = p.el.querySelector(`[aria-label="${label}"]`) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
+    const fill = async (target: string) => { type('SSH target', target); await p.next(); p.button('Check host key').click(); await p.next(); (p.el.querySelector('[role=dialog] input[type=checkbox]') as HTMLInputElement).click(); await p.next(); };
+    p.button('Add SSH machine').click(); await p.next();
+    await fill('rea@one');
+    p.button('Add machine').click(); await p.next();
+    fails = false;
+    p.button('Add machine').click(); await p.next();
+    p.button('Add SSH machine').click(); await p.next();
+    await fill('rea@one');
+    p.button('Add machine').click(); await p.next();
+    expect(ids.length).toBe(3);
+    expect([ids[0] === ids[1], ids[1] === ids[2], /^op_/.test(ids[0])]).toEqual([true, false, true]);
+  });
+
   it('has no groups on a Hub without them', async () => {
     const p = await open({ managed: false, groups: [], tags: {} });
     expect(p.names().length).toBe(2);

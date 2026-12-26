@@ -135,9 +135,9 @@ describe('HubApi.addSshMachine (S13)', () => {
 
   it('sends the confirmed SHA256 fingerprint to POST /machines with a step-up reason', async () => {
     const fpr = 'SHA256:FsVT/wXdkTDnosKVBCs/A8NrGGKRnxkiSTM688/RPIk';
-    const r = await hub.addSshMachine('nas', 'rea@nas:2222', fpr);
+    const r = await hub.addSshMachine('nas', 'rea@nas:2222', fpr, 'op_1');
     expect(r.machine_id).toBe('mc_x');
-    expect(calls).toEqual([{ kind: 'v2', method: 'POST', path: '/machines', body: { name: 'nas', target: 'rea@nas:2222', host_key_fpr_confirmed: fpr }, reason: 'Adding a machine needs your password' }]);
+    expect(calls).toEqual([{ kind: 'v2', method: 'POST', path: '/machines', body: { op_id: 'op_1', name: 'nas', target: 'rea@nas:2222', host_key_fpr_confirmed: fpr }, reason: 'Adding a machine needs your password' }]);
     expect(calls.some((c) => c.kind === 'v1')).toBe(false);
   });
 

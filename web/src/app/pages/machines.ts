@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError } from '../core/api';
 import { DisplayTextPipe, ago, displayText } from '../core/display';
 import { HubApi } from '../core/hub';
+import { newOpId } from '../core/ids';
 import { Notices, errorText } from '../core/notices';
 import { SyncService } from '../core/sync';
 import { hostKeyCells, keyTypeLabel } from '../core/hostkey';
@@ -818,12 +819,23 @@ export class MachinesPage implements OnDestroy {
     }
   }
 
+  private adding = { what: '', id: '' };
+
   protected async add(d: Extract<MDialog, { kind: 'add' }>) {
     const key = shownKey(d.key);
     if (!(key && d.confirmed && key.trust !== 'changed')) return;
     this.dialog.set({ ...d, busy: true, error: '' });
     try {
-      const machine = await this.hub.addSshMachine(d.name.trim(), d.target.trim(), key.fingerprint);
+      const what = [d.name.trim(), d.target.trim(), key.fingerprint].join('\n');
+      // The same request again (after an answer that got lost) has the same id: the Hub adds the machine once.
+      if (this.adding.what !== what) this.adding = { what, id: newOpId() };
+      const machine = await this.hub.addSshMachine(d.name.trim(), d.target.trim(), key.fingerprint, this.adding.id);
+      this.adding = { what: '', id: '' };
+      if (!machine?.machine_id) {
+        this.dialog.set(null);
+        this.notices.show('The Hub was interrupted while it added this machine. Look at the list before you try again.', 'warn');
+        return;
+      }
       this.dialog.set(null);
       // S13 review round 2: "Added." only for a machine the Hub uses now; a held one says why.
       const n = addedNotice(machine);

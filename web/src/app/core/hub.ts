@@ -221,8 +221,8 @@ export class HubApi {
   /** Adds an SSH machine on the Hub core with the `SHA256:` fingerprint the owner confirmed (step-up).
    *  Only through `/api/v2` (S13 review): the M07 route checks no host key and asks no password,
    *  and this web is served only by a Hub that has the v2 route. */
-  addSshMachine(name: string, target: string, fingerprint: string): Promise<Machine> {
-    return this.api.v2<Machine>('POST', '/machines', { name: name || undefined, target, host_key_fpr_confirmed: fingerprint }, { reason: 'Adding a machine needs your password' });
+  addSshMachine(name: string, target: string, fingerprint: string, op_id: string): Promise<Machine> {
+    return this.api.v2<Machine>('POST', '/machines', { op_id, name: name || undefined, target, host_key_fpr_confirmed: fingerprint }, { reason: 'Adding a machine needs your password' });
   }
 
   /** Reconnects a Hub-SSH machine. */
