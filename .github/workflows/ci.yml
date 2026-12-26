@@ -789,6 +789,9 @@ jobs:
           scripts/m13/journal-test.sh
           scripts/m13/factor-test.sh
           scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
+      # M13-S2 (#107): every route of a real Hub, with other organizations in the same database.
+      - name: No route shows or changes another organization
+        run: scripts/m13/isolation-test.sh
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines
@@ -1122,7 +1125,7 @@ jobs:
         run: |
           $v = (Select-String Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           if ($v -eq '0.8.0') { pwsh -NoProfile -File scripts/m09/upgrade.ps1 -Action bump -Version $env:TEST_VERSION; if ($LASTEXITCODE) { exit 1 } }
-          elseif ($v -notmatch '^0\.(9|[1-9][0-9])\.[0-9]+$') { throw "Cargo.toml says $v" }
+          elseif ($v -notmatch '^(0\.(9|[1-9][0-9])|[1-9][0-9]*\.[0-9]+)\.[0-9]+$') { throw "Cargo.toml says $v" }
       - name: Build the app, the connector and the Hub test fixture
         run: |
           $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
@@ -1265,7 +1268,7 @@ jobs:
           ! dpkg-query -W -f='${Status}\n' herdr-rea 2>/dev/null | grep -q 'install ok installed'  # name-check: keep (0.8.0 package)
           test "$(readlink /usr/bin/herdr-rea-connector)" = /opt/optermix/optermix-connector  # name-check: keep (compat link)
           test "$(readlink /opt/herdr-rea/core/hc)" = /opt/optermix/core/hc  # name-check: keep (compat link)
-          /usr/bin/herdr-rea-connector version --json | grep -Eq '"connector_version":"0\.(9|[1-9][0-9])\.'  # name-check: keep (compat link)
+          /usr/bin/herdr-rea-connector version --json | grep -Eq '"connector_version":"(0\.(9|[1-9][0-9])|[1-9][0-9]*\.[0-9]+)\.'  # name-check: keep (compat link)
           sudo apt-get remove -y optermix
           sudo apt-get install -y "$old"
           dpkg-query -W -f='${Status}\n' herdr-rea | grep -q 'install ok installed'  # name-check: keep (0.8.0 package)
@@ -1408,7 +1411,7 @@ jobs:
           $rel = (Get-Content .tools/m12/e2e23/rel/tag -Raw).Substring(1)
           # The tree still says the release's version until the next release bumps it: build it as the next minor.
           if ($v -eq $rel) { $p = $v.Split('.'); $t = "$($p[0]).$([int]$p[1] + 1).0"; pwsh -NoProfile -File scripts/m12/e2e23-upgrade.ps1 -Action bump -Version $t; if ($LASTEXITCODE) { exit 1 } }
-          elseif ($v -notmatch '^0\.[0-9]+\.[0-9]+$') { throw "Cargo.toml says $v" }
+          elseif ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Cargo.toml says $v" }
       - name: Build the app, the launcher, the connector and the Hub test fixture
         run: |
           $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"

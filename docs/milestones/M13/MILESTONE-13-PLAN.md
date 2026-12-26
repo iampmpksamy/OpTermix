@@ -43,3 +43,7 @@ for closing its records. No M13 slice uses 0.1.23, so M13 does not wait for it.
 ## 4. Progress
 
 - 2026-12-23: S1 implemented ([M13-S1-POSTGRES.md](M13-S1-POSTGRES.md)).
+- 2026-12-26: the open acceptance points that need no other milestone and no live Hub are done: every API route against other
+  organizations and the Hub's refusal of an unsafe role (#107), a 0.12.0 Hub to PostgreSQL and back (#108), the entity diagrams
+  against the database, in CI (`scripts/m13/er-check.py`). Left: the owner's move (#109), joining data after a way back, before M14
+  writes such data (#110), the second factor per role, with M17 (#113).

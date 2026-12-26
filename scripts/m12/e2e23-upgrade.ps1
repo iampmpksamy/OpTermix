@@ -63,7 +63,7 @@ if ($Action -eq 'fetch') {
 }
 
 if ($Action -eq 'bump') {
-    if ($Version -cnotmatch '^0\.[0-9]+\.[0-9]+$') { throw 'Version must be a numeric 0.x.y (an MSI version)' }
+    if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Version must be a numeric x.y.z (an MSI version)' }
     $cur = ([regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'Cargo.toml')), '(?ms)^\[package\][^\[]*?^version = "([^"]+)"')).Groups[1].Value
     if (-not $cur -or $cur -eq $Version) { throw "bump: the tree says '$cur'" }
     $ours = 'herdr-app', 'optermix-connector', 'optermix-hub', 'optermix-protocol', 'optermix-migrate', 'optermix-launcher'
