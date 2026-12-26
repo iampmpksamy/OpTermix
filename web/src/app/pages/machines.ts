@@ -11,6 +11,7 @@ import { SyncService } from '../core/sync';
 import { hostKeyCells, keyTypeLabel } from '../core/hostkey';
 import { ImportItemBody, addedNotice, changedCandidates, importItem } from '../core/machine-import';
 import { connectorCommand, isAgent, machineDot, roleLabel, routeName, routeText } from '../core/terms';
+import { Labels, MachineFilter, MachineGroup, FAVOURITES, NO_FILTER, NO_LABELS, favourites, filtered, needsAttention, shownMachines, tagCounts, typedTags } from '../core/labels';
 import { HostKeyPreview, ImportAction, ImportCandidate, ImportPreview, Machine, MergePreview, ReviewPreview } from '../core/wire';
 import { WorkspaceStore } from '../core/workspace-store';
 import { Icon } from '../ui/icon';
@@ -40,6 +41,8 @@ type MDialog =
   | { kind: 'rebind'; m: Machine; coreId: string; note: string; error: string }
   | { kind: 'merge'; m: Machine; into: string; preview: MergePreview | null; note: string }
   | { kind: 'forget'; m: Machine; error: string }
+  | { kind: 'group'; g: MachineGroup | null; name: string; members: string[]; removing: boolean; error: string; busy: boolean }
+  | { kind: 'tags'; m: Machine; text: string; was: string[]; error: string }
   | { kind: 'add'; target: string; name: string; key: KeyState; confirmed: boolean; error: string; busy: boolean }
   | {
       kind: 'import';
@@ -70,10 +73,63 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
-      .page-inner { max-width: 1100px; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
+      .page-inner { max-width: 1240px; gap: 16px; }
+      .crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+      .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+      .tiles button { text-align: left; padding: 12px 14px; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+      .tiles button:hover, .tiles button.on { border-color: var(--accent); }
+      .tiles b { display: block; font-size: 20px; color: var(--text); }
+      .tiles .ok b { color: var(--ok-text); }
+      .tiles .attn b { color: var(--attn-text); }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .bar input { flex: 1 1 220px; max-width: 320px; }
+      .bar select { padding: 0 8px; max-width: 190px; }
+      .bar input, .bar select, .bar .btn { height: 34px; font-size: 13px; }
+      .bar .btn.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-text); }
+      .cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+      .cols.one { grid-template-columns: minmax(0, 1fr); }
+      .rows { overflow: hidden; }
+      .r { display: grid; grid-template-columns: 34px minmax(150px, 1.3fr) 150px 150px minmax(110px, 1fr) 80px auto; gap: 10px; align-items: center; padding: 9px 14px 9px 8px; border-top: 1px solid var(--line); font-size: 13px; }
+      .r:first-child { border-top: 0; }
+      .r.th { color: var(--muted); font-size: 12px; }
+      .r.need { background: var(--attn-bg); }
+      .r .who a { color: var(--text); font: 600 13.5px var(--mono); overflow-wrap: anywhere; }
+      .r .who a:hover { color: var(--accent); }
+      .r .who .hint { display: block; }
+      .star { color: var(--off); }
+      .star.on { color: var(--attn); }
+      .star.on { --icon-fill: currentColor; }
+      .lbl { display: flex; flex-wrap: wrap; gap: 5px; }
+      .lbl .chip { height: 21px; font-size: 11.5px; border-radius: 6px; padding: 0 7px; }
+      button.chip { background: none; }
+      button.chip.accent { background: var(--accent-bg); }
+      .lbl .tag { color: var(--muted); font-size: 12px; }
+      .mode { display: inline-flex; align-items: center; height: 22px; border-radius: 6px; border: 1px solid var(--line2); font-size: 11.5px; overflow: hidden; white-space: nowrap; }
+      .mode b { padding: 0 6px; height: 100%; display: inline-flex; align-items: center; border-right: 1px solid var(--line2); font-family: var(--mono); }
+      .mode span { padding: 0 7px; }
+      .mode.a { background: var(--accent-bg); color: var(--accent-text); }
+      .mode.c { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-line); }
+      .side { display: flex; flex-direction: column; gap: 14px; }
+      .side section { padding: 14px 16px; }
+      .side h2 { font-size: 14px; }
+      .side .gr { display: flex; align-items: center; width: 100%; gap: 8px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; font-size: 13px; text-align: left; }
+      .side .gr:hover b { color: var(--accent); }
+      .side .gr b { flex: 1; font-weight: 500; overflow-wrap: anywhere; }
+      .pickm { max-height: 40vh; overflow: auto; display: flex; flex-direction: column; border: 1px solid var(--line-card); border-radius: 10px; padding: 6px 12px; }
+      .pickm label { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 13.5px; }
+      /* A finger needs 44 px. */
+      @media (max-width: 760px), (pointer: coarse) { .r .who a, .crumb a, .side .gr, .side button.chip, .pickm label { min-height: 44px; display: inline-flex; align-items: center; } .side .gr, .pickm label { display: flex; } .side button.chip { min-width: 44px; } }
+      @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 760px) {
+        .r { grid-template-columns: 44px minmax(0, 1fr) auto; }
+        .r.th { display: none; }
+        .r .st { grid-column: 3; grid-row: 1; }
+        .r .md, .r .lbl, .r .seen, .r .go { grid-column: 2 / -1; }
+        .r .lbl:empty, .r .go:empty { display: none; }
+        .bar input, .bar select, .bar .btn { height: 44px; }
+        .bar input { max-width: none; flex-basis: 100%; }
+      }
       .m { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-      .m.sel { border-color: var(--accent); }
       .m.attn { border-color: var(--attn-line); }
       .mrow { display: flex; align-items: center; gap: 10px; }
       .ic { width: 36px; height: 36px; border-radius: 9px; background: var(--control); color: var(--text2); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
@@ -100,17 +156,12 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
   template: `
     <div class="page">
       <div class="page-inner">
-        <div class="page-title">
-          <div class="grow"><h1>Machines</h1>
-            <p class="muted" style="margin-top:6px">{{ online() }} online · {{ sync.machines().length }} in all · Hub {{ sync.hub()?.name | displayText: 40 }}</p></div>
-          <rea-status-chip [status]="chip()" />
-          <button type="button" class="btn" (click)="openImport()">Import from desktops…</button>
-          <button type="button" class="btn primary" (click)="dialog.set({ kind: 'add', target: '', name: '', key: { state: 'none' }, confirmed: false, error: '', busy: false })"><rea-icon name="plus" [size]="14" />Add SSH machine</button>
-        </div>
-
-        <div class="grid">
-          @for (m of sync.machines(); track m.machine_id) {
-            <article class="card m" [class.sel]="m.machine_id === selected()" [class.attn]="dot(m) === 'warn'" [attr.aria-label]="m.display_name">
+        @if (selected()) {
+          <nav class="crumb" aria-label="Where you are"><a routerLink="/machines">Machines</a><span aria-hidden="true">›</span><span>{{ current()?.display_name ?? 'Unknown machine' | displayText: 40 }}</span></nav>
+          @if (current(); as m) {
+            <div class="page-title"><h1 class="grow">{{ m.display_name | displayText: 40 }}</h1>
+              <button type="button" class="btn outline" [attr.aria-pressed]="isFav(m)" (click)="star(m)"><span class="star" [class.on]="isFav(m)"><rea-icon name="star" [size]="15" /></span>{{ isFav(m) ? 'Favourite' : 'Add to favourites' }}</button></div>
+            <article class="card m" [class.attn]="dot(m) === 'warn'" [attr.aria-label]="m.display_name">
               <div class="mrow">
                 <span class="ic"><rea-icon [name]="icon(m)" /></span>
                 <span class="nm"><b>{{ m.display_name | displayText: 40 }}</b><span>{{ roleLabel(m) }} · {{ routeName(m) }}@if (m.hostname) { · {{ m.hostname | displayText: 40 }} }</span></span>
@@ -126,6 +177,9 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
                 @if (m.roots.length) { <dt>Folders</dt><dd>@for (r of m.roots; track r.id) { <span class="mono">{{ r.label | displayText: 60 }}</span>@if (!$last) {, } }</dd> }
                 @if (m.core_id) { <dt>Core id</dt><dd class="mono">{{ m.core_id.slice(0, 12) }}…</dd> }
               </dl>
+              @if (groupsOf(m).length || tagsOf(m).length) {
+                <div class="lbl" aria-label="Groups and tags">@for (g of groupsOf(m); track g) { <span class="chip">{{ g | displayText: 40 }}</span> } @for (t of tagsOf(m); track t) { <span class="tag">#{{ t }}</span> }</div>
+              }
               @if (m.route === 'connector') {
                 <div class="caps" aria-label="What this desktop allows from the web">
                   @for (c of caps; track c[0]) { <span class="chip" [class.ok]="m.capabilities[c[0]] === true">{{ m.capabilities[c[0]] === true ? '' : 'No ' }}{{ c[1] }}</span> }
@@ -136,16 +190,74 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
                 @if (m.state === 'identity_conflict') { <button type="button" class="btn attn" (click)="openRebind(m)">Rebind…</button> }
                 <a class="btn sm" [routerLink]="['/spaces']">Spaces</a>
                 <a class="btn sm" [routerLink]="['/machines', m.machine_id, 'access']">Access</a>
+                @if (labels().managed) { <button type="button" class="btn sm" (click)="openTags(m)">Tags…</button> }
                 @if (m.route === 'hub-ssh' && m.state !== 'online') { <button type="button" class="btn sm" (click)="reconnect(m)">Reconnect</button> }
                 <button type="button" class="btn sm" (click)="dialog.set({ kind: 'rename', m, name: m.display_name, error: '' })">Rename</button>
                 @if (others(m).length) { <button type="button" class="btn sm" (click)="openMerge(m)">Merge…</button> }
                 @if (m.route !== 'hub-core') { <button type="button" class="btn danger sm" (click)="dialog.set({ kind: 'forget', m, error: '' })">Forget…</button> }
               </div>
             </article>
-          } @empty {
-            <div class="card empty">No machines yet. The Hub's own core appears once it is reachable. <a routerLink="/pair">Pair a desktop</a> or add an SSH machine.</div>
+          } @else {
+            <div class="card empty">This machine is not in your list. It may have been forgotten, or you may not see it. <a routerLink="/machines">All machines</a></div>
           }
-        </div>
+        } @else {
+          <div class="page-title">
+            <div class="grow"><h1>Machines</h1>
+              <p class="muted" style="margin-top:6px">{{ online() }} online · {{ sync.machines().length }} in all · Hub {{ sync.hub()?.name | displayText: 40 }}</p></div>
+            <rea-status-chip [status]="chip()" />
+            <button type="button" class="btn" (click)="openImport()">Import from desktops…</button>
+            <button type="button" class="btn primary" (click)="dialog.set({ kind: 'add', target: '', name: '', key: { state: 'none' }, confirmed: false, error: '', busy: false })"><rea-icon name="plus" [size]="14" />Add SSH machine</button>
+          </div>
+
+          <div class="tiles">
+            <button type="button" class="card ok" [class.on]="filter().state === 'online'" [attr.aria-pressed]="filter().state === 'online'" (click)="toggleState('online')"><b>{{ online() }}</b>online</button>
+            <button type="button" class="card" [class.on]="filter().state === 'offline'" [attr.aria-pressed]="filter().state === 'offline'" (click)="toggleState('offline')"><b>{{ sync.machines().length - online() - attention() }}</b>not online</button>
+            <button type="button" class="card" [class.attn]="attention() > 0" [class.on]="filter().state === 'attention'" [attr.aria-pressed]="filter().state === 'attention'" (click)="toggleState('attention')"><b>{{ attention() }}</b>{{ attention() === 1 ? 'needs you' : 'need you' }}</button>
+          </div>
+
+          <div class="bar" role="search">
+            <input type="search" [value]="filter().text" (input)="set({ text: $any($event.target).value })" placeholder="Filter by name, tag, system" aria-label="Filter machines" />
+            @if (labels().groups.length) {
+              <select [value]="filter().group" (change)="set({ group: $any($event.target).value })" aria-label="Group"><option value="">Every group</option>@for (g of labels().groups; track g.group_id) { <option [value]="g.group_id" [selected]="g.group_id === filter().group">{{ g.name | displayText: 40 }}</option> }</select>
+            }
+            @if (tags().length) {
+              <select [value]="filter().tag" (change)="set({ tag: $any($event.target).value })" aria-label="Tag"><option value="">Every tag</option>@for (t of tags(); track t[0]) { <option [value]="t[0]" [selected]="t[0] === filter().tag">#{{ t[0] }}</option> }</select>
+            }
+            <button type="button" class="btn sm" [class.on]="filter().favourites" [attr.aria-pressed]="filter().favourites" (click)="set({ favourites: !filter().favourites })"><rea-icon name="star" [size]="14" />Favourites</button>
+            @if (isFiltered()) { <button type="button" class="btn ghost sm" (click)="filter.set(none)">Clear</button> }
+          </div>
+
+          <div class="cols" [class.one]="!labels().managed">
+            <div class="card rows">
+              @if (shown().length) { <div class="r th" aria-hidden="true"><span></span><span>Machine</span><span>Reached by</span><span>State</span><span>{{ labels().managed ? 'Groups · tags' : '' }}</span><span>Last seen</span><span></span></div> }
+              @for (m of shown(); track m.machine_id) {
+                <article class="r" [class.need]="needs(m)" [attr.aria-label]="m.display_name">
+                  <button type="button" class="icon-btn star" [class.on]="isFav(m)" [attr.aria-pressed]="isFav(m)" [attr.aria-label]="'Favourite: ' + m.display_name" (click)="star(m)"><rea-icon name="star" [size]="15" /></button>
+                  <span class="who"><a [routerLink]="['/machines', m.machine_id]">{{ m.display_name | displayText: 40 }}</a><span class="hint">{{ system(m) }}</span></span>
+                  <span class="md"><span class="mode" [class]="'mode ' + mode(m)[0].toLowerCase()"><b>{{ mode(m)[0] }}</b><span>{{ mode(m)[1] }}</span></span></span>
+                  <span class="st"><span class="chip" [class]="'chip ' + chipTone(m)"><span class="dot" [class]="'dot ' + dot(m)"></span>{{ stateLabel(m) }}</span></span>
+                  <span class="lbl">@for (g of groupsOf(m); track g) { <span class="chip">{{ g | displayText: 40 }}</span> } @for (t of tagsOf(m); track t) { <span class="tag">#{{ t }}</span> }</span>
+                  <span class="seen muted">{{ m.state === 'online' ? 'now' : ago(m.last_seen) }}</span>
+                  <span class="go">@if (m.state === 'pending_review') { <button type="button" class="btn attn sm" (click)="openReview(m)">Review…</button> }
+                    @if (m.state === 'identity_conflict') { <button type="button" class="btn attn sm" (click)="openRebind(m)">Rebind…</button> }</span>
+                </article>
+              } @empty {
+                @if (sync.machines().length) { <div class="empty">No machine fits this filter. <button type="button" class="btn sm" (click)="filter.set(none)">Show all</button></div> }
+                @else { <div class="empty">No machines yet. The Hub's own core appears once it is reachable. <a routerLink="/pair">Pair a desktop</a> or add an SSH machine.</div> }
+              }
+            </div>
+            @if (labels().managed) {
+              <aside class="side">
+                <section class="card" aria-label="Groups"><div class="row"><h2 class="grow">Groups</h2><button type="button" class="btn ghost sm" (click)="openGroup(null)">New group</button></div>
+                  @for (g of labels().groups; track g.group_id) { <button type="button" class="gr" (click)="openGroup(g)"><b>{{ g.name | displayText: 40 }}</b><span class="muted">{{ g.machines.length }} machine{{ g.machines.length === 1 ? '' : 's' }}</span></button> }
+                  @empty { <p class="hint">Machines under one name, to find them together.</p> }</section>
+                @if (tags().length) {
+                  <section class="card" aria-label="Tags"><h2 style="margin-bottom:10px">Tags</h2><div class="lbl">@for (t of tags(); track t[0]) { <button type="button" class="chip" [class.accent]="filter().tag === t[0]" (click)="set({ tag: filter().tag === t[0] ? '' : t[0] })">#{{ t[0] }} {{ t[1] }}</button> }</div></section>
+                }
+              </aside>
+            }
+          </div>
+        }
         <p class="foot">Paired desktops only dial out to the Hub; nothing on them listens for connections. Terminals keep running when this page is closed.</p>
       </div>
     </div>
@@ -224,6 +336,29 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
                 @if (d.m.route === 'hub-ssh') { The Hub's core forgets its SSH name. }</div>
               @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
               <div class="actions"><button type="button" class="btn" (click)="dialog.set(null)">Cancel</button><button type="button" class="btn danger-fill" (click)="forget(d)">Forget</button></div>
+            }
+            @case ('group') {
+              @if (d.removing) {
+                <p>The group {{ d.g!.name | displayText: 40 }} goes away. Its machines stay.</p>
+                @if (d.g!.people) { <div class="notice-box attn">{{ d.g!.people }} {{ d.g!.people === 1 ? 'person has' : 'people have' }} access through it. That access ends too.</div> }
+                @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
+                <div class="actions"><button type="button" class="btn" (click)="editGroup({ removing: false })">Back</button><button type="button" class="btn danger-fill" [disabled]="d.busy" (click)="deleteGroup()">Delete group</button></div>
+              } @else {
+                <label class="field"><span>Name</span><input [value]="d.name" (input)="editGroup({ name: $any($event.target).value })" maxlength="40" aria-label="Group name" autocomplete="off" /></label>
+                <div class="pickm" role="group" aria-label="Machines in this group">
+                  @for (m of sync.machines(); track m.machine_id) { <label><input type="checkbox" [checked]="d.members.includes(m.machine_id)" (change)="tickMember(m.machine_id, $any($event.target).checked)" />{{ m.display_name | displayText: 40 }}</label> }
+                </div>
+                @if (d.g?.people) { <div class="notice-box attn">{{ d.g!.people }} {{ d.g!.people === 1 ? 'person has' : 'people have' }} access through this group. A machine you add is open to them at once.</div> }
+                @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
+                <div class="actions">@if (d.g) { <button type="button" class="btn danger" (click)="editGroup({ removing: true, error: '' })">Delete…</button> }<span class="spacer"></span>
+                  <button type="button" class="btn" (click)="dialog.set(null)">Cancel</button><button type="button" class="btn primary" [disabled]="!d.name.trim() || d.busy" (click)="saveGroup()">{{ d.g ? 'Save' : 'Create' }}</button></div>
+              }
+            }
+            @case ('tags') {
+              <label class="field"><span>Tags, with a space between</span><input [value]="d.text" (input)="typeTags($any($event.target).value)" placeholder="prod backup" aria-label="Tags" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+              <p class="hint">To filter and search. They give nobody access.</p>
+              @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
+              <div class="actions"><button type="button" class="btn" (click)="dialog.set(null)">Cancel</button><button type="button" class="btn primary" (click)="saveTags()">Save</button></div>
             }
             @case ('add') {
               <p class="hint">The Hub's own OpenSSH reaches the machine (its config, keys and known_hosts). Check its host key, compare the fingerprint with what the machine shows (<span class="mono">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</span>), then confirm it.</p>
@@ -315,20 +450,147 @@ export class MachinesPage implements OnDestroy {
   protected connectorCmd = connectorCommand;
   protected routeText = routeText;
 
+  protected labels = signal<Labels>(NO_LABELS);
+  protected filter = signal<MachineFilter>(NO_FILTER);
+  protected none = NO_FILTER;
+  protected needs = needsAttention;
+  protected current = computed(() => this.sync.machineById().get(this.selected() ?? ''));
+  protected attention = computed(() => this.sync.machines().filter(needsAttention).length);
+  protected fav = computed(() => favourites(this.sync.prefs().values));
+  protected shown = computed(() => shownMachines(this.sync.machines(), this.labels(), this.filter(), this.fav()));
+  protected tags = computed(() => tagCounts(this.labels()));
+  protected isFiltered = computed(() => filtered(this.filter()));
+  /** Nothing tells this page of a change to a group on another device: it reads them again when it is looked at. */
+  private onFocus = () => void this.loadLabels();
+
   constructor() {
-    // /machines/:id scrolls to that card.
     effect(() => {
-      const id = this.selected();
-      if (id) untracked(() => setTimeout(() => document.querySelector('.m.sel')?.scrollIntoView({ block: 'center' }), 50));
+      this.selected();
+      untracked(() => {
+        this.dialog.set(null);
+        void this.loadLabels();
+      });
     });
+    addEventListener('focus', this.onFocus);
   }
 
   ngOnDestroy() {
     clearInterval(this.tick);
+    removeEventListener('focus', this.onFocus);
   }
 
   protected ago(ms: number | null) {
     return ago(ms, this.now());
+  }
+
+  private async loadLabels() {
+    try {
+      this.labels.set((await this.hub.labels()) ?? NO_LABELS);
+    } catch {
+      // An older Hub, or no answer now: the list works without them.
+    }
+  }
+
+  protected set(part: Partial<MachineFilter>) {
+    this.filter.update((f) => ({ ...f, ...part }));
+  }
+
+  protected toggleState(state: MachineFilter['state']) {
+    this.filter.update((f) => ({ ...f, state: f.state === state ? '' : state }));
+  }
+
+  protected groupsOf(m: Machine) {
+    return this.labels().groups.filter((g) => g.machines.includes(m.machine_id)).map((g) => g.name);
+  }
+
+  protected tagsOf(m: Machine) {
+    return this.labels().tags[m.machine_id] ?? [];
+  }
+
+  protected isFav(m: Machine) {
+    return this.fav().includes(m.machine_id);
+  }
+
+  protected system(m: Machine) {
+    return displayText([m.hostname && m.hostname !== m.display_name ? m.hostname : '', m.os, m.arch].filter(Boolean).join(' · '), 60) || roleLabel(m);
+  }
+
+  /** The letters of the design: A the Hub dials SSH, C the machine dials out, H the Hub itself. */
+  protected mode(m: Machine): [string, string] {
+    return m.route === 'hub-ssh' ? ['A', 'SSH from Hub'] : m.route === 'connector' ? ['C', 'Desktop link'] : m.route === 'hub-core' ? ['H', 'Hub core'] : ['–', 'No route'];
+  }
+
+  protected async star(m: Machine) {
+    const { values, revs } = this.sync.prefs();
+    const now = favourites(values);
+    const value = now.includes(m.machine_id) ? now.filter((x) => x !== m.machine_id) : [...now, m.machine_id];
+    try {
+      const r = await this.hub.patchPrefs([{ key: FAVOURITES, value, base_rev: revs[FAVOURITES] ?? 0 }]);
+      if (r.results[0] && !r.results[0].ok) this.notices.show('Not saved: your favourites were changed on another device just now. Try again.', 'warn');
+    } catch (e) {
+      this.notices.error(e, 'Not saved');
+    }
+  }
+
+  protected openGroup(g: MachineGroup | null) {
+    this.dialog.set({ kind: 'group', g, name: g?.name ?? '', members: g?.machines ?? [], removing: false, error: '', busy: false });
+  }
+
+  /** Changes the open dialog as it is now, not as it was drawn (see AccessPage.edit). */
+  protected editGroup(part: Partial<Omit<Extract<MDialog, { kind: 'group' }>, 'kind'>>) {
+    this.dialog.update((d) => (d?.kind === 'group' ? { ...d, ...part } : d));
+  }
+
+  protected tickMember(id: string, on: boolean) {
+    this.dialog.update((d) => (d?.kind === 'group' ? { ...d, members: on ? [...new Set([...d.members, id])] : d.members.filter((x) => x !== id) } : d));
+  }
+
+  private async withGroup(work: (d: Extract<MDialog, { kind: 'group' }>) => Promise<void>) {
+    const d = this.dialog();
+    if (d?.kind !== 'group' || d.busy) return;
+    this.editGroup({ busy: true, error: '' });
+    try {
+      await work(d);
+      this.dialog.set(null);
+    } catch (e) {
+      const code = (e as ApiError).code;
+      if (code === 'rev_mismatch' || code === 'not_found') {
+        this.dialog.set(null);
+        this.notices.show('Not saved: this group was changed meanwhile. Look at it and try again.', 'warn');
+      } else this.editGroup({ busy: false, error: errorText(e) });
+    }
+    await this.loadLabels();
+  }
+
+  protected saveGroup() {
+    return this.withGroup((d) => (d.g ? this.hub.changeGroup(d.g.group_id, d.name.trim(), d.members, d.g.rev) : this.hub.createGroup(d.name.trim(), d.members)));
+  }
+
+  protected deleteGroup() {
+    return this.withGroup((d) => this.hub.deleteGroup(d.g!.group_id));
+  }
+
+  protected openTags(m: Machine) {
+    const was = this.tagsOf(m);
+    this.dialog.set({ kind: 'tags', m, text: was.join(' '), was, error: '' });
+  }
+
+  protected typeTags(text: string) {
+    this.dialog.update((d) => (d?.kind === 'tags' ? { ...d, text, error: '' } : d));
+  }
+
+  protected async saveTags() {
+    const d = this.dialog();
+    if (d?.kind !== 'tags') return;
+    try {
+      await this.hub.setTags(d.m.machine_id, typedTags(d.text), d.was);
+      this.dialog.set(null);
+    } catch (e) {
+      if ((e as ApiError).code !== 'rev_mismatch') return this.dialog.set({ ...d, error: errorText(e) });
+      this.dialog.set(null);
+      this.notices.show('Not saved: these tags were changed meanwhile. Look at them and try again.', 'warn');
+    }
+    await this.loadLabels();
   }
 
   protected rtt(m: Machine) {
@@ -378,6 +640,10 @@ export class MachinesPage implements OnDestroy {
         return 'Rebind to a new core';
       case 'merge':
         return `Merge ${displayText(d.m.display_name, 40)}`;
+      case 'group':
+        return d.removing ? `Delete the group ${displayText(d.g!.name, 40)}?` : d.g ? `Group ${displayText(d.g.name, 40)}` : 'New group';
+      case 'tags':
+        return `Tags of ${displayText(d.m.display_name, 40)}`;
       case 'forget':
         return `Forget ${displayText(d.m.display_name, 40)}?`;
       case 'add':
