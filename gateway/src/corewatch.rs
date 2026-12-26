@@ -557,11 +557,11 @@ pub fn publish_terminal(st: &AppState, core_id: &str, address: &str) {
         optermix_protocol::wire_sync::inbox_item(f, &c.machine_id, core_id, view.space_id.as_deref(), c.answerable(f))
     });
     if let Some(old) = st.watch.set_inbox(&key, item.as_ref().map(|i| i.id.as_str())) {
-        st.bus.delete(Topic::Inbox, &old);
+        st.bus.inbox(core_id, &old, None);
     }
     if let Some(i) = item {
         let id = i.id.clone();
-        st.bus.upsert(Topic::Inbox, &id, None, serde_json::to_value(i).expect("serializable"), None);
+        st.bus.inbox(core_id, &id, Some(serde_json::to_value(i).expect("serializable")));
     }
 }
 
@@ -569,7 +569,7 @@ pub fn publish_removed(st: &AppState, core_id: &str, address: &str) {
     let key = format!("{core_id}/{address}");
     st.bus.delete(Topic::Terminals, &key);
     if let Some(old) = st.watch.set_inbox(&key, None) {
-        st.bus.delete(Topic::Inbox, &old);
+        st.bus.inbox(core_id, &old, None);
     }
 }
 

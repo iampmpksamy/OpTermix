@@ -19,6 +19,23 @@ pub struct Rights {
     pub grant: Option<Vec<String>>,
 }
 
+/// Everything the person may see (M14-S3, #118).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Seen {
+    pub role: Option<String>,
+    pub machines: Vec<SeenMachine>,
+}
+
+/// A live machine that the person's clients allow.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SeenMachine {
+    pub id: String,
+    /// Its cores, also the retired ones: an event may still name one.
+    pub cores: Vec<String>,
+    /// `None` without a live grant.
+    pub grant: Option<Vec<String>>,
+}
+
 pub mod pg {
     use super::*;
     use crate::store::pg::{Pg, Scope};
@@ -26,6 +43,33 @@ pub mod pg {
     use anyhow::Result;
     use optermix_protocol::ids::IdKind;
     use sqlx::Row as _;
+
+    pub fn seen(pg: &Pg, scope: &Scope) -> Result<Seen> {
+        pg.tx(scope, move |c| {
+            Box::pin(async move {
+                let role = sqlx::query("SELECT ms.role_code FROM identity.memberships ms WHERE ms.user_id = optermix.setting_user() AND ms.organization_id = optermix.member_org() AND ms.status = 'active' AND ms.revoked_at IS NULL")
+                    .fetch_optional(&mut *c)
+                    .await?
+                    .map(|r| r.try_get(0))
+                    .transpose()?;
+                let rows = sqlx::query(
+                    "WITH grants AS (SELECT coalesce(g.machine_id, gm.machine_id) AS machine, g.capabilities FROM infrastructure.machine_grants g
+                                       LEFT JOIN infrastructure.machine_groups mg ON mg.id = g.machine_group_id AND mg.deleted_at IS NULL
+                                       LEFT JOIN infrastructure.machine_group_members gm ON gm.group_id = mg.id
+                                      WHERE g.grantee_user_id = optermix.setting_user() AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > clock_timestamp()))
+                     SELECT optermix.uuid_to_wire(m.id, 'mc_', m.legacy_id),
+                            ARRAY(SELECT k.core_id FROM infrastructure.machine_cores k WHERE k.machine_id = m.id UNION SELECT m.core_id WHERE m.core_id IS NOT NULL ORDER BY 1),
+                            EXISTS (SELECT 1 FROM grants g WHERE g.machine = m.id),
+                            ARRAY(SELECT DISTINCT x FROM grants g, unnest(g.capabilities) x WHERE g.machine = m.id ORDER BY 1)
+                       FROM infrastructure.machines m WHERE m.deleted_at IS NULL ORDER BY m.id",
+                )
+                .fetch_all(c)
+                .await?;
+                let machines = rows.iter().map(|r| Ok(SeenMachine { id: r.try_get(0)?, cores: r.try_get(1)?, grant: if r.try_get(2)? { Some(r.try_get(3)?) } else { None } })).collect::<Result<_>>()?;
+                Ok(Seen { role, machines })
+            })
+        })
+    }
 
     pub fn rights(pg: &Pg, scope: &Scope, of: Option<Of<'_>>) -> Result<Rights> {
         let (machine, core) = match of {

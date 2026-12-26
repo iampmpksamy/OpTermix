@@ -36,6 +36,14 @@ impl Store {
         }
     }
 
+    /// Everything the Hub's person may see; `None` on SQLite, as in [`Store::rights`].
+    pub fn seen(&self) -> Result<Option<crate::store::rights::Seen>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::rights::pg::seen(p, &p.scope).map(Some),
+        }
+    }
+
     /// Runs `f` as one transaction. A refusal or an error changes nothing. `f` owns what it needs: on PostgreSQL it runs on the
     /// session's thread.
     pub fn rules<T, E>(&self, f: impl FnOnce(&mut dyn Registry) -> Result<T, E> + Send + 'static) -> Result<T, E>

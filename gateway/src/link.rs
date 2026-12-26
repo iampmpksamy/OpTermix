@@ -2223,12 +2223,14 @@ pub fn spawn(st: AppState) {
 
 /// `GET /api/v2/sync/status`: per machine `{route, state, last_snapshot_ms, event_lag_ms, rtt_ms,
 /// doc_version, conflicts_24h, protocol, core_version, connector_version}`.
-pub fn sync_status(st: &AppState) -> Value {
+pub fn sync_status(st: &AppState, aud: &crate::authz::Audience) -> Value {
     let rows = machines::list(&st.db.lock()).unwrap_or_default();
     let mut out = Vec::new();
     let since = db::now_s().saturating_sub(24 * 3600);
-    for m in rows {
+    let mut links = 0;
+    for m in rows.into_iter().filter(|m| aud.machine(&m.id)) {
         let link = st.links.machine(&m.id);
+        links += usize::from(link.is_some());
         let stats = link.as_ref().map(|l| lock(&l.stats).clone()).unwrap_or_default();
         let ws = m.core_id.as_deref().and_then(|c| st.watch.workspace(c)).map(|(_, s)| s);
         let conflicts = crate::store::hub::audit::identity_conflicts(&st.db.lock(), &m.id, since).unwrap_or(0);
@@ -2264,7 +2266,7 @@ pub fn sync_status(st: &AppState) -> Value {
             "link_since_ms": link.as_ref().map(|l| l.since_ms),
         }));
     }
-    json!({"hub_id": st.hub.id, "server_time_ms": db::now_ms(), "connectors_active": crate::api_v2::connectors_active(st), "links": st.links.all().len(), "machines": out})
+    json!({"hub_id": st.hub.id, "server_time_ms": db::now_ms(), "connectors_active": crate::api_v2::connectors_active(st), "links": if aud.all() { st.links.all().len() } else { links }, "machines": out})
 }
 
 #[cfg(test)]

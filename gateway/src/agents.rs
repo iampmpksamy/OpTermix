@@ -106,6 +106,13 @@ pub async fn agents(State(st): State<AppState>, headers: HeaderMap, Query(q): Qu
     let Some(machine) = q.machine.filter(|m| !m.is_empty()) else {
         return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "Name a machine: ?machine=<machine id>", Value::Null);
     };
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return crate::api_v2::internal(e),
+    };
+    if !aud.views(&machine) {
+        return if aud.machine(&machine) { fail(StatusCode::FORBIDDEN, "not_permitted", "You do not have the permission for this", Value::Null) } else { fail(StatusCode::NOT_FOUND, "not_found", "No such machine", Value::Null) };
+    }
     let (installed, core_id): (BTreeMap<String, Option<bool>>, String) = match endpoint::resolve_route(&st, &machine).await {
         Ok(Route::Connector(link)) => {
             let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers));
@@ -138,7 +145,12 @@ pub async fn inbox(State(st): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(r) = owner(&st, &headers) {
         return r;
     }
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return crate::api_v2::internal(e),
+    };
     let mut items = st.watch.inbox();
+    items.retain(|i| aud.views(&i.machine_id));
     items.sort_by(|a, b| b.since.cmp(&a.since).then_with(|| a.id.cmp(&b.id)));
     Json(items).into_response()
 }
