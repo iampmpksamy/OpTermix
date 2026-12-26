@@ -340,6 +340,12 @@ pub async fn workspace_ops(State(st): State<AppState>, ConnectInfo(peer): Connec
             return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", m, json!({"failing_edit": i}));
         }
     }
+    // M14-S1: an edit that ends terminals needs `end` besides the route's `arrange`.
+    if req.edits.iter().any(|e| e.terminals() == Some(edits::Terminals::End))
+        && let Err(r) = crate::authz::also(&st, &id, &[crate::authz::Cap::End])
+    {
+        return r;
+    }
     // Ending terminals from a phone needs a step-up (contract client_sync_api, HUB-ARCHITECTURE).
     if phone(&headers) && req.edits.iter().any(|e| e.terminals() == Some(edits::Terminals::End)) && !s.stepped_up(db::now_ms()) {
         return fail(StatusCode::FORBIDDEN, "reauth_required", "Ending terminals from a phone needs your password first (step-up, valid 10 minutes)", Value::Null);

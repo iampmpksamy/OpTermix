@@ -28,6 +28,14 @@ impl Store {
         matches!(self, Store::Pg(_))
     }
 
+    /// What the Hub's person may do on a machine; `None` on SQLite, whose one owner may do everything.
+    pub fn rights(&self, of: Option<crate::store::rights::Of<'_>>) -> Result<Option<crate::store::rights::Rights>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::rights::pg::rights(p, &p.scope, of).map(Some),
+        }
+    }
+
     /// Runs `f` as one transaction. A refusal or an error changes nothing. `f` owns what it needs: on PostgreSQL it runs on the
     /// session's thread.
     pub fn rules<T, E>(&self, f: impl FnOnce(&mut dyn Registry) -> Result<T, E> + Send + 'static) -> Result<T, E>

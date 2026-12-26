@@ -792,6 +792,9 @@ jobs:
       # M13-S2 (#107): every route of a real Hub, with other organizations in the same database.
       - name: No route shows or changes another organization
         run: scripts/m13/isolation-test.sh
+      # M14-S1 (#116): every capability, role and grant taken away, one at a time.
+      - name: Every route asks for its permission
+        run: scripts/m13/isolation-test.sh m14-rights
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines
