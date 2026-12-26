@@ -2,6 +2,8 @@
 # M13-S4c (#109): a real Hub moves from SQLite to PostgreSQL, step by step as MIGRATION-PLAN.md section 7, on throwaway data.
 #   scripts/m13/cutover-test.sh [an older Hub's program]       needs gateway/target/debug/optermix-hub
 set -uo pipefail
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `has` reads everything.
+has() { local t; t=$(cat); grep "$@" <<< "$t"; }
 cd "$(dirname "$0")/../.." || exit 1
 hub=${HUB:-gateway/target/debug/optermix-hub}; old=${1:-}
 [[ -x $hub ]] || { echo "no $hub" >&2; exit 2; }
@@ -41,7 +43,7 @@ admin -c 'ALTER DATABASE optermix RENAME TO clean'; fresh
 
 # The Hub as it is today
 start; ok $? "a Hub on SQLite starts"
-post /api/v1/setup "{\"token\":\"$(tr -d '\n' < "$data/setup-token")\",\"username\":\"owner\",\"password\":\"a cutover passphrase\"}" | grep -q '^20'; ok $? "its owner is set up"
+post /api/v1/setup "{\"token\":\"$(tr -d '\n' < "$data/setup-token")\",\"username\":\"owner\",\"password\":\"a cutover passphrase\"}" | has -q '^20'; ok $? "its owner is set up"
 [[ $(post /api/v1/auth/login '{"username":"owner","password":"a cutover passphrase"}') == 200 && $(code /api/v1/sessions) == 200 ]]; ok $? "and signed in"
 before=$(hub_id)
 ! "${migrate[@]}" close-sqlite > "$work/log" 2>&1 && grep -q E_NOT_IMPORTED "$work/log"; ok $? "nothing is closed before an import"

@@ -3,6 +3,8 @@
 # throwaway project; removes only what it made.   scripts/m13/proxy-test.sh <image version> <uid>
 # Environment: M13_PORT, M13_SUBNETS (as for postgres-service.sh).
 set -uo pipefail
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `has` reads everything.
+has() { local t; t=$(cat); grep "$@" <<< "$t"; }
 version=${1:?usage: proxy-test.sh <version> <uid>}; uid=${2:?uid}
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 port=${M13_PORT:-18926}; tls=$((port + 1)); project=optermix-m13px-$$; tmp=$(mktemp -d)
@@ -40,7 +42,7 @@ probe() { docker run --rm --network none --user "$1" -v "${project}_proxy:/run/p
 docker compose up -d --no-build > "$tmp/log" 2>&1; healthy; ok $? "the Hub and Caddy start"
 for _ in $(seq 30); do [[ $(call $via GET /api/v1/health 2>/dev/null) == 200 ]] && break; sleep 1; done
 [[ $(call $via GET /api/v1/health) == 200 ]]; ok $? "Caddy reaches the Hub"
-docker compose exec -T https printenv OPTERMIX_UPSTREAM | grep -q '^unix//run/proxy/hub.sock' && docker compose logs --no-color gateway | grep -q 'proxy socket /run/proxy/hub.sock for uid 0'; ok $? "over the socket"
+docker compose exec -T https printenv OPTERMIX_UPSTREAM | has -q '^unix//run/proxy/hub.sock' && docker compose logs --no-color gateway | has -q 'proxy socket /run/proxy/hub.sock for uid 0'; ok $? "over the socket"
 token=$(docker compose exec -T gateway cat /data/setup-token | tr -d '\r\n')
 [[ $(call $via POST /api/v1/setup "{\"token\":\"$token\",\"username\":\"owner\",\"password\":\"the owner of the test\"}") == 20* ]]; ok $? "the owner is made through Caddy"
 
@@ -52,7 +54,7 @@ gw=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$v.Gatewa
 [[ $(probe 0:0) == answered ]]; ok $? "the proxy's user is let in on the socket"
 [[ $(probe 65532:65532) == "hung up" && $(probe 65534:65534) == "hung up" ]]; ok $? "another user is not"
 [[ $(probe "$uid:$uid") == "hung up" ]]; ok $? "and not the Hub's own, which its terminals have"
-docker compose logs --no-color gateway | grep -q 'proxy socket: refused a connection from uid'; ok $? "the log says who was refused"
+docker compose logs --no-color gateway | has -q 'proxy socket: refused a connection from uid'; ok $? "the log says who was refused"
 
 jar=$tmp/jar; [[ $(call $via POST /api/v1/auth/login '{"username":"owner","password":"the owner of the test"}' -c "$jar") == 200 ]]; ok $? "the owner signs in through Caddy"
 timeout 8 curl -sSk --http1.1 --resolve "hub.test:$tls:127.0.0.1" -b "$jar" -H "Origin: $via" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Sec-WebSocket-Protocol: rea-sync.v1' -D "$tmp/head" -o /dev/null -m 5 "$via/api/v2/events" 2>/dev/null; cp "$tmp/head" "$tmp/log" 2>/dev/null
