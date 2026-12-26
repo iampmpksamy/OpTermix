@@ -201,7 +201,7 @@ export class AgentsPage implements OnDestroy {
     this.installed.set([]);
     this.agentsNote.set('');
     try {
-      const r = await this.hub.agents(m.machine_id, m.route === 'hub-core');
+      const r = await this.hub.agents(m.machine_id);
       if (this.machineId() !== id) return;
       this.installed.set(Object.entries(r.installed).filter(([, v]) => v === true).map(([aid]) => ({ id: aid, name: r.names[aid] || agentName(aid) || aid })));
       if (!r.checked) this.agentsNote.set('Could not check which agents are installed on this machine.');

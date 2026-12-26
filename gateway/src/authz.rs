@@ -144,6 +144,7 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     ("POST", "/api/v2/machines/{id}/terminals", Machine(&[Start])),
     ("GET", "/api/v2/terminals", Filtered),
     ("GET", "/api/v2/terminals/{id}/{address}", Machine(&[View])),
+    ("DELETE", "/api/v2/terminals/{id}/{address}", Machine(&[End])),
     ("POST", "/api/v2/terminals/{id}/{address}/lease", Machine(&[Control])),
     ("POST", "/api/v2/terminals/{id}/{address}/seen", Machine(&[View])),
     ("POST", "/api/v2/terminals/{id}/{address}/pin", Machine(&[View])),

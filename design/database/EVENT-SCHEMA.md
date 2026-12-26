@@ -391,7 +391,7 @@ text goes to the table's `legacy_detail` column, opaque. Attribution follows
 **Names during M13-S4b.** `gateway/src/store/audit.rs` maps the Hub's names of today to the names above, and back when a client
 reads them. A name without an entry is stored as `hub.event.<name>` with today's text in `text`. Every event of today has an entry since 2026-12-23.
 The last ones carry `text` only: `machine.imported`, `machine.link_limited`, `ssh.hostkey.trusted`, `ssh.hostkey.untrusted`,
-`terminal.control.taken`, `terminal.control.released`, `terminal.control.expired`, `terminal.input.refused`, `terminal.created`,
+`terminal.control.taken`, `terminal.control.released`, `terminal.control.expired`, `terminal.input.refused`, `terminal.created`, `terminal.ended`,
 `terminal.start_refused`, `workspace.changed`, `agent.answer.sent`, `file.changed`, `git.changed`, `device.mobile.bad_signature`,
 `device.mobile.unknown_device`, `hub.database.migrated`.
 

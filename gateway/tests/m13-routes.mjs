@@ -39,7 +39,7 @@ export const body = (m, p, id) => {
   if (p.includes("/git/")) return { op_id: op.op_id, issued_at: op.issued_at, root: ROOT, paths: ["x"], message: "x", name: "x" };
   return {};
 };
-export const query = (p, id) => (p.endsWith("/machines/{id}") ? "?confirm=forget" : p.endsWith("merge-preview") ? `?into=${id}` : /files|git/.test(p) ? `?root=${ROOT}&path=x` : "");
+export const query = (p, id) => (p.endsWith("/machines/{id}") ? "?confirm=forget" : p.endsWith("merge-preview") ? `?into=${id}` : p.endsWith("/terminals/{id}/{address}") ? `?confirm=end&op_id=${wire("op_")}&issued_at=${now()}` : /files|git/.test(p) ? `?root=${ROOT}&path=x` : "");
 
 /** What authz.rs says a route needs: [method, path, "Machine" | "Manage" | …, [capabilities]]. */
 export const needs = () => [...read("../src/authz.rs").matchAll(/^    \("(\w+)", "([^"]+)", (\w+)(?:\(&\[([^\]]*)\]\))?\),/gm)].map(([, m, p, kind, caps]) => [m, p, kind, (caps ?? "").split(", ").filter(Boolean).map((c) => c.replace(/(?<=.)[A-Z]/g, (x) => "_" + x).toLowerCase())]);

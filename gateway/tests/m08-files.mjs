@@ -679,6 +679,17 @@ try {
       audit.some((l) => l.kind === "op_refused" && l.path_class === "refused") && leaks.length === 0,
     `${audit.length} lines, leaks=${leaks.length}`);
 
+  // M14-S7: a terminal of the desktop, ended from the browser; only with the desktop's own switch.
+  connector(["policy", "set", "capabilities.start=true"]);
+  const cid = "cl_" + crock(26); let begun = null;
+  await until(async () => { begun = await A.call("POST", `${base}/terminals`, { op_id: opId(), issued_at: await hubNow(), client_id: cid, kind: "shell", cols: 80, rows: 24, place: { none: {} } }); return begun.status === 200; }, 8000, 500);
+  const endIt = async () => A.call("DELETE", `/api/v2/terminals/${begun.json?.ref}?confirm=end&op_id=${opId()}&issued_at=${await hubNow()}`);
+  const endOff = await endIt();
+  connector(["policy", "set", "capabilities.end=true"]);
+  let endOn = null; await until(async () => { endOn = await endIt(); return endOn.status !== 403; }, 8000, 250);
+  const seenGone = await until(async () => { const v = await A.call("GET", `/api/v2/terminals/${begun.json?.ref}`); return v.status === 404 || v.json?.state === "finished"; }, 5000, 100);
+  record("DELETE terminal of a desktop: 403 capability_disabled while its policy says no; then it ends", begun.status === 200 && endOff.status === 403 && endOff.json?.error?.code === "capability_disabled" && endOn?.status === 200 && seenGone, `${begun.status} ${JSON.stringify(begun.json)} ${endOff.status} ${JSON.stringify(endOff.json)} ${endOn?.status} ${seenGone}`);
+
   // files off again: within 2 s
   connector(["policy", "set", "capabilities.files=false"]);
   t0 = Date.now();

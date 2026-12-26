@@ -4,6 +4,7 @@
 
 ### Fixed
 - **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.
+- **Web: "End terminal" works for terminals of your desktops.** Until now it only worked for terminals of the Hub itself. The desktop must allow it (Settings › Ecosystem: starting and ending terminals).
 
 ### Changed
 - The Hub image is built on the current Debian 12 base image.

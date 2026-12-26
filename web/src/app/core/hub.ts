@@ -16,8 +16,6 @@ export interface AgentsAnswer {
   names: Record<string, string>;
   /** Whether the machine was actually asked (false: unknown). */
   checked: boolean;
-  /** The answer came from the M07 route on the Hub's own computer. */
-  legacy: boolean;
 }
 
 /**
@@ -90,26 +88,14 @@ export class HubApi {
 
   // ---- agents and inbox (S11) ------------------------------------------------------------------
 
-  /** Agents installed on a machine. The Hub's own core falls back to the M07 check. */
-  async agents(machineId: string, hubCore: boolean): Promise<AgentsAnswer> {
-    try {
-      const r = await this.api.v2<any>('GET', `/agents?machine=${enc(machineId)}`);
-      const installed: Record<string, boolean | null> = {};
-      for (const [id, v] of Object.entries(r?.installed ?? {})) installed[id] = v === true ? true : v === false ? false : null;
-      const names: Record<string, string> = {};
-      for (const id of Object.keys(installed)) names[id] = agentName(id) || id;
-      return { installed, names, checked: true, legacy: false };
-    } catch (e) {
-      if (!(e instanceof ApiError) || !e.unavailable || !hubCore) throw e;
-      const r = await this.api.get<any>('/agents');
-      const installed: Record<string, boolean | null> = {};
-      const names: Record<string, string> = {};
-      for (const a of r?.agents ?? []) {
-        installed[a.id] = a.installed;
-        names[a.id] = a.name;
-      }
-      return { installed, names, checked: !!r?.checked, legacy: true };
-    }
+  /** Agents installed on a machine. */
+  async agents(machineId: string): Promise<AgentsAnswer> {
+    const r = await this.api.v2<any>('GET', `/agents?machine=${enc(machineId)}`);
+    const installed: Record<string, boolean | null> = {};
+    for (const [id, v] of Object.entries(r?.installed ?? {})) installed[id] = v === true ? true : v === false ? false : null;
+    const names: Record<string, string> = {};
+    for (const id of Object.keys(installed)) names[id] = agentName(id) || id;
+    return { installed, names, checked: true };
   }
 
   async inbox(): Promise<InboxItem[]> {
@@ -147,16 +133,21 @@ export class HubApi {
 
   // ---- terminals (S10/S11) ----------------------------------------------------------------------
 
-  /** Ends one terminal. The Hub's own core falls back to the M07 route. */
-  async endTerminal(coreId: string, address: string, hubCore: boolean): Promise<void> {
-    try {
-      await this.api.v2('DELETE', `/terminals/${enc(coreId)}/${enc(address)}?confirm=end&op_id=${newOpId()}&issued_at=${this.api.issuedAt()}`, undefined, {
+  /** Ends one terminal, on any machine. 'unknown': it may have ended; look before trying again. */
+  async endTerminal(coreId: string, address: string): Promise<'ended' | 'unknown'> {
+    const send = () =>
+      this.api.v2raw<any>('DELETE', `/terminals/${enc(coreId)}/${enc(address)}?confirm=end&op_id=${newOpId()}&issued_at=${this.api.issuedAt()}`, undefined, {
         reason: 'Ending a terminal from this device needs your password',
       });
+    let r: V2Raw<any>;
+    try {
+      r = await send();
     } catch (e) {
-      if (!(e instanceof ApiError) || !e.unavailable || !hubCore) throw e;
-      await this.api.del(`/terminals/${enc(address)}?confirm=end`);
+      // The time in the address grew old while the password was typed: nothing ran.
+      if (!(e instanceof ApiError) || e.code !== 'expired') throw e;
+      r = await send();
     }
+    return r.status === 200 ? 'ended' : 'unknown';
   }
 
   // ---- prefs (S12) ------------------------------------------------------------------------------
@@ -232,14 +223,9 @@ export class HubApi {
     return this.api.v2<Machine>('POST', '/machines', { name: name || undefined, target, host_key_fpr_confirmed: fingerprint }, { reason: 'Adding a machine needs your password' });
   }
 
-  /** Reconnects a Hub-SSH machine (v2, else the M07 route by its core alias). */
-  async connectMachine(id: string, alias: string | null): Promise<void> {
-    try {
-      await this.api.v2('POST', `/machines/${enc(id)}/connect`, {});
-    } catch (e) {
-      if (!(e instanceof ApiError) || !e.unavailable || !alias) throw e;
-      await this.api.post(`/machines/${enc(alias)}/connect`);
-    }
+  /** Reconnects a Hub-SSH machine. */
+  async connectMachine(id: string): Promise<void> {
+    await this.api.v2('POST', `/machines/${enc(id)}/connect`, {});
   }
 
   // ---- account (M07 /api/v1, unchanged) -------------------------------------------------------
