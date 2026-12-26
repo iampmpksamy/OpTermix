@@ -35,9 +35,9 @@ Local run 2026-12-23: `scripts/m13/pg-schema-test.sh` **156 pass, 0 fail** (40 n
 
 | Criterion | Result |
 |---|---|
-| CONTROL-PLANE 11.5: a v0.12.0 owner signs in with the old password and keeps sessions, devices, machines | **open**: needs the SQLite import, tested there |
+| CONTROL-PLANE 11.5: a v0.12.0 owner signs in with the old password and keeps sessions, devices, machines | met 2026-12-26: `rollback-test.sh` with the program of the 0.12.0 image, 21 pass, 0 fail. After the move the owner's password works, a browser signed in on 0.12.0 stays in, its desktops and phones connect. The Hub finds its owner by the Instance Administrator flag, so it would not start without it |
 | CONTROL-PLANE 11.6: no organization set, zero rows | met, S2.21 |
-| CONTROL-PLANE 11.8 and POSTGRESQL-SCHEMA 14.9: Instance Administrator reads nothing without a membership; emergency access is named, read-only, expires, needs MFA and approval | database part met, F5.01 to F5.46 and S3.16 to S3.53. Step-up in the Hub and the API routes come with the Hub's move |
+| CONTROL-PLANE 11.8 and POSTGRESQL-SCHEMA 14.9: Instance Administrator reads nothing without a membership; emergency access is named, read-only, expires, needs MFA and approval | database part met, F5.01 to F5.46 and S3.16 to S3.53. The Hub records the second factor and its time since S8. The routes to ask for and approve such access are M14 and M17 (decision Q12); until then nobody can start one over the API |
 | Emergency rows carry scope, expiry, read-only mode, reason, MFA, audit, approval state (Q12) | met; read-only holds for every row, through `write_org()` |
 | "workspace" and "space" are separate names (Q7a) | met, S3.02 |
 | Threat review, TM-26 secret scan | below |

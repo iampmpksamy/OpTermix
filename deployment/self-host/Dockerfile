@@ -21,14 +21,14 @@ COPY protocol/optermix-protocol/ protocol/optermix-protocol/
 COPY gateway/ gateway/
 RUN cd gateway && cargo build --release --locked
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS core
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS core
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL --retry 3 -o /tmp/core.tar.gz https://releases.herdr.dev/core/0.1.22/herdr-core-linux-x86_64.tar.gz \
  && echo "3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df  /tmp/core.tar.gz" | sha256sum -c \
  && mkdir /core && tar -xzf /tmp/core.tar.gz -C /core --no-same-owner \
  && echo "b8a6ed378e1c8be04452aa23cf12ddec87f1479627d6b4f9ed7ab65abe8f619f  /core/herdr-core" | sha256sum -c
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 # What terminals and the Files/Git operations need inside the container; no compilers, no sudo.
 # SEC-12 (#104): bookworm's security updates on top of the pinned base (a base image lags them);
 # the image scan (scripts/image-scan) fails on any finding with a bookworm fix left in.

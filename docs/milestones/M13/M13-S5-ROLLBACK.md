@@ -43,7 +43,7 @@ it was built for: an older, a newer or an edited one is refused with what to do.
 
 | Item | Result |
 |---|---|
-| 1 all ten steps of the drill | met, in four tests: `rollback-test.sh`, `cutover-test.sh`, `backup-drill.sh` and `install-drill.sh`. Step 7, forward again: a new database takes the file that came back, the earlier database is kept. **Not built: joining data that only PostgreSQL can hold** (other people, activity, knowledge); the Hub cannot make such data yet, so nothing is lost today. It has to exist before the first feature that writes it |
+| 1 all ten steps of the drill | met, in four tests: `rollback-test.sh`, `cutover-test.sh`, `backup-drill.sh` and `install-drill.sh`. Step 7, forward again: a new database takes the file that came back, the earlier database is kept. **Not built: joining data that only PostgreSQL can hold** (other people, activity, knowledge); the Hub cannot make such data yet, so nothing is lost today. It has to exist before the first feature that writes it: the first one comes in M14, so #110 stays open until then. `to-sqlite` reports what it leaves behind, and the PostgreSQL database is kept |
 | 2 never a revoked device after the way back, with a negative test | met |
 | 3 recovery to a chosen second, on two runs in a row | met: `install-drill.sh` restores a Hub that uses PostgreSQL twice to the same second. Both times it is the same Hub, has the change before that second and not the one after it, and its owner signs in |
 | 4 a backup set is unreadable without the owner's key | met in S7 |

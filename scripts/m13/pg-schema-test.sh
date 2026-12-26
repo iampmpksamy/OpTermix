@@ -20,6 +20,9 @@ done
 rm -f "$out.1"
 # The hash again, computed outside the database from the stored columns (EVENT-SCHEMA.md section 12).
 "${sql[@]}" -XAtq -v ON_ERROR_STOP=1 < scripts/m13/sql/audit-export.sql | python3 -I scripts/m13/audit-chain-check.py | tee -a "$out"
+# The diagrams of the design show this database (ER-DIAGRAM.md sections 10 and 13).
+if "${sql[@]}" -XAtq -v ON_ERROR_STOP=1 < scripts/m13/sql/er-catalog.sql | python3 -I scripts/m13/er-check.py design/database/ER-DIAGRAM.md; then echo "PASS the entity diagrams match the catalog" | tee -a "$out"
+else echo "FAIL the entity diagrams do not match the catalog" | tee -a "$out"; fi
 p=$(grep -c '^PASS' "$out"); f=$(grep -cE '^FAIL|ERROR' "$out")
 echo "pg-schema-test: $p pass, $f fail"
 [[ $f == 0 && $p -ge 100 ]]

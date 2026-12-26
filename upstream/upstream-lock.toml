@@ -118,9 +118,9 @@ last_checked = 2026-12-15
 [[base_image]]
 name = "debian"
 tag = "bookworm-slim"
-digest = "sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+digest = "sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
 used_in = "deployment/self-host/Dockerfile (core stage, runtime)"
-last_checked = 2026-12-15
+last_checked = 2026-12-26
 
 [[base_image]]
 name = "caddy"

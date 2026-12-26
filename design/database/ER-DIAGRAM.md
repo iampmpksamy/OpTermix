@@ -1,7 +1,7 @@
 # OpTermix central database: entity-relationship diagrams
 
-**Status: PROPOSAL, NOT BUILT.** Milestone 11, stage D, written 2026-12-10 against release
-v0.12.0. These diagrams draw the tables of [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) and the
+**Status: built in M13 as far as section 13 says; the rest is a proposal.** Milestone 11, stage D, written 2026-12-10 against release
+v0.12.0; compared with the database of release 0.16.0 on 2026-12-26 (section 13). These diagrams draw the tables of [POSTGRESQL-SCHEMA.md](POSTGRESQL-SCHEMA.md) and the
 two vector tables of [VECTOR-SEARCH.md](VECTOR-SEARCH.md). Where a diagram and those files
 disagree, the schema file wins and the diagram is a defect.
 
@@ -108,6 +108,11 @@ erDiagram
   devices |o--o{ pairing_requests : "created by approval"
   devices ||--o{ device_request_nonces : "used"
   users ||--o{ user_preferences : "sets"
+  users ||--o{ second_factors : "proves with"
+  users ||--o{ recovery_codes : "may use once"
+  users |o--o{ service_identities : "made"
+  infrastructure_machines |o--o{ pairing_requests : "created by approval"
+  activity_security_audit_events ||--o{ emergency_access : "records"
 
   users {
     uuid id PK
@@ -151,6 +156,11 @@ erDiagram
 
 ```mermaid
 erDiagram
+  identity_organizations ||--o{ workspaces : "owns"
+  identity_organizations ||--o{ projects : "owns"
+  clients |o--o{ machine_groups : "optionally holds"
+  clients |o--o{ credential_references : "optionally holds"
+  identity_users ||--o{ credential_references : "created"
   clients |o--o{ workspaces : "optionally groups"
   workspaces ||--o{ projects : "contains"
   clients |o--o{ machines : "optionally holds"
@@ -261,6 +271,8 @@ erDiagram
 
 ```mermaid
 erDiagram
+  infrastructure_machines ||--o{ source_streams : "sends"
+  identity_users |o--o{ terminal_sessions : "started"
   event_batches ||--o{ activity_events : "seals"
   event_batches ||--o{ event_receipts : "received in"
   source_streams ||--o{ event_batches : "sends"
@@ -314,6 +326,11 @@ erDiagram
     bytea prev_hash
     bytea row_hash
   }
+  audit_chain_heads {
+    uuid chain_id PK "the organization, or the instance"
+    bigint last_seq
+    bytea last_hash
+  }
   command_executions {
     uuid id PK
     timestamptz started_at PK
@@ -327,6 +344,12 @@ erDiagram
 
 ```mermaid
 erDiagram
+  infrastructure_clients |o--o{ tasks : "optionally holds"
+  infrastructure_projects |o--o{ tasks : "optionally holds"
+  identity_service_identities |o--o{ tasks : "asked by"
+  infrastructure_machines |o--o{ task_attempts : "ran on"
+  infrastructure_machines |o--o{ approvals : "acts on"
+  identity_users |o--o{ approvals : "decided by"
   agent_providers ||--o{ agent_instances : "installed as"
   infrastructure_machines ||--o{ agent_instances : "hosts"
   agent_instances ||--o{ agent_sessions : "runs"
@@ -379,6 +402,10 @@ erDiagram
 
 ```mermaid
 erDiagram
+  infrastructure_clients |o--o{ knowledge_entries : "optionally holds"
+  infrastructure_projects |o--o{ knowledge_entries : "optionally holds"
+  infrastructure_projects |o--o{ knowledge_chunks : "optionally holds"
+  infrastructure_machines |o--o{ knowledge_entries : "about"
   knowledge_entries ||--o{ knowledge_entry_sources : "cites"
   activity_activity_events ||..o{ knowledge_entry_sources : "source event"
   knowledge_entries ||--o{ knowledge_relationships : "from"
@@ -460,6 +487,13 @@ erDiagram
     text kind
     text sha256
   }
+  security_journal {
+    bigint seq PK
+    text kind
+    text subject_id
+    uuid user_id
+    jsonb detail
+  }
   schema_migrations {
     text version PK
     text source_sha256
@@ -480,9 +514,8 @@ hold no client content.
 
 ## 9. Left open
 
-Whether the diagrams are also produced as a rendered image in stage E (System Map v2). No Mermaid
-renderer was run for this file: the syntax was checked by reading, and by a structural script
-(balanced braces, one relationship per line); **rendering is NOT CONFIRMED**.
+Nothing. All diagrams of the design, these included, rendered without an error on 2026-12-11 with the pinned Mermaid 12.4.1 of
+[../system-map/build/README.md](../system-map/build/README.md); after the changes of 2026-12-26 this file was rendered again.
 
 ## 10. Acceptance criteria (M13)
 
@@ -534,3 +567,42 @@ report), `task_dependencies` (condition set, resolution, input bindings), `task_
 declaration, effective capabilities), `approvals` (binding, binding hash, bound repository,
 branch, commit SHA, expected remote SHA, attempt, fencing token, run, workflow and digest, actor,
 life-cycle state, use-by, consumed, revoked, invalidated, superseded-by).
+
+## 13. Compared with the database of M13
+
+`scripts/m13/er-check.py` reads the tables and foreign keys out of a migrated database and compares them with every diagram of this
+file. CI runs it with `scripts/m13/pg-schema-test.sh`. It fails on a difference that is not in this list, and on a line of the list
+that no longer differs, so a migration that adds a table has to draw it here.
+
+<!-- er-check: begin -->
+| Difference | What | Why |
+|---|---|---|
+| drawn, not built | `agent_instances` | made by the milestone that first writes it |
+| drawn, not built | `agent_providers` | made by the milestone that first writes it |
+| drawn, not built | `agent_sessions` | made by the milestone that first writes it |
+| drawn, not built | `ai_messages` | made by the milestone that first writes it |
+| drawn, not built | `ai_usage` | made by the milestone that first writes it |
+| drawn, not built | `approval_policies` | made by the milestone that first writes it |
+| drawn, not built | `command_executions` | made by the milestone that first writes it |
+| drawn, not built | `deletion_tombstones` | made by the milestone that first writes it |
+| drawn, not built | `dependency_versions` | made by the milestone that first writes it |
+| drawn, not built | `enrollment_requests` | made by the milestone that first writes it |
+| drawn, not built | `event_batches` | made by the milestone that first writes it |
+| drawn, not built | `invitations` | made by the milestone that first writes it |
+| drawn, not built | `jobs` | made by the milestone that first writes it |
+| drawn, not built | `nas_connections` | made by the milestone that first writes it |
+| drawn, not built | `recording_policies` | made by the milestone that first writes it |
+| drawn, not built | `second_brain_sync` | made by the milestone that first writes it |
+| drawn, not built | `storage_quotas` | made by the milestone that first writes it |
+| drawn, not built | `sync_cursors` | made by the milestone that first writes it |
+| drawn, not built | `sync_events` | made by the milestone that first writes it |
+| drawn, not built | `task_artifacts` | made by the milestone that first writes it |
+| drawn, not built | `workflow_runs` | made by the milestone that first writes it |
+| drawn, not built | `workflows` | made by the milestone that first writes it |
+| line without key | `activity.activity_events - identity.organizations` | row security ties `organization_id` to the person's membership; no foreign key |
+| line without key | `activity.security_audit_events - identity.organizations` | row security ties `organization_id` to the person's membership; no foreign key |
+| line without key | `identity.organizations - orchestration.tasks` | row security ties `organization_id` to the person's membership; no foreign key |
+| line without key | `identity.organizations - platform.retention_policies` | row security ties `organization_id` to the person's membership; no foreign key |
+| line without key | `identity.organizations - synchronization.event_outbox` | row security ties `organization_id` to the person's membership; no foreign key |
+| line without key | `identity.organizations - synchronization.operation_receipts` | row security ties `organization_id` to the person's membership; no foreign key |
+<!-- er-check: end -->

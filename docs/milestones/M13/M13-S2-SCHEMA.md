@@ -37,11 +37,25 @@ Local run 2026-12-23: **116 pass, 0 fail**; CI runs it in `self-host-image`.
 | Item | Result | Tests |
 |---|---|---|
 | 1 seven schemas, RLS enabled and forced | met | S2.01 to S2.03 |
-| 2 the Hub refuses to start with an unsafe role | **database part met**: the check reports each case. The Hub calls it when it first connects (S4, #109) | S2.10 to S2.19 |
-| 3 no row without a context, none of B with context A | **direct queries met**, every table. API routes: S4, when they read PostgreSQL | S2.20 to S2.23 |
+| 2 the Hub refuses to start with an unsafe role | met: a real Hub does not start when its role may bypass row security, owns a table or is a member of the owner's role | S2.10 to S2.19, `isolation-test.sh` |
+| 3 no row without a context, none of B with context A | met: direct queries of every table, and every API route (below) | S2.20 to S2.23, `isolation-test.sh` |
 | 8 client organization and managing organization share no row | met | S2.24 to S2.26 |
 | 10 cross-tenant references refused, with the same error as a random id | met | F1.00 to F1.47 |
 | 12 exact clock skew; a pooled connection keeps nothing | met | F5.47, F5.50, S2.30 |
+
+### Every API route (2026-12-26)
+
+`scripts/m13/isolation-test.sh` starts a Hub with a paired desktop and phone and puts three other organizations into its database, with
+people, devices, machines, a session, settings and an open pairing. It reads the 103 routes out of the source, so a new route is
+tested without a change, and calls them as the owner and as the phone. Local run: **19 pass, 0 fail**; CI runs it in `hub-suites`.
+
+- No list, page or live snapshot holds a name or an id of the others.
+- An id of the others gets the answer of an id that does not exist, in 76 calls; 37 of them get as far as looking for it. The rest
+  are routes closed to phones, routes that take no browser cookie, and one that needs the Hub's core, which the test does not have.
+- Afterwards every row of the others is as it was.
+- With row security switched off on two tables the test fails in six places, so it does see a leak.
+
+The Hub has one person today. What a second person of the same organization may see is M14 and M17.
 
 ## Threat review (what this slice adds)
 
