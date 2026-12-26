@@ -3,6 +3,7 @@ import { Api, ApiError, V2Raw } from './api';
 import { clientId, newOpId } from './ids';
 import { agentName } from './terms';
 import { Access } from './access';
+import { Labels } from './labels';
 import { ImportItemBody } from './machine-import';
 import { Device, ForgetResult, HostKeyPreview, ImportOutcome, ImportPreview, InboxItem, Machine, MachineSync, MergePreview, PrefsState, ReviewPreview } from './wire';
 
@@ -227,6 +228,29 @@ export class HubApi {
   /** Reconnects a Hub-SSH machine. */
   async connectMachine(id: string): Promise<void> {
     await this.api.v2('POST', `/machines/${enc(id)}/connect`, {});
+  }
+
+  // ---- groups and tags (M14-S5) -----------------------------------------------------------------
+
+  labels(): Promise<Labels> {
+    return this.api.v2<Labels>('GET', '/machine-groups');
+  }
+
+  async createGroup(name: string, machines: string[]): Promise<void> {
+    await this.api.v2('POST', '/machine-groups', { name, machines });
+  }
+
+  /** The Hub asks for the password when a machine enters a group that people have access through. */
+  async changeGroup(id: string, name: string, machines: string[], base_rev: number): Promise<void> {
+    await this.api.v2('PATCH', `/machine-groups/${enc(id)}`, { name, machines, base_rev }, { reason: 'People have access through this group: opening another machine to them needs your password' });
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    await this.api.v2('DELETE', `/machine-groups/${enc(id)}`, undefined, { reason: 'Deleting a group needs your password' });
+  }
+
+  async setTags(id: string, tags: string[], was: string[]): Promise<void> {
+    await this.api.v2('PUT', `/machines/${enc(id)}/tags`, { tags, was });
   }
 
   // ---- who may use a machine (M14-S2) ---------------------------------------------------------

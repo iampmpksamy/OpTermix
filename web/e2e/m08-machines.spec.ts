@@ -117,6 +117,12 @@ test('merge refusals, forget through the dialog, and the same server back for re
   await stepUp(page);
   await page.goto('/machines');
   const card = page.getByRole('article', { name, exact: true });
+  // Merging and forgetting are on the machine's own page (M14-S5).
+  const open = async (machine: string) => {
+    await page.goto('/machines');
+    await page.getByRole('link', { name: machine, exact: true }).click();
+    await expect(page.getByRole('heading', { name: machine, exact: true })).toBeVisible();
+  };
   // The state chip (the card's route text may repeat the state).
   const state = (re: RegExp) => card.locator('span.chip').filter({ hasText: re });
   await expect(state(/^\s*(Online|Connecting)\s*$/)).toBeVisible({ timeout: 20000 });
@@ -124,12 +130,14 @@ test('merge refusals, forget through the dialog, and the same server back for re
   expect(hubRow).toBeTruthy();
 
   // Merge: a record that is reachable now is never the stale one; the Hub's own core never is.
+  await open(name);
   await card.getByRole('button', { name: 'Merge…' }).click();
   let mdlg = page.getByRole('dialog', { name: `Merge ${name}` });
   await mdlg.getByLabel('Merge into').selectOption(hubRow.machine_id);
   await expect(mdlg.getByRole('alert')).toContainText('This record is reachable now', { timeout: 10000 });
   await expect(mdlg.getByRole('button', { name: 'Merge', exact: true })).toBeDisabled();
   await mdlg.getByRole('button', { name: 'Cancel' }).click();
+  await open(hubRow.display_name);
   await page.getByRole('article', { name: hubRow.display_name, exact: true }).getByRole('button', { name: 'Merge…' }).click();
   mdlg = page.getByRole('dialog', { name: `Merge ${hubRow.display_name}` });
   await expect(mdlg.getByRole('alert')).toContainText("The Hub's own core is never merged", { timeout: 10000 });
@@ -137,6 +145,7 @@ test('merge refusals, forget through the dialog, and the same server back for re
   await mdlg.getByRole('button', { name: 'Cancel' }).click();
 
   // Forget through the dialog: the card goes, the Hub core forgets its SSH name.
+  await open(name);
   await card.getByRole('button', { name: 'Forget…' }).click();
   const fdlg = page.getByRole('dialog', { name: `Forget ${name}?` });
   await expect(fdlg.getByText("The Hub's core forgets its SSH name.")).toBeVisible();

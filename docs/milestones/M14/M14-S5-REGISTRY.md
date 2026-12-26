@@ -6,7 +6,8 @@
 |---|---|
 | 1. Pairing with 128-bit fingerprints (Q11, Q14) | built, below |
 | 2a. Groups, tags and favourites on the Hub | built, below |
-| 2b. The list with filters on the web (board `V2-Web-Machine-Registry`), and giving access to a whole group | open |
+| 2b. The list with filters on the web (board `V2-Web-Machine-Registry`) | built, below |
+| 2c. Giving access to a whole group | open |
 | 3. Adding a machine with an `op_id`, and from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | open; the credential steps on these boards are M15 |
 | 4. SSH fixtures for M15 | open |
 
@@ -44,3 +45,14 @@ Tests: `m14-groups` (13 checks), and `m13-isolation` asks for a group of another
 a change to groups or tags only when it reads them again; nothing pushes them yet.
 
 Threat review: who may not manage machines cannot change any of this, and learns of a group only through a machine they see. The audit holds names of groups and tags; no secret.
+
+## Part 2b: the list on the web
+
+A list with one line for each machine, filters by words, group, tag, state and favourites, and a page for each machine with what was on its
+card before: facts, rename, merge, forget. Groups and tags are changed there too. Without PostgreSQL the list has favourites and filters, and no groups or tags.
+
+**Not as on the board, because nothing fills it yet:** health, capture, client, enrollment, the number of the registry, and the hosts that desktops
+see (they are under "Import from desktops"). They come with the milestone that has the data.
+
+Tests: `labels.spec.ts`; the browser tests `m08-machines` against an SSH server and `m08-mobile` (44 px for a finger); by hand in Chrome on
+PostgreSQL: groups, tags, favourites, filters, the password when a machine enters a group with access, a phone's width.

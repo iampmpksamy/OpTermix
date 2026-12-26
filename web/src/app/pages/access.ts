@@ -26,6 +26,7 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
     `
       .page-inner { max-width: 1160px; gap: 16px; }
       .crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+      @media (max-width: 760px), (pointer: coarse) { .crumb a { min-height: 44px; display: inline-flex; align-items: center; } }
       h1 { overflow-wrap: anywhere; }
       .head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; flex-wrap: wrap; }
       .head h2 { font-size: 15px; }
@@ -74,7 +75,7 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
   template: `
     <div class="page">
       <div class="page-inner">
-        <nav class="crumb" aria-label="Where you are"><a routerLink="/machines">Machines</a><span aria-hidden="true">›</span><span>{{ name() | displayText: 40 }}</span><span aria-hidden="true">›</span><span>Access</span></nav>
+        <nav class="crumb" aria-label="Where you are"><a routerLink="/machines">Machines</a><span aria-hidden="true">›</span><a [routerLink]="['/machines', id()]">{{ name() | displayText: 40 }}</a><span aria-hidden="true">›</span><span>Access</span></nav>
         <div class="page-title">
           <div class="grow"><h1>{{ name() | displayText: 40 }}</h1>
             @if (machine(); as m) { <p class="muted" style="margin-top:6px">{{ roleLabel(m) }} · {{ routeName(m) }} · <span class="dot" [class]="'dot ' + dot(m)"></span> {{ m.state === 'online' ? 'Online' : 'Not online' }}</p> }</div>
