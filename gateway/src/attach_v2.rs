@@ -147,7 +147,7 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
     if let Some(route) = endpoint::connector_for_core(&st, &core_id) {
         match route {
             Ok(link) if ids::is_terminal_address(&address) => {
-                crate::relay::run(st, socket, link, core_id, address, crate::relay::Proto::V2(q), session_id, headers, ip).await;
+                crate::relay::run(st, socket, link, core_id, address, q, session_id, headers, ip).await;
             }
             Ok(_) => {
                 let _ = socket.send(text(&ServerMsg::Error { code: "not_found".into(), message: "Only <core_id>/tN on a desktop".into() })).await;
@@ -171,7 +171,7 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
             return;
         }
     };
-    let who = ClientIdent { client: q.client_id.clone(), session: ids::session_tag(&session_id), label: ws::client_label(&headers, false), v1: false, ip };
+    let who = ClientIdent { client: q.client_id.clone(), session: ids::session_tag(&session_id), label: ws::client_label(&headers), ip };
     let want = match q.mode {
         AttachMode::Auto => Want::Auto,
         AttachMode::Observe => Want::Observe,
@@ -336,9 +336,9 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
 async fn finish(st: &AppState, t: &Target, who: &ClientIdent, live: &Live) {
     t.ep.core.detach(live.channel).await;
     if live.mode == StreamMode::Control
-        && let Some(e) = live.epoch
+        && live.epoch.is_some()
     {
-        st.leases.control_closed(&t.leases, &t.address, who, e).await;
+        st.leases.control_closed(&t.leases, &t.address, who);
     }
 }
 
@@ -376,8 +376,8 @@ async fn demote(st: &AppState, t: &Target, who: &ClientIdent, live: &mut Live, s
         return false;
     }
     live.mode = StreamMode::Observe;
-    if let Some(e) = epoch {
-        st.leases.control_closed(&t.leases, &t.address, who, e).await;
+    if epoch.is_some() {
+        st.leases.control_closed(&t.leases, &t.address, who);
     }
     let lease = t.leases.info(&t.address, Some(who));
     live.epoch = lease.epoch;

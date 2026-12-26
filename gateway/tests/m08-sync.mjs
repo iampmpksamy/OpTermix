@@ -1,5 +1,5 @@
 // HERDR REA M08 S5: end-to-end test of the Hub's sync bus (rea-sync.v1), the Hub-core watcher,
-// the machine registry, Hub-core leases (rea-terminal.v1 and v2) and workspace edits on the Hub
+// the machine registry, Hub-core leases (rea-terminal.v2) and workspace edits on the Hub
 // core, against a real sandbox Hub and its sandbox core (vendored herdr-core 0.1.22, session
 // rea-m08-<run>-hub) started with scripts/m08-sandbox.sh. Node 22 (built-in fetch and WebSocket).
 //
@@ -130,7 +130,7 @@ function syncSocket(c, { cookie = c.cookie, originHeader = c.origin } = {}) {
   return s;
 }
 
-/** A terminal socket (v1 or v2): output text, control messages, close code. */
+/** A terminal socket (rea-terminal.v2): output text, control messages, close code. */
 function termSocket(c, url, protocol, { cookie = c.cookie } = {}) {
   const sock = new WebSocket(c.base.replace(/^http/, "ws") + url, { protocols: [protocol], headers: { origin: c.origin, cookie } });
   sock.binaryType = "arraybuffer";
@@ -151,7 +151,6 @@ function termSocket(c, url, protocol, { cookie = c.cookie } = {}) {
   return t;
 }
 
-const v1 = (c, address, mode = "", opts = {}) => termSocket(c, `/api/v1/attach/${address}?cols=100&rows=30${mode ? `&mode=${mode}` : ""}`, "rea-terminal.v1", opts);
 const v2 = (c, core, address, q, opts = {}) => termSocket(c, `/api/v2/attach/${core}/${address}?${new URLSearchParams(q)}`, "rea-terminal.v2", opts);
 
 async function restartHub(base) {
@@ -209,12 +208,17 @@ try {
     JSON.stringify({ epoch: snap?.epoch, seq: snap?.seq, machines: snap?.machines?.length }));
   const epoch1 = snap.epoch;
 
+  /** Starts a shell on the Hub's own core; the answer has its address. */
+  const shell = async (name) => {
+    const x = await A.call("POST", `/api/v2/machines/${MID}/terminals`, { op_id: opId(), issued_at: Date.now(), client_id: clientId(), kind: "shell", cwd: ws, name, cols: 100, rows: 30, place: { none: {} } });
+    return { ...x, json: { ...x.json, address: x.json?.ref?.split("/")[1] } };
+  };
   // ======================= terminal lifecycle within 1 s =======================
   const created = [], ended = [];
   const addrs = [];
   for (let i = 0; i < 5; i++) {
     const t0 = now();
-    r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: `s5life${i}` });
+    r = await shell(`s5life${i}`);
     const a = r.json?.address; addrs.push(a);
     const key = `${coreId}/${a}`;
     const got = await S.wait((m) => m.type === "event" && m.topic === "terminals" && m.key === key && m.op === "upsert" && m.value?.state === "live", 3000);
@@ -252,7 +256,7 @@ try {
   const cursor = S.last();
   S.sock.close();
   await sleep(200);
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: "s5resume" });
+  r = await shell("s5resume");
   const resumeAddr = r.json?.address;
   await sleep(600);
   const S2 = syncSocket(A); sockets.push(S2);
@@ -272,35 +276,8 @@ try {
   record("a cursor this Hub never sent gets resync gap and a snapshot", S2.msgs.some((m) => m.type === "resync" && m.reason === "gap") && S2.msgs.filter((m) => m.type === "snapshot").length === 1);
   S2.sock.close();
 
-  // ======================= v1 alias bypass (M07 bug) is closed =======================
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: "s5byp" });
-  const byp = r.json?.address;
-  const a1 = v1(A, byp); sockets.push(a1);
-  await a1.open; await a1.until((t) => !!t.hello());
-  const b1 = v1(A, "s5byp"); sockets.push(b1);
-  await b1.open; await b1.until((t) => !!t.hello());
-  b1.type("touch BYPASS_RAN\r");
-  await b1.until((t) => t.control.some((m) => m.type === "error"), 3000);
-  await sleep(800);
-  record("v1: /attach/tN controls; /attach/<its name> is the same terminal and only watches (alias bypass closed)",
-    a1.hello()?.mode === "control" && b1.hello()?.mode === "observe" && b1.hello()?.terminal?.ref === `${coreId}/${byp}` && !existsSync(`${ws}/BYPASS_RAN`),
-    `${a1.hello()?.mode} / ${b1.hello()?.mode} file=${existsSync(`${ws}/BYPASS_RAN`)}`);
-  a1.type("touch CTL_V1_RAN\r");
-  await until(() => existsSync(`${ws}/CTL_V1_RAN`), 3000);
-  const c1 = v1(A, "s5byp", "take"); sockets.push(c1);
-  await c1.open; await c1.until((t) => !!t.hello());
-  await a1.until((t) => t.closed !== null, 3000);
-  record("v1: the controller types; take by name moves control off /attach/tN (control message, close 4001)",
-    existsSync(`${ws}/CTL_V1_RAN`) && c1.hello()?.mode === "control" && a1.control.some((m) => m.type === "control" && m.mode === "observe") && a1.closed === 4001, `closed ${a1.closed}`);
-  const leaseDoc = await core.call("doc.get", { name: "rea.control" });
-  const ent = leaseDoc.value?.terminals?.[byp];
-  record("v1 leases live in the core's rea.control, keyed by the canonical address", !!ent && ent.holder.kind === "remote" && Object.keys(leaseDoc.value.terminals).every((k) => /^t[1-9]/.test(k)), JSON.stringify(Object.keys(leaseDoc.value?.terminals ?? {})));
-  for (const t of [b1, c1]) t.sock.close();
-  await until(async () => !(await core.call("doc.get", { name: "rea.control" })).value?.terminals?.[byp], 3000, 100);
-  record("v1: closing the controller releases its lease (the next viewer controls, as in M07)", !(await core.call("doc.get", { name: "rea.control" })).value?.terminals?.[byp]);
-
   // ======================= rea-terminal.v2: take race 50 rounds =======================
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: "s5race" });
+  r = await shell("s5race");
   const race = r.json?.address;
   const cx = clientId(), cy = clientId();
   const X = v2(A, coreId, race, { cols: 80, rows: 24, mode: "observe", fit: "keep", client_id: cx }); sockets.push(X);
@@ -369,25 +346,21 @@ try {
   r = await A.call("POST", `/api/v2/terminals/${coreId}/${race}/lease`, { action: "release", client_id: cx, op_id: opId(), issued_at: Date.now() - 60000, epoch: 1 });
   const r4 = await A.call("POST", `/api/v2/terminals/${coreId}/${race}/lease`, { action: "take", client_id: cx, op_id: opId(), issued_at: Date.now() }, { csrf: "" });
   record("lease route: a stale issued_at is 409 expired; no CSRF is 403", r.status === 409 && r.json?.error?.code === "expired" && r4.status === 403, `${r.status} ${r4.status}`);
-  // v1 and v2 share one lease: a v2 holder makes a v1 viewer watch.
   const X2 = v2(A, coreId, race, { cols: 80, rows: 24, mode: "take", fit: "keep", client_id: cx }); sockets.push(X2);
   await X2.open; await X2.until((t) => !!t.hello());
-  const v1w = v1(A, race); sockets.push(v1w);
-  await v1w.open; await v1w.until((t) => !!t.hello());
-  record("v1 and v2 share one LeaseBook: a v2 holder makes a v1 viewer watch", X2.hello()?.mode === "control" && v1w.hello()?.mode === "observe", `${X2.hello()?.mode} / ${v1w.hello()?.mode}`);
   // Only canonical addresses on v2.
   // (Node's WebSocket reports no close code for a refused handshake: "never opened" is the check.)
   const bad = v2(A, coreId, "s5race", { cols: 80, rows: 24, client_id: cx }); sockets.push(bad);
   const badOrigin = termSocket({ ...A, origin: "https://evil.example" }, `/api/v2/attach/${coreId}/${race}?cols=80&rows=24&client_id=${cx}`, "rea-terminal.v2"); sockets.push(badOrigin);
   await Promise.all([bad.open, badOrigin.open]);
   record("v2 refuses a name instead of the canonical tN, and another Origin (the upgrade never happens)", !bad.opened && !bad.hello() && !badOrigin.opened, `name opened=${bad.opened}, origin opened=${badOrigin.opened}`);
-  for (const t of [X, Y, X2, v1w]) t.sock.close();
+  for (const t of [X, Y, X2]) t.sock.close();
 
   // ======================= Hub gating of a stale controller (controller_lease ENFORCEMENT 2) =======================
   // B takes through REST with a client that has no stream: the take is announced only after the
   // 2 s grace, so G keeps its non-observe core channel meanwhile. Its input and resizes must be
   // dropped by the Hub itself (the core would apply them).
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: "s5gate" });
+  r = await shell("s5gate");
   const gate = r.json?.address;
   const G = v2(A, coreId, gate, { cols: 100, rows: 30, mode: "auto", fit: "reflow", client_id: clientId() }); sockets.push(G);
   await G.open; await G.until((t) => !!t.hello());
@@ -484,23 +457,8 @@ try {
   await S4.open; S4.subscribe(); await S4.wait((m) => m.type === "snapshot");
   const before = S4.last();
   const pidBefore = (await core.call("terminal.get", { terminal: race })).pid;
-  // An M07 (v1) controller across the restart: its lease must not outlive the process. The Hub
-  // logs each removal of a v1 lease an earlier process left: none may follow a graceful stop.
-  const orphanLogs = () => (readFileSync(info.log, "utf8").match(/rea-terminal\.v1 connections of an earlier Hub process/g) || []).length;
-  const logs0 = orphanLogs();
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: ws, name: "s5v1r" });
-  const v1r = r.json?.address;
-  const v1old = termSocket(A, `/api/v1/attach/${v1r}?cols=100&rows=30`, "rea-terminal.v1"); sockets.push(v1old);
-  await v1old.open; await v1old.until((t) => !!t.hello());
   await restartHub(info.hub);
   await until(() => S4.closed !== null, 3000);
-  await until(() => v1old.closed !== null, 3000);
-  const leftAfterStop = (await core.call("doc.get", { name: "rea.control" })).value?.terminals?.[v1r];
-  const v1back = termSocket(A, `/api/v1/attach/${v1r}?cols=100&rows=30&resumed=true`, "rea-terminal.v1"); sockets.push(v1back);
-  await v1back.open; await v1back.until((t) => !!t.hello());
-  const logs1 = orphanLogs();
-  record("v1 across a graceful Hub restart: the closed controller's lease is released before the Hub exits (nothing left for the next process to remove); the M07 client reconnecting (resumed=true, auto) controls again",
-    v1old.hello()?.mode === "control" && !leftAfterStop && logs1 === logs0 && v1back.hello()?.mode === "control", `before ${v1old.hello()?.mode}; entry left: ${!!leftAfterStop}; orphan removals logged ${logs1 - logs0}; after ${v1back.hello()?.mode}`);
   const S5 = syncSocket(A); sockets.push(S5);
   await S5.open; S5.subscribe(before);
   await S5.wait((m) => m.type === "snapshot", 5000);
@@ -511,30 +469,6 @@ try {
   const raceRef = `${coreId}/${race}`;
   const cont = await until(() => S5.msgs.some((m) => (m.type === "snapshot" && m.terminals.some((t) => t.ref === raceRef && t.pid === pidBefore)) || (m.type === "event" && m.key === raceRef && m.value?.pid === pidBefore)), 5000);
   record("after the restart the same terminal (same pid) is in the new snapshot or follows at once", cont, `pid ${pidBefore}`);
-
-  // ======================= a Hub crash with a v1 controller =======================
-  // SIGKILL: no socket closes cleanly, the v1 entry stays in rea.control; the next Hub process
-  // removes it on its first read, so the M07 client controls again at once (no 30 s grace).
-  const pidFile = resolve(info.data, "..", "gw.pid");
-  const hubPid = Number(readFileSync(pidFile, "utf8").trim());
-  const cmd = readFileSync(`/proc/${hubPid}/cmdline`, "utf8");
-  const env = readFileSync(`/proc/${hubPid}/environ`, "utf8").split("\0");
-  const xdg = env.find((e) => e.startsWith("XDG_RUNTIME_DIR="))?.slice(16) ?? "";
-  if (!(cmd.includes("optermix-hub") || cmd.includes("herdr-rea-gateway")) || !resolve(xdg).startsWith(resolve(SB_ROOT) + sep)) throw new Error("refusing: the pid is not this sandbox's Hub");
-  const v1crashOld = v1back;
-  const tCrash = Date.now();
-  process.kill(hubPid, "SIGKILL");
-  await until(() => v1crashOld.closed !== null, 3000);
-  const orphan = (await core.call("doc.get", { name: "rea.control" })).value?.terminals?.[v1r];
-  await restartHub(info.hub);
-  const v1crash = termSocket(A, `/api/v1/attach/${v1r}?cols=100&rows=30&resumed=true`, "rea-terminal.v1"); sockets.push(v1crash);
-  await v1crash.open; await v1crash.until((t) => !!t.hello());
-  const afterCrash = (await core.call("doc.get", { name: "rea.control" })).value?.terminals?.[v1r];
-  const logs2 = orphanLogs();
-  record("v1 across a Hub crash (SIGKILL): the orphaned v1 entry is removed on the next Hub's first read; the reconnecting M07 client controls",
-    !!orphan && /\(v1\)$/.test(orphan.holder.label) && logs2 === logs1 + 1 && v1crash.hello()?.mode === "control" && !!afterCrash && afterCrash.holder.client !== orphan.holder.client,
-    `orphan ${!!orphan} (${orphan?.holder?.label}); removals logged ${logs2 - logs1}; reconnect ${v1crash.hello()?.mode} ${Date.now() - tCrash} ms after the kill`);
-  v1crash.sock.close();
 
   // ======================= TM-12, TM-20, 4429: guards of the S5 sockets and routes =======================
   // A start whose reply is "lost": the identical body is sent again more than 15 s later (below).

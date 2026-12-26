@@ -1,5 +1,9 @@
 # Sync protocols: `rea-connector.v1`, `rea-sync.v1`, `rea-terminal.v2` (M08)
 
+> **Since M14 (2026-12-26, unreleased):** the machine routes of `/api/v1` (`machines`, `terminals`, `attach`, `agents`, `files`, `git`) and
+> `rea-terminal.v1` are removed. What this file says about them is history; `/api/v2` and `rea-terminal.v2` replace them
+> ([M14-S7](milestones/M14/M14-S7-V1-ROUTES.md)).
+
 **Status: `rea-sync.v1` and `rea-terminal.v2` implemented for Hub-owned cores (M08 slice S5,
 2026-11-26: `gateway/src/sync_ws.rs`, `attach_v2.rs`, `bus.rs`, `leases.rs`, `corewatch.rs`; see the
 "As implemented" notes below); `rea-terminal.v1` moved onto the same lease book; the connector

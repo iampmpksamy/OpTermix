@@ -353,11 +353,6 @@ try {
   record("v2 auto on a machine whose policy has control off: capability_disabled, watching only", W2.control.some((m) => m.type === "error" && m.code === "capability_disabled") && W2.hello()?.mode === "observe",
     JSON.stringify(W2.control.map((m) => m.type + ":" + (m.code ?? m.mode))));
   W2.sock.close();
-  const V1 = termSocket(A, `/api/v1/attach/${CA}/${TA}?cols=100&rows=30`, "rea-terminal.v1"); sockets.push(V1);
-  await V1.open; await V1.until((t) => !!t.hello() && marks(t.text).length >= 2, 8000);
-  record("v1 relay: /api/v1/attach/<core_id>/tN of a desktop terminal (hello ref, watching, live output)", V1.hello()?.terminal?.ref === keyT && V1.hello()?.mode === "observe" && marks(V1.text).length >= 2,
-    `${JSON.stringify(V1.hello() ?? null)} ${JSON.stringify(V1.control.slice(0, 3))} closed ${V1.closed}`);
-  V1.sock.close();
   // The credit chain: 3 MB through one observe stream, nothing dropped, in order.
   const burst = await coreA.call("terminal.run", { argv: ["sh", "-c", "sleep 2; head -c 3000000 /dev/zero | tr '\\0' 'x' | fold -w 100; echo S7BURST-END; sleep 600"], cwd: home, name: "s7burst", keep: true, size: { cols: 120, rows: 30 } });
   const B3 = termSocket(A, `/api/v2/attach/${CA}/${burst.address}?cols=120&rows=30&mode=observe&client_id=${clientId()}`, "rea-terminal.v2"); sockets.push(B3);

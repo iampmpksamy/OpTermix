@@ -101,14 +101,14 @@ impl LeaseStore for NoStore {
     }
 }
 
-/// The last characters of every client id the Hub makes up for a rea-terminal.v1 connection (v1
-/// has no client id of its own, so such an entry can never be resumed). A random v2 client id
+/// Until 0.16.0: the last characters of every client id the Hub made up for a rea-terminal.v1 connection (v1
+/// had no client id of its own, so such an entry can never be resumed). A random v2 client id
 /// ends like this with probability 32^-6; its entry would then lose the 30 s start grace, nothing
 /// more.
 const V1_CLIENT_SUFFIX: &str = "v1v1v1";
 
-/// A client id for one rea-terminal.v1 connection (`cl_` + 26, ending in [`V1_CLIENT_SUFFIX`]).
-pub fn v1_client_id() -> String {
+#[cfg(test)]
+fn v1_client_id() -> String {
     let random = ids::new_id(ids::IdKind::Client);
     format!("{}{V1_CLIENT_SUFFIX}", &random[..random.len() - V1_CLIENT_SUFFIX.len()])
 }
@@ -142,8 +142,6 @@ pub struct ClientIdent {
     pub client: String,
     pub session: String,
     pub label: String,
-    /// A rea-terminal.v1 connection (a client id made up for it; released when it closes).
-    pub v1: bool,
     /// The client's address (trusted-proxy aware), for audit rows.
     pub ip: String,
 }
@@ -852,15 +850,9 @@ impl LeaseBook {
         c.tracker.lock().unwrap_or_else(|p| p.into_inner()).stream_opened_by(address, &who.client, &who.session);
     }
 
-    /// A control stream of `who` closed (or was demoted). A v1 stream's lease is released at once.
-    pub async fn control_closed(&self, c: &Arc<CoreLeases>, address: &str, who: &ClientIdent, epoch: u64) {
+    /// A control stream of `who` closed (or was demoted).
+    pub fn control_closed(&self, c: &Arc<CoreLeases>, address: &str, who: &ClientIdent) {
         c.tracker.lock().unwrap_or_else(|p| p.into_inner()).stream_closed_by(address, &who.client, &who.session, self.now());
-        if who.v1
-            && c.is_current(address, who, epoch)
-            && let Err(e) = self.release(c, address, who, epoch).await
-        {
-            tracing::warn!("releasing a closed v1 stream's lease: {e}");
-        }
     }
 
     /// Input (or a resize) refused at the Hub: counted, audited at most once a minute.
@@ -969,7 +961,7 @@ pub mod tests {
     pub const CORE: &str = "0123456789abcdef0123456789abcdef";
 
     pub fn ident(n: u8, session: &str) -> ClientIdent {
-        ClientIdent { client: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Client, [n; 16]), session: session.into(), label: format!("Client {n}"), v1: false, ip: "127.0.0.1".into() }
+        ClientIdent { client: optermix_protocol::ids::encode_id(optermix_protocol::ids::IdKind::Client, [n; 16]), session: session.into(), label: format!("Client {n}"), ip: "127.0.0.1".into() }
     }
 
     pub fn book(clock: Arc<AtomicU64>) -> (LeaseBook, Arc<MemStore>, Arc<CoreLeases>) {
@@ -1118,7 +1110,7 @@ pub mod tests {
         clock.fetch_add(120_000, Ordering::Relaxed);
         b.tick().await;
         assert!(c.is_current("t1", &a, e), "an open control stream keeps it");
-        b.control_closed(&c, "t1", &a, e).await;
+        b.control_closed(&c, "t1", &a);
         clock.fetch_add(29_000, Ordering::Relaxed);
         b.tick().await;
         assert!(c.is_current("t1", &a, e), "within the grace");
@@ -1134,14 +1126,9 @@ pub mod tests {
     }
 
     #[tokio::test]
-    async fn a_v1_stream_releases_when_it_closes_and_entries_found_at_start_get_30_s() {
+    async fn entries_found_at_start_get_30_s() {
         let clock = Arc::new(AtomicU64::new(1_764_000_000_000));
-        let (b, store, c) = book(clock.clone());
-        let v1 = ClientIdent { v1: true, client: v1_client_id(), ..ident(5, "0011aabb") };
-        let e = b.decide(&c, "t1", &v1, Want::Auto, None, None).await.unwrap().epoch.unwrap();
-        b.control_opened(&c, "t1", &v1);
-        b.control_closed(&c, "t1", &v1, e).await;
-        assert!(c.mirror().doc.entry("t1").is_none(), "the next v1 viewer controls (M07 behaviour)");
+        let (_, store, _) = book(clock.clone());
         // A Hub restart: a new book finds an entry it did not grant; the holder has 30 s.
         let a = ident(1, "0011aabb");
         let left = lease::take(&ControlDoc::default(), "t4", a.holder(), clock.load(Ordering::Relaxed), |_| true).unwrap().doc;
@@ -1165,7 +1152,7 @@ pub mod tests {
     #[tokio::test]
     async fn v1_entries_an_earlier_hub_left_are_removed_on_the_first_read() {
         let clock = Arc::new(AtomicU64::new(1_764_000_000_000));
-        let (v1, a) = (ClientIdent { v1: true, client: v1_client_id(), ..ident(5, "0011aabb") }, ident(1, "0011aabb"));
+        let (v1, a) = (ClientIdent { client: v1_client_id(), ..ident(5, "0011aabb") }, ident(1, "0011aabb"));
         assert!(is_v1_client(&v1.client) && !is_v1_client(&a.client) && ids::is_id(ids::IdKind::Client, &v1.client));
         // An earlier process granted t1 to a v1 connection and t2 to a v2 client, then crashed.
         let g = lease::take(&ControlDoc::default(), "t1", v1.holder(), clock.load(Ordering::Relaxed), |_| true).unwrap().doc;

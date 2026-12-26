@@ -1,5 +1,9 @@
 # Hub architecture (`gateway/`, M08)
 
+> **Since M14 (2026-12-26, unreleased):** the machine routes of `/api/v1` (`machines`, `terminals`, `attach`, `agents`, `files`, `git`) and
+> `rea-terminal.v1` are removed. What this file says about them is history; `/api/v2` and `rea-terminal.v2` replace them
+> ([M14-S7](milestones/M14/M14-S7-V1-ROUTES.md)).
+
 **Status: partly implemented (M08 slice S4, 2026-11-26).** Implemented and tested: database v2
 with its verified pre-migration backup, the Hub identity (`hub.key`), `GET /api/v2/hub`, step-up,
 ecosystem settings, pairing (windows, requests, approve, deny, signed polls), devices (list,

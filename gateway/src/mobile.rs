@@ -1063,8 +1063,8 @@ mod tests {
         assert_eq!(get("/api/v2/terminals").await.0, StatusCode::OK);
         assert_eq!(get("/api/v2/inbox").await.0, StatusCode::OK);
         // /api/v1 never takes the scheme; nor does a route outside the middleware.
-        let h = signed_headers(&st, &key, &dev, "GET", "/api/v1/machines", b"");
-        let (status, v) = call(&st, Method::GET, "/api/v1/machines", &[("authorization", &h)], Body::empty()).await;
+        let h = signed_headers(&st, &key, &dev, "GET", "/api/v1/sessions", b"");
+        let (status, v) = call(&st, Method::GET, "/api/v1/sessions", &[("authorization", &h)], Body::empty()).await;
         assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::UNAUTHORIZED, Some("device_credential_refused")));
         // The owner's cookie still works beside it, and is never mixed with it.
         let (status, v) = call(&st, Method::GET, "/api/v2/devices", &[("origin", "http://127.0.0.1:8787"), ("cookie", &cookie)], Body::empty()).await;
@@ -1210,10 +1210,10 @@ mod tests {
         // The label is the one the guard set, never one the scheme does not vouch for.
         assert_eq!(label(&h), None);
         h.insert(LABEL_HEADER, HeaderValue::from_bytes("Küche · tablet".as_bytes()).unwrap());
-        assert_eq!(crate::ws::client_label(&h, false), "Küche · tablet");
+        assert_eq!(crate::ws::client_label(&h), "Küche · tablet");
         let mut browser = HeaderMap::new();
         browser.insert(LABEL_HEADER, HeaderValue::from_static("Spoofed"));
-        assert_ne!(crate::ws::client_label(&browser, false), "Spoofed");
+        assert_ne!(crate::ws::client_label(&browser), "Spoofed");
         // Outside a verified request the scheme is a device credential like any other.
         assert!(crate::api::device_credential(&h));
         assert!(crate::api::session(&st, &h).is_err() && crate::api::change_guard(&st, &h).is_err());

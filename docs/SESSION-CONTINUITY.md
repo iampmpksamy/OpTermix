@@ -1,5 +1,9 @@
 # Session continuity and controller leases (M08)
 
+> **Since M14 (2026-12-26, unreleased):** the machine routes of `/api/v1` (`machines`, `terminals`, `attach`, `agents`, `files`, `git`) and
+> `rea-terminal.v1` are removed. What this file says about them is history; `/api/v2` and `rea-terminal.v2` replace them
+> ([M14-S7](milestones/M14/M14-S7-V1-ROUTES.md)).
+
 **Status: the Hub's arbitration of Hub-owned cores is implemented (M08 slice S5, 2026-11-26:
 `gateway/src/leases.rs`, `attach_v2.rs`, `ws.rs`; see "As implemented on the Hub" below). The
 connector's arbitration of desktop cores is implemented too (S10, 2026-11-27; see "As implemented

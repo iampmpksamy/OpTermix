@@ -103,7 +103,7 @@ export class Api {
     return { status: r.status, body: json as T, etag: r.headers.get('etag') };
   }
 
-  // ---- /api/v1 (auth, setup, sessions, and the M07 routes the Hub core keeps) -----------------
+  // ---- /api/v1 (auth, setup, sessions, the summary) -----------------
 
   async call<T = any>(method: string, path: string, body?: unknown): Promise<T> {
     return (await this.send<T>(method, '/api/v1' + path, body)).body as T;

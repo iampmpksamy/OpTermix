@@ -3,7 +3,7 @@
 //!
 //! - `GET /api/v2/agents?machine=<id>`: which registry agents are installed there (a connector
 //!   machine answers `agents.detect` in its user's login shell; a Hub-owned machine runs the
-//!   desktop's check in its login shell, as `/api/v1/agents` does) and its running agents: live
+//!   desktop's check in its login shell) and its running agents: live
 //!   terminals with a 7501 report, or running a registry agent program that never reported one
 //!   (`reported:false`, shown as "no status").
 //! - `GET /api/v2/inbox`: the derived items (a blocked prompt with its kind, an error, a `done`
@@ -108,7 +108,7 @@ pub async fn agents(State(st): State<AppState>, headers: HeaderMap, Query(q): Qu
     };
     let (installed, core_id): (BTreeMap<String, Option<bool>>, String) = match endpoint::resolve_route(&st, &machine).await {
         Ok(Route::Connector(link)) => {
-            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
+            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers));
             match link.request("agents.detect", None, db::now_ms(), &client, json!({})).await {
                 Ok(v) => (serde_json::from_value(v.get("installed").cloned().unwrap_or(Value::Null)).unwrap_or_default(), link.core_id.clone()),
                 Err(e) => return link_err(e),
@@ -156,7 +156,7 @@ async fn mark(st: &AppState, session_id: &str, headers: &HeaderMap, core_id: &st
             Ok(l) => l,
             Err(e) => return route_err(e),
         };
-        let client = crate::link::owner_client(session_id, &crate::ws::client_label(headers, false));
+        let client = crate::link::owner_client(session_id, &crate::ws::client_label(headers));
         let mut params = json!({"address": address});
         if let Some(t) = seen {
             params["seen"] = json!(t);
@@ -335,7 +335,7 @@ pub async fn inbox_answer(State(st): State<AppState>, ConnectInfo(peer): Connect
         Ok(OpState::Done(code, v)) => return (code, Json(v)).into_response(),
         Err(r) => return r,
     }
-    let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers, false));
+    let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers));
     let action = serde_json::to_value(req.action).unwrap_or(Value::Null);
     let params = json!({"address": address, "turn": req.turn, "status_ms": req.status_ms, "action": action, "epoch": req.epoch, "stream_id": stream_id});
     let (status, out) = match link.request("agent.answer", Some(&req.op_id), req.issued_at, &client, params).await {

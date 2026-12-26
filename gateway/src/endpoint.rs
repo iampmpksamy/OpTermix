@@ -197,52 +197,6 @@ pub fn connector_for_core(st: &AppState, core_id: &str) -> Option<Result<Arc<cra
     (row.route == "connector").then(|| connector_link(st, &row))
 }
 
-/// The registry machine behind a Hub-core alias, as the M07 `/api/v1` routes name a Hub-SSH
-/// machine (`machine`), with the holds [`resolve`] applies (S11-S14 integration review): a
-/// machine the registry holds (pending review, revoked, not reviewed, identity conflict), an
-/// alias the Hub could not remove again (`alias_left`), or an alias that now answers with
-/// another core than its row's is never started on, read or written through `/api/v1` either; an
-/// alias whose core is another route's machine (a desktop's own hc session added as an alias)
-/// answers `identity_conflict`: a desktop is reached through its connector, under its own
-/// policy. S14 review round 4: the core an alias answers with is the watcher's applied binding,
-/// else what the Hub core last listed for it ([`crate::corewatch::Watch::listed_core`]: also an
-/// alias of another route's core, which the watcher only records as a sighting, and a second alias
-/// of a Hub-SSH machine's core, which it never applies), looked up in the machines' core history
-/// too (a retired core included); a second alias of a machine answers that machine's hold.
-/// `Ok(Some(machine_id))` for a registry machine; `Ok(None)` for an alias the Hub core has not
-/// listed with a known core yet (the watcher's next poll makes a row; the M07 behaviour).
-pub fn alias_route(st: &AppState, alias: &str) -> Result<Option<String>, RouteError> {
-    if st.watch.alias_held(alias) {
-        return Err(RouteError::Held);
-    }
-    // The watcher's view first: its lock is never taken while the database's is held here.
-    let core_now = st.watch.alias_core(alias);
-    let listed = st.watch.listed_core(alias);
-    let db = st.db.lock();
-    let dberr = |e: anyhow::Error| RouteError::Offline(format!("{e:#}"));
-    if let Some(row) = machines::hub_ssh_by_alias(&db, alias).map_err(dberr)? {
-        held(&row)?;
-        if [&core_now, &listed].into_iter().flatten().any(|c| row.core_id.as_deref() != Some(c.as_str())) {
-            return Err(RouteError::IdentityChanged);
-        }
-        return Ok(Some(row.id));
-    }
-    for core in [core_now, listed].into_iter().flatten() {
-        let Some(id) = machines::holder_of_core(&db, &core).map_err(dberr)? else { continue };
-        let row = machines::get(&db, &id).map_err(dberr)?.ok_or(RouteError::NotFound)?;
-        if row.route != "hub-ssh" {
-            return Err(RouteError::IdentityChanged);
-        }
-        held(&row)?;
-        // The machine's current core (not one in its history only).
-        if row.core_id.as_deref() != Some(core.as_str()) {
-            return Err(RouteError::IdentityChanged);
-        }
-        return Ok(Some(row.id));
-    }
-    Ok(None)
-}
-
 /// A row the owner has not accepted (or whose core changed) is never routed: a returning machine
 /// cannot resurrect itself silently (MACHINE-REGISTRY.md).
 fn held(row: &machines::MachineRow) -> Result<(), RouteError> {

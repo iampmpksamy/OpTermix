@@ -1,6 +1,6 @@
 //! Browser terminal streams to a desktop's terminal, relayed over its connector link (M08 slice
 //! S7; docs/SESSION-CONTINUITY.md "Attaching from a browser"): `rea-terminal.v2`
-//! (`/api/v2/attach/{core_id}/tN`) and `rea-terminal.v1` (`/api/v1/attach/<core_id>/tN`).
+//! (`/api/v2/attach/{core_id}/tN`).
 //!
 //! The connector is the lease arbiter of its core and decides the mode (`stream.open`): `observe`
 //! asks to watch; `auto` asks for control (the connector's auto rule grants it only when nobody
@@ -8,7 +8,7 @@
 //! resumes its current epoch); `take` first takes the lease (`lease.take`, an interactive op
 //! with its own op id) and then opens with that epoch. A machine whose policy has `control` off
 //! is only ever watched. In-place demotion and promotion come from the connector as
-//! `stream.mode` (v2 `control`; v1 closes with 4001 as in M07). The connector's arbiter (slice
+//! `stream.mode` (the browser gets `control`). The connector's arbiter (slice
 //! S10) grants, takes, releases and expires leases and gates input and resize again on its own
 //! view of `rea.control`.
 //!
@@ -38,19 +38,8 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Which protocol the browser speaks.
-pub enum Proto {
-    V2(AttachQuery),
-    /// v1: `{cols, rows, mode, resumed}` (no client id, no fit, no epoch).
-    V1 { cols: u16, rows: u16, mode: String, resumed: bool },
-}
-
 fn text(m: &ServerMsg) -> Message {
     Message::Text(Utf8Bytes::from(serde_json::to_string(m).expect("serializable")))
-}
-
-fn ctl(v: Value) -> Message {
-    Message::Text(Utf8Bytes::from(v.to_string()))
 }
 
 async fn close_with(socket: &mut WebSocket, code: u16, reason: &'static str) {
@@ -71,7 +60,7 @@ fn lease_info(mode: StreamMode, holder: Option<&str>, epoch: Option<u64>, enforc
     LeaseInfo { holder: holder.map(|l| LeaseHolder { label: l.to_owned(), kind: HolderKindView::Remote, you: mode == StreamMode::Control }), epoch, enforced }
 }
 
-/// The error frame (v2) or message (v1) for a failed open, and the close code.
+/// The error frame for a failed open, and the close code.
 fn open_failure(e: &LinkError) -> (String, String, u16, &'static str) {
     match e {
         LinkError::Remote(b) if b.code == ErrorCode::NotFound || b.code == ErrorCode::Invalid => ("not_found".into(), b.message.clone(), close::NO_TERMINAL, "no such terminal"),
@@ -99,20 +88,10 @@ fn dropped(link: &Link, told: &mut Option<std::time::Instant>) -> bool {
 
 /// One relayed stream until either side ends it.
 #[allow(clippy::too_many_arguments)]
-pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: String, address: String, proto: Proto, session_id: String, headers: HeaderMap, ip: String) {
-    let v1 = matches!(proto, Proto::V1 { .. });
-    let (cols, rows, mode, fit, resumed, client_id, epoch) = match &proto {
-        Proto::V2(q) => (q.cols, q.rows, q.mode, q.fit, q.resumed, q.client_id.clone(), if q.resumed { q.epoch } else { None }),
-        Proto::V1 { cols, rows, mode, resumed } => {
-            let m = match mode.as_str() {
-                "observe" => AttachMode::Observe,
-                "take" => AttachMode::Take,
-                _ => AttachMode::Auto,
-            };
-            (*cols, *rows, m, Fit::Reflow, *resumed, crate::leases::v1_client_id(), None)
-        }
-    };
-    let client = crate::link::client_ref(&client_id, &session_id, &ws::client_label(&headers, v1));
+pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: String, address: String, q: AttachQuery, session_id: String, headers: HeaderMap, ip: String) {
+    let (cols, rows, mode, fit, client_id) = (q.cols, q.rows, q.mode, q.fit, q.client_id.clone());
+    let (resumed, epoch) = (q.resumed, if q.resumed { q.epoch } else { None });
+    let client = crate::link::client_ref(&client_id, &session_id, &ws::client_label(&headers));
     let policy = link.policy();
     let can_control = policy.remote_access && policy.capabilities.control;
     let mut want = match mode {
@@ -127,13 +106,11 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
             Ok(v) => open_epoch = v.get("epoch").and_then(Value::as_u64),
             Err(e) => {
                 let (_, code, message, _) = e.rest();
-                if !v1 {
-                    let _ = socket.send(text(&ServerMsg::Error { code, message })).await;
-                }
+                let _ = socket.send(text(&ServerMsg::Error { code, message })).await;
                 want = Want::Observe;
             }
         }
-    } else if mode != AttachMode::Observe && !can_control && !v1 {
+    } else if mode != AttachMode::Observe && !can_control {
         let _ = socket.send(text(&ServerMsg::Error { code: "capability_disabled".into(), message: "Control is off on this machine: watching only".into() })).await;
     }
     let params = StreamOpenParams { stream_id: 0, address: address.clone(), cols, rows, want, fit, history: limits::HISTORY_MAX, resumed, epoch: open_epoch };
@@ -141,13 +118,8 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
         Ok(x) => x,
         Err(e) => {
             let (code, message, close_code, why) = open_failure(&e);
-            if v1 {
-                let _ = socket.send(ctl(json!({"type": "error", "message": message}))).await;
-                close_with(&mut socket, close::ENDED, why).await;
-            } else {
-                let _ = socket.send(text(&ServerMsg::Error { code, message })).await;
-                close_with(&mut socket, close_code, why).await;
-            }
+            let _ = socket.send(text(&ServerMsg::Error { code, message })).await;
+            close_with(&mut socket, close_code, why).await;
             return;
         }
     };
@@ -156,16 +128,11 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
     let mut fit = fit;
     let mut client_size = (cols, rows);
     let term = &opened.terminal;
-    let hello = if v1 {
-        ctl(json!({"type": "hello", "protocol": ws::PROTOCOL, "mode": if mode == StreamMode::Control { "control" } else { "observe" },
-                   "terminal": {"address": address, "ref": format!("{core_id}/{}", term.address), "cols": term.cols, "rows": term.rows, "state": term.state}}))
-    } else {
-        let info = TerminalInfo { core_id: core_id.clone(), address: term.address.clone(), machine_id: link.machine_id.clone(), cols: term.cols, rows: term.rows, state: term.state.clone(), pid: term.pid, created_ms: term.created_ms };
-        let holder = opened.holder.as_ref().map(|h| h.label.clone()).or_else(|| (mode == StreamMode::Control).then(|| client.label.clone()));
-        // `enforced` is the link's (desktop lease support and app 0.8.0 or later), as in every
-        // later `control` frame of this stream.
-        text(&ServerMsg::Hello { protocol: TERMINAL_PROTOCOL.into(), terminal: info, mode, lease: lease_info(mode, holder.as_deref(), lease_epoch, link.enforced), fit })
-    };
+    let info = TerminalInfo { core_id: core_id.clone(), address: term.address.clone(), machine_id: link.machine_id.clone(), cols: term.cols, rows: term.rows, state: term.state.clone(), pid: term.pid, created_ms: term.created_ms };
+    let holder = opened.holder.as_ref().map(|h| h.label.clone()).or_else(|| (mode == StreamMode::Control).then(|| client.label.clone()));
+    // `enforced` is the link's (desktop lease support and app 0.8.0 or later), as in every
+    // later `control` frame of this stream.
+    let hello = text(&ServerMsg::Hello { protocol: TERMINAL_PROTOCOL.into(), terminal: info, mode, lease: lease_info(mode, holder.as_deref(), lease_epoch, link.enforced), fit });
     if socket.send(hello).await.is_err() {
         link.close_stream(sid);
         return;
@@ -205,32 +172,19 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                     }
                 }
                 Some(RelayEvent::Size(c, r)) => {
-                    if !v1 && socket.send(text(&ServerMsg::Size { cols: c, rows: r })).await.is_err() { break; }
+                    if socket.send(text(&ServerMsg::Size { cols: c, rows: r })).await.is_err() { break; }
                 }
                 Some(RelayEvent::Mode(m)) => {
-                    let was = mode;
                     mode = m.mode;
                     lease_epoch = m.epoch;
-                    if v1 {
-                        if was == StreamMode::Control && mode == StreamMode::Observe {
-                            let _ = socket.send(ctl(json!({"type": "control", "mode": "observe", "reason": "taken by another device"}))).await;
-                            close_with(&mut socket, close::V1_DEMOTED, "control taken").await;
-                            break;
-                        }
-                    } else {
-                        let holder = m.holder.as_ref().map(|h| h.label.clone());
-                        let lease = lease_info(mode, holder.as_deref(), lease_epoch, link.enforced);
-                        if socket.send(text(&ServerMsg::Control { mode, lease, reason: control_reason(m.reason) })).await.is_err() { break; }
-                    }
+                    let holder = m.holder.as_ref().map(|h| h.label.clone());
+                    let lease = lease_info(mode, holder.as_deref(), lease_epoch, link.enforced);
+                    if socket.send(text(&ServerMsg::Control { mode, lease, reason: control_reason(m.reason) })).await.is_err() { break; }
                 }
                 Some(RelayEvent::Closed(reason, code)) => {
                     match reason {
                         ClosedReason::Exit | ClosedReason::Removed => {
-                            if v1 {
-                                let _ = socket.send(ctl(json!({"type": "exit", "reason": null, "exit_code": code}))).await;
-                            } else {
-                                let _ = socket.send(text(&ServerMsg::Exit { code })).await;
-                            }
+                            let _ = socket.send(text(&ServerMsg::Exit { code })).await;
                             close_with(&mut socket, close::ENDED, "ended").await;
                         }
                         ClosedReason::Policy => {
@@ -250,11 +204,7 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                     return;
                 }
                 Some(RelayEvent::Lost(reason)) => {
-                    if v1 {
-                        let _ = socket.send(ctl(json!({"type": "lost", "reason": "the desktop link dropped"}))).await;
-                    } else {
-                        let _ = socket.send(text(&ServerMsg::Lost { reason })).await;
-                    }
+                    let _ = socket.send(text(&ServerMsg::Lost { reason })).await;
                     let code = match reason {
                         LostReason::MachineRevoked => close::FORBIDDEN,
                         LostReason::HubRestart => 1001,
@@ -279,32 +229,14 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                     if input_allowed(mode, bytes.len()) {
                         if link.input(sid, &bytes) {
                             active = true;
-                        } else if !dropped(&link, &mut dropped_told) && !v1 {
+                        } else if !dropped(&link, &mut dropped_told) {
                             let _ = socket.send(text(&ServerMsg::Error { code: "input_dropped".into(), message: DROPPED.into() })).await;
                         }
                     } else {
                         refused(&st, &link);
-                        if v1 {
-                            let _ = socket.send(ctl(json!({"type": "error", "message": "watching only: take control to type"}))).await;
-                        }
                     }
                 }
                 Some(Ok(Message::Text(raw))) => {
-                    if v1 {
-                        let Ok(v) = serde_json::from_str::<Value>(raw.as_str()) else { continue };
-                        match v["type"].as_str() {
-                            Some("resize") if mode == StreamMode::Control => {
-                                let c = v["cols"].as_u64().unwrap_or(0) as u16;
-                                let r = v["rows"].as_u64().unwrap_or(0) as u16;
-                                if (limits::COLS_MIN..=limits::COLS_MAX).contains(&c) && (limits::ROWS_MIN..=limits::ROWS_MAX).contains(&r) {
-                                    link.resize(sid, c, r);
-                                }
-                            }
-                            Some("ping") => { let _ = socket.send(ctl(json!({"type": "pong"}))).await; }
-                            _ => {}
-                        }
-                        continue;
-                    }
                     let parsed = serde_json::from_str::<ClientMsg>(raw.as_str()).map_err(|e| e.to_string()).and_then(|m| m.check().map(|_| m));
                     let m = match parsed {
                         Ok(m) => m,

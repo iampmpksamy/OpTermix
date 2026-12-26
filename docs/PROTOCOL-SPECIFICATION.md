@@ -1,5 +1,9 @@
 # OpTermix gateway protocol — `/api/v1` and `rea-terminal.v1`
 
+> **Since M14 (2026-12-26, unreleased):** the machine routes of `/api/v1` (`machines`, `terminals`, `attach`, `agents`, `files`, `git`) and
+> `rea-terminal.v1` are removed. What this file says about them is history; `/api/v2` and `rea-terminal.v2` replace them
+> ([M14-S7](milestones/M14/M14-S7-V1-ROUTES.md)).
+
 Version 1 (gateway 0.7.0). Same origin as the web app. JSON bodies ≤ 256 KiB. Every response
 carries `x-request-id`; `/api` responses are `Cache-Control: no-store`. Errors:
 `{"error": {"code": "<code>", "message": "<text for a person>"}}`.

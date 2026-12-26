@@ -38,6 +38,7 @@ const PW = "m10 mobile owner passphrase";
 const CROCK = "0123456789abcdefghjkmnpqrstvwxyz";
 const crock = (n) => Array.from(randomBytes(n), (b) => CROCK[b & 31]).join("");
 const clientId = () => "cl_" + crock(26);
+const opId = () => "op_" + crock(26);
 const sha256 = (d) => createHash("sha256").update(d).digest();
 const fpr = (raw) => sha256(raw).subarray(0, 8).toString("hex").toUpperCase().match(/.{4}/g).join("-");
 const normalize = (code) => code.toUpperCase().replace(/[- ]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
@@ -197,7 +198,7 @@ try {
   const old = await raw(base, "GET", "/api/v2/terminals", { headers: sig("GET", "/api/v2/terminals", "", { ts: Date.now() - 125000 }) });
   const other = phone("x", "phone", "x"); other.device = P.device;
   const foreign = await raw(base, "GET", "/api/v2/terminals", { headers: { authorization: other.auth(hub.hub_id, "GET", "/api/v2/terminals") } });
-  const v1 = await raw(base, "GET", "/api/v1/machines", { headers: sig("GET", "/api/v1/machines") });
+  const v1 = await raw(base, "GET", "/api/v1/sessions", { headers: sig("GET", "/api/v1/sessions") });
   record("G3", "a request is taken once (409 nonce_seen); signed for another route or query 401; a stale clock 401 with the Hub's time; another key 401; /api/v1 never",
     ok1.status === 200 && replay.status === 409 && code(replay) === "nonce_seen" && code(moved) === "bad_signature" && code(query) === "bad_signature" && old.status === 401 && code(old) === "stale_timestamp" &&
     Math.abs(old.json.server_time_ms - Date.now()) < 5000 && foreign.status === 401 && code(foreign) === "bad_signature" && v1.status === 401 && code(v1) === "device_credential_refused",
@@ -270,8 +271,8 @@ try {
   // A terminal the owner starts on the Hub's core; the phone observes it.
   const MID = theirs2.json.find((m) => m.role === "hub-container")?.machine_id;
   const coreId = theirs2.json.find((m) => m.role === "hub-container")?.core_id;
-  r = await A.call("POST", "/api/v1/terminals", { kind: "shell", cwd: info.workspace, name: "m10term" });
-  const addr = r.json?.address;
+  r = await A.call("POST", `/api/v2/machines/${MID}/terminals`, { op_id: opId(), issued_at: Date.now(), client_id: clientId(), kind: "shell", cwd: info.workspace, name: "m10term", cols: 80, rows: 24, place: { none: {} } });
+  const addr = r.json?.ref?.split("/")[1];
   await E.wait((m) => m.type === "event" && m.topic === "terminals" && m.key === `${coreId}/${addr}`, 5000);
   const listed = await raw(base, "GET", "/api/v2/terminals", { headers: sig("GET", "/api/v2/terminals") });
   record("G7", "a terminal the owner starts reaches the phone's event stream and its signed terminal list", !!addr && E.msgs.some((m) => m.type === "event" && m.topic === "terminals" && m.key === `${coreId}/${addr}`) && listed.json?.some((t) => t.address === addr && t.core_id === coreId), `${coreId?.slice(0, 8)}/${addr}`);

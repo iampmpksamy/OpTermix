@@ -8,8 +8,7 @@
 //! `gate` runs the chain before the handler, so a handler cannot forget it. The handlers still check the session, the Origin, the CSRF
 //! token and the step-up, and give those answers. A Hub on SQLite has no grants: its one owner may do everything.
 //!
-//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3), and open sockets after a grant ended (M14-S6). The machine
-//! routes of `/api/v1` name machines in several ways; until they are removed (M14-S7) only Owner and Administrator may use them.
+//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3), and open sockets after a grant ended (M14-S6).
 
 use crate::AppState;
 use crate::store::rights::{Of, Rights};
@@ -73,25 +72,6 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     ("GET", "/api/v1/sessions", Own),
     ("DELETE", "/api/v1/sessions/{id}", Own),
     ("GET", "/api/v1/admin/info", Instance),
-    // The machine routes of the first web app; M14-S7 (#122) removes them.
-    ("GET", "/api/v1/machines", Filtered),
-    ("POST", "/api/v1/machines", Manage),
-    ("POST", "/api/v1/machines/{name}/connect", Manage),
-    ("DELETE", "/api/v1/machines/{name}", Manage),
-    ("GET", "/api/v1/terminals", Filtered),
-    ("POST", "/api/v1/terminals", Machine(&[Start])),
-    ("DELETE", "/api/v1/terminals/{*address}", Machine(&[End])),
-    ("GET", "/api/v1/attach/{*address}", Machine(&[View])),
-    ("GET", "/api/v1/agents", Filtered),
-    ("GET", "/api/v1/files/roots", Machine(&[Files])),
-    ("GET", "/api/v1/files/list", Machine(&[Files])),
-    ("GET", "/api/v1/files/preview", Machine(&[Files])),
-    ("POST", "/api/v1/files/change", Machine(&[Files, FilesWrite])),
-    ("GET", "/api/v1/git/status", Machine(&[Git])),
-    ("GET", "/api/v1/git/diff", Machine(&[Git])),
-    ("POST", "/api/v1/git/stage", Machine(&[Git, Commit])),
-    ("POST", "/api/v1/git/commit", Machine(&[Git, Commit])),
-    ("GET", "/api/v1/git/worktrees", Machine(&[Git])),
 
     ("GET", "/api/v2/hub", Public),
     ("POST", "/api/v2/auth/reauth", Own),
@@ -240,7 +220,6 @@ pub fn also(st: &AppState, machine: &str, caps: &'static [Cap]) -> Result<(), Re
 
 /// The rights of the Hub's person for this request, and the chain over them.
 fn decide(st: &AppState, need: Need, path: &str, id: Option<&str>, class: Class) -> anyhow::Result<Decision> {
-    let v1 = path.starts_with("/api/v1/");
     let item = path.contains("/inbox/").then(|| id.and_then(|i| st.watch.inbox_ref(i).map(|(core, _)| core).or_else(|| st.watch.offline_item(i)))).flatten();
     let of = match (need, id) {
         (Machine(_), Some(_)) if path.contains("/inbox/") => item.as_deref().map(Of::Core),
@@ -249,7 +228,7 @@ fn decide(st: &AppState, need: Need, path: &str, id: Option<&str>, class: Class)
         _ => None,
     };
     let Some(r) = st.db.lock().rights(of)? else { return Ok(Decision::Allow) };
-    Ok(judge(&r, if v1 && matches!(need, Machine(_)) { Manage } else { need }, class))
+    Ok(judge(&r, need, class))
 }
 
 /// The chain over what the database said.
@@ -383,7 +362,7 @@ mod tests {
     #[test]
     fn every_route_says_what_it_needs_and_no_line_is_left_over() {
         let routes = declared();
-        assert!(routes.len() > 95, "the routers parsed: {}", routes.len());
+        assert!(routes.len() > 80, "the routers parsed: {}", routes.len());
         for (m, p) in &routes {
             assert!(ROUTES.iter().any(|(rm, rp, _)| rm == m && rp == p), "{m} {p} has no line in ROUTES");
         }

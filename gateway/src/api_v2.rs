@@ -1417,7 +1417,7 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
             Err(e) => (e.status(), json!({"error": {"code": e.code(), "message": e.message()}})),
             Ok(_) if !optermix_protocol::ids::is_terminal_address(&address) => (StatusCode::NOT_FOUND, json!({"error": {"code": "not_found", "message": "No such terminal"}})),
             Ok(link) => {
-                let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers, false));
+                let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers));
                 let r = match (req.action, req.epoch) {
                     (LeaseAction::Take, _) => link.request("lease.take", Some(&req.op_id), req.issued_at, &client, json!({"address": address})).await,
                     (LeaseAction::Release, None) => Err(crate::link::LinkError::Remote(optermix_protocol::wire_connector::ErrorBody::new(optermix_protocol::wire_connector::ErrorCode::Invalid, "A release names the holder's epoch"))),
@@ -1444,7 +1444,7 @@ async fn lease(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Socket
         }
         Ok(t) => {
             let ip = client_ip(&st, peer, &headers).to_string();
-            let who = crate::leases::ClientIdent { client: req.client_id.clone(), session: optermix_protocol::ids::session_tag(&s.id), label: crate::ws::client_label(&headers, false), v1: false, ip };
+            let who = crate::leases::ClientIdent { client: req.client_id.clone(), session: optermix_protocol::ids::session_tag(&s.id), label: crate::ws::client_label(&headers), ip };
             match (req.action, req.epoch) {
                 (LeaseAction::Take, _) => match st.leases.take(&t.leases, &t.address, &who).await {
                     Ok(epoch) => {

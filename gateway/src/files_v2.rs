@@ -204,7 +204,7 @@ pub fn hub_write_err(e: anyhow::Error, op_id: &str) -> (StatusCode, Value) {
 
 fn client(st: &AppState, headers: &HeaderMap) -> R<(crate::auth::Session, ClientRef)> {
     let s = owner(st, headers)?;
-    let c = crate::link::owner_client(&s.id, &crate::ws::client_label(headers, false));
+    let c = crate::link::owner_client(&s.id, &crate::ws::client_label(headers));
     Ok((s, c))
 }
 
@@ -532,7 +532,7 @@ async fn begin_write<T: serde::de::DeserializeOwned + Interactive>(st: &AppState
     let body = read_body(headers, body, max).await?;
     let req: T = parse(&body)?;
     let (op_id, issued_at) = req.op();
-    let w = Write { st: st.clone(), client: crate::link::owner_client(&s.id, &crate::ws::client_label(headers, false)), ip: proxy::of(&st.cfg, peer, headers).to_string(), machine: id.to_owned() };
+    let w = Write { st: st.clone(), client: crate::link::owner_client(&s.id, &crate::ws::client_label(headers)), ip: proxy::of(&st.cfg, peer, headers).to_string(), machine: id.to_owned() };
     let state = match op_begin(st, op_id, "owner", id, kind, &body, issued_at)? {
         OpState::Run => Ok(()),
         OpState::Done(code, v) => Err((code, Json(v)).into_response()),
