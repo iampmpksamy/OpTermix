@@ -6,6 +6,9 @@
 - **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.
 - **Web: "End terminal" works for terminals of your desktops.** Until now it only worked for terminals of the Hub itself. The desktop must allow it (Settings › Ecosystem: starting and ending terminals).
 
+### Security
+- **Hub: a session you end in Settings is cut off within 5 seconds**, also in pages and terminals that are open. It took up to 30 seconds.
+
 ### Changed
 - The Hub image is built on the current Debian 12 base image.
 - Hub: every route of the API now declares what a caller needs, and one that does not is closed. On PostgreSQL the role and the machine grants are checked before every machine route, and every 4 seconds in an open terminal; lists and live updates hold only what the person may see. Nothing changes for a Hub with one owner.
