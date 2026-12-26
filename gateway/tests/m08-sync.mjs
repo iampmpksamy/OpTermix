@@ -14,6 +14,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { streamGrants } from "./stream-grants.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -355,6 +356,7 @@ try {
   await Promise.all([bad.open, badOrigin.open]);
   record("v2 refuses a name instead of the canonical tN, and another Origin (the upgrade never happens)", !bad.opened && !bad.hello() && !badOrigin.opened, `name opened=${bad.opened}, origin opened=${badOrigin.opened}`);
   for (const t of [X, Y, X2]) t.sock.close();
+  await streamGrants({ dataDir: info.data, record, base: A.base, origin: A.origin, cookie: A.cookie, core: coreId, address: race, machine: MID, folder: ws });
 
   // ======================= Hub gating of a stale controller (controller_lease ENFORCEMENT 2) =======================
   // B takes through REST with a client that has no stream: the take is announced only after the
