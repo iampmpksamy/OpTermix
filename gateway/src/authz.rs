@@ -8,16 +8,17 @@
 //! `gate` runs the chain before the handler, so a handler cannot forget it. The handlers still check the session, the Origin, the CSRF
 //! token and the step-up, and give those answers. A Hub on SQLite has no grants: its one owner may do everything.
 //!
-//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3).
+//! `Filtered` routes and the live connection show what [`Audience`] allows.
 
 use crate::AppState;
-use crate::store::rights::{Of, Rights};
+use crate::store::rights::{Of, Rights, Seen, SeenMachine};
 use axum::Json;
 use axum::extract::{FromRequestParts, MatchedPath, RawPathParams, Request, State};
 use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
+use std::collections::BTreeSet;
 use std::time::Duration;
 use tokio::time::Interval;
 
@@ -213,9 +214,9 @@ pub struct Open {
 }
 
 /// Within the 5 s that a revocation may take (OD-10).
-const STREAM_CHECK: Duration = Duration::from_secs(4);
+pub const STREAM_CHECK: Duration = Duration::from_secs(4);
 /// A database that does not answer keeps an open terminal at most this many checks: under the 30 s of OD-10.
-const STREAM_MISSES: u8 = 6;
+pub const STREAM_MISSES: u8 = 6;
 
 /// The rights of one open terminal.
 pub struct StreamRights {
@@ -287,6 +288,63 @@ fn ask(st: &AppState, core: &str, class: Class) -> anyhow::Result<Option<Open>> 
         let view = may(&r, &[View]);
         Open { view, control: view && may(&r, &[Control]) }
     }))
+}
+
+/// Whose machines and terminals a person sees (M14-S3): in the lists, and in the live connection.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Audience {
+    /// Everything, now and what is added: the owner of a Hub on SQLite, or an Owner or Administrator who may look at every machine.
+    all: bool,
+    /// Still a member of the organization.
+    pub member: bool,
+    machines: BTreeSet<String>,
+    /// Machines and cores whose terminals, layouts and agents they may look at.
+    view: BTreeSet<String>,
+}
+
+impl Audience {
+    pub fn of(st: &AppState) -> anyhow::Result<Audience> {
+        Ok(st.db.lock().seen()?.map_or(Audience { all: true, member: true, machines: BTreeSet::new(), view: BTreeSet::new() }, |s| Audience::from_seen(&s)))
+    }
+
+    fn from_seen(s: &Seen) -> Audience {
+        let role = s.role.as_deref().and_then(Role::of);
+        let who = Principal { role, instance_admin: false, class: Class::Full };
+        let looks = |m: &SeenMachine| authorize(Some(&who), Machine(&[View]), m.grant.as_deref()) == Decision::Allow;
+        let lead = role.is_some_and(Role::leads);
+        Audience {
+            all: lead && s.machines.iter().all(looks),
+            member: role.is_some(),
+            // An Auditor has no machines, whatever was granted.
+            machines: s.machines.iter().filter(|m| lead || looks(m)).map(|m| m.id.clone()).collect(),
+            view: s.machines.iter().filter(|m| looks(m)).flat_map(|m| std::iter::once(&m.id).chain(&m.cores)).cloned().collect(),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn test(machines: &[&str], view: &[&str]) -> Audience {
+        let set = |x: &[&str]| x.iter().map(|s| s.to_string()).collect();
+        Audience { all: false, member: true, machines: set(machines), view: set(view) }
+    }
+
+    #[cfg(test)]
+    pub fn test_all() -> Audience {
+        Audience { all: true, ..Audience::test(&[], &[]) }
+    }
+
+    pub fn all(&self) -> bool {
+        self.all
+    }
+
+    /// The machine itself: its row in the lists.
+    pub fn machine(&self, id: &str) -> bool {
+        self.all || self.machines.contains(id)
+    }
+
+    /// What is on it. `id`: of the machine or of a core.
+    pub fn views(&self, id: &str) -> bool {
+        self.all || self.view.contains(id)
+    }
 }
 
 /// For a handler whose body asks for more than its route: the same chain for one more capability on the same machine.
@@ -535,6 +593,25 @@ mod tests {
         ] {
             assert_eq!(judge(&rights, look, Class::Full), want, "{rights:?}");
         }
+    }
+
+    #[test]
+    fn an_audience_holds_what_the_role_and_the_grants_allow() {
+        let m = |id: &str, core: &str, grant: Option<&[Cap]>| SeenMachine { id: id.into(), cores: vec![core.into()], grant: grant.map(names) };
+        let three = || vec![m("a", "ca", Some(&[View])), m("b", "cb", Some(&[Files])), m("c", "cc", None)];
+        let of = |role: Option<&str>, machines| Audience::from_seen(&Seen { role: role.map(Into::into), machines });
+        let see = |a: &Audience| (["a", "b", "c", "new"].map(|x| a.machine(x)), ["a", "ca", "b", "cb", "c", "cc", "new"].map(|x| a.views(x)));
+        let only_a = [true, true, false, false, false, false, false];
+        assert_eq!(see(&of(Some("owner"), three())), ([true, true, true, false], only_a), "every machine's row, the terminals of one");
+        assert_eq!(see(&of(Some("operator"), three())), ([true, false, false, false], only_a));
+        assert_eq!(see(&of(Some("viewer"), three())), ([true, false, false, false], only_a));
+        for (role, member) in [(Some("auditor"), true), (None, false)] {
+            let x = of(role, three());
+            assert_eq!((see(&x), x.member), (([false; 4], [false; 7]), member), "{role:?}");
+        }
+        let full = of(Some("owner"), vec![m("a", "ca", Some(&[View]))]);
+        assert!(full.all() && full.machine("new") && full.views("new") && of(Some("owner"), vec![]).all());
+        assert!(!of(Some("operator"), vec![m("a", "ca", Some(&[View]))]).all(), "a machine added later is not theirs");
     }
 
     #[tokio::test]

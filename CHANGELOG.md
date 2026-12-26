@@ -8,7 +8,7 @@
 
 ### Changed
 - The Hub image is built on the current Debian 12 base image.
-- Hub: every route of the API now declares what a caller needs, and one that does not is closed. On PostgreSQL the role and the machine grants are checked before every machine route, and every 4 seconds in an open terminal. Nothing changes for a Hub with one owner.
+- Hub: every route of the API now declares what a caller needs, and one that does not is closed. On PostgreSQL the role and the machine grants are checked before every machine route, and every 4 seconds in an open terminal; lists and live updates hold only what the person may see. Nothing changes for a Hub with one owner.
 - **Hub: the old machine routes under `/api/v1` are removed** (machines, terminals, attach, agents, files, Git). The apps use `/api/v2`. Reload a browser page that was open during the upgrade. A script of your own that calls the old routes must move to `/api/v2`.
 
 ## [0.16.0] - 2026-12-24

@@ -28,6 +28,8 @@ pub struct Stored {
     /// The Hub session tag of the lease holder this event shows (lease and terminal events), so
     /// each socket can mark `holder.you` for its own session (`sync_ws.rs`).
     pub holder_session: Option<String>,
+    /// The machine or core that the event is about: who may see it (`authz::Audience`). `None`: the person's own things.
+    pub about: Option<String>,
 }
 
 struct Ring {
@@ -119,12 +121,29 @@ impl Bus {
 
     /// Publishes one event and returns its seq.
     pub fn publish(&self, topic: Topic, op: EventOp, key: &str, rev: Option<u64>, value: Option<Value>, holder_session: Option<String>) -> u64 {
+        let about = match topic {
+            Topic::Machines | Topic::Workspaces => Some(key),
+            Topic::Terminals | Topic::Leases => Some(key.split('/').next().unwrap_or(key)),
+            // An item's id does not say whose it is: `inbox` below does. Unknown is nobody's.
+            Topic::Inbox => Some(""),
+            Topic::Devices | Topic::Prefs | Topic::Pairing | Topic::Sync => None,
+        };
+        self.publish_about(topic, op, key, rev, value, holder_session, about)
+    }
+
+    /// An inbox item of a terminal on `core`, or its end.
+    pub fn inbox(&self, core: &str, id: &str, item: Option<Value>) -> u64 {
+        self.publish_about(Topic::Inbox, if item.is_some() { EventOp::Upsert } else { EventOp::Delete }, id, None, item, None, Some(core))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn publish_about(&self, topic: Topic, op: EventOp, key: &str, rev: Option<u64>, value: Option<Value>, holder_session: Option<String>, about: Option<&str>) -> u64 {
         let mut r = self.lock();
         r.seq += 1;
         let seq = r.seq;
         let ev = Event { epoch: self.epoch.clone(), seq, ts: crate::db::now_ms(), topic, op, key: key.to_owned(), rev, value };
         let text = serde_json::to_string(&HubMsg::Event(ev)).expect("serializable");
-        let stored = Arc::new(Stored { seq, topic, text, holder_session });
+        let stored = Arc::new(Stored { seq, topic, text, holder_session, about: about.map(str::to_owned) });
         r.bytes += stored.text.len();
         r.events.push_back(stored.clone());
         while r.events.len() > self.max_events || (r.bytes > self.max_bytes && r.events.len() > 1) {

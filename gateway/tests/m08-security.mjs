@@ -484,7 +484,7 @@ try {
   const c3 = await upgradeStatus(info.hub, "/api/v2/connector", "rea-connector.v1", {});
   record("TM-13", "the device route /api/v2/connector with Origin https://evil.example or null is 403 (without an Origin it upgrades: control)", c1 === 403 && c2 === 403 && c3 === 101, `${c1} ${c2} ${c3}`);
 
-  await streamGrants({ dataDir: info.data, record: (name, ok, detail) => record("TM-22", `desktop, ${name}`, ok, detail), base: info.hub, origin: A.origin, cookie: A.cookie, core: CA, address: T, machine: MA, folder: ws });
+  await streamGrants({ dataDir: info.data, record: (name, ok, detail) => record("TM-22", `desktop, ${name}`, ok, detail), base: info.hub, origin: A.origin, cookie: A.cookie, core: CA, address: T, machine: MA, folder: ws, suspend: false });   // the suite's own live connection goes on
 
   // ======================= TM-10: device credentials and layout_edit =======================
   const keyA = deviceKey("a");

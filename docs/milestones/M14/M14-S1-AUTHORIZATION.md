@@ -34,7 +34,7 @@ read from `authz.rs`. CI runs it in `hub-suites`.
 ## Open, in other slices
 
 - Taking control inside an open terminal, and open terminals after a grant ended: done in #123 (S8).
-- Lists and the live connection hold every machine of the organization; #118 (S3). The live connection after a grant ended; #121 (S6).
+- What lists and the live connection show: done in #118 (S3).
 - The machine routes of `/api/v1` are removed since #122 (S7).
 
 None of these matters before a second person exists; M17 adds the first one.

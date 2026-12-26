@@ -459,11 +459,15 @@ async fn runtime(State(st): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(r) = owner(&st, &headers) {
         return r;
     }
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return internal(e),
+    };
     let rows = match crate::machines::list(&st.db.lock()) {
         Ok(rows) => rows,
         Err(e) => return internal(e),
     };
-    let machines: Vec<Value> = rows.iter().filter(|m| m.deleted.is_none()).map(|m| json!({
+    let machines: Vec<Value> = rows.iter().filter(|m| m.deleted.is_none() && aud.machine(&m.id)).map(|m| json!({
         "id": m.id, "name": m.display_name, "role": m.role, "state": m.state,
         "core_version": m.core_version, "app_version": m.app_version,
         "matches": core_matches(m.core_version.as_deref()),
@@ -706,12 +710,21 @@ async fn devices(State(st): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(r) = owner(&st, &headers) {
         return r;
     }
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return internal(e),
+    };
     // M10: phones and tablets follow the desktops (kind `mobile`, with `form` and `model`).
     match st.devices.list().and_then(|mut list| {
         list.extend(st.mobile.list(db::now_ms())?);
         Ok(list)
     }) {
-        Ok(list) => Json(list).into_response(),
+        Ok(mut list) => {
+            for d in &mut list {
+                d.machine_id = d.machine_id.take().filter(|m| aud.machine(m));
+            }
+            Json(list).into_response()
+        }
         Err(e) => internal(e),
     }
 }
@@ -769,7 +782,11 @@ async fn sync_status(State(st): State<AppState>, headers: HeaderMap) -> Response
     if let Err(r) = owner(&st, &headers) {
         return r;
     }
-    Json(crate::link::sync_status(&st)).into_response()
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return internal(e),
+    };
+    Json(crate::link::sync_status(&st, &aud)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -1281,8 +1298,12 @@ async fn list_machines(State(st): State<AppState>, headers: HeaderMap) -> Respon
     if let Err(r) = owner(&st, &headers) {
         return r;
     }
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return internal(e),
+    };
     match crate::machines::list(&st.db.lock()) {
-        Ok(rows) => Json(rows.iter().map(crate::machines::MachineRow::view).collect::<Vec<_>>()).into_response(),
+        Ok(rows) => Json(rows.iter().filter(|m| aud.machine(&m.id)).map(crate::machines::MachineRow::view).collect::<Vec<_>>()).into_response(),
         Err(e) => internal(e),
     }
 }
@@ -1362,7 +1383,11 @@ async fn list_terminals(State(st): State<AppState>, headers: HeaderMap, axum::ex
         Err(r) => return r,
     };
     let tag = optermix_protocol::ids::session_tag(&s.id);
-    let views = terminal_views(&st, &tag, |core, _| q.machine.as_deref().is_none_or(|m| st.watch.route(core).is_some_and(|(mid, _)| mid == m)));
+    let aud = match crate::authz::Audience::of(&st) {
+        Ok(a) => a,
+        Err(e) => return internal(e),
+    };
+    let views = terminal_views(&st, &tag, |core, _| aud.views(core) && q.machine.as_deref().is_none_or(|m| st.watch.route(core).is_some_and(|(mid, _)| mid == m)));
     Json(views).into_response()
 }
 

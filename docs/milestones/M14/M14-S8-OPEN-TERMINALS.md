@@ -30,6 +30,6 @@ The cost is one short read of the database every 4 s for each open terminal.
 | What was shown before the revocation | stays on the person's screen; nothing can take that back |
 | TM-26 secret scan | nothing new is stored or logged |
 
-Left for #121 (S6): the live connection of the lists, and ended sessions and memberships within 5 s; those still take up to 30 s.
+The live connection of the lists and an ended membership followed in #118 (S3). Left for #121 (S6): an ended session, which still takes up to 30 s.
 
 Rollback: revert the change; no data is touched.

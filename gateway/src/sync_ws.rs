@@ -20,9 +20,16 @@
 //! - The 30 s session re-check never refreshes the session's idle clock: a page left open does not
 //!   keep a session alive (TM-12).
 //!
+//! - M14-S3: a person sees the machines and terminals that their role and grants allow (`authz::Audience`), in the snapshot and in the
+//!   events. Who sees everything reads the Hub's own `seq`. Everybody else gets an epoch and a `seq` of their socket's own, without holes:
+//!   a client needs no change, and no number tells that something was left out. Such a cursor is worth nothing on another socket, so a
+//!   reconnect gives a snapshot. The audience is asked again every 4 s; when it changed, `resync` and a snapshot follow, and a person
+//!   who is no longer a member is closed with 4403.
+//!
 //! Also here: the forwarder that turns S4's pairing, device and Hub notices into bus events.
 
 use crate::api;
+use crate::authz::{Audience, STREAM_CHECK, STREAM_MISSES};
 use crate::bus::{self, Stored};
 use crate::corewatch;
 use crate::devices::Notice;
@@ -135,6 +142,66 @@ pub fn for_session<'a>(e: &'a Stored, tag: &str) -> Cow<'a, str> {
     Cow::Owned(v.to_string())
 }
 
+/// What one socket sees, and how its events are numbered.
+struct View {
+    aud: Audience,
+    /// `None`: the Hub's own epoch and seq.
+    own: Option<(String, u64)>,
+}
+
+impl View {
+    fn new(aud: Audience) -> View {
+        let own = (!aud.all()).then(|| (format!("e{}", crate::auth::random_token(12)), 0));
+        View { aud, own }
+    }
+
+    /// The event as this socket gets it; `None`: it is about something the person may not see.
+    fn event(&mut self, e: &Stored, tag: &str) -> Option<String> {
+        let shown = match (&e.about, e.topic) {
+            (None, _) => true,
+            (Some(id), Topic::Machines) => self.aud.machine(id),
+            (Some(id), _) => self.aud.views(id),
+        };
+        if !shown {
+            return None;
+        }
+        let text = for_session(e, tag);
+        let Some((epoch, seq)) = &mut self.own else { return Some(text.into_owned()) };
+        let mut v = serde_json::from_str::<Value>(&text).ok()?;
+        *seq += 1;
+        (v["epoch"], v["seq"]) = (json!(epoch), json!(seq));
+        // The person's own device, but not the machine it runs, unless they may see that.
+        if e.topic == Topic::Devices
+            && let Some(m) = v.pointer_mut("/value/machine_id").filter(|m| m.as_str().is_some_and(|id| !self.aud.machine(id)))
+        {
+            *m = Value::Null;
+        }
+        Some(v.to_string())
+    }
+
+    fn heartbeat(&self, st: &AppState, sub: Option<&Sub>) -> Heartbeat {
+        match &self.own {
+            Some((epoch, seq)) => Heartbeat { epoch: epoch.clone(), seq: *seq },
+            None => Heartbeat { epoch: st.bus.epoch().to_owned(), seq: sub.map(|s| s.last).unwrap_or_else(|| st.bus.head()) },
+        }
+    }
+
+    fn cut(&mut self, snap: &mut Snapshot) {
+        let Some((epoch, seq)) = &mut self.own else { return };
+        *seq += 1;
+        (snap.epoch, snap.seq) = (epoch.clone(), *seq);
+        let core = |r: &str| r.split('/').next().unwrap_or(r).to_owned();
+        snap.machines.retain(|m| self.aud.machine(&m.machine_id));
+        for d in &mut snap.devices {
+            d.machine_id = d.machine_id.take().filter(|m| self.aud.machine(m));
+        }
+        snap.workspaces.retain(|id, _| self.aud.views(id));
+        snap.terminals.retain(|t| self.aud.views(&t.core_id));
+        snap.leases.retain(|l| self.aud.views(&core(&l.terminal_ref)));
+        snap.inbox.retain(|i| self.aud.views(&i.machine_id));
+    }
+}
+
 /// The full state, as of bus seq `seq`, for a socket of session `tag`.
 pub fn snapshot(st: &AppState, seq: u64, tag: &str) -> Snapshot {
     let machines = machines::list(&st.db.lock()).unwrap_or_default().iter().map(machines::MachineRow::view).collect();
@@ -206,7 +273,7 @@ struct Sub {
 /// M10 (ADR-21): `mobile` is the device of a phone's or tablet's socket. Such a socket never gets
 /// the `devices` and `pairing` topics (the owner's device list and pairing requests are not on
 /// the mobile route list either): its snapshot names only its own device and no window.
-async fn subscribe(st: &AppState, socket: &mut WebSocket, s: &Subscribe, tag: &str, mobile: Option<&str>) -> Option<Sub> {
+async fn subscribe(st: &AppState, socket: &mut WebSocket, s: &Subscribe, tag: &str, mobile: Option<&str>, view: &mut View) -> Option<Sub> {
     let mut topics = if s.topics.is_empty() { Topic::ALL.to_vec() } else { s.topics.clone() };
     if mobile.is_some() {
         topics.retain(|t| !matches!(t, Topic::Devices | Topic::Pairing));
@@ -214,6 +281,8 @@ async fn subscribe(st: &AppState, socket: &mut WebSocket, s: &Subscribe, tag: &s
     let (head, rx) = st.bus.subscribe();
     let replay = match &s.since {
         None => Err(None),
+        // Numbers of a socket that is gone.
+        Some(_) if view.own.is_some() => Err(Some(ResyncReason::Epoch)),
         Some(c) => match st.bus.since(c, head) {
             Ok(evs) if evs.iter().map(|e| e.text.len()).sum::<usize>() <= limits::CLIENT_SOCKET_CAP => Ok(evs),
             Ok(_) => Err(Some(ResyncReason::Overflow)),
@@ -223,7 +292,8 @@ async fn subscribe(st: &AppState, socket: &mut WebSocket, s: &Subscribe, tag: &s
     match replay {
         Ok(evs) => {
             for e in evs.iter().filter(|e| topics.contains(&e.topic)) {
-                if socket.send(Message::Text(Utf8Bytes::from(for_session(e, tag).into_owned()))).await.is_err() {
+                let Some(text) = view.event(e, tag) else { continue };
+                if socket.send(Message::Text(Utf8Bytes::from(text))).await.is_err() {
                     return None;
                 }
             }
@@ -239,6 +309,7 @@ async fn subscribe(st: &AppState, socket: &mut WebSocket, s: &Subscribe, tag: &s
                 snap.devices.retain(|d| d.device_id == device);
                 snap.pairing = PairingState::default();
             }
+            view.cut(&mut snap);
             if socket.send(msg(&HubMsg::Snapshot(Box::new(snap)))).await.is_err() {
                 return None;
             }
@@ -260,6 +331,18 @@ async fn run(st: AppState, mut socket: WebSocket, session_id: String, headers: H
     let mut limits = Limits::new();
     // M10: a phone's or tablet's socket closes when its device is revoked, not at the next tick.
     let mut cut = st.mobile.changes();
+    let mut view = match Audience::of(&st) {
+        Ok(a) if a.member => View::new(a),
+        Ok(_) => return close_with(&mut socket, close::FORBIDDEN, "not permitted").await,
+        Err(e) => {
+            tracing::warn!("audience of a live connection: {e:#}");
+            return close_with(&mut socket, close::GOING_AWAY, "unavailable").await;
+        }
+    };
+    let mut audience = tokio::time::interval(STREAM_CHECK);
+    audience.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    audience.reset();
+    let mut misses = 0u8;
     loop {
         tokio::select! {
             _ = cut.changed(), if mobile.is_some() => {
@@ -268,6 +351,34 @@ async fn run(st: AppState, mut socket: WebSocket, session_id: String, headers: H
                     break;
                 }
             }
+            _ = audience.tick() => match Audience::of(&st) {
+                Ok(a) if !a.member => {
+                    close_with(&mut socket, close::FORBIDDEN, "not permitted").await;
+                    break;
+                }
+                Ok(a) => {
+                    misses = 0;
+                    if a == view.aud { continue; }
+                    // Who sees everything goes on with the same numbers: nothing left their view.
+                    if a.all() && view.aud.all() { view.aud = a; continue; }
+                    view = View::new(a);
+                    if let Some(s) = sub.take() {
+                        if socket.send(msg(&HubMsg::Resync(Resync { reason: ResyncReason::Gap }))).await.is_err() { break; }
+                        match subscribe(&st, &mut socket, &Subscribe { since: None, topics: s.topics }, &tag, mobile.as_deref(), &mut view).await {
+                            Some(x) => sub = Some(x),
+                            None => break,
+                        }
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!("audience of a live connection: {e:#}");
+                    misses += 1;
+                    if misses >= STREAM_MISSES {
+                        close_with(&mut socket, close::GOING_AWAY, "unavailable").await;
+                        break;
+                    }
+                }
+            },
             m = socket.recv() => match m {
                 // M10: a revoked phone gets no further snapshot.
                 Some(Ok(_)) if crate::mobile::socket_cut(&st, mobile.as_deref()) => {
@@ -279,13 +390,12 @@ async fn run(st: AppState, mut socket: WebSocket, session_id: String, headers: H
                         close_with(&mut socket, close::RATE, "rate").await;
                         break;
                     }
-                    Ok(ClientMsg::Subscribe(s)) => match subscribe(&st, &mut socket, &s, &tag, mobile.as_deref()).await {
+                    Ok(ClientMsg::Subscribe(s)) => match subscribe(&st, &mut socket, &s, &tag, mobile.as_deref(), &mut view).await {
                         Some(x) => sub = Some(x),
                         None => break,
                     },
                     Ok(ClientMsg::Ping(_)) => {
-                        let seq = sub.as_ref().map(|s| s.last).unwrap_or_else(|| st.bus.head());
-                        if socket.send(msg(&HubMsg::Heartbeat(Heartbeat { epoch: st.bus.epoch().to_owned(), seq }))).await.is_err() { break; }
+                        if socket.send(msg(&HubMsg::Heartbeat(view.heartbeat(&st, sub.as_ref())))).await.is_err() { break; }
                     }
                     Err(_) => { close_with(&mut socket, 4400, "bad message").await; break; }
                 },
@@ -306,8 +416,14 @@ async fn run(st: AppState, mut socket: WebSocket, session_id: String, headers: H
                         if st.bus.backlog_bytes(e.seq) > limits::CLIENT_SOCKET_CAP {
                             true
                         } else {
-                            if socket.send(Message::Text(Utf8Bytes::from(for_session(&e, &tag).into_owned()))).await.is_err() { break; }
                             s.last = e.seq;
+                            // A machine this socket has not heard of: ask now, not at the next check.
+                            if e.topic == Topic::Machines && !view.aud.all() { audience.reset_immediately(); }
+                            if let Some(text) = view.event(&e, &tag)
+                                && socket.send(Message::Text(Utf8Bytes::from(text))).await.is_err()
+                            {
+                                break;
+                            }
                             false
                         }
                     }
@@ -317,15 +433,14 @@ async fn run(st: AppState, mut socket: WebSocket, session_id: String, headers: H
                 if overflow {
                     let topics = s.topics.clone();
                     if socket.send(msg(&HubMsg::Resync(Resync { reason: ResyncReason::Overflow }))).await.is_err() { break; }
-                    match subscribe(&st, &mut socket, &Subscribe { since: None, topics }, &tag, mobile.as_deref()).await {
+                    match subscribe(&st, &mut socket, &Subscribe { since: None, topics }, &tag, mobile.as_deref(), &mut view).await {
                         Some(x) => sub = Some(x),
                         None => break,
                     }
                 }
             },
             _ = heartbeat.tick() => {
-                let seq = sub.as_ref().map(|s| s.last).unwrap_or_else(|| st.bus.head());
-                if socket.send(msg(&HubMsg::Heartbeat(Heartbeat { epoch: st.bus.epoch().to_owned(), seq }))).await.is_err() { break; }
+                if socket.send(msg(&HubMsg::Heartbeat(view.heartbeat(&st, sub.as_ref())))).await.is_err() { break; }
             },
             _ = check.tick() => {
                 if !ws::still_valid(&st, &headers, &session_id, false) {
@@ -412,6 +527,29 @@ mod tests {
         let t: Value = serde_json::from_str(&for_session(&evs[1], "0011aabb")).unwrap();
         assert_eq!(t["value"]["lease"]["holder"]["you"].as_bool(), Some(true));
         assert!(matches!(for_session(&evs[1], "ffffffff"), Cow::Borrowed(_)), "shared text, no copy");
+    }
+
+    /// M14-S3: what is left out leaves no hole in the numbers, and no trace.
+    #[test]
+    fn a_narrowed_socket_has_numbers_of_its_own() {
+        let bus = Bus::new();
+        let (a, b) = ("a".repeat(32), "b".repeat(32));
+        bus.upsert(Topic::Terminals, &format!("{a}/t1"), None, json!({"n": 1}), None);
+        bus.upsert(Topic::Terminals, &format!("{b}/t1"), None, json!({"n": 2}), None);
+        bus.upsert(Topic::Machines, "mc_b", Some(1), json!({"n": 3}), None);
+        bus.inbox(&b, "ib_b", Some(json!({"n": 4})));
+        bus.inbox(&b, "ib_b", None);
+        bus.delete(Topic::Leases, &format!("{b}/t1"));
+        bus.upsert(Topic::Prefs, "font", Some(1), json!("x"), None);
+        bus.inbox(&a, "ib_a", None);
+        let evs = bus.since(&optermix_protocol::wire_sync::Cursor { epoch: bus.epoch().into(), seq: 0 }, bus.head()).unwrap();
+        let mut some = View::new(Audience::test(&[], &[&a]));
+        let got: Vec<Value> = evs.iter().filter_map(|e| some.event(e, "x")).map(|t| serde_json::from_str(&t).unwrap()).collect();
+        assert_eq!(got.iter().map(|v| v["seq"].as_u64().unwrap()).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert_eq!(got.iter().map(|v| v["key"].as_str().unwrap()).collect::<Vec<_>>(), vec![format!("{a}/t1").as_str(), "font", "ib_a"]);
+        assert!(got.iter().all(|v| v["epoch"] != bus.epoch() && v["epoch"] == got[0]["epoch"]) && !got.iter().any(|v| v.to_string().contains(&b)));
+        let mut full = View::new(Audience::test_all());
+        assert!(evs.iter().all(|e| full.event(e, "x").as_deref() == Some(e.text.as_str())), "who sees everything gets the Hub's own events");
     }
 
     /// TM-21/SYNC-PROTOCOL 4429: a client sending faster than 10 messages a second (burst 20),
