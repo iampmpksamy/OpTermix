@@ -21,6 +21,7 @@ mod devices;
 mod endpoint;
 mod factor;
 mod files_v2;
+mod grants;
 mod hostkey;
 mod hubkey;
 mod import;

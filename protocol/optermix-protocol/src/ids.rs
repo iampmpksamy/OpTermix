@@ -27,10 +27,14 @@ pub enum IdKind {
     ConnectorSession,
     Client,
     Op,
+    /// A membership: a person in an organization (M14).
+    Member,
+    /// What a person may do on a machine (M14).
+    Grant,
 }
 
 impl IdKind {
-    pub const ALL: [IdKind; 9] = [
+    pub const ALL: [IdKind; 11] = [
         IdKind::Hub,
         IdKind::Device,
         IdKind::Machine,
@@ -40,6 +44,8 @@ impl IdKind {
         IdKind::ConnectorSession,
         IdKind::Client,
         IdKind::Op,
+        IdKind::Member,
+        IdKind::Grant,
     ];
 
     pub const fn prefix(self) -> &'static str {
@@ -53,6 +59,8 @@ impl IdKind {
             IdKind::ConnectorSession => "cs_",
             IdKind::Client => "cl_",
             IdKind::Op => "op_",
+            IdKind::Member => "mb_",
+            IdKind::Grant => "gr_",
         }
     }
 

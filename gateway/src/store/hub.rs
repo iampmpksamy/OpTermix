@@ -44,6 +44,28 @@ impl Store {
         }
     }
 
+    /// The people of the organization and the live grants on a machine; `None` on SQLite, as for the two below.
+    pub fn grants(&self, machine: &str) -> Result<Option<(Vec<crate::store::grants::Person>, Vec<crate::store::grants::GrantRow>)>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::grants::pg::list(p, &p.scope, machine).map(Some),
+        }
+    }
+
+    pub fn give(&self, n: crate::store::grants::NewGrant, ip: &str) -> Result<Option<crate::store::grants::Given>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::grants::pg::give(p, &p.scope, n, ip).map(Some),
+        }
+    }
+
+    pub fn end_grant(&self, machine: &str, grant: &str, ip: &str) -> Result<Option<bool>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::grants::pg::revoke(p, &p.scope, machine, grant, ip).map(Some),
+        }
+    }
+
     /// Runs `f` as one transaction. A refusal or an error changes nothing. `f` owns what it needs: on PostgreSQL it runs on the
     /// session's thread.
     pub fn rules<T, E>(&self, f: impl FnOnce(&mut dyn Registry) -> Result<T, E> + Send + 'static) -> Result<T, E>

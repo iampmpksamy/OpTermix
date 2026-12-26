@@ -3,7 +3,7 @@
 // is read from authz.rs, so that the table and the behaviour are compared. Started by scripts/m13/isolation-test.sh m14-rights.
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { allRoutes, body, needs, now, query, wire } from "./m13-routes.mjs";
+import { GRANT, allRoutes, body, needs, now, query, wire } from "./m13-routes.mjs";
 import { NEW_HUB, PG_APP_FILE, base, browser, data, finish, nonce, pairDesktop, pairPhone, record, sha256, sql, start, stop } from "./m13-kit.mjs";
 
 const PW = "a passphrase for the rights";
@@ -35,7 +35,7 @@ try {
   const manage = table.filter(([, p, k]) => k === "Manage" && p.startsWith("/api/v2"));
   record("setup", `${machine.length} routes need a grant, ${manage.length} need Owner or Administrator`, machine.length >= 24 && manage.length >= 12, `${machine.length} ${manage.length}`);
   const ids = { mc: mine.machine, core: mine.core }, none = () => ({ mc: wire("mc_"), core: randomBytes(16).toString("hex") });
-  const ask = ([m, p], of) => { const id = of[kind(p) ?? "mc"]; return asOwner(m, p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1") + query(p, id), body(m, p, id)); };
+  const ask = ([m, p], of) => { const id = of[kind(p) ?? "mc"]; return asOwner(m, p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1").replace("{grant_id}", GRANT) + query(p, id), body(m, p, id)); };
   // Forgetting or merging the machine would end the test: with the right to it only the refusals are asked.
   const ends = ([m, p]) => m === "DELETE" || p.endsWith("/merge") || p.endsWith("/rebind");
   const denied = (a) => a.code === "not_permitted" && a.s === 403;
@@ -110,7 +110,7 @@ try {
   record("instance", "the Hub's switches need the Instance Administrator", denied(await asOwner("PUT", "/api/v2/settings/ecosystem", { hub_name: "x" })) && denied(await asOwner("GET", "/api/v1/admin/info")) && (await asOwner("GET", "/api/v2/settings/ecosystem")).s === 200);
   sql("UPDATE identity.users SET is_instance_admin = true");
   const open = [];
-  for (const [m, p] of [...machine, ...manage]) { const id = ids[kind(p) ?? "mc"], b = body(m, p, id); const a = await answer(await fetch(base + p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1") + query(p, id), { method: m, headers: { origin: base, ...(b ? { "content-type": "application/json" } : {}) }, body: b && JSON.stringify(b) })); if (![400, 401].includes(a.s) || (a.s === 400 && !p.includes("/attach/"))) open.push(`${m} ${p}: ${a.t}`); }
+  for (const [m, p] of [...machine, ...manage]) { const id = ids[kind(p) ?? "mc"], b = body(m, p, id); const a = await answer(await fetch(base + p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1").replace("{grant_id}", GRANT) + query(p, id), { method: m, headers: { origin: base, ...(b ? { "content-type": "application/json" } : {}) }, body: b && JSON.stringify(b) })); if (![400, 401].includes(a.s) || (a.s === 400 && !p.includes("/attach/"))) open.push(`${m} ${p}: ${a.t}`); }
   record("identity", "nobody signed in: 401 everywhere", !open.length, open.join("\n    "));
   await check("end", "with everything back the owner is refused nowhere", [...machine, ...manage.filter((r) => !ends(r))], () => false);
 } catch (e) {

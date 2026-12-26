@@ -2972,21 +2972,19 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
-  /api/v2/orgs/{org_id}/grants:
+  /api/v2/machines/{machine_id}/grants:
     get:
       operationId: listGrants
       tags: [members]
-      summary: Machine grants
-      x-status: proposed
+      summary: The people of the organization and the live grants on the machine
+      x-status: existing
       x-auth: read
       description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization:
         the chain of design/system-map/TO-BE.md section 9 (role, grant, device class, machine policy).'
       security:
       - ownerCookie: []
       parameters:
-      - {$ref: '#/components/parameters/OrgId'}
-      - {$ref: '#/components/parameters/Limit'}
-      - {$ref: '#/components/parameters/Cursor'}
+      - {$ref: '#/components/parameters/MachineId'}
       responses:
         '200':
           description: Success
@@ -3001,8 +2999,8 @@ paths:
     post:
       operationId: createGrant
       tags: [members]
-      summary: Grant capabilities on a machine (also temporary)
-      x-status: proposed
+      summary: Give a person exactly these capabilities on the machine (also temporary)
+      x-status: existing
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
         Owner, Admin; audited'
@@ -3011,7 +3009,7 @@ paths:
       - ownerCookie: []
         csrfToken: []
       parameters:
-      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
       requestBody:
         required: true
         content:
@@ -3022,7 +3020,7 @@ paths:
           description: Success
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Grant'}
+              schema: {type: object, properties: {grant_id: {type: string}}, required: [grant_id]}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -3031,12 +3029,12 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
-  /api/v2/orgs/{org_id}/grants/{grant_id}:
+  /api/v2/machines/{machine_id}/grants/{grant_id}:
     delete:
       operationId: revokeGrant
       tags: [members]
       summary: Revoke a grant; open streams lose it within 5 s
-      x-status: proposed
+      x-status: existing
       x-auth: step
       description: 'As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise). Authorization:
         Owner, Admin'
@@ -3045,7 +3043,7 @@ paths:
       - ownerCookie: []
         csrfToken: []
       parameters:
-      - {$ref: '#/components/parameters/OrgId'}
+      - {$ref: '#/components/parameters/MachineId'}
       - {$ref: '#/components/parameters/GrantId'}
       responses:
         '200': {description: Success}
@@ -6717,38 +6715,62 @@ components:
       properties:
         grant_id: *id001
         member_id: *id001
-        machine_id: *id001
         capabilities:
           type: array
           items:
             enum: [view, layout_edit, control, start, end, files, files_write, git, git_write, agent_answer, vault_use,
               tasks, approve, relay, recording_view, nas_admin]
+        issued_at: {type: integer}
         expires_at:
           type: [integer, 'null']
-        granted_by: *id001
+        reason:
+          type: [string, 'null']
+        granted_by:
+          type: [string, 'null']
+          description: the name of the person
+        group:
+          type: [string, 'null']
+          description: the machine group it was given on; null for the machine itself
       description: 'Capability names: the wire vocabulary of design/architecture/CONTROL-PLANE.md section 6 (SC-3,
         confirmed by OD-9; names arrange and commit become layout_edit and git_write); nas_admin from design/architecture/NAS-MANAGER.md.
         Every role, the Organization Owner included, needs a grant for machine work (OD-9)'
     GrantCreate:
       type: object
       properties:
-        op_id: {$ref: '#/components/schemas/OpId'}
         member_id: *id001
-        machine_id: *id001
         capabilities:
           type: array
+          description: 'vault_use, tasks and approve cannot be given before what they open exists; nas_admin alone, on a NAS and with an end'
           items: *id001
-        expires_at: *id002
-      required: [op_id, member_id, machine_id, capabilities]
+        expires_at:
+          type: [integer, 'null']
+        reason: {type: string, maxLength: 200}
+        replaces:
+          type: array
+          description: 'the live grants of the same kind that the person has on the machine, as the caller saw them; they end. 409 grants_changed when it is not that'
+          items: *id001
+      required: [member_id, capabilities]
     GrantPage:
       type: object
       properties:
-        items:
+        managed: {type: boolean, description: 'false on SQLite: one owner with every right, no list'}
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              member_id: *id001
+              name: {type: string}
+              role: {type: string}
+              you: {type: boolean}
+              active: {type: boolean}
+              clients:
+                type: [array, 'null']
+                items: {type: string}
+        grants:
           type: array
           items: {$ref: '#/components/schemas/Grant'}
-        next_cursor:
-          type: [string, 'null']
-      required: [items, next_cursor]
+      required: [managed, people, grants]
     Credential:
       type: object
       properties:

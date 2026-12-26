@@ -194,7 +194,7 @@ apps do not exist.
 | `V2-Wear-Usage.dc.html` | Wear OS · Usage counters | Wear OS v2 | 384×384 |
 | `V2-Wear-Offline.dc.html` | Wear OS · Connection lost | Wear OS v2 | 384×384 |
 
-## M14 additions (2026-12-26, waiting for the owner's acceptance)
+## M14 additions (accepted by the owner, 2026-12-26)
 
 Three boards for the grant dialogs (#117): the Access tab of a machine, giving access, and the special cases (another client, taking access
 away, NAS management, nobody yet). `V2-Web-Add-Machine` now shows the SSH host key as Q14 asks: the `SHA256:` text first, with a grid of the same

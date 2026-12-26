@@ -360,7 +360,7 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | Type | Payload |
 |---|---|
 | `policy.changed` | `policy_kind`, `policy_id`, `from_version`, `to_version` |
-| `grant.issued`, `grant.revoked` | `grant_id`, `grantee_kind`, `grantee_id`, `machine_id` or `machine_group_id`, `capabilities`, `expires_at` |
+| `grant.issued`, `grant.revoked` | `grant_id`, `grantee_kind`, `grantee_id`, `machine_id` or `machine_group_id`, `capabilities`; issued: `expires_at`, `reason`; revoked: `replaced` (a new one took its place) |
 | `recording.viewed`, `recording.exported` | `recording_id`, `range_ms` |
 | `export.created` | `export_id`, `scope`, `format`, `destination_kind` |
 | `deletion.executed` | `scope`, `data_class`, `counts`, `chain_head_before`, `chain_head_after` |

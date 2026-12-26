@@ -135,6 +135,7 @@ function shownKey(k: KeyState | undefined): HostKeyPreview | null {
                 @if (m.state === 'pending_review') { <button type="button" class="btn attn" (click)="openReview(m)">Review…</button> }
                 @if (m.state === 'identity_conflict') { <button type="button" class="btn attn" (click)="openRebind(m)">Rebind…</button> }
                 <a class="btn sm" [routerLink]="['/spaces']">Spaces</a>
+                <a class="btn sm" [routerLink]="['/machines', m.machine_id, 'access']">Access</a>
                 @if (m.route === 'hub-ssh' && m.state !== 'online') { <button type="button" class="btn sm" (click)="reconnect(m)">Reconnect</button> }
                 <button type="button" class="btn sm" (click)="dialog.set({ kind: 'rename', m, name: m.display_name, error: '' })">Rename</button>
                 @if (others(m).length) { <button type="button" class="btn sm" (click)="openMerge(m)">Merge…</button> }
