@@ -795,6 +795,30 @@
    "h": 900,
    "title": "Web · Denied: Viewer",
    "page": "orchestrator"
+  },
+  "V2-Web-Machine-Access.dc.html": {
+   "x": 0,
+   "y": 4120,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Machine access",
+   "page": "web"
+  },
+  "V2-Web-Grant-Access.dc.html": {
+   "x": 1520,
+   "y": 4120,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Give access to a machine",
+   "page": "web"
+  },
+  "V2-Web-Access-Cases.dc.html": {
+   "x": 3040,
+   "y": 4120,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Access: special cases",
+   "page": "web"
   }
  },
  "order": [
@@ -827,6 +851,9 @@
   "V2-Orch-Denied-Viewer.dc.html",
   "V2-Web-Machine-Registry.dc.html",
   "V2-Web-Machine-Detail.dc.html",
+  "V2-Web-Machine-Access.dc.html",
+  "V2-Web-Grant-Access.dc.html",
+  "V2-Web-Access-Cases.dc.html",
   "V2-Web-Add-Machine.dc.html",
   "V2-Web-Enroll-Machine.dc.html",
   "V2-Web-SSH-Vault.dc.html",

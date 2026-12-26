@@ -134,3 +134,7 @@ is accepted by this approval. Real credentials are not enabled in the central SS
 security gates pass. Tenant isolation, revocation and security-preserving rollback requirements
 apply to every future database migration, not only to M13
 ([database/ROLLBACK-SECURITY.md](database/ROLLBACK-SECURITY.md) section 9).
+
+**Durable sync (owner, 2026-12-26).** The event log in PostgreSQL and the edit queues of the apps ([architecture/SYNC-ENGINE.md](architecture/SYNC-ENGINE.md) sections 4,
+5 and 7) are not built in M14. Until then every client recovers with a fresh snapshot, as today, and edits need a connection. The log comes
+with the first feature that needs it (tasks and approvals, M22), the queues with the apps (M25). What section 8 forbids to queue or replay stays forbidden now.
