@@ -26,6 +26,7 @@
 //! counted as `input_dropped` in `GET /api/v2/sync/status`), so a person who pastes faster than
 //! the link carries sees that part of it did not reach the terminal.
 
+use crate::authz::StreamRights;
 use crate::link::{CREDIT_BATCH, Link, LinkError, RelayEvent};
 use crate::{AppState, db, ws};
 use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket};
@@ -88,7 +89,7 @@ fn dropped(link: &Link, told: &mut Option<std::time::Instant>) -> bool {
 
 /// One relayed stream until either side ends it.
 #[allow(clippy::too_many_arguments)]
-pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: String, address: String, q: AttachQuery, session_id: String, headers: HeaderMap, ip: String) {
+pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: String, address: String, q: AttachQuery, session_id: String, headers: HeaderMap, ip: String, mut rights: StreamRights) {
     let (cols, rows, mode, fit, client_id) = (q.cols, q.rows, q.mode, q.fit, q.client_id.clone());
     let (resumed, epoch) = (q.resumed, if q.resumed { q.epoch } else { None });
     let client = crate::link::client_ref(&client_id, &session_id, &ws::client_label(&headers));
@@ -160,6 +161,18 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                     break;
                 }
             }
+            now = rights.changed(&st) => {
+                if !now.view {
+                    close_with(&mut socket, close::FORBIDDEN, "not permitted").await;
+                    break;
+                }
+                // The connector answers with the mode; what is typed until then is refused below.
+                if !now.control && mode == StreamMode::Control
+                    && let Some(e) = lease_epoch
+                {
+                    let _ = link.request("lease.release", None, db::now_ms(), &client, json!({"address": address, "epoch": e})).await;
+                }
+            }
             ev = rx.recv() => match ev {
                 Some(RelayEvent::Data(bytes)) => {
                     let n = bytes.len();
@@ -226,7 +239,7 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                     break;
                 }
                 Some(Ok(Message::Binary(bytes))) => {
-                    if input_allowed(mode, bytes.len()) {
+                    if rights.now().control && input_allowed(mode, bytes.len()) {
                         if link.input(sid, &bytes) {
                             active = true;
                         } else if !dropped(&link, &mut dropped_told) {
@@ -243,10 +256,11 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                         Err(e) => { let _ = socket.send(text(&ServerMsg::Error { code: "invalid".into(), message: e })).await; continue; }
                     };
                     match m {
+                        ClientMsg::Take {} if !rights.now().control => { let _ = socket.send(text(&crate::attach_v2::watch_only())).await; }
                         ClientMsg::Ping {} => { let _ = socket.send(text(&ServerMsg::Pong {})).await; }
                         ClientMsg::Resize { cols: c, rows: r } => {
                             client_size = (c, r);
-                            if mode == StreamMode::Control && fit == Fit::Reflow {
+                            if mode == StreamMode::Control && fit == Fit::Reflow && rights.now().control {
                                 if !link.resize(sid, c, r) && !dropped(&link, &mut dropped_told) {
                                     let _ = socket.send(text(&ServerMsg::Error { code: "input_dropped".into(), message: DROPPED.into() })).await;
                                 }
@@ -256,7 +270,7 @@ pub async fn run(st: AppState, mut socket: WebSocket, link: Arc<Link>, core_id: 
                         }
                         ClientMsg::Fit { mode: f } => {
                             fit = f;
-                            if mode == StreamMode::Control && f == Fit::Reflow {
+                            if mode == StreamMode::Control && f == Fit::Reflow && rights.now().control {
                                 link.resize(sid, client_size.0, client_size.1);
                             }
                         }

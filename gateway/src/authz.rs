@@ -8,7 +8,7 @@
 //! `gate` runs the chain before the handler, so a handler cannot forget it. The handlers still check the session, the Origin, the CSRF
 //! token and the step-up, and give those answers. A Hub on SQLite has no grants: its one owner may do everything.
 //!
-//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3), and open sockets after a grant ended (M14-S6).
+//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3).
 
 use crate::AppState;
 use crate::store::rights::{Of, Rights};
@@ -18,6 +18,8 @@ use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
+use std::time::Duration;
+use tokio::time::Interval;
 
 /// What a grant can allow on a machine: the names of `infrastructure.machine_grants.capabilities`. The machine's own switches of the
 /// same meaning are called `layout_edit` (arrange) and `git_write` (commit) on the wire.
@@ -201,6 +203,90 @@ pub async fn gate(State(st): State<AppState>, req: Request, next: Next) -> Respo
             refuse(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The Hub cannot check your permission now")
         }
     }
+}
+
+/// What an open terminal may do now (M14-S8): look, and type. Asked again every [`STREAM_CHECK`], because the gate sees only the upgrade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Open {
+    pub view: bool,
+    pub control: bool,
+}
+
+/// Within the 5 s that a revocation may take (OD-10).
+const STREAM_CHECK: Duration = Duration::from_secs(4);
+/// A database that does not answer keeps an open terminal at most this many checks: under the 30 s of OD-10.
+const STREAM_MISSES: u8 = 6;
+
+/// The rights of one open terminal.
+pub struct StreamRights {
+    core: String,
+    class: Class,
+    now: Open,
+    misses: u8,
+    every: Interval,
+    /// A Hub on SQLite: nothing can change.
+    fixed: bool,
+}
+
+impl StreamRights {
+    /// When a socket opens. A database that does not answer opens nothing.
+    pub fn new(st: &AppState, core: &str, mobile: bool) -> StreamRights {
+        let class = if mobile { Class::Handheld } else { Class::Full };
+        let (now, fixed) = match ask(st, core, class) {
+            Ok(Some(o)) => (o, false),
+            Ok(None) => (Open { view: true, control: true }, true),
+            Err(_) => (Open { view: false, control: false }, false),
+        };
+        let mut every = tokio::time::interval(STREAM_CHECK);
+        every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        every.reset();
+        StreamRights { core: core.to_owned(), class, now, misses: 0, every, fixed }
+    }
+
+    pub fn now(&self) -> Open {
+        self.now
+    }
+
+    /// Waits until the rights are other than before. Safe to drop at any time.
+    pub async fn changed(&mut self, st: &AppState) -> Open {
+        if self.fixed {
+            std::future::pending::<()>().await;
+        }
+        loop {
+            self.every.tick().await;
+            let asked = ask(st, &self.core, self.class);
+            if let Some(next) = self.after(asked) {
+                return next;
+            }
+        }
+    }
+
+    fn after(&mut self, asked: anyhow::Result<Option<Open>>) -> Option<Open> {
+        let next = match asked {
+            Ok(o) => {
+                self.misses = 0;
+                o.unwrap_or(self.now)
+            }
+            Err(e) => {
+                tracing::warn!("rights of an open terminal: {e:#}");
+                self.misses += 1;
+                if self.misses < STREAM_MISSES { self.now } else { Open { view: false, control: false } }
+            }
+        };
+        (next != self.now).then(|| {
+            self.now = next;
+            next
+        })
+    }
+}
+
+fn ask(st: &AppState, core: &str, class: Class) -> anyhow::Result<Option<Open>> {
+    // A machine that is gone is no reason to allow anything here: there is no handler behind this that would answer.
+    let may = |r: &Rights, caps| r.found && judge(r, Machine(caps), class) == Decision::Allow;
+    Ok(st.db.lock().rights(Some(Of::Core(core)))?.map(|r| {
+        let view = may(&r, &[View]);
+        Open { view, control: view && may(&r, &[Control]) }
+    }))
 }
 
 /// For a handler whose body asks for more than its route: the same chain for one more capability on the same machine.
@@ -449,6 +535,23 @@ mod tests {
         ] {
             assert_eq!(judge(&rights, look, Class::Full), want, "{rights:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn an_open_terminal_follows_the_grant_and_outlasts_a_short_silence_of_the_database() {
+        let (all, look, none) = (Open { view: true, control: true }, Open { view: true, control: false }, Open { view: false, control: false });
+        let mut r = StreamRights { core: String::new(), class: Class::Full, now: all, misses: 0, every: tokio::time::interval(STREAM_CHECK), fixed: false };
+        let down = || Err(anyhow::anyhow!("no answer"));
+        assert_eq!((r.after(Ok(Some(all))), r.after(Ok(Some(look))), r.after(Ok(Some(look)))), (None, Some(look), None));
+        for _ in 1..STREAM_MISSES {
+            assert_eq!(r.after(down()), None);
+        }
+        assert_eq!(r.after(Ok(Some(look))), None, "it answers again: counted from the start");
+        for _ in 1..STREAM_MISSES {
+            assert_eq!(r.after(down()), None);
+        }
+        assert_eq!(r.after(down()), Some(none));
+        assert!(STREAM_CHECK * u32::from(STREAM_MISSES) < Duration::from_secs(30) && STREAM_CHECK < Duration::from_secs(5));
     }
 
     #[tokio::test]

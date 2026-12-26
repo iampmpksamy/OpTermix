@@ -24,6 +24,7 @@
 //!   activity for the idle timeout (typed input does).
 
 use crate::api;
+use crate::authz::StreamRights;
 use crate::core::{AttachOpts, Stream};
 use crate::endpoint::{self, LocalEndpoint};
 use crate::leases::{ClientIdent, CoreLeases, Want};
@@ -143,11 +144,22 @@ fn current(t: &Target, who: &ClientIdent, live: &Live) -> bool {
 #[allow(clippy::too_many_arguments)]
 async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: String, q: AttachQuery, session_id: String, headers: HeaderMap, ip: String, _permit: OwnedSemaphorePermit) {
     let _open = st.terminals.opened();
+    // M14-S8: the gate asked for `view`; control needs `control`, now and as long as the socket is open.
+    let mut rights = StreamRights::new(&st, &core_id, crate::mobile::socket_device(&headers).is_some());
+    let mut q = q;
+    if !rights.now().view {
+        close_with(&mut socket, close::FORBIDDEN, "not permitted").await;
+        return;
+    }
+    if !rights.now().control && q.mode != AttachMode::Observe {
+        let _ = socket.send(text(&watch_only())).await;
+        (q.mode, q.resumed) = (AttachMode::Observe, false);
+    }
     // A desktop's terminal: relayed over its connector link (S7).
     if let Some(route) = endpoint::connector_for_core(&st, &core_id) {
         match route {
             Ok(link) if ids::is_terminal_address(&address) => {
-                crate::relay::run(st, socket, link, core_id, address, q, session_id, headers, ip).await;
+                crate::relay::run(st, socket, link, core_id, address, q, session_id, headers, ip, rights).await;
             }
             Ok(_) => {
                 let _ = socket.send(text(&ServerMsg::Error { code: "not_found".into(), message: "Only <core_id>/tN on a desktop".into() })).await;
@@ -259,6 +271,20 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
                     break;
                 }
             }
+            now = rights.changed(&st) => {
+                if !now.view {
+                    close_with(&mut socket, close::FORBIDDEN, "not permitted").await;
+                    break;
+                }
+                if !now.control && live.mode == StreamMode::Control {
+                    let on = on_client(&st, &t, &who, &mut live, &mut socket, ClientMsg::Release {}).await;
+                    // Control that could not be given back ends with the socket.
+                    if !on || live.mode == StreamMode::Control {
+                        close_with(&mut socket, close::FORBIDDEN, "not permitted").await;
+                        break;
+                    }
+                }
+            }
             item = live.stream.recv() => match item {
                 Some(Stream::Data(bytes)) => {
                     let n = bytes.len();
@@ -288,7 +314,7 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
                     break;
                 }
                 Some(Ok(Message::Binary(bytes))) => {
-                    if current(&t, &who, &live) && input_allowed(live.mode, bytes.len()) {
+                    if rights.now().control && current(&t, &who, &live) && input_allowed(live.mode, bytes.len()) {
                         t.ep.core.input(live.channel, &bytes).await;
                         active = true;
                     } else {
@@ -298,6 +324,9 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
                 Some(Ok(Message::Text(raw))) => {
                     let parsed = serde_json::from_str::<ClientMsg>(raw.as_str()).map_err(|e| e.to_string()).and_then(|m| m.check().map(|_| m));
                     match parsed {
+                        Ok(ClientMsg::Take {}) if !rights.now().control => {
+                            if socket.send(text(&watch_only())).await.is_err() { break; }
+                        }
                         Ok(m) => {
                             if !on_client(&st, &t, &who, &mut live, &mut socket, m).await { break; }
                         }
@@ -331,6 +360,10 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
         }
     }
     finish(&st, &t, &who, &live).await;
+}
+
+pub fn watch_only() -> ServerMsg {
+    ServerMsg::Error { code: "not_permitted".into(), message: "You may only watch this machine's terminals".into() }
 }
 
 async fn finish(st: &AppState, t: &Target, who: &ClientIdent, live: &Live) {
