@@ -89,6 +89,8 @@ pub fn routes() -> Router<AppState> {
         .route("/machines/{id}/review-preview", get(review_preview))
         .route("/machines/{id}/merge-preview", get(merge_preview))
         .route("/machines/{id}/merge", post(merge_machine))
+        .route("/machines/{id}/grants", get(crate::grants::list).post(crate::grants::give))
+        .route("/machines/{id}/grants/{grant_id}", delete(crate::grants::revoke))
         .route("/machines/{id}/workspace", get(crate::workspace_ops::get_workspace))
         .route("/machines/{id}/workspace/ops", post(crate::workspace_ops::workspace_ops).layer(DefaultBodyLimit::max(limits::WORKSPACE_OPS_BODY_MAX)))
         .route("/machines/{id}/terminals", post(crate::workspace_ops::start_terminal))
@@ -138,7 +140,7 @@ pub(crate) fn internal(e: impl std::fmt::Display) -> Response {
     fail(StatusCode::INTERNAL_SERVER_ERROR, "internal", "Something went wrong on the Hub", Value::Null)
 }
 
-fn client_ip(st: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
+pub(crate) fn client_ip(st: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
     proxy::of(&st.cfg, peer, headers)
 }
 
@@ -163,7 +165,7 @@ pub(crate) fn change(st: &AppState, headers: &HeaderMap) -> R<Session> {
 
 /// A sensitive action: a change from an allowed origin with the CSRF token, and a step-up of
 /// 10 minutes or less (`POST /api/v2/auth/reauth`).
-fn stepped_up(st: &AppState, headers: &HeaderMap) -> R<Session> {
+pub(crate) fn stepped_up(st: &AppState, headers: &HeaderMap) -> R<Session> {
     let s = change(st, headers)?;
     if !s.stepped_up(db::now_ms()) {
         return Err(fail(StatusCode::FORBIDDEN, "reauth_required", "Confirm your password first (step-up, valid 10 minutes)", Value::Null));
@@ -911,7 +913,7 @@ async fn small_body<T: DeserializeOwned>(headers: &HeaderMap, body: axum::body::
 }
 
 /// The live row of `{id}`: 404, or 410 for a forgotten one.
-fn live_machine(st: &AppState, id: &str) -> R<crate::machines::MachineRow> {
+pub(crate) fn live_machine(st: &AppState, id: &str) -> R<crate::machines::MachineRow> {
     match crate::machines::get(&st.db.lock(), id) {
         Ok(Some(m)) if m.deleted.is_none() => Ok(m),
         Ok(Some(_)) => Err(gone()),
@@ -1571,7 +1573,7 @@ pub(crate) mod tests {
         let mut covered = 0;
         for (method, path) in routes.iter().filter(|(m, _)| *m != Method::GET) {
             // S5 routes add `{address}` and `{*address}` segments (a terminal address).
-            let uri = format!("/api/v2{}", path.replace("{id}", "pr_0000000000000000000000000a").replace("{*address}", "t1").replace("{address}", "t1"));
+            let uri = format!("/api/v2{}", path.replace("{id}", "pr_0000000000000000000000000a").replace("{*address}", "t1").replace("{address}", "t1").replace("{grant_id}", "gr_0000000000000000000000000a"));
             let body = Body::from(r#"{"password":"correct horse battery","connectors_enabled":false,"fingerprint_confirmed":true,"name":"x","base_rev":1}"#);
             let (status, v) = call(&st, method.clone(), &uri, &[("origin", ORIGIN), ("cookie", &cookie), ("content-type", "application/json")], body).await;
             let code = v["error"]["code"].as_str().unwrap_or("");

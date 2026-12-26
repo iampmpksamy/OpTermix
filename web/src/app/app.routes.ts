@@ -41,6 +41,7 @@ export const routes: Routes = [
       { path: 'agents', loadComponent: () => import('./pages/agents').then((m) => m.AgentsPage), title: 'Agents · OpTermix' },
       { path: 'machines', loadComponent: () => import('./pages/machines').then((m) => m.MachinesPage), title: 'Machines · OpTermix' },
       { path: 'machines/:machineId', loadComponent: () => import('./pages/machines').then((m) => m.MachinesPage), title: 'Machine · OpTermix' },
+      { path: 'machines/:machineId/access', loadComponent: () => import('./pages/access').then((m) => m.AccessPage), title: 'Access · OpTermix' },
       { path: 'settings', pathMatch: 'full', redirectTo: () => (isPhone() ? 'settings/menu' : 'settings/account') },
       { path: 'settings/:section', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage), title: 'Settings · OpTermix' },
       { path: 'admin', redirectTo: 'settings/account' },

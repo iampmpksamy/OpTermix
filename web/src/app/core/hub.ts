@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Api, ApiError, V2Raw } from './api';
 import { clientId, newOpId } from './ids';
 import { agentName } from './terms';
+import { Access } from './access';
 import { ImportItemBody } from './machine-import';
 import { Device, ForgetResult, HostKeyPreview, ImportOutcome, ImportPreview, InboxItem, Machine, MachineSync, MergePreview, PrefsState, ReviewPreview } from './wire';
 
@@ -226,6 +227,21 @@ export class HubApi {
   /** Reconnects a Hub-SSH machine. */
   async connectMachine(id: string): Promise<void> {
     await this.api.v2('POST', `/machines/${enc(id)}/connect`, {});
+  }
+
+  // ---- who may use a machine (M14-S2) ---------------------------------------------------------
+
+  access(id: string): Promise<Access> {
+    return this.api.v2<Access>('GET', `/machines/${enc(id)}/grants`);
+  }
+
+  /** The person may do exactly this from now on; `replaces` is what they had, as shown (409 `grants_changed` when it is not). */
+  async giveAccess(id: string, g: { member_id: string; capabilities: string[]; expires_at: number | null; reason: string; replaces: string[] }): Promise<void> {
+    await this.api.v2('POST', `/machines/${enc(id)}/grants`, g, { reason: 'Changing who may use a machine needs your password' });
+  }
+
+  async removeAccess(id: string, grant: string): Promise<void> {
+    await this.api.v2('DELETE', `/machines/${enc(id)}/grants/${enc(grant)}`, undefined, { reason: 'Changing who may use a machine needs your password' });
   }
 
   // ---- account (M07 /api/v1, unchanged) -------------------------------------------------------

@@ -15,6 +15,8 @@ export type IconName =
   | 'server'
   | 'plug'
   | 'shield'
+  | 'people'
+  | 'bell'
   | 'link'
   | 'keyboard'
   | 'eye'
@@ -80,6 +82,8 @@ export type IconName =
         @case ('split-right') { <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M12 4v16"></path> }
         @case ('split-down') { <rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 12h18"></path> }
         @case ('folder') { <path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path> }
+        @case ('people') { <circle cx="9" cy="8" r="3.5"></circle><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.600 3.500 5.500"></path> }
+        @case ('bell') { <path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"></path> }
         @case ('git') { <circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="8" r="2"></circle><path d="M6 7v10M18 10v1a4 4 0 0 1-4 4H8"></path> }
         @case ('copy') { <rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path> }
         @case ('refresh') { <path d="M20 12a8 8 0 1 1-2.3-5.7"></path><path d="M20 4v5h-5"></path> }

@@ -8,7 +8,7 @@
 // The route list is read from the source, so a new route is tested without a change here. Started by scripts/m13/isolation-test.sh.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { CLIENT, allRoutes, body, now, query, wire } from "./m13-routes.mjs";
+import { CLIENT, GRANT, allRoutes, body, now, query, wire } from "./m13-routes.mjs";
 import { NEW_HUB, PG_APP_FILE, base, browser, connects, data, finish, nonce, pairDesktop, pairPhone, record, sha256, sql, start, stop, until } from "./m13-kit.mjs";
 
 const PW = "a passphrase for one organization";
@@ -112,7 +112,7 @@ try {
     if (!kind) { if (!p.startsWith("/api/v2/inbox/{id}")) differ.push(`${m} ${p}: no id for it in this test`); continue; }
     for (const [who, ask] of [["owner", asOwner], ["phone", asPhone]]) {
       if (who === "owner") await stepUp();
-      const say = async (id) => ask(m, p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1") + query(p, id), body(m, p, id));
+      const say = async (id) => ask(m, p.replace("{id}", id).replace("{*address}", "t1").replace("{address}", "t1").replace("{grant_id}", GRANT) + query(p, id), body(m, p, id));
       const a = theirs[kind], none = kind === "core" ? randomBytes(16).toString("hex") : wire(kind), [x, y] = [await say(a), await say(none)];
       tried++; if (/"code":"(not_found|unknown_[a-z]+|[a-z_]*not_found)"/.test(x) || x.startsWith("404")) looked++;
       const norm = (t, id) => t.replaceAll(id, "<id>");

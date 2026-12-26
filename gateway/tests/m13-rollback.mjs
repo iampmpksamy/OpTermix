@@ -88,7 +88,13 @@ try {
   const grant = `machine_id = optermix.wire_to_uuid('${kept.machine}', 'mc_')`;
   sql(`UPDATE infrastructure.machine_grants SET capabilities = '{view}' WHERE ${grant}`);
   refused("RG-4", "the owner may only look at one machine", "E_ROLLBACK_BLOCKED");
-  sql(`UPDATE infrastructure.machine_grants SET capabilities = ARRAY['view','arrange','control','start','end','files','files_write','git','commit','agent_answer'] WHERE ${grant}; UPDATE identity.memberships SET role_code = 'viewer' WHERE role_code = 'owner'`);
+  sql(`UPDATE infrastructure.machine_grants SET revoked_at = now() WHERE ${grant}`);
+  refused("RG-4", "the owner's access to one machine was taken away (M14-S2)", "E_ROLLBACK_BLOCKED");
+  // Managing a NAS is nothing that SQLite would give back: this one must not stop the way back below.
+  sql(`UPDATE infrastructure.machine_grants SET revoked_at = NULL WHERE ${grant};
+    INSERT INTO infrastructure.machine_grants (id, organization_id, machine_id, grantee_user_id, capabilities, issued_by, issued_at, expires_at) SELECT '0beefbee-0000-7000-8000-00000000d001', organization_id, machine_id, grantee_user_id, '{nas_admin}', issued_by, now(), now() + interval '1 day' FROM infrastructure.machine_grants WHERE ${grant};
+    UPDATE infrastructure.machine_grants SET revoked_at = now() WHERE id = '0beefbee-0000-7000-8000-00000000d001'`);
+  sql(`UPDATE infrastructure.machine_grants SET capabilities = ARRAY['view','arrange','control','start','end','files','files_write','git','commit','agent_answer'] WHERE ${grant} AND revoked_at IS NULL; UPDATE identity.memberships SET role_code = 'viewer' WHERE role_code = 'owner'`);
   refused("RG-4", "the owner is no longer owner", "E_ROLLBACK_BLOCKED");
   sql("UPDATE identity.memberships SET role_code = 'owner' WHERE user_id <> '00000000-0000-7000-8000-00000000beef'");
 

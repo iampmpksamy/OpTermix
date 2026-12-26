@@ -292,10 +292,11 @@ CREATE TABLE infrastructure.machine_grants (id uuid PRIMARY KEY, organization_id
   -- composite form for grants was not run in stage F (the same form for embeddings was, and refused the cross-tenant row)
   grantee_user_id uuid REFERENCES identity.users, grantee_service_identity_id uuid REFERENCES identity.service_identities,
   capabilities text[] NOT NULL CHECK (capabilities <@ ARRAY['view','arrange','control','start','end','files','git',
-    'commit','agent_answer','vault_use','files_write','tasks','approve']),            -- SC-3
+    'commit','agent_answer','vault_use','files_write','tasks','approve','nas_admin']),            -- SC-3
   issued_by uuid NOT NULL REFERENCES identity.users, issued_at timestamptz NOT NULL, expires_at timestamptz,
   revoked_at timestamptz, reason text, rev bigint NOT NULL DEFAULT 1, CHECK (num_nonnulls(machine_id, machine_group_id) = 1),
   CHECK (num_nonnulls(grantee_user_id, grantee_service_identity_id) = 1));
+-- 0018 (M14-S2, Q13): nas_admin stands alone in its grant and always has expires_at (CHECK nas_admin_alone_and_ending)
 CREATE INDEX grants_lookup ON infrastructure.machine_grants (organization_id, grantee_user_id, machine_id) WHERE revoked_at IS NULL;
 CREATE TABLE infrastructure.machine_links (id uuid PRIMARY KEY, organization_id uuid NOT NULL, machine_id uuid NOT NULL REFERENCES infrastructure.machines,
   link_kind text NOT NULL CHECK (link_kind IN ('hub-core','hub-ssh','connector','agent')),

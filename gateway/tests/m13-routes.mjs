@@ -20,12 +20,14 @@ export const wire = (prefix) => prefix + "0" + Array.from(randomBytes(25), (b) =
 export const now = () => Date.now();
 const ROOT = "0123456789abcdef";
 export const CLIENT = wire("cl_");
+export const GRANT = wire("gr_");
 export const body = (m, p, id) => {
   const op = { op_id: wire("op_"), issued_at: now(), root: ROOT, path: "x" };
   if (m === "GET" || m === "DELETE") return undefined;
   if (p.endsWith("/devices/{id}")) return { name: "taken over", base_rev: 1 };
   if (p.endsWith("/machines/{id}")) return { display_name: "taken over", base_rev: 1 };
   if (p.endsWith("/review")) return { accept: true };
+  if (p.endsWith("/grants")) return { member_id: wire("mb_"), capabilities: ["view"] };
   if (p.endsWith("/rebind")) return { core_id: "0".repeat(32) };
   if (p.endsWith("/merge")) return { into: id, base_rev: 1 };
   if (p.endsWith("/approve")) return { fingerprint_confirmed: true };

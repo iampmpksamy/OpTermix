@@ -85,10 +85,11 @@ async fn blocked(c: &mut PgConnection, owner: &str, since: i64) -> Result<()> {
     if sqlx::query("SELECT EXISTS (SELECT 1 FROM identity.second_factors WHERE user_id = $1::uuid AND confirmed_at IS NOT NULL)").bind(owner).fetch_one(&mut *c).await?.try_get(0)? {
         bail!("E_ROLLBACK_BLOCKED: a second factor is on, and SQLite would let the password alone in again; the owner removes it first (Settings)");
     }
-    // Forgetting a machine ends its grant and is no restriction; a grant that was given again does not count either.
+    // Forgetting a machine ends its grant and is no restriction; a grant that was given again does not count either, nor does `nas_admin`,
+    // which opens nothing on a Hub of SQLite's time.
     let lost = sqlx::query(
-        "SELECT j.seq FROM platform.security_journal j CROSS JOIN LATERAL (SELECT (j.detail->'old'->>'machine_id')::uuid AS machine, ARRAY(SELECT jsonb_array_elements_text(j.detail->'old'->'capabilities')) AS caps) o
-          WHERE j.seq > $1 AND j.user_id = $2::uuid AND j.kind IN ('grant_revoked', 'grant_changed', 'grant_deleted')
+        "SELECT j.seq FROM platform.security_journal j CROSS JOIN LATERAL (SELECT (j.detail->'old'->>'machine_id')::uuid AS machine, ARRAY(SELECT x FROM jsonb_array_elements_text(j.detail->'old'->'capabilities') x WHERE x <> 'nas_admin') AS caps) o
+          WHERE j.seq > $1 AND j.user_id = $2::uuid AND j.kind IN ('grant_revoked', 'grant_changed', 'grant_deleted') AND cardinality(o.caps) > 0
             AND (o.machine IS NULL OR EXISTS (SELECT 1 FROM infrastructure.machines m WHERE m.id = o.machine AND m.deleted_at IS NULL))
             AND NOT EXISTS (SELECT 1 FROM infrastructure.machine_grants g WHERE g.machine_id = o.machine AND g.grantee_user_id = j.user_id AND g.revoked_at IS NULL AND g.expires_at IS NULL AND g.capabilities @> o.caps)
           ORDER BY j.seq LIMIT 1",
