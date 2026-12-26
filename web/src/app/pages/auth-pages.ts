@@ -36,7 +36,7 @@ const STYLES = `
 async function hubIdentity(api: Api): Promise<{ name: string; fpr: string } | null> {
   try {
     const h = await api.v2<any>('GET', '/hub');
-    return h ? { name: h.name ?? '', fpr: h.hub_fpr ?? '' } : null;
+    return h ? { name: h.name ?? '', fpr: h.hub_fpr_long ?? h.hub_fpr ?? '' } : null;
   } catch {
     return null;
   }
@@ -44,7 +44,7 @@ async function hubIdentity(api: Api): Promise<{ name: string; fpr: string } | nu
 
 function shortFpr(f: string): string {
   const g = f.split('-');
-  return g.length >= 2 ? `${g[0]}…${g[g.length - 1]}` : f;
+  return g.length > 2 ? `${g[0]}-${g[1]}…` : f;
 }
 
 /** First run: the owner account, created with the setup token the Hub wrote to its data folder. */

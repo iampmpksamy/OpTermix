@@ -25,7 +25,7 @@ class PairLinkTest {
     fun aLinkGivesTheAddressTheCodeAndTheHubKeysFingerprint() {
         for (list in listOf("valid", "valid_for_the_app_only")) each(list) { v ->
             val link = PairLink.parse(v.getString("text"), allowCleartext = false)
-            assertEquals(v.getString("text"), PairLink(v.getString("address"), v.getString("code"), v.getString("hub_fpr")), link)
+            assertEquals(v.getString("text"), PairLink(v.getString("address"), v.getString("code"), v.getString("hub_fpr"), v.optString("hub_fpr_long").ifEmpty { null }), link)
         }
     }
 

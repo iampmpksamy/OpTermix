@@ -20,6 +20,8 @@ pub struct HubKey {
     pub public_b64u: String,
     /// fpr(pubkey): what the Hub page and the connector's probe show.
     pub fingerprint: String,
+    /// What a person compares (Q11).
+    pub fingerprint_long: String,
     /// Seals authenticator secrets under a key made from this one (`crate::factor`).
     pub sealer: std::sync::Arc<crate::factor::Sealer>,
 }
@@ -33,7 +35,7 @@ impl std::fmt::Debug for HubKey {
 impl HubKey {
     fn from_seed(seed: &[u8; SEED_LEN], path: PathBuf) -> HubKey {
         let key = KeyPair::from_seed(seed);
-        HubKey { public_b64u: key.public_b64u(), fingerprint: key.fingerprint(), key, path, sealer: std::sync::Arc::new(crate::factor::Sealer::new(seed)) }
+        HubKey { public_b64u: key.public_b64u(), fingerprint: key.fingerprint(), fingerprint_long: ids::fingerprint_long(&key.public_bytes()), key, path, sealer: std::sync::Arc::new(crate::factor::Sealer::new(seed)) }
     }
 
     /// Loads `<data_dir>/hub.key`; a missing key is an error (an existing Hub never re-keys).

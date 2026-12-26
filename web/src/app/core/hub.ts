@@ -275,7 +275,7 @@ export class HubApi {
   }
 
   openPairingWindow() {
-    return this.api.v2<{ window_id: string; code: string; expires_at: number; hub_fpr: string }>('POST', '/pairing/windows', {}, { reason: 'Opening a pairing window needs your password' });
+    return this.api.v2<{ window_id: string; code: string; expires_at: number; hub_fpr: string; hub_fpr_long?: string }>('POST', '/pairing/windows', {}, { reason: 'Opening a pairing window needs your password' });
   }
 
   closePairingWindow() {

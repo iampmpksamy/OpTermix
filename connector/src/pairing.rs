@@ -83,7 +83,7 @@ pub async fn probe(url: &str, ca_file: Option<&Path>, allow_insecure_loopback: b
     let compatible = h.speaks_connector_v1();
     Ok(json!({
         "ok": true,
-        "hub": {"hub_id": h.hub_id, "name": h.name, "version": h.version, "hub_fpr": h.hub_fpr, "protocols": h.protocols,
+        "hub": {"hub_id": h.hub_id, "name": h.name, "version": h.version, "hub_fpr": h.hub_fpr_long, "protocols": h.protocols,
                 "connectors_enabled": h.connectors_enabled, "pairing_open": h.pairing_open},
         "tls": peer.map(|p| json!(p)).unwrap_or(json!({"verified": false, "plain_http_loopback": true})),
         "compatible": compatible,
@@ -167,6 +167,7 @@ pub async fn pair<K: CoreConnector>(a: PairArgs<'_, K>) -> Result<Value> {
         let _ = keys.delete(Slot::Pending).await;
         return Err(coded("bad_hub", e));
     }
+    let shown = ids::fingerprint_long(&key.public_bytes());
     let pairing = PairingFile {
         v: 1,
         hub_url: url.canonical(),
@@ -174,7 +175,7 @@ pub async fn pair<K: CoreConnector>(a: PairArgs<'_, K>) -> Result<Value> {
         hub_pubkey: hub.hub_pubkey.clone(),
         hub_name: hub.name.clone(),
         request_id: created.request_id.clone(),
-        fingerprint: created.fingerprint.clone(),
+        fingerprint: shown.clone(),
         expires_at: created.expires_at,
         ca_file: ca.map(|p| p.to_string_lossy().into_owned()),
         key_store: kind,
@@ -183,13 +184,13 @@ pub async fn pair<K: CoreConnector>(a: PairArgs<'_, K>) -> Result<Value> {
     };
     pairing.save(a.home)?;
     let mut st = Status::new(State::PairingPending);
-    st.fingerprint = Some(created.fingerprint.clone());
+    st.fingerprint = Some(shown.clone());
     st.expires_at = Some(created.expires_at);
-    st.hub = Some(HubView { url: url.canonical(), id: hub.hub_id.clone(), name: hub.name.clone(), version: hub.version.clone(), fpr: hub.hub_fpr.clone() });
+    st.hub = Some(HubView { url: url.canonical(), id: hub.hub_id.clone(), name: hub.name.clone(), version: hub.version.clone(), fpr: hub.hub_fpr_long.clone().unwrap_or_default() });
     st.device = Some(DeviceView { id: String::new(), name: name.clone() });
     st.save(a.home)?;
     Audit::new(a.home).write(&Line::new("pairing_requested", "ok").detail(keystore::kind_name(kind)));
-    Ok(json!({"ok": true, "request_id": created.request_id, "fingerprint": created.fingerprint, "expires_at": created.expires_at, "key_store": keystore::kind_name(kind)}))
+    Ok(json!({"ok": true, "request_id": created.request_id, "fingerprint": shown, "expires_at": created.expires_at, "key_store": keystore::kind_name(kind)}))
 }
 
 /// How the daemon's pairing wait ended.

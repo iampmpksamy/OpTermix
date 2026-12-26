@@ -84,7 +84,7 @@
               @if (eco(); as e) {
                 <dl class="facts">
                   <dt>Name</dt><dd>{{ e.hub_name | displayText: 40 }}</dd>
-                  <dt>Identity</dt><dd class="mono">{{ e.hub_fpr }}</dd>
+                  <dt>Identity</dt><dd class="mono">{{ e.hub_fpr_long ?? e.hub_fpr }}</dd>
                   <dt>Hub id</dt><dd class="mono">{{ e.hub_id }}</dd>
                   <dt>Version</dt><dd>{{ e.version }}</dd>
                   <dt>Connection</dt><dd>{{ chipText[chip()].label }} · rea-sync.v1</dd>

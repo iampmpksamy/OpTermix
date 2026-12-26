@@ -5,6 +5,8 @@
 # Environment: M13_PORT (default 18913), M13_SUBNETS="<front> <internal>" to pin both networks on a
 # host whose Docker address pools are used up.
 set -uo pipefail
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `matches` reads everything.
+matches() { local t; t=$(cat); grep "$@" <<< "$t"; }
 cd "$(dirname "$0")/../../deployment/self-host"
 version=${1:?usage: postgres-service.sh <version> <uid>}; uid=${2:?uid}
 port=${M13_PORT:-18913}
@@ -50,7 +52,7 @@ c=$project-postgres-1
 [[ $(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Ports}}' | grep -oE '[0-9.:]+->' | sort -u) == "127.0.0.1:$port->" ]]; ok $? "the whole project publishes one host port"
 # The entrypoint text names POSTGRES_PASSWORD but makes it inside the container; no value is in the settings.
 ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -i password; ok $? "no password in the container's settings"
-! dc logs --no-color postgres 2>&1 | grep -qiE "password (is|=|')"; ok $? "no password in the log"
+! dc logs --no-color postgres 2>&1 | matches -qiE "password (is|=|')"; ok $? "no password in the log"
 [[ $(docker network inspect -f '{{.Internal}}' "${project}_internal") == true ]]; ok $? "its network is internal"
 ! docker exec "$c" timeout 5 bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; ok $? "it cannot reach the internet"
 
@@ -74,7 +76,7 @@ dc stop postgres >/dev/null 2>&1
 [[ $(docker inspect -f '{{.State.ExitCode}}' "$c") == 0 ]]; ok $? "stops cleanly (exit 0)"
 dc rm -f postgres >/dev/null 2>&1; dc up -d postgres >/dev/null 2>&1; wait_healthy postgres
 [[ $(sql 'select n from m13_kept') == 42 ]]; ok $? "data survives a new container"
-! dc logs --no-color postgres 2>&1 | grep -q 'not properly shut down'; ok $? "no crash recovery after the restart"
+! dc logs --no-color postgres 2>&1 | matches -q 'not properly shut down'; ok $? "no crash recovery after the restart"
 healthy gateway; ok $? "the Hub stayed healthy throughout"
 echo "postgres-service: $pass pass, $fail fail"
 [[ $fail == 0 ]]

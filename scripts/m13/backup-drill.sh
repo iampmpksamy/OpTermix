@@ -5,6 +5,8 @@
 #   scripts/m13/backup-drill.sh <image version> <uid>       (images optermix-hub and optermix-postgres of that tag)
 # Environment: M13_PORT, M13_SUBNETS as for postgres-service.sh.
 set -uo pipefail
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `matches` reads everything.
+matches() { local t; t=$(cat); grep "$@" <<< "$t"; }
 version=${1:?usage: backup-drill.sh <version> <uid>}; uid=${2:?uid}
 root=$(cd "$(dirname "$0")/../.." && pwd -P); cd "$root/deployment/self-host"
 port=${M13_PORT:-18914}; project=optermix-m13s7-$$; tmp=$(mktemp -d); restored=()
@@ -63,7 +65,7 @@ hexkey=$(docker compose exec -T gateway od -An -tx1 -v /data/hub.key | tr -d ' \
 
 # What the backup job can and cannot do
 ! docker compose exec -T backup bash -c '</dev/tcp/1.1.1.1/443' 2>/dev/null; ok $? "the backup job has no network"
-! docker inspect "$project-backup-1" "$project-postgres-1" | grep -q 'AGE-SECRET-KEY'; ok $? "no private key in any setting"
+! docker inspect "$project-backup-1" "$project-postgres-1" | matches -q 'AGE-SECRET-KEY'; ok $? "no private key in any setting"
 ! docker compose exec -T backup psql -XAtq -h /var/run/postgresql -U optermix_backup -d optermix -c 'SELECT * FROM identity.users' >/dev/null 2>&1; ok $? "its database role cannot query tables"
 ! docker compose exec -T backup psql -XAtq -h /var/run/postgresql -U postgres -d optermix -c 'SELECT 1' >/dev/null 2>&1; ok $? "it cannot become the superuser"
 
@@ -73,7 +75,7 @@ docker run --rm --network none --user 0 -v "${project}_backups:/b:ro" -v "$tmp/c
 docker compose down --timeout 30 >/dev/null 2>&1; docker volume rm "${project}_pgdata" "${project}_backups" "${project}_wal" >/dev/null; ok $? "the database, its WAL and the backup volume are destroyed"
 inside() { docker run --rm -i --network none --user 0 -v "$tmp/copy:/backups:ro" --entrypoint bash "$image" -c "$1"; }
 set=$(inside 'ls /backups/base | sort | tail -n1')
-! inside "grep -rlaE 'zebracornalpha|optermix_owner|AGE-SECRET-KEY' /backups" | grep -q .; ok $? "no known text of the database in the copy"
+! inside "grep -rlaE 'zebracornalpha|optermix_owner|AGE-SECRET-KEY' /backups" | matches -q .; ok $? "no known text of the database in the copy"
 [[ $(inside "cat \$(find /backups -type f) | od -An -tx1 -v | tr -d ' \n' | grep -c '$hexkey'") == 0 ]]; ok $? "hub.key is nowhere in the copy in plain"
 
 restore() { ./restore-postgres.sh "$@" --from "$tmp/copy"; }

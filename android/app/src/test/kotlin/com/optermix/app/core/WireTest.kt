@@ -34,8 +34,9 @@ class WireTest {
     fun fingerprintCodeAndIds() {
         // SHA-256("abc") = BA7816BF 8F01CFEA ...
         assertEquals("BA78-16BF-8F01-CFEA", Fingerprint.of("abc".toByteArray()))
-        assertEquals("BA7816BF8F01CFEA".toList(), Fingerprint.cells("BA78-16BF-8F01-CFEA"))
-        assertTrue(Fingerprint.cells("BA78-16BF-8F01").isEmpty() && Fingerprint.cells("ZZZZ-16BF-8F01-CFEA").isEmpty())
+        assertEquals("BA78-16BF-8F01-CFEA-4141-40DE-5DAE-2223", Fingerprint.long("abc".toByteArray()))
+        assertEquals(listOf(4, 8), listOf("BA78-16BF-8F01-CFEA", "BA78-16BF-8F01-CFEA-4141-40DE-5DAE-2223").map { Fingerprint.words(it).size })
+        assertTrue(listOf("BA78-16BF-8F01", "ZZZZ-16BF-8F01-CFEA", "BA78-16BF-8F01-CFEA-4141").all { Fingerprint.words(it).isEmpty() })
         // As ids::normalize_pairing_code: case, dashes, spaces, I/L as 1, O as 0.
         assertEquals("K7QP2M9XRD", PairingCode.normalize("k7qp2-m9xrd"))
         assertEquals("1100ABCDEF", PairingCode.normalize(" il oO-abcdef "))

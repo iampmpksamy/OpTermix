@@ -94,7 +94,7 @@ fun SetupScreen(
         if (scanned != null) {
             address = scanned.address.removePrefix("https://")
             code = scanned.code
-            pinned = scanned.hubFpr
+            pinned = scanned.hubFprLong ?: scanned.hubFpr
             pinnedFor = address
             onTaken()
         }
@@ -130,15 +130,19 @@ fun SetupScreen(
     }
 }
 
-/** The fingerprint as the web app shows it: 16 characters, in four groups of four. */
+/** The fingerprint as the web app shows it: groups of four characters, four in a row. */
 @Composable
 fun FingerprintGrid(fingerprint: String) {
-    val groups = Fingerprint.cells(fingerprint).chunked(4).map { it.joinToString("") }
-    Row(Modifier.fillMaxWidth().testTag("fingerprint").semantics(mergeDescendants = true) { contentDescription = "Fingerprint $fingerprint" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val groups = Fingerprint.words(fingerprint)
+    Column(Modifier.fillMaxWidth().testTag("fingerprint").semantics(mergeDescendants = true) { contentDescription = "Fingerprint $fingerprint" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (groups.isEmpty()) Text(fingerprint, color = Ink, fontFamily = FontFamily.Monospace)
-        groups.forEach { g ->
-            Box(Modifier.weight(1f).height(48.dp).background(Ground, RoundedCornerShape(10.dp)).border(1.dp, LineStrong, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Text(g, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+        groups.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { g ->
+                    Box(Modifier.weight(1f).height(48.dp).background(Ground, RoundedCornerShape(10.dp)).border(1.dp, LineStrong, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                        Text(g, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }
@@ -159,7 +163,7 @@ fun WaitingScreen(state: PairState.Waiting, onCancel: () -> Unit) {
                 Text("Matches the Hub?", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             FingerprintGrid(state.fingerprint)
-            Lead("Its fingerprint must be these same 16 characters. If anything differs, deny it there.")
+            Lead("Its fingerprint must be these same 8 groups. If anything differs, deny it there. An older Hub shows only the first four.")
         }
         Row(Modifier.fillMaxWidth().background(WarnGround, RoundedCornerShape(14.dp)).border(1.dp, WarnLine, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CircularProgressIndicator(Modifier.size(18.dp), color = Warn, strokeWidth = 2.dp)

@@ -33,7 +33,7 @@ on Google Play yet.
    the camera then; the picture is read on the device and not kept). The address and the code
    are filled in. Or type the Hub's address (`https://…`) and the code. Give the device a name
    and press **Pair this device**.
-3. Both screens now show a **fingerprint** (16 characters, in four groups of four). Compare them.
+3. Both screens now show a **fingerprint** (8 groups of four characters; a Hub or app up to 0.16 shows the first 4). Compare them.
 4. In the web app tick "The phone shows the same fingerprint" and press **Approve device**.
 
 A scanned code also names your Hub's key: the app then pairs only with the Hub that has it, so a

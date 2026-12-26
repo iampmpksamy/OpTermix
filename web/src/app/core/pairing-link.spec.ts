@@ -6,7 +6,7 @@ import { pairingLink } from './pairing-link';
 describe('the pairing link of a QR code', () => {
   it('is exactly what the fixtures say for an address, a code and a fingerprint', () => {
     expect(fx.valid.length).toBeGreaterThan(0);
-    for (const v of fx.valid) expect(pairingLink(v.address, v.code, v.hub_fpr)).toBe(v.text);
+    for (const v of fx.valid) expect(pairingLink(v.address, v.code, v.hub_fpr, (v as { hub_fpr_long?: string }).hub_fpr_long)).toBe(v.text);
   });
 
   it('carries nothing but the address, the code and the fingerprint', () => {

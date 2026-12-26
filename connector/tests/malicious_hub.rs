@@ -443,7 +443,7 @@ async fn registry_pushes_are_sanitized_and_status_json_holds_no_secrets() {
     let st = env.status();
     assert_eq!(st["state"], "online");
     assert_eq!(st["device"]["name"], "Work PC");
-    assert!(st["hub"]["fpr"].as_str().unwrap().len() == 19);
+    assert_eq!(st["hub"]["fpr"].as_str().unwrap().len(), 39);
     env.stop().await;
 }
 

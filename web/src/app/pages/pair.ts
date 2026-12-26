@@ -12,10 +12,9 @@ import { deviceIconName, deviceNoun, deviceType, isMobile, keyStoreText } from '
 import { PairingRequest } from '../core/wire';
 import { Icon } from '../ui/icon';
 
-/** The 16 characters of a `XXXX-XXXX-XXXX-XXXX` fingerprint, for the 4×4 grid. */
-export function fprCells(fpr: string): string[] {
-  const c = (fpr ?? '').replace(/[^0-9A-Fa-f]/g, '').toUpperCase().slice(0, 16);
-  return c.length === 16 ? Array.from(c) : [];
+/** The groups of a fingerprint: 8 of 4 characters (128 bits), or 4 from a Hub up to 0.16. Nothing else is one. */
+export function fprGroups(fpr: string): string[] {
+  return /^[0-9A-F]{4}(-[0-9A-F]{4}){3}((-[0-9A-F]{4}){4})?$/.test(fpr ?? '') ? fpr.split('-') : [];
 }
 
 /** A pairing code for reading aloud: `K7Q2-M9XA-4T` (as the Hub sends it, else grouped). */
@@ -54,6 +53,7 @@ export function codeText(code: string): string {
       .rt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
       .rt b { font-size: 16px; }
       .fprwrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+      .fpr.words { width: 340px; font-size: 18px; }
       .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--app); }
       .tick.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-text); }
       .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--text2); font-size: 13px; line-height: 1.5; }
@@ -120,11 +120,11 @@ export function codeText(code: string): string {
                 <div class="fprwrap">
                   <div>
                     <div class="hint" style="margin-bottom:6px">Fingerprint</div>
-                    @if (cells(r.fingerprint).length) {
-                      <div class="fpr" role="img" [attr.aria-label]="'Fingerprint ' + r.fingerprint">@for (c of cells(r.fingerprint); track $index) { <span>{{ c }}</span> }</div>
-                    } @else { <span class="mono">{{ r.fingerprint | displayText: 40 }}</span> }
+                    @if (groups(shown(r)).length) {
+                      <div class="fpr words" role="img" [attr.aria-label]="'Fingerprint ' + shown(r)">@for (c of groups(shown(r)); track $index) { <span>{{ c }}</span> }</div>
+                    } @else { <span class="mono">{{ shown(r) | displayText: 40 }}</span> }
                   </div>
-                  <p class="hint grow">{{ r.name | displayText: 40 }} shows the same 16 characters on its pairing screen. If anything differs, deny.</p>
+                  <p class="hint grow">{{ r.name | displayText: 40 }} shows the same {{ groups(shown(r)).length }} groups on its pairing screen. If anything differs, deny.@if (groups(shown(r)).length === 8) { An app older than this Hub shows only the first four. }</p>
                 </div>
                 <label class="tick" [class.on]="matched()[r.request_id]">
                   <input type="checkbox" [checked]="!!matched()[r.request_id]" (change)="setMatched(r.request_id, $any($event.target).checked)" />
@@ -211,7 +211,8 @@ export class PairPage implements OnInit, OnDestroy {
     return list.filter((r) => (r.state ?? 'pending') === 'pending' && r.expires_at > this.now());
   });
   protected paired = computed(() => this.sync.devices().filter((d) => !d.revoked));
-  protected cells = fprCells;
+  protected groups = fprGroups;
+  protected shown = (r: PairingRequest) => r.fingerprint_long ?? r.fingerprint;
   protected isMobile = isMobile;
   protected noun = deviceNoun;
   protected type = deviceType;
@@ -273,7 +274,7 @@ export class PairPage implements OnInit, OnDestroy {
       this.codeWindow = w.window_id;
       this.code.set(codeText(w.code));
       // The address is the one this browser reached the Hub at: the phone must reach it there too.
-      this.qr.set(w.hub_fpr ? pairingLink(location.origin, w.code, w.hub_fpr) : '');
+      this.qr.set(w.hub_fpr ? pairingLink(location.origin, w.code, w.hub_fpr, w.hub_fpr_long) : '');
     } catch (e) {
       const err = e as ApiError;
       this.notices.show(err.code === 'connectors_disabled' ? 'Turn on desktop connections or phones and tablets first (Settings › Server connection).' : 'Not opened: ' + errorText(e), 'error', 9000);

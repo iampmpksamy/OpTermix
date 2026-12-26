@@ -209,11 +209,11 @@ class PairingFlowTest {
         val name = "Device test ${System.currentTimeMillis() % 100000}"
         enter(owner.openWindow(), name)
         val fingerprint = shownFingerprint()
-        assertTrue(fingerprint, Regex("([0-9A-F]{4}-){3}[0-9A-F]{4}").matches(fingerprint))
+        assertTrue(fingerprint, Regex("([0-9A-F]{4}-){7}[0-9A-F]{4}").matches(fingerprint))
         shot("App-Waiting")
 
         // The owner sees this device's request: the same fingerprint, what it is, a hardware key.
-        val request = owner.pending().objects().single { it.getString("fingerprint") == fingerprint }
+        val request = owner.pending().objects().single { it.getString("fingerprint_long") == fingerprint }
         assertEquals("mobile", request.getString("kind"))
         assertEquals(name, request.getString("name"))
         assertEquals(Build.MODEL, request.getString("model"))
@@ -221,9 +221,9 @@ class PairingFlowTest {
         assertTrue(request.getString("form") in listOf("phone", "tablet"))
         assertTrue(request.getString("key_store") in listOf("android-tee", "android-strongbox"))
         val key = DeviceKey.load()!!
-        assertEquals(fingerprint, key.fingerprint)
+        assertEquals(fingerprint, key.fingerprintLong)
         // Not approved yet: no device on the Hub, and this screen keeps waiting.
-        assertTrue(owner.devices().objects().none { it.getString("pubkey_fpr") == fingerprint })
+        assertTrue(owner.devices().objects().none { fingerprint.startsWith(it.getString("pubkey_fpr")) })
         rule.onNodeWithTag("waiting_title").assertExists()
         assertNull(HubStore(context).paired())
 
@@ -248,7 +248,7 @@ class PairingFlowTest {
         shot("App-Sync")
         rule.onNodeWithTag("settings_back").performClick()
         waitFor("paired_title")
-        val device = owner.devices().objects().single { it.getString("pubkey_fpr") == fingerprint }
+        val device = owner.devices().objects().single { fingerprint.startsWith(it.getString("pubkey_fpr")) }
         assertEquals(listOf("mobile", name, true), listOf(device.getString("kind"), device.getString("name"), device.getBoolean("online")))
         val deviceId = device.getString("device_id")
         assertEquals(deviceId, HubStore(context).paired()?.deviceId)
@@ -296,7 +296,7 @@ class PairingFlowTest {
         assumeTrue("not asked for (argument idleSeconds)", seconds != null)
         enter(owner.openWindow(), "Idle test ${System.currentTimeMillis() % 100000}")
         val fingerprint = shownFingerprint()
-        val request = owner.pending().objects().single { it.getString("fingerprint") == fingerprint }
+        val request = owner.pending().objects().single { it.getString("fingerprint_long") == fingerprint }
         assertEquals(200, owner.call("POST", "/api/v2/pairing/requests/${request.getString("request_id")}/approve", JSONObject().put("fingerprint_confirmed", true)).first)
         waitFor("home", 25_000)
         turnNotificationsOn()
@@ -607,7 +607,7 @@ class PairingFlowTest {
         shot("App-Setup-Scanned")
         rule.onNodeWithTag("pair_button").performScrollTo().performClick()
         val fingerprint = shownFingerprint()
-        val request = owner.pending().objects().single { it.getString("fingerprint") == fingerprint }
+        val request = owner.pending().objects().single { it.getString("fingerprint_long") == fingerprint }
         assertEquals(200, owner.call("POST", "/api/v2/pairing/requests/${request.getString("request_id")}/approve", JSONObject().put("fingerprint_confirmed", true)).first)
         waitFor("home", 25_000)
         // A link that arrives while this device is paired changes nothing.
@@ -631,11 +631,11 @@ class PairingFlowTest {
         rule.onNodeWithTag("pairing_code").performTextInput(code)
         rule.onNodeWithTag("pair_button").performScrollTo().performClick()
         val fingerprint = shownFingerprint()
-        val request = owner.pending().objects().single { it.getString("fingerprint") == fingerprint }
+        val request = owner.pending().objects().single { it.getString("fingerprint_long") == fingerprint }
         assertEquals(200, owner.call("POST", "/api/v2/pairing/requests/${request.getString("request_id")}/deny").first)
         waitFor("hub_address", 25_000)
         rule.onNodeWithText("denied on the Hub", substring = true).assertExists()
         assertNull(DeviceKey.load())
-        assertFalse(owner.devices().objects().any { it.getString("pubkey_fpr") == fingerprint })
+        assertFalse(owner.devices().objects().any { fingerprint.startsWith(it.getString("pubkey_fpr")) })
     }
 }

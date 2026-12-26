@@ -3,6 +3,8 @@
 # made as an install does. Generated data only. MIGRATION-PLAN.md section 9 items 1, 3 to 5.
 #   scripts/m13/import-test.sh <hub image>       e.g. optermix-hub:ci-uid10001
 set -uo pipefail
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `matches` reads everything.
+matches() { local t; t=$(cat); grep "$@" <<< "$t"; }
 cd "$(dirname "$0")/../.."
 hub=${1:?usage: import-test.sh <hub image>}
 docker image inspect "$hub" >/dev/null 2>&1 || { echo "no image $hub" >&2; exit 2; }
@@ -65,7 +67,7 @@ print("  %d fields compared, %d s" % (r["fields_compared"], r["seconds"]))' "$wo
 [[ $(q "SELECT count(*) FROM pg_class WHERE relnamespace = 'import_stage'::regnamespace") == 0 ]]; ok $? "no raw row stays in the database"
 ! run big && grep -q E_TARGET_NOT_EMPTY "$work/error"; ok $? "a second import is refused: E_TARGET_NOT_EMPTY"
 [[ $(q "SET SESSION AUTHORIZATION optermix_worker; SELECT count(*) FROM optermix.verify_audit()") == 0 ]]; ok $? "the audit chains verify in the database"
-"${sql[@]}" -XAtq < scripts/m13/sql/audit-export.sql | python3 -I scripts/m13/audit-chain-check.py | grep -q '^PASS'; ok $? "and outside it"
+"${sql[@]}" -XAtq < scripts/m13/sql/audit-export.sql | python3 -I scripts/m13/audit-chain-check.py | matches -q '^PASS'; ok $? "and outside it"
 live=$(python3 -I -c 'import sqlite3,sys; d=sqlite3.connect("file:%s?mode=ro&immutable=1" % sys.argv[1], uri=True); print(d.execute("SELECT count(*) FROM machines").fetchone()[0])' "$work/big.db")
 as_owner() { "${sql[@]}" -XAtq -v ON_ERROR_STOP=1 -c "SELECT set_config('optermix.user_id', (SELECT id::text FROM identity.users), false), set_config('optermix.org_id', (SELECT id::text FROM identity.organizations), false)" -c 'SET SESSION AUTHORIZATION optermix_app' -c "$1" | tail -n 1; }
 [[ $(as_owner "SELECT count(*) FROM infrastructure.machines") == "$live" ]]; ok $? "the owner sees all $live machines through row security"

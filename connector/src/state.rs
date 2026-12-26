@@ -76,9 +76,9 @@ impl DeviceFile {
         paths::write_json(&home.device_json(), self)
     }
 
-    /// fpr of the pinned Hub key.
+    /// The fingerprint of the pinned Hub key, for a screen.
     pub fn hub_fpr(&self) -> String {
-        ids::b64u_decode_len::<32>(&self.hub_pubkey).map(|k| ids::fingerprint(&k)).unwrap_or_default()
+        ids::b64u_decode_len::<32>(&self.hub_pubkey).map(|k| ids::fingerprint_long(&k)).unwrap_or_default()
     }
 
     pub fn display_name(&self) -> String {

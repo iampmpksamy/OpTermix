@@ -11,11 +11,12 @@ import java.net.URLDecoder
  * It only fills the form. The fingerprint is the one thing a typed code does not have: the app
  * pairs only with a Hub whose key has it, so an address that answers as another Hub gets nothing.
  */
-data class PairLink(val address: String, val code: String, val hubFpr: String) {
+data class PairLink(val address: String, val code: String, val hubFpr: String, val hubFprLong: String? = null) {
     companion object {
         private const val PREFIX = "optermix://pair?"
         private const val MAX = 512
         private val FPR = Regex("([0-9A-F]{4}-){3}[0-9A-F]{4}")
+        private val FPR_LONG = Regex("([0-9A-F]{4}-){7}[0-9A-F]{4}")
 
         /**
          * Reads a link, or null: anything that is not exactly a version-1 pairing link with a
@@ -40,7 +41,10 @@ data class PairLink(val address: String, val code: String, val hubFpr: String) {
             if (PairingCode.normalize(code) == null) return null
             val fpr = said["k"] ?: return null
             if (!FPR.matches(fpr)) return null
-            return PairLink(address, code, fpr)
+            // From a Hub of 0.17 on: the same key with 128 bits.
+            val long = said["f"]
+            if (long != null && (!FPR_LONG.matches(long) || !long.startsWith("$fpr-"))) return null
+            return PairLink(address, code, fpr, long)
         }
     }
 }

@@ -125,11 +125,12 @@ test('pair a phone: toggle, window, what it is, fingerprint, approve, signed req
   expect(link, 'the QR code on the page can be read').toBeTruthy();
   expect(link!.startsWith('optermix://pair?')).toBe(true);
   const said = new URLSearchParams(link!.split('?')[1]);
-  expect([...said.keys()]).toEqual(['v', 'h', 'c', 'k']);
+  expect([...said.keys()]).toEqual(['v', 'h', 'c', 'k', 'f']);
   expect(said.get('v')).toBe('1');
   expect(said.get('h')).toBe(new URL(page.url()).origin);
   expect(said.get('c')!.replace(/-/g, '')).toBe(code.replace(/-/g, ''));
-  expect(said.get('k')).toBe((await (await page.request.get('/api/v2/hub')).json()).hub_fpr);
+  const hubNow = await (await page.request.get('/api/v2/hub')).json();
+  expect([said.get('k'), said.get('f')]).toEqual([hubNow.hub_fpr, hubNow.hub_fpr_long]);
 
   // The phone enters the code.
   const p = phone(name, model);
@@ -142,7 +143,9 @@ test('pair a phone: toggle, window, what it is, fingerprint, approve, signed req
   await expect(req).toBeVisible({ timeout: 15000 });
   await expect(req.getByText(`Android 14 phone · ${model}`)).toBeVisible();
   await expect(req.getByText('Device hardware (Android Keystore)')).toBeVisible();
-  await expect(req.getByRole('img', { name: `Fingerprint ${p.fingerprint}` })).toBeVisible();
+  // All 8 groups (128 bits); the first 4 are what the wire carries.
+  await expect(req.getByRole('img', { name: `Fingerprint ${p.fingerprint}-` })).toBeVisible();
+  await expect(req.getByRole('img', { name: /^Fingerprint/ }).locator('span')).toHaveCount(8);
   await expect(req.getByText(/A paired phone can see your machines and terminals/)).toBeVisible();
   const approve = req.getByRole('button', { name: 'Approve device' });
   await expect(approve).toBeDisabled();

@@ -3,7 +3,7 @@
 // Started by scripts/m13/isolation-test.sh m14-grants.
 import { readFileSync } from "node:fs";
 import { now, wire } from "./m13-routes.mjs";
-import { NEW_HUB, PG_APP_FILE, base, browser, data, finish, pairDesktop, pairPhone, record, sql, start, stop } from "./m13-kit.mjs";
+import { NEW_HUB, PG_APP_FILE, asks, base, browser, connects, data, finish, pairDesktop, pairPhone, record, sql, start, stop } from "./m13-kit.mjs";
 
 const PW = "a passphrase for the grants";
 const ALL = ["view", "layout_edit", "control", "start", "end", "files", "files_write", "git", "git_write", "agent_answer"];
@@ -17,7 +17,12 @@ try {
   await A.call("PUT", "/api/v2/settings/ecosystem", { connectors_enabled: true, mobile_enabled: true });
   const H = (await A.call("GET", "/api/v2/hub")).json;
   const desk = await pairDesktop(A, H, "Desk"), other = await pairDesktop(A, H, "Other desk");
-  await pairPhone(A, H, "My phone");
+  const [phone, phone2] = [await pairPhone(A, H, "My phone"), await pairPhone(A, H, "My tablet")];
+
+  // ======== M14-S5 (Q11, Q14): what a screen shows is never the check. Two devices whose shown groups are the same, made so by hand.
+  sql("UPDATE identity.devices SET public_key_fpr = 'AAAA-BBBB-CCCC-DDDD'");
+  const keys = [await connects(H, desk), await connects(H, desk, other.key), await asks(H, phone), await asks(H, { ...phone, sign: phone2.sign })];
+  record("whole key", "a device is taken only with its own key, also when both show the same fingerprint", keys[0] && !keys[1] && keys[2] === 200 && keys[3] === 401, JSON.stringify(keys));
   const MC = `optermix.wire_to_uuid('${desk.machine}', 'mc_')`, ORG = "(SELECT id FROM identity.organizations LIMIT 1)";
   // ravi and priya work for client 1, meena for client 2, vera only looks, asha audits, sam is suspended
   const people = { ravi: ["operator", 1], priya: ["admin", 1], meena: ["operator", 2], vera: ["viewer"], asha: ["auditor"], sam: ["operator"] };
