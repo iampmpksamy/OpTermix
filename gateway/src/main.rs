@@ -11,6 +11,7 @@ mod api;
 mod api_v2;
 mod attach_v2;
 mod auth;
+mod authz;
 mod bus;
 mod config;
 mod core;
@@ -169,10 +170,11 @@ fn app(state: AppState) -> Router {
     // POST routes read their bodies themselves after the session check (workspace_ops.rs
     // `read_body`); the outer limit sits 64 KiB above the largest route limit so those routes
     // answer an over-limit body with their own `413 too_large` (anything larger is cut here).
-    let v1 = api::routes().layer(DefaultBodyLimit::max(api::MAX_BODY));
+    let v1 = api::routes().route_layer(middleware::from_fn(authz::gate)).layer(DefaultBodyLimit::max(api::MAX_BODY));
     // M10 (ADR-21): signed requests of phones and tablets are verified here, for `/api/v2` only
     // and only for the routes on mobile.rs's list; every other request passes through untouched.
-    let v2 = api_v2::routes().layer(middleware::from_fn_with_state(state.clone(), mobile::guard));
+    // M14-S1: `gate` refuses every route that has no line in authz.rs; it runs inside the check of a phone's signature.
+    let v2 = api_v2::routes().route_layer(middleware::from_fn(authz::gate)).layer(middleware::from_fn_with_state(state.clone(), mobile::guard));
     let mut router = Router::new().nest("/api/v1", v1).nest("/api/v2", v2).with_state(state.clone());
     if let Some(web) = &state.cfg.web_dir {
         // The single-page app: unknown paths fall back to index.html (client-side routes).

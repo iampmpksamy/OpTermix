@@ -7,6 +7,7 @@
 
 ### Changed
 - The Hub image is built on the current Debian 12 base image.
+- Hub: every route of the API now declares what a caller needs, and one that does not is closed. Nothing changes for a Hub with one owner.
 
 ## [0.16.0] - 2026-12-24
 
