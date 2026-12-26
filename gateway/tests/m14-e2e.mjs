@@ -10,9 +10,9 @@ import { NEW_HUB, PG_APP_FILE, asks, base, browser, connects, data, finish, hell
 const PW = "a passphrase for the end to end";
 /** A live connection with everything it was told. */
 const live = (headers) => {
-  const s = new WebSocket(base.replace("http", "ws") + "/api/v2/events", { protocols: ["rea-sync.v1"], headers }), c = { s, msgs: [], closed: null, at: 0 };
-  s.onopen = () => s.send(JSON.stringify({ type: "subscribe", since: null, topics: ["machines"] }));
-  s.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); s.onclose = (e) => { c.closed = e.code; c.at = Date.now(); }; s.onerror = () => {};
+  const s = new WebSocket(base.replace("http", "ws") + "/api/v2/events", { protocols: ["rea-sync.v1"], headers }), c = { s, msgs: [], closed: null, at: 0, opened: false, failed: false };
+  s.onopen = () => { c.opened = true; s.send(JSON.stringify({ type: "subscribe", since: null, topics: ["machines"] })); };
+  s.onmessage = (e) => c.msgs.push(JSON.parse(e.data)); s.onclose = (e) => { c.closed = e.code; c.at = Date.now(); }; s.onerror = () => { c.failed = true; };
   c.ready = () => until(() => c.msgs.some((m) => m.type === "snapshot") || c.closed !== null, 8000);
   c.events = () => c.msgs.filter((m) => m.type === "event" && m.topic === "machines");
   c.rev = (id) => c.events().filter((m) => m.key === id).at(-1)?.rev ?? null;
@@ -82,8 +82,9 @@ try {
   record("E2E-19", `${open} connections: all 8 of the revoked phone closed within 5 s (after ${took[0]} to ${took.at(-1)} ms), and the revoked desktop's link`, open === 50 && cut.status === 200 && cutDesk.status === 200 && took.at(-1) <= 5000 && D.closed !== null, `${open} ${cut.status} ${cutDesk.status} ${took} ${gone.map((c) => c.closed)} ${D.closed}`);
   await sleep(6000);
   record("E2E-19", "the other 42 are still open 6 s later", stay.length === 42 && stay.every((c) => c.closed === null), stay.map((c) => c.closed).join());
-  const back = live(signed(H, phone)); await until(() => back.closed !== null, 5000);
-  record("E2E-19", "neither of them comes back: no request, no connection, no link; the tablet does", (await asks(H, phone)) === 403 && back.closed !== null && !back.msgs.length && !(await connects(H, desk)) && (await asks(H, tablet)) === 200, `${await asks(H, phone)} ${back.closed}`);
+  // A refused handshake is an error everywhere; whether a close event follows depends on the version of Node.
+  const back = live(signed(H, phone)); await until(() => back.opened || back.failed || back.closed !== null, 5000);
+  record("E2E-19", "neither of them comes back: no request, no connection, no link; the tablet does", (await asks(H, phone)) === 403 && (back.failed || back.closed !== null) && !back.opened && !back.msgs.length && !(await connects(H, desk)) && (await asks(H, tablet)) === 200, `${await asks(H, phone)} opened ${back.opened} failed ${back.failed} closed ${back.closed}`);
   record("E2E-19", "both revocations are in the audit", sql("SELECT count(*) FROM activity.security_audit_events WHERE event_type = 'device.revoked'") === "2");
 } catch (e) {
   record("run", "the test ran to its end", false, e.stack);
