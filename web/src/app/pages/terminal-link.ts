@@ -148,7 +148,10 @@ export class TerminalLinkPage implements OnDestroy {
   protected async end() {
     this.askEnd.set(false);
     try {
-      await this.hub.endTerminal(this.coreId(), this.address(), this.machine()?.route === 'hub-core');
+      if ((await this.hub.endTerminal(this.coreId(), this.address())) === 'unknown') {
+        this.notices.show('No answer in time: look whether it still runs.', 'error');
+        return;
+      }
       this.notices.show('Ended.', 'ok');
       this.router.navigateByUrl('/spaces');
     } catch (e) {

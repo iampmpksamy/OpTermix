@@ -31,7 +31,7 @@ use crate::link::{Link, LinkError};
 use crate::store::hub::ops;
 use crate::{AppState, proxy, registry};
 use axum::body::{Body, Bytes};
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -390,6 +390,75 @@ pub async fn workspace_ops(State(st): State<AppState>, ConnectInfo(peer): Connec
             finish(&st, &req.op_id, status, body)
         }
     }
+}
+
+// ---- DELETE terminals -----------------------------------------------------------------------------
+
+/// Optional here, so that a request without them is refused after the session check like any other.
+#[derive(serde::Deserialize)]
+pub struct EndQuery {
+    confirm: Option<String>,
+    op_id: Option<String>,
+    issued_at: Option<String>,
+}
+
+/// `DELETE /api/v2/terminals/{core_id}/{address}?confirm=end&op_id=&issued_at=` (M14-S7): ends the terminal and its programs, on a
+/// machine of the Hub's own cores or on a desktop. From a phone it needs a step-up, as ending terminals with an edit does.
+pub async fn end_terminal(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Path((core_id, address)): Path<(String, String)>, Query(q): Query<EndQuery>) -> Response {
+    let s = match change(&st, &headers) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    if !ids::is_core_id(&core_id) || !ids::is_terminal_address(&address) {
+        return fail(StatusCode::NOT_FOUND, "not_found", "No such terminal", Value::Null);
+    }
+    if q.confirm.as_deref() != Some("end") {
+        return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "Ending a terminal needs ?confirm=end", Value::Null);
+    }
+    let (Some(op_id), Some(issued_at)) = (q.op_id, q.issued_at.and_then(|t| t.parse::<u64>().ok())) else {
+        return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "op_id and issued_at are needed", Value::Null);
+    };
+    if phone(&headers) && !s.stepped_up(db::now_ms()) {
+        return fail(StatusCode::FORBIDDEN, "reauth_required", "Ending terminals from a phone needs your password first (step-up, valid 10 minutes)", Value::Null);
+    }
+    match op_begin(&st, &op_id, "owner", &core_id, "terminal.end", format!("{core_id}/{address}").as_bytes(), issued_at) {
+        Ok(OpState::Run) => {}
+        Ok(OpState::Done(code, v)) => return stored(code, v),
+        Err(r) => return r,
+    }
+    let error = |code: &str, message: &str| json!({"error": {"code": code, "message": message}});
+    let machine = match endpoint::connector_for_core(&st, &core_id) {
+        Some(Err(e)) => return finish(&st, &op_id, e.status(), error(e.code(), &e.message())),
+        Some(Ok(link)) => {
+            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
+            match link.request("terminal.end", Some(&op_id), issued_at, &client, json!({"address": address, "confirm": "end"})).await {
+                Ok(_) => link.machine_id.clone(),
+                // It may have run: the client looks before it acts again.
+                Err(LinkError::Timeout | LinkError::Lost) => return unknown(&st, &op_id),
+                Err(e) => {
+                    let (status, body) = e.body();
+                    return finish(&st, &op_id, status, body);
+                }
+            }
+        }
+        None => match crate::attach_v2::resolve(&st, &core_id, &address).await {
+            Err((code, err, msg)) => {
+                let status = if code == optermix_protocol::wire_terminal::close::NO_TERMINAL { StatusCode::NOT_FOUND } else { StatusCode::SERVICE_UNAVAILABLE };
+                return finish(&st, &op_id, status, error(err, &msg));
+            }
+            Ok(t) => match t.ep.core.call("terminal.kill", json!({"terminal": t.ep.target(&t.address)}), Duration::from_secs(30)).await {
+                Ok(_) => t.ep.machine_id.clone(),
+                Err(e) if optermix_protocol::hc::error_kind(&e) == Some("not_found") => return finish(&st, &op_id, StatusCode::NOT_FOUND, error("not_found", "No such terminal")),
+                Err(e) => {
+                    tracing::warn!("terminal.kill: {e:#}");
+                    return unknown(&st, &op_id);
+                }
+            },
+        },
+    };
+    let ip = proxy::of(&st.cfg, peer, &headers).to_string();
+    let _ = crate::store::hub::audit::record(&st.db.lock(), &Audit { event: "terminal_ended", detail: &format!("{} {core_id}/{address}", op_id), actor: "owner", machine_id: Some(&machine).filter(|m| !m.is_empty()).map(String::as_str), ip: &ip });
+    finish(&st, &op_id, StatusCode::OK, json!({"ended": true}))
 }
 
 // ---- POST terminals -------------------------------------------------------------------------------

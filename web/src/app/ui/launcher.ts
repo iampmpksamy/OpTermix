@@ -195,7 +195,7 @@ export class LauncherDialog {
     this.agents.set([]);
     this.agentsError.set('');
     try {
-      const r = await this.hub.agents(m.machine_id, m.route === 'hub-core');
+      const r = await this.hub.agents(m.machine_id);
       const list = Object.entries(r.installed).map(([id, installed]) => ({ id, name: r.names[id] ?? id, installed: r.checked ? installed : null }));
       this.agents.set(list);
       if (!this.agentId()) this.agentId.set(list.find((a) => a.installed)?.id ?? '');

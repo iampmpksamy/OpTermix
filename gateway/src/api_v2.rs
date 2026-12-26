@@ -93,7 +93,7 @@ pub fn routes() -> Router<AppState> {
         .route("/machines/{id}/workspace/ops", post(crate::workspace_ops::workspace_ops).layer(DefaultBodyLimit::max(limits::WORKSPACE_OPS_BODY_MAX)))
         .route("/machines/{id}/terminals", post(crate::workspace_ops::start_terminal))
         .route("/terminals", get(list_terminals))
-        .route("/terminals/{id}/{address}", get(get_terminal))
+        .route("/terminals/{id}/{address}", get(get_terminal).delete(crate::workspace_ops::end_terminal))
         .route("/terminals/{id}/{address}/lease", post(lease))
         // S11: agents and Needs You.
         .route("/terminals/{id}/{address}/seen", post(crate::agents::terminal_seen))

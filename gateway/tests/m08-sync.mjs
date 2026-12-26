@@ -221,16 +221,24 @@ try {
     const ev = S.msgs.find((m) => m.type === "event" && m.topic === "terminals" && m.key === key && m.op === "upsert");
     created.push(got && ev ? ev._at - t0 : Infinity);
   }
+  const ends = [], endOps = {};
+  r = await A.call("DELETE", `/api/v2/terminals/${coreId}/${addrs[0]}?op_id=${opId()}&issued_at=${Date.now()}`);
+  const late = await A.call("DELETE", `/api/v2/terminals/${coreId}/${addrs[0]}?confirm=end&op_id=${opId()}&issued_at=${Date.now() - 20000}`);
+  const alive = (await A.call("GET", `/api/v2/terminals/${coreId}/${addrs[0]}`)).status === 200;
+  record("DELETE terminal: refused without confirm=end and when issued 20 s ago; the terminal still runs", r.status === 422 && late.status === 409 && late.json?.error?.code === "expired" && alive, `${r.status} ${late.status} ${alive}`);
   for (const a of addrs) {
     const key = `${coreId}/${a}`;
     const t0 = now();
-    await A.call("DELETE", `/api/v1/terminals/${a}?confirm=end`);
+    ends.push(await A.call("DELETE", `/api/v2/terminals/${coreId}/${a}?confirm=end&op_id=${endOps[a] = opId()}&issued_at=${Date.now()}`));
     const isEnd = (m) => m.type === "event" && m.topic === "terminals" && m.key === key && m._at >= t0 && (m.op === "delete" || m.value?.state === "finished");
     const got = await S.wait(isEnd, 3000);
     const ev = S.msgs.find(isEnd);
     ended.push(got && ev ? ev._at - t0 : Infinity);
   }
   metrics.created_ms = created.map((x) => Math.round(x)); metrics.ended_ms = ended.map((x) => Math.round(x));
+  const repeated = await A.call("DELETE", `/api/v2/terminals/${coreId}/${addrs[0]}?confirm=end&op_id=${endOps[addrs[0]]}&issued_at=${Date.now()}`);
+  const gone = await A.call("DELETE", `/api/v2/terminals/${coreId}/${addrs[0]}?confirm=end&op_id=${opId()}&issued_at=${Date.now()}`);
+  record("DELETE terminal ends it; the same op_id gets the stored answer, a new one 404", ends.every((e) => e.status === 200 && e.json?.ended === true) && repeated.status === 200 && repeated.json?.ended === true && gone.status === 404, `${ends.map((e) => e.status)} ${repeated.status} ${gone.status}`);
   const views = S.events().filter((m) => m.topic === "terminals" && m.key === `${coreId}/${addrs[0]}`);
   const v0 = views.find((m) => m.value?.state === "live")?.value;
   record("terminal lifecycle: created and ended events reach a sync client within 1 s (5 + 5 terminals)",

@@ -511,7 +511,7 @@ export class MachinesPage implements OnDestroy {
 
   protected async reconnect(m: Machine) {
     try {
-      await this.hub.connectMachine(m.machine_id, m.core_name);
+      await this.hub.connectMachine(m.machine_id);
       this.notices.show('Reconnecting…', 'info');
     } catch (e) {
       this.notices.error(e, 'Not reconnected');
