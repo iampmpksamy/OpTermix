@@ -461,21 +461,29 @@ export class MachinesPage implements OnDestroy {
   protected shown = computed(() => shownMachines(this.sync.machines(), this.labels(), this.filter(), this.fav()));
   protected tags = computed(() => tagCounts(this.labels()));
   protected isFiltered = computed(() => filtered(this.filter()));
-  /** Nothing tells this page of a change to a group on another device: it reads them again when it is looked at. */
+  /** Groups and tags are not in the live connection, but a change to them gives their machines a new `rev`, which is. */
+  private revs = computed(() => this.sync.machines().map((m) => `${m.machine_id} ${m.rev}`).join());
+  /** A new or renamed group without machines tells nobody: it is read when the page is looked at. */
   private onFocus = () => void this.loadLabels();
 
   constructor() {
     effect(() => {
       this.selected();
-      untracked(() => {
-        this.dialog.set(null);
-        void this.loadLabels();
-      });
+      untracked(() => this.dialog.set(null));
+    });
+    // Several machines at once are one reading.
+    effect((onCleanup) => {
+      this.revs();
+      const t = setTimeout(() => void this.loadLabels(), 60);
+      onCleanup(() => clearTimeout(t));
     });
     addEventListener('focus', this.onFocus);
   }
 
+  private gone = false;
+
   ngOnDestroy() {
+    this.gone = true;
     clearInterval(this.tick);
     removeEventListener('focus', this.onFocus);
   }
@@ -485,6 +493,7 @@ export class MachinesPage implements OnDestroy {
   }
 
   private async loadLabels() {
+    if (this.gone) return;
     try {
       this.labels.set((await this.hub.labels()) ?? NO_LABELS);
     } catch {

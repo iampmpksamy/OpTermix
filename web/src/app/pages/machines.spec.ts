@@ -10,7 +10,7 @@ import { SyncService } from '../core/sync';
 import { WorkspaceStore } from '../core/workspace-store';
 import { MachinesPage } from './machines';
 
-const settle = () => new Promise((r) => setTimeout(r));
+const settle = () => new Promise((r) => setTimeout(r, 80));
 const machine = (id: string) => ({ machine_id: id, display_name: id, hostname: null, os: 'linux', arch: null, state: 'online', route: 'connector', role: 'desktop', capabilities: {}, roots: [], rev: 1, last_seen: null, core_id: null, owner_device: null });
 
 async function open(labels: Labels, hub: Record<string, unknown> = {}) {

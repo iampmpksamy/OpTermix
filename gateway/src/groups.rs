@@ -66,9 +66,13 @@ fn invalid(m: &str) -> Response {
 
 const BAD_NAME: &str = "A group has a name of at most 40 characters";
 
-fn answer(r: anyhow::Result<Option<Done>>, ok: StatusCode, key: &str) -> Response {
+fn answer(st: &AppState, r: anyhow::Result<Option<Done>>, ok: StatusCode, key: &str) -> Response {
     match r {
-        Ok(Some(Done::Yes(id))) => (ok, Json(json!({key: id}))).into_response(),
+        Ok(Some(Done::Yes(id, machines))) => {
+            // Who sees one of these machines hears of its new `rev`, and reads the labels again.
+            machines.iter().for_each(|m| crate::corewatch::publish_machine(st, m));
+            (ok, Json(json!({key: id}))).into_response()
+        }
         Ok(None) => fail(StatusCode::CONFLICT, "needs_postgres", "Groups and tags need a Hub that keeps its data in PostgreSQL", Value::Null),
         Ok(Some(Done::NoGroup)) => fail(StatusCode::NOT_FOUND, "not_found", "No such group", Value::Null),
         Ok(Some(Done::NoMachine)) => fail(StatusCode::NOT_FOUND, "no_such_machine", "No such machine", Value::Null),
@@ -103,7 +107,7 @@ pub async fn create(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<S
     }
     let ip = client_ip(&st, peer, &headers).to_string();
     let r = st.db.lock().group_create(&name, &b.machines, &ip);
-    answer(r, StatusCode::CREATED, "group_id")
+    answer(&st, r, StatusCode::CREATED, "group_id")
 }
 
 #[derive(Deserialize)]
@@ -137,7 +141,7 @@ pub async fn edit(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Soc
     }
     let ip = client_ip(&st, peer, &headers).to_string();
     let r = st.db.lock().group_change(&id, Change { name, machines: b.machines }, b.base_rev, s.stepped_up(crate::db::now_ms()), &ip);
-    answer(r, StatusCode::OK, "group_id")
+    answer(&st, r, StatusCode::OK, "group_id")
 }
 
 /// `DELETE /api/v2/machine-groups/{id}` (step-up): the access given through it ends too. The machines stay.
@@ -147,7 +151,7 @@ pub async fn delete(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<S
     }
     let ip = client_ip(&st, peer, &headers).to_string();
     let r = st.db.lock().group_delete(&id, &ip);
-    answer(r, StatusCode::OK, "group_id")
+    answer(&st, r, StatusCode::OK, "group_id")
 }
 
 #[derive(Deserialize)]
@@ -170,7 +174,7 @@ pub async fn tag(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Sock
     let Some(tags) = tags_of(&b.tags) else { return invalid("At most 20 tags of letters, digits, dots and dashes, each at most 32 long") };
     let ip = client_ip(&st, peer, &headers).to_string();
     let r = st.db.lock().tag(&id, tags, b.was, &ip);
-    answer(r, StatusCode::OK, "machine_id")
+    answer(&st, r, StatusCode::OK, "machine_id")
 }
 
 #[cfg(test)]
