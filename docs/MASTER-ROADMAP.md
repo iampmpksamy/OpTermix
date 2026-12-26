@@ -1,5 +1,9 @@
 # OpTermix — master roadmap
 
+> **History (note of 2026-12-26).** This file covers the milestones up to M10 and is kept as it was written. M09 was released as
+> 0.9.0 and M10 as 0.10.0. The rows 11 to 15 below are replaced by [../design/ROADMAP-v2.md](../design/ROADMAP-v2.md) (M12 to M30),
+> and released versions are in [../CHANGELOG.md](../CHANGELOG.md).
+
 ## Current reconciliation — 2026-12-05
 
 The product is being renamed from Herdr REA to **OpTermix** (M09, version 0.9.0). M08 is on <!-- name-check: keep (the former product name) -->

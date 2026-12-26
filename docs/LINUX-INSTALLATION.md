@@ -8,7 +8,7 @@ SHA-256 sums before installing.
 
 ```sh
 sha256sum -c SHA256SUMS.txt            # in the folder with the downloads
-sudo apt install ./optermix_0.9.0_amd64.deb
+sudo apt install ./optermix_<version>_amd64.deb
 ```
 
 `apt` installs the declared dependencies (libc6 ≥ 2.39, libxcb1, libxkbcommon0,
@@ -17,24 +17,25 @@ recommends `mesa-vulkan-drivers` and `libegl1`.
 
 | Installed | Where |
 |---|---|
-| App | `/opt/optermix/optermix` |
-| Launcher | `/usr/bin/optermix` → the app |
+| App | `/opt/optermix/optermix-desktop` |
+| Launcher | `/usr/bin/optermix-desktop` → the app; the old name `/usr/bin/optermix` works until 1.0 |
+| Command line | `/usr/bin/opx` (`opx --help`) |
 | Bundled herdr-core 0.1.22 (`herdr-core`, `hc`) | `/opt/optermix/core/` |
 | Desktop connector (optional remote access, off until paired) | `/opt/optermix/optermix-connector`, `/usr/bin/optermix-connector` → it |
 | Menu entry / icon | `/usr/share/applications/optermix.desktop`, `/usr/share/icons/hicolor/*/apps/optermix.png` |
 | Licenses and notices | `/opt/optermix/` (LICENSE, THIRD-PARTY-NOTICES, NOTICE.md, licenses/, core/) |
 
-The package has no install scripts, services or autostart entries. For one release (0.9.0) it
+The package has no install scripts, services or autostart entries. It
 also keeps links at the 0.8.0 program paths, so a 0.8.0 autostart entry keeps working until the
 first start ([MIGRATION-GUIDE.md](MIGRATION-GUIDE.md)).
 
-Start it from the applications menu (OpTermix) or run `optermix`.
+Start it from the applications menu (OpTermix) or run `optermix-desktop`.
 
 ## Portable archive
 
 ```sh
-tar -xzf OpTermix-0.9.0-linux-x86_64.tar.gz
-./OpTermix-0.9.0-linux-x86_64/optermix
+tar -xzf OpTermix-<version>-linux-x86_64.tar.gz
+./OpTermix-<version>-linux-x86_64/optermix-desktop
 ```
 
 The archive carries the same app and core. Install the runtime libraries listed above first
@@ -64,5 +65,5 @@ core session, `~/.local/bin/hc`). Both can be installed and running at the same 
 
 Verified for 0.6.0 (M06) in a clean `ubuntu:24.04` container: install, launcher, menu entry, icon,
 first start, terminal, reinstall, upgrade from 0.5.0, uninstall and the portable archive — see
-[MILESTONE-06-TEST-REPORT.md](MILESTONE-06-TEST-REPORT.md). The 0.8.0 and 0.9.0 packages (with
-the connector) have not had this install test yet.
+[MILESTONE-06-TEST-REPORT.md](MILESTONE-06-TEST-REPORT.md). Since 0.15.0
+each release is tested as an upgrade over the release before it (E2E-23).

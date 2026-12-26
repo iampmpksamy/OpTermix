@@ -2,16 +2,16 @@
 
 **One Terminal. Infinite Agents. Anywhere.**
 
-Status (2026-12-05): **M09 in progress**: the rename to OpTermix (0.9.0) on
-`feature/m09-optermix` ([plan and gates](docs/MILESTONE-09-PLAN.md)). The latest release is 0.8.0,
-published under the former name Herdr REA; upgrading keeps everything <!-- name-check: keep (the former product name) -->
-([migration guide](docs/MIGRATION-GUIDE.md)). See the [roadmap](docs/MASTER-ROADMAP.md).
+The latest release is on the [releases page](https://github.com/iampmpksamy/OpTermix/releases/latest);
+what changed is in the [changelog](CHANGELOG.md). The product was called Herdr REA until 0.8.0; <!-- name-check: keep (the former product name) -->
+upgrading keeps everything ([migration guide](docs/MIGRATION-GUIDE.md)). What comes next until 1.0:
+[roadmap](design/ROADMAP-v2.md). Guides for users: [wiki](https://github.com/iampmpksamy/OpTermix/wiki).
 Do not use upstream Herdr's installer to install this independent product.
 
 OpTermix is a desktop app for terminals and coding agents on Windows and Linux: keep work in
 **spaces**, split **tabs** into **panes**, see which agents need you, open your other machines
 over SSH, and leave terminals running when you close the window. A self-hosted **Hub** brings the
-same terminals to a browser.
+same terminals to a browser and to [Android phones and tablets](docs/ANDROID-APP.md).
 
 It is built from the Apache-2.0 [herdr-app](https://github.com/herdrdev/herdr-app) source (native
 Rust + GPUI, Ghostty terminal emulation) and runs its terminals in
@@ -34,7 +34,7 @@ them yourself; OpTermix finds the ones on each machine and starts them in a term
 ## Install (Linux: Ubuntu 24.04 x86-64)
 
 `sudo apt install ./optermix_<version>_amd64.deb` installs to `/opt/optermix` with an
-`optermix` launcher and a menu entry; or extract the portable `.tar.gz` and run `./optermix`.
+`optermix` launcher and a menu entry; or extract the portable `.tar.gz` and run `./optermix-desktop`.
 herdr-core is included. Packages are **unsigned**: check `SHA256SUMS.txt`. Settings live in
 `~/.config/optermix`; an official Herdr can stay installed beside it. Details:
 [docs/LINUX-INSTALLATION.md](docs/LINUX-INSTALLATION.md),
@@ -106,7 +106,7 @@ bash scripts/test-linux.sh         # isolated home, XDG folders and core session
 
 [Reference audit](docs/REFERENCE-AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Design system](docs/DESIGN-SYSTEM.md) · [Feature parity](docs/FEATURE-PARITY.md) ·
-[Roadmap](docs/MASTER-ROADMAP.md) · [Migration guide](docs/MIGRATION-GUIDE.md) · [Milestone 01 plan](docs/MILESTONE-01-PLAN.md) ·
+[Roadmap](design/ROADMAP-v2.md) ([history to M10](docs/MASTER-ROADMAP.md)) · [Migration guide](docs/MIGRATION-GUIDE.md) · [Milestone 01 plan](docs/MILESTONE-01-PLAN.md) ·
 [Development log](docs/DEVELOPMENT-LOG.md) · [Security](docs/SECURITY.md) ·
 [Test report](docs/TEST-REPORT.md) · [Release](docs/RELEASE.md) ·
 Linux (M06): [install](docs/LINUX-INSTALLATION.md), [troubleshooting](docs/LINUX-TROUBLESHOOTING.md),
