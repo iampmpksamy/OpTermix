@@ -38,6 +38,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as hubDb from "./hub-db.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -574,9 +575,11 @@ try {
   const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.isFile()) kept.push(readFileSync(p, "latin1")); } };
   const folder = dirname(info.setup_token_file), log = join(dirname(folder), "gateway.log");
   walk(folder);
-  const texts = [...answers, ...kept, readFileSync(log, "latin1")];
+  const database = hubDb.dump(folder);
+  const texts = [...answers, ...kept, database, readFileSync(log, "latin1")];
+  const found = texts.map((t, i) => (t.includes("PRIVATE KEY") || secret.some((l) => t.includes(l)) ? i : -1)).filter((i) => i >= 0);
   record("no answer about machines, no file of the Hub's data and no log line holds the private key that its ssh uses",
-    secret.length >= 3 && answers.every((x) => x.length > 2 || x === "[]") && kept.length >= 2 && !texts.some((t) => t.includes("PRIVATE KEY") || secret.some((l) => t.includes(l))), `${secret.length} ${answers.map((x) => x?.length)} ${kept.length}`);
+    secret.length >= 3 && answers.every((x) => x.length > 2 || x === "[]") && kept.length >= 1 && database.includes("fx2") && !found.length, `${secret.length} ${answers.map((x) => x?.length)} ${kept.length} ${database.length} found in ${found}`);
 } catch (e) {
   record("suite ran to the end", false, e.stack || String(e));
 } finally {
