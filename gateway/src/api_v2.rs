@@ -1483,9 +1483,14 @@ pub(crate) mod tests {
     /// Every `(method, path)` that `routes()` declares, read from its source, so a route added
     /// there is covered without editing this test.
     pub(crate) fn declared_routes() -> Vec<(Method, String)> {
+        routes_in(include_str!("api_v2.rs"))
+    }
+
+    /// The same for any file with a `pub fn routes()`.
+    pub(crate) fn routes_in(src: &str) -> Vec<(Method, String)> {
         // A Windows checkout has CRLF line ends (the Hub's unit tests also run on the Windows
         // runner, reported only): the parsing below looks for "\n}\n" and ")\n".
-        let src = include_str!("api_v2.rs").replace("\r\n", "\n");
+        let src = src.replace("\r\n", "\n");
         let start = src.find("pub fn routes()").unwrap();
         let body = &src[start..start + src[start..].find("\n}\n").unwrap()];
         let mut out = Vec::new();
