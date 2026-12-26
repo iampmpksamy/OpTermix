@@ -1559,7 +1559,9 @@ const NOT_READING: &str = "not reading";
 /// dropped silently, and its `prefs_due` was already cleared). The next session's hello push
 /// brings them.
 pub fn push_prefs(st: &AppState, link: &Link) -> bool {
-    let s = crate::prefs::state(&st.db.lock());
+    let mut s = crate::prefs::state(&st.db.lock());
+    s.values.remove(optermix_protocol::prefs::PREF_FAVORITE_MACHINES);
+    s.revs.remove(optermix_protocol::prefs::PREF_FAVORITE_MACHINES);
     let queued = link.send(&HubMsg::Prefs(PrefsPush { values: s.values, revs: s.revs }));
     if !queued {
         tracing::info!("connector link {}: prefs push not queued; closing the link", &link.session_id[..11]);

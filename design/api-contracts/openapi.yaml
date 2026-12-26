@@ -3085,7 +3085,7 @@ paths:
     patch:
       operationId: patchOrgMachine
       tags: [machine-registry]
-      summary: Client, tags, groups, favourite
+      summary: Client of the machine
       x-status: proposed
       x-auth: change
       description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization:
@@ -3153,19 +3153,17 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}
-  /api/v2/orgs/{org_id}/machine-groups:
+  /api/v2/machine-groups:
     get:
       operationId: listMachineGroups
       tags: [machine-registry]
       summary: Machine groups
-      x-status: proposed
+      x-status: existing
       x-auth: read
       description: 'Session (cookie), or a signed phone request where the route is on the phone list. Authorization:
         the chain of design/system-map/TO-BE.md section 9 (role, grant, device class, machine policy).'
       security:
       - ownerCookie: []
-      parameters:
-      - {$ref: '#/components/parameters/OrgId'}
       responses:
         '200': {description: Success}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -3177,15 +3175,13 @@ paths:
       operationId: createMachineGroup
       tags: [machine-registry]
       summary: Create a machine group
-      x-status: proposed
+      x-status: existing
       x-auth: change
       description: 'Cookie + x-csrf-token + exact Origin, or a signed phone request where listed. Authorization:
         Owner, Admin'
       security:
       - ownerCookie: []
         csrfToken: []
-      parameters:
-      - {$ref: '#/components/parameters/OrgId'}
       responses:
         '201': {description: Success}
         '401': {$ref: '#/components/responses/Unauthenticated'}
@@ -3193,6 +3189,71 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/TooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/machine-groups/{group_id}:
+    patch:
+      operationId: patchMachineGroup
+      tags: [machine-registry]
+      summary: Rename a group or set its machines (name, machines, base_rev)
+      x-status: existing
+      x-auth: change
+      description: 'Owner, Admin. A machine that enters a group with live grants needs a step-up (403 reauth_required)'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {name: group_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+    delete:
+      operationId: deleteMachineGroup
+      tags: [machine-registry]
+      summary: Delete a group; the access given through it ends
+      x-status: existing
+      x-auth: step
+      description: 'Owner, Admin; step-up'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {name: group_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        default: {$ref: '#/components/responses/Default'}
+  /api/v2/machines/{machine_id}/tags:
+    put:
+      operationId: putMachineTags
+      tags: [machine-registry]
+      summary: Set the tags of a machine (tags, was)
+      x-status: existing
+      x-auth: change
+      description: 'Owner, Admin. 409 rev_mismatch when the tags are not `was` any more'
+      security:
+      - ownerCookie: []
+        csrfToken: []
+      parameters:
+      - {$ref: '#/components/parameters/MachineId'}
+      responses:
+        '200': {description: Success}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         default: {$ref: '#/components/responses/Default'}

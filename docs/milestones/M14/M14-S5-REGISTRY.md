@@ -5,7 +5,8 @@
 | Part | State |
 |---|---|
 | 1. Pairing with 128-bit fingerprints (Q11, Q14) | built, below |
-| 2. Groups, tags, favourites and the list with filters (board `V2-Web-Machine-Registry`) | open |
+| 2a. Groups, tags and favourites on the Hub | built, below |
+| 2b. The list with filters on the web (board `V2-Web-Machine-Registry`), and giving access to a whole group | open |
 | 3. Adding a machine with an `op_id`, and from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | open; the credential steps on these boards are M15 |
 | 4. SSH fixtures for M15 | open |
 
@@ -22,3 +23,24 @@
 **Not tested:** the new screens on the phone and the tablet; Android is compiled and its unit tests run. An approval by comparing with an older app stays at 64 bits, which only an update of that app changes.
 
 Threat review: nothing is accepted that was refused before. TM-26: a fingerprint is public; no key or secret is added to any answer or log.
+
+## Part 2a: groups, tags, favourites on the Hub
+
+| Route | |
+|---|---|
+| `GET /api/v2/machine-groups` | groups and tags, only as far as the caller sees the machines; how many people a group opens is for Owner and Administrator |
+| `POST`, `PATCH`, `DELETE /api/v2/machine-groups[/{id}]` | Owner and Administrator. `PATCH` needs the `rev` it was made from, 409 otherwise |
+| `PUT /api/v2/machines/{id}/tags` | the whole list, with the list as the caller saw it |
+| `favorite_machines` in `/api/v2/prefs` | each person's own; also on SQLite |
+
+- **A group can carry access, so entering one is giving access.** Putting a machine into a group that people have access through asks for the password; taking one out or a group nobody uses does not. The one-client rule holds for it too.
+- **A forgotten machine leaves its groups.** Before, one that came back would have been open again to the people of its old groups.
+- **Deleting a group** ends the access given through it.
+- Tags are a column of the machine (migration 0019) and grant nothing.
+- `favorite_machines` is not sent to desktops: one up to 0.16 would report an unknown name.
+- On SQLite there are no groups and tags; the answer says `managed: false`.
+
+Tests: `m14-groups` (13 checks), and `m13-isolation` asks for a group of another organization. **Open:** another browser that is open hears of
+a change to groups or tags only when it reads them again; nothing pushes them yet.
+
+Threat review: who may not manage machines cannot change any of this, and learns of a group only through a machine they see. The audit holds names of groups and tags; no secret.

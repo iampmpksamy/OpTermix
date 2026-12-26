@@ -54,7 +54,7 @@ try {
   const others = () => sql("SELECT proto_others()");
   const before = others();
   const W = (uuid, p) => sql(`SELECT optermix.uuid_to_wire('${uuid}', '${p}', NULL)`);
-  const theirs = { mc_: W("0b000000-0000-7000-8000-000000000001", "mc_"), dv_: W("0beefbee-0000-7000-8000-00000000be01", "dv_"), pr_: W("0beefbee-0000-7000-8000-00000000be05", "pr_"), core: sql("SELECT core_id FROM infrastructure.machines WHERE id = '0b000000-0000-7000-8000-000000000001'") };
+  const theirs = { mg_: W("0b000000-0000-7000-8000-0000000007b1", "mg_"), mc_: W("0b000000-0000-7000-8000-000000000001", "mc_"), dv_: W("0beefbee-0000-7000-8000-00000000be01", "dv_"), pr_: W("0beefbee-0000-7000-8000-00000000be05", "pr_"), core: sql("SELECT core_id FROM infrastructure.machines WHERE id = '0b000000-0000-7000-8000-000000000001'") };
   const phoneOfOthers = W("0beefbee-0000-7000-8000-00000000be02", "dv_");
   const secret = [
     /xeno/i, /zebracorn/, /quokkasecret/, /203\.0\.113\.77/, /\bm-[abc][1-6]\b/, /\b[abc]-(owner|operator|viewer|ex-member|suspended)\b/, /instance-admin/, /Org [ABC]\b/, /Client group/, /0[abc]000000-0000-7000/, /0beefbee-/,
@@ -105,7 +105,7 @@ try {
   record("1", "the live connection's snapshot of all topics has the owner's machine and nothing of the others", events.includes(mine.machine) && !leaks(events).length, leaks(events).join() || events);
 
   // ======== 2. every route that takes an id
-  const kinds = (p) => (p.includes("/devices/") ? "dv_" : p.includes("/pairing/") ? "pr_" : p.includes("/machines/{id}") ? "mc_" : p.includes("/terminals/{id}") || p.includes("/attach/{id}") ? "core" : null);
+  const kinds = (p) => (p.includes("/devices/") ? "dv_" : p.includes("/pairing/") ? "pr_" : p.includes("/machines/{id}") ? "mc_" : p.includes("/machine-groups/{id}") ? "mg_" : p.includes("/terminals/{id}") || p.includes("/attach/{id}") ? "core" : null);
   const differ = [], leak2 = []; let tried = 0, looked = 0;
   for (const [m, p] of routes.filter(([, p]) => p.includes("{") && p.startsWith("/api/v2"))) {
     const kind = kinds(p);

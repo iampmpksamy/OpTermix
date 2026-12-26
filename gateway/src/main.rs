@@ -22,6 +22,7 @@ mod endpoint;
 mod factor;
 mod files_v2;
 mod grants;
+mod groups;
 mod hostkey;
 mod hubkey;
 mod import;
@@ -423,11 +424,10 @@ async fn main() -> Result<()> {
         s.await??;
         _ = after.cfg.proxy_socket.as_ref().map(|(p, _)| std::fs::remove_file(p));
     }
-    // axum does not wait for upgraded sockets: give the terminal sockets up to 3 s to finish, so
-    // a v1 controller's lease is released before the process ends (TM-22; the next Hub process
-    // would otherwise find it and its M07 client would come back as an observer).
+    // axum does not wait for upgraded sockets: give them up to 3 s to finish. A terminal's lease is released before the process ends
+    // (TM-22), and a live connection hears 1001 instead of a broken connection.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while after.terminals.in_use() > 0 && std::time::Instant::now() < deadline {
+    while after.terminals.in_use() + after.bus.sockets.in_all() > 0 && std::time::Instant::now() < deadline {
         tokio::time::sleep(std::time::Duration::from_millis(25)).await;
     }
     if after.terminals.in_use() > 0 {

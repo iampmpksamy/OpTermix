@@ -122,6 +122,11 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     ("GET", "/api/v2/machines/{id}/review-preview", Manage),
     ("GET", "/api/v2/machines/{id}/merge-preview", Manage),
     ("POST", "/api/v2/machines/{id}/merge", Manage),
+    ("GET", "/api/v2/machine-groups", Filtered),
+    ("POST", "/api/v2/machine-groups", Manage),
+    ("PATCH", "/api/v2/machine-groups/{id}", Manage),
+    ("DELETE", "/api/v2/machine-groups/{id}", Manage),
+    ("PUT", "/api/v2/machines/{id}/tags", Manage),
     ("GET", "/api/v2/machines/{id}/grants", Manage),
     ("POST", "/api/v2/machines/{id}/grants", Manage),
     ("DELETE", "/api/v2/machines/{id}/grants/{grant_id}", Manage),
@@ -300,6 +305,8 @@ pub struct Audience {
     all: bool,
     /// Still a member of the organization.
     pub member: bool,
+    /// Owner or Administrator: knows of every machine and group.
+    pub lead: bool,
     machines: BTreeSet<String>,
     /// Machines and cores whose terminals, layouts and agents they may look at.
     view: BTreeSet<String>,
@@ -307,7 +314,7 @@ pub struct Audience {
 
 impl Audience {
     pub fn of(st: &AppState) -> anyhow::Result<Audience> {
-        Ok(st.db.lock().seen()?.map_or(Audience { all: true, member: true, machines: BTreeSet::new(), view: BTreeSet::new() }, |s| Audience::from_seen(&s)))
+        Ok(st.db.lock().seen()?.map_or(Audience { all: true, member: true, lead: true, machines: BTreeSet::new(), view: BTreeSet::new() }, |s| Audience::from_seen(&s)))
     }
 
     fn from_seen(s: &Seen) -> Audience {
@@ -318,6 +325,7 @@ impl Audience {
         Audience {
             all: lead && s.machines.iter().all(looks),
             member: role.is_some(),
+            lead,
             // An Auditor has no machines, whatever was granted.
             machines: s.machines.iter().filter(|m| lead || looks(m)).map(|m| m.id.clone()).collect(),
             view: s.machines.iter().filter(|m| looks(m)).flat_map(|m| std::iter::once(&m.id).chain(&m.cores)).cloned().collect(),
@@ -327,7 +335,7 @@ impl Audience {
     #[cfg(test)]
     pub fn test(machines: &[&str], view: &[&str]) -> Audience {
         let set = |x: &[&str]| x.iter().map(|s| s.to_string()).collect();
-        Audience { all: false, member: true, machines: set(machines), view: set(view) }
+        Audience { all: false, member: true, lead: false, machines: set(machines), view: set(view) }
     }
 
     #[cfg(test)]

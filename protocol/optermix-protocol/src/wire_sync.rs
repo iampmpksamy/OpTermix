@@ -528,13 +528,15 @@ pub const PREFS_FROM_SETTINGS: [&str; 13] = [
 ];
 /// Hub-only: a JSON array of `<machine_id>:<space_id>`.
 pub const PREF_FAVORITES: &str = "favorites";
+/// Machines a person marked (M14): machine ids. Hub only, like `favorites`, and never sent to a desktop: one up to 0.16 would report it.
+pub const PREF_FAVORITE_MACHINES: &str = "favorite_machines";
 /// Never synced (settings.json keys).
 pub const PREFS_DEVICE_LOCAL: [&str; 8] = ["zoom", "core", "font_size", "sounds", "option_as_alt", "terminal_scroll_speed", "telemetry", "clipboard_write"];
 /// Never synced (whole files of the app home).
 pub const PREFS_DEVICE_LOCAL_FILES: [&str; 4] = ["view.json", "window.json", "layouts", "keys.json"];
 
 pub fn is_synced_pref(key: &str) -> bool {
-    PREFS_FROM_SETTINGS.contains(&key) || key == PREF_FAVORITES
+    PREFS_FROM_SETTINGS.contains(&key) || key == PREF_FAVORITES || key == PREF_FAVORITE_MACHINES
 }
 
 /// Validates a favorites value.

@@ -153,9 +153,14 @@ pub mod pg {
             })
         });
         match r {
-            Err(e) if e.chain().filter_map(|c| c.downcast_ref::<sqlx::Error>()).any(|e| e.as_database_error().is_some_and(|d| d.message().starts_with("E_ONE_CLIENT"))) => Ok(Given::OtherClient),
+            Err(e) if one_client(&e) => Ok(Given::OtherClient),
             r => r,
         }
+    }
+
+    /// The database refused people of two clients on one machine (0014).
+    pub fn one_client(e: &anyhow::Error) -> bool {
+        e.chain().filter_map(|c| c.downcast_ref::<sqlx::Error>()).any(|e| e.as_database_error().is_some_and(|d| d.message().starts_with("E_ONE_CLIENT")))
     }
 
     async fn end(c: &mut sqlx::postgres::PgConnection, grant: &str, machine: &str, ip: &str, replaced: bool) -> Result<bool> {

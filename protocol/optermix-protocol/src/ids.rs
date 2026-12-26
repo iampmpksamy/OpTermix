@@ -31,10 +31,12 @@ pub enum IdKind {
     Member,
     /// What a person may do on a machine (M14).
     Grant,
+    /// Machines under one name (M14).
+    Group,
 }
 
 impl IdKind {
-    pub const ALL: [IdKind; 11] = [
+    pub const ALL: [IdKind; 12] = [
         IdKind::Hub,
         IdKind::Device,
         IdKind::Machine,
@@ -46,6 +48,7 @@ impl IdKind {
         IdKind::Op,
         IdKind::Member,
         IdKind::Grant,
+        IdKind::Group,
     ];
 
     pub const fn prefix(self) -> &'static str {
@@ -61,6 +64,7 @@ impl IdKind {
             IdKind::Op => "op_",
             IdKind::Member => "mb_",
             IdKind::Grant => "gr_",
+            IdKind::Group => "mg_",
         }
     }
 
