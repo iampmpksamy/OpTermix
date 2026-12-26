@@ -392,7 +392,7 @@ impl Auth {
     }
 
     /// [`Auth::session`] without refreshing the idle clock (M08 S5, TM-12): the open sockets'
-    /// 30 s re-check. Revoked, expired and idle sessions are refused all the same.
+    /// 4 s re-check. Revoked, expired and idle sessions are refused all the same.
     pub fn session_peek(&self, token: &str) -> Result<Option<Session>> {
         self.live(token, false)
     }

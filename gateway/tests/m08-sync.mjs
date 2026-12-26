@@ -166,7 +166,7 @@ async function restartHub(base) {
 let info, core;
 const sockets = [];
 try {
-  info = JSON.parse(sandbox(["hub-start", RUN, String(port)], { REA_HUB_NAME: "S5 Sync Hub", REA_HUB_CONNECTORS: "0" }).trim().split("\n").pop());
+  info = JSON.parse(sandbox(["hub-start", RUN, String(port)], { REA_HUB_NAME: "S5 Sync Hub", REA_HUB_CONNECTORS: "0", REA_GW_MAX_TERMINALS: "64" }).trim().split("\n").pop());
   const ws = info.workspace;
   const A = client(info.hub);
   const token = readFileSync(info.setup_token_file, "utf8").trim();
@@ -476,7 +476,7 @@ try {
   // A start whose reply is "lost": the identical body is sent again more than 15 s later (below).
   const lateOp = { op_id: opId(), issued_at: Date.now(), client_id: clientId(), kind: "shell", cwd: ws, cols: 80, rows: 24, place: { none: {} } };
   const lateFirst = await A.call("POST", `/api/v2/machines/${MID}/terminals`, lateOp);
-  // TM-12: revoking session B closes its sync socket and its v2 terminal socket with 4401 within 30 s.
+  // TM-12: revoking session B closes its sync socket and its v2 terminal socket with 4401 within 5 s.
   const SB = syncSocket(B); sockets.push(SB);
   const VB = v2(B, coreId, race, { cols: 80, rows: 24, mode: "observe", fit: "keep", client_id: clientId() }, { cookie: B.cookie }); sockets.push(VB);
   await Promise.all([SB.open, VB.open]);
@@ -485,6 +485,7 @@ try {
   const bId = bSessions.find((x) => x.current)?.id;
   const tRevoke = now();
   const rv = await A.call("DELETE", `/api/v1/sessions/${bId}`);
+  const closedAt = Promise.all([SB, VB].map(async (x) => { await until(() => x.closed !== null, 36000, 20); return x.closed !== null ? now() : Infinity; }));
   // Meanwhile, with session C:
   // the per-session cap on sync sockets (8): a 9th closes with 4429;
   const capped = [];
@@ -531,11 +532,31 @@ try {
     opsBig.status === 413 && opsBig.code === "too_large" && leaseBig.status === 413 && leaseBig.code === "too_large" && startBig.status === 413 && startBig.code === "too_large" && patchBig.status === 413 && anonBig.status === 401,
     `ops ${opsBig.status}/${opsBig.code} lease ${leaseBig.status}/${leaseBig.code} start ${startBig.status}/${startBig.code} patch ${patchBig.status} anon ${anonBig.status}`);
   // Back to the revoked session B.
-  await until(() => SB.closed !== null && VB.closed !== null, 36000, 200);
-  const revokedIn = now() - tRevoke;
+  const revokedIn = Math.max(...(await closedAt).map((t) => t - tRevoke));
   metrics.revoked_sockets_closed_ms = Math.round(revokedIn);
-  record("TM-12: revoking a session closes its rea-sync.v1 and rea-terminal.v2 sockets with 4401 within 30 s",
-    rv.status === 200 && rv.json?.revoked === true && SB.closed === 4401 && VB.closed === 4401 && revokedIn <= 31000, `sync ${SB.closed}, v2 ${VB.closed} after ${Math.round(revokedIn)} ms`);
+  record("TM-12: revoking a session closes its rea-sync.v1 and rea-terminal.v2 sockets with 4401 within 5 s",
+    rv.status === 200 && rv.json?.revoked === true && SB.closed === 4401 && VB.closed === 4401 && revokedIn <= 5200, `sync ${SB.closed}, v2 ${VB.closed} after ${Math.round(revokedIn)} ms`);
+  // M14-S6 (#121), CONTROL-PLANE 11.3: 50 open sockets of two sessions; one session is revoked.
+  for (const s of sockets.splice(0)) try { s.sock.close(); } catch {}
+  await sleep(500);
+  const many = async () => {
+    const c = client(info.hub), l = await c.login(); c.cookie = l.cookie; c.csrf = l.csrf;
+    const id = (await c.call("GET", "/api/v1/sessions")).json.sessions.find((x) => x.current).id, open = [];
+    for (let i = 0; i < 8; i++) { const k = syncSocket(c); open.push(k); await k.open; k.subscribe(); }
+    for (let i = 0; i < 17; i++) { const k = v2(c, coreId, race, { cols: 80, rows: 24, mode: "observe", fit: "keep", client_id: clientId() }); open.push(k); await k.open; }
+    sockets.push(...open);
+    await until(() => open.slice(0, 8).every((k) => k.msgs.some((m) => m.type === "snapshot")) && open.slice(8).every((k) => k.hello()), 10000);
+    return { id, open };
+  };
+  const D = await many(), F = await many();
+  const ready = [...D.open, ...F.open].filter((k) => k.closed === null).length, t50 = now();
+  await A.call("DELETE", `/api/v1/sessions/${D.id}`);
+  const times = (await Promise.all(D.open.map(async (k) => { await until(() => k.closed !== null, 31000, 20); return k.closed === 4401 ? now() - t50 : Infinity; }))).sort((x, y) => x - y);
+  const p = (q) => Math.round(times[Math.min(times.length - 1, Math.ceil(times.length * q) - 1)]);
+  metrics.revoke_50 = { p50_ms: p(0.5), p99_ms: p(0.99), max_ms: Math.round(times.at(-1)) };
+  await sleep(4500);
+  record("revocation with 50 open sockets of two sessions: the revoked one's 25 close with 4401 within 5 s (p99) and 30 s (all); the other's 25 stay open",
+    ready === 50 && p(0.99) <= 5000 && times.at(-1) <= 30000 && F.open.every((k) => k.closed === null), `${ready} open; ${JSON.stringify(metrics.revoke_50)}; other session closed ${F.open.filter((k) => k.closed !== null).length}`);
   // The lost-reply retry, well over 15 s after issued_at: the stored answer, nothing started twice.
   while (Date.now() - lateOp.issued_at < 16500) await sleep(250);
   const lateAgain = await A.call("POST", `/api/v2/machines/${MID}/terminals`, lateOp);

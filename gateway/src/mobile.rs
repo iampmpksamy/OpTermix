@@ -213,14 +213,14 @@ pub struct Mobile {
     /// device was revoked asks this on every message, without touching the database).
     cut: Mutex<HashSet<String>>,
     /// Bumped by every revocation and when phones and tablets are turned off: open mobile sockets
-    /// wait on it and re-check themselves at once instead of at their next 30 s tick.
+    /// wait on it and re-check themselves at once instead of at their next tick.
     changes: tokio::sync::watch::Sender<u64>,
 }
 
 const TEN_MIN_MS: u64 = 600_000;
 
 /// A device counts as online this long after its last verified request or socket re-check
-/// (sockets are re-checked every 30 s).
+/// (sockets are re-checked every 4 s).
 const ONLINE_MS: u64 = 60_000;
 /// Lapsed nonces are deleted at most this often.
 const PURGE_EVERY_MS: u64 = 30_000;
@@ -286,7 +286,7 @@ impl Mobile {
     }
 
     /// Revokes a mobile device (the owner, or the device itself). Its next request answers
-    /// `403 revoked` and its sockets close at their next re-check (30 s or less). False when it
+    /// `403 revoked` and its sockets close at their next re-check (4 s or less). False when it
     /// was already revoked.
     pub fn revoke(&self, id: &str, reason: &str, actor: &str, ip: &str, now: u64) -> Result<bool, DeviceError> {
         match store::revoke(&mut self.db.lock(), id, reason, actor, ip, now)? {
@@ -627,7 +627,7 @@ pub fn socket_cut(st: &AppState, device: Option<&str>) -> bool {
     device.is_some_and(|d| !active(st) || st.mobile.is_cut(d))
 }
 
-/// For ws.rs `still_valid` (the 30 s re-check of an open socket): `None` when the socket is not
+/// For ws.rs `still_valid` (the 4 s re-check of an open socket): `None` when the socket is not
 /// a mobile device's; else whether its device may still hold it (mobile devices on, the device
 /// live, and the socket's id the device's). The upgrade was verified by [`guard`]; its headers
 /// are the socket's, so the device id in them is the verified one.
@@ -1193,7 +1193,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// The 30 s re-check of an open socket, and the lease label.
+    /// The 4 s re-check of an open socket, and the lease label.
     #[tokio::test]
     async fn a_mobile_socket_lives_while_its_device_does() {
         let (dir, st) = hub("socket");

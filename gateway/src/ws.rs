@@ -1,4 +1,4 @@
-//! What every terminal socket shares: the limit on open ones, the 30 s re-check of its session, and the label of who holds control. The
+//! What every terminal socket shares: the limit on open ones, the 4 s re-check of its session, and the label of who holds control. The
 //! socket itself is `rea-terminal.v2` (attach_v2.rs, relay.rs). `rea-terminal.v1` and the other machine routes of `/api/v1` were removed
 //! in M14-S7 (#122).
 
@@ -45,7 +45,7 @@ impl Terminals {
     }
 }
 
-/// The socket's upgrade guard again, for the 30 s re-check: no device credential, the exact
+/// The socket's upgrade guard again, for the 4 s re-check: no device credential, the exact
 /// Origin, and the same live session (the same cookie parser as the upgrade). Revoked, expired
 /// and idle sessions fail it. Only `active` (input was typed since the last re-check) refreshes
 /// the session's idle clock: an open page by itself never keeps a session alive (TM-12).
@@ -132,7 +132,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// TM-12: an open socket's 30 s re-check does not keep an idle session alive; a session idle
+    /// TM-12: an open socket's 4 s re-check does not keep an idle session alive; a session idle
     /// past `session_idle` (600 s in tests) is refused by it, and only typed input counts.
     #[test]
     fn the_re_check_does_not_refresh_the_idle_clock() {
