@@ -133,7 +133,8 @@ pub const CREDENTIAL_LIFETIME_MS: u64 = 90 * 24 * 3600 * 1000;
 pub const ROTATION_INTERVAL_MS: u64 = 30 * 24 * 3600 * 1000;
 pub const PREV_KEY_VALID_MS: u64 = 24 * 3600 * 1000;
 pub const REAUTH_MS: u64 = 10 * 60 * 1000;
-pub const SESSION_REVALIDATE_MS: u64 = 30_000;
+/// How often an open socket asks whether its session still holds. A revocation may take 5 s (OD-10).
+pub const SESSION_REVALIDATE_MS: u64 = 4_000;
 
 // ---- mobile devices (M10, ADR-21) -----------------------------------------------------------
 /// A P-256 public key on the wire: the uncompressed point `04 || X || Y`.

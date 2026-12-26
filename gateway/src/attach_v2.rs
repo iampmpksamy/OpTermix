@@ -3,7 +3,7 @@
 //!
 //! `GET /api/v2/attach/{core_id}/{address}?cols&rows&mode=auto|observe|take&fit=keep|reflow
 //! &resumed=0|1&client_id=cl_…[&epoch=N]`, exact Origin and the owner's cookie (re-checked every
-//! 30 s, with the Origin; close 4401). Only canonical `tN` (or `<alias>/tN` on a Hub-SSH machine).
+//! 4 s, with the Origin; close 4401). Only canonical `tN` (or `<alias>/tN` on a Hub-SSH machine).
 //!
 //! - The mode comes from the LeaseBook: `auto` grants when the terminal is free (Hub-owned cores
 //!   have no desktop), keeps the lease on `resumed=1` with the current `epoch`, else observes;
@@ -350,7 +350,7 @@ async fn run(st: AppState, mut socket: WebSocket, core_id: String, address: Stri
             }
             _ = check.tick() => {
                 // Revoked, expired or idle sessions (or a request no longer from our Origin) lose
-                // their terminals within 30 s.
+                // their terminals within 5 s.
                 if !ws::still_valid(&st, &headers, &session_id, std::mem::take(&mut active)) {
                     close_with(&mut socket, close::AUTH, "session ended").await;
                     break;

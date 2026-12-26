@@ -638,7 +638,7 @@ Close codes: 4401, 4403, 4413, 4429, 1001.
   ring head, or a receiver the broadcast had to skip). A snapshot always follows; its `seq` is
   where live events continue, with no event lost or sent twice in between.
 - `{type:'ping'}` is answered with `{type:'heartbeat', epoch, seq}` (seq: the last sent).
-- Close codes used: 4401 (the 30 s re-check failed: session ended, revoked or idle, or the
+- Close codes used: 4401 (the 4 s re-check failed: session ended, revoked or idle, or the
   request's Origin is no longer allowed), 4400 (a message other than `subscribe`/`ping`, or a
   binary frame), 4413 (a message over 64 KiB), 4429 (over a rate limit, below), 1001 (the Hub is
   stopping).
@@ -647,7 +647,7 @@ Close codes: 4401, 4403, 4413, 4429, 1001.
   open sync sockets per Hub session and 64 in all (a socket over the cap is accepted and closed at
   once with 4429, since a refused handshake carries no code). The server's own `overflow`
   resyncs do not count.
-- The 30 s re-check does not refresh the session's idle clock: a page left open does not keep a
+- The 4 s re-check does not refresh the session's idle clock: a page left open does not keep a
   session alive past `REA_GW_IDLE_MINUTES` (TM-12). Requests do; on terminal sockets, input typed
   since the last re-check does.
 - `holder.you` in `leases` and `terminals` values is true on the sockets of the holder's own Hub

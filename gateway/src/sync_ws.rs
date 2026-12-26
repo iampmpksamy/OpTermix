@@ -1,5 +1,5 @@
 //! `rea-sync.v1` (M08 slice S5; contract client_sync_api REALTIME, docs/SYNC-PROTOCOL.md):
-//! `GET /api/v2/events`, exact Origin and the owner's cookie (re-checked every 30 s with the
+//! `GET /api/v2/events`, exact Origin and the owner's cookie (re-checked every 4 s with the
 //! Origin; close 4401).
 //!
 //! - The client sends `{type:'subscribe', since:{epoch, seq}|null, topics:[…]}` (again at any
@@ -17,7 +17,7 @@
 //!   `subscribe` or `ping`), 4413 (a message over 64 KiB), 4429 (more than 10 messages a second
 //!   (burst 20), more than 5 `subscribe` in a row (one more every 2 s: each may build a snapshot),
 //!   or a ninth socket of one Hub session / the 65th in all), 1001 (the Hub is stopping).
-//! - The 30 s session re-check never refreshes the session's idle clock: a page left open does not
+//! - The 4 s session re-check never refreshes the session's idle clock: a page left open does not
 //!   keep a session alive (TM-12).
 //!
 //! - M14-S3: a person sees the machines and terminals that their role and grants allow (`authz::Audience`), in the snapshot and in the

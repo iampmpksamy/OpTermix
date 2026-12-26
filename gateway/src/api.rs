@@ -110,7 +110,7 @@ pub fn session(st: &AppState, headers: &HeaderMap) -> R<Session> {
     st.auth.session(token).map_err(internal)?.ok_or_else(|| err(StatusCode::UNAUTHORIZED, "unauthenticated", "Your session ended; sign in again"))
 }
 
-/// [`session`] without refreshing the session's idle clock (M08 S5, TM-12): the 30 s re-check of
+/// [`session`] without refreshing the session's idle clock (M08 S5, TM-12): the 4 s re-check of
 /// open sockets, so an open page by itself never keeps a session alive.
 pub fn session_peek(st: &AppState, headers: &HeaderMap) -> R<Session> {
     if let Some(m) = crate::mobile::current() {

@@ -18,7 +18,7 @@
 //! channel, never the Hub's memory, and a busy one never floods the connector. Input goes to the connector only while
 //! the stream is in control mode; anything else is dropped and counted (`input_refused`), and the
 //! connector checks the lease again. Nothing is buffered or replayed. The session is re-checked
-//! every 30 s like every terminal socket.
+//! every 4 s like every terminal socket.
 //!
 //! Input and resizes of a control stream share the link's outbound budget (200 messages per
 //! second, burst 1000, with credit): what does not fit is dropped, never queued or replayed, and
