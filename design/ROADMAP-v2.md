@@ -246,7 +246,7 @@ cleanup; and what must be closed before it starts (section 4).
 - **Scope.** C3 roles, machine grants (`view`, `arrange`, `control`, `start`, `end`, `files`, `git`,
   `commit`, `agent_answer`, `vault_use`, `files_write`, `tasks`, `approve`, plus `nas_admin` (Q13, approved
   2026-12-11)), audience filtering, revocation propagation; C5 organization and client columns, groups,
-  tags, favourites, edits from every client, **add a machine from the desktop and Android apps**,
+  tags, favourites, edits from every client, **add a machine from the desktop and Android apps** (moved to M15 by the owner, 2026-12-27),
   local-mode import (`GAP-ANALYSIS.md:40,136`); C8 durable event log, cursors, snapshot recovery,
   tombstones, offline-queue rules (`design/architecture/SYNC-ENGINE.md`); grant checks on E2 streams
   and E6 Files and Git; v1 machine routes closed (`CONTROL-PLANE.md:229`). Used by one person until
@@ -822,7 +822,7 @@ GitHub plan).
 | 3 | M13 | CI with hand-run suites, scans, SBOM | M12 | OK |
 | 4 | M13 | F1, F3, F4, F5 corrections | M11 (design, prototype) | OK |
 | 5 | M14 | PostgreSQL, tenant ids, RLS, people and sessions | M13 | OK |
-| 6 | M14 | add-machine in desktop and Android apps | M14 | OK (same) |
+| 6 | M15 | add-machine in desktop and Android apps (moved from M14 by the owner, 2026-12-27) | M14 registry, M15 vault | OK |
 | 7 | M15 | `vault_use` grant and the chain | M14 | OK (was row 2 of `GAP-ANALYSIS.md:113`, fixed by OD-8) |
 | 8 | M15 | tamper-evident record of vault use | M13 | OK (was row 3, fixed by OD-8) |
 | 9 | M15 | encrypted scheduled backups | M13 | OK (was row 4, fixed by OD-8) |

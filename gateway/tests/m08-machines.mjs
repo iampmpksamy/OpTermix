@@ -35,7 +35,7 @@
 // known_hosts unchanged; finding 9).
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -565,6 +565,18 @@ try {
       JSON.stringify(failedAliases) === JSON.stringify(["fx2"]) && !(await hubM()).some((m) => m.display_name === "fxn"),
     `${nouserKey?.trust} ${nouserKey?.known_as} ${r.status} ${r.json?.error?.code} "${String(r.json?.error?.message ?? "").slice(0, 160)}" aliases=${JSON.stringify(failedAliases)}`);
   metrics.failed_add_outcome = r.json?.error?.code;
+
+  // ======================= no key material anywhere (MACHINE-REGISTRY section 11 item 7) =============
+  // The key with which the Hub's ssh signs in, looked for in every answer about machines, the live connection, the Hub's log and data.
+  const secret = readFileSync(resolve(ROOT, ".tools/ssh-test/id_ed25519"), "utf8").split("\n").filter((l) => l && !l.startsWith("-----"));
+  const answers = await Promise.all(["machines", "machines/sightings", "machines/import/preview", "machine-groups", "sync/status", "runtime"].map(async (p) => JSON.stringify((await A.call("GET", `/api/v2/${p}`)).json)));
+  const kept = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.isFile()) kept.push(readFileSync(p, "latin1")); } };
+  const folder = dirname(info.setup_token_file), log = join(dirname(folder), "gateway.log");
+  walk(folder);
+  const texts = [...answers, ...kept, readFileSync(log, "latin1")];
+  record("no answer about machines, no file of the Hub's data and no log line holds the private key that its ssh uses",
+    secret.length >= 3 && answers.every((x) => x.length > 2 || x === "[]") && kept.length >= 2 && !texts.some((t) => t.includes("PRIVATE KEY") || secret.some((l) => t.includes(l))), `${secret.length} ${answers.map((x) => x?.length)} ${kept.length}`);
 } catch (e) {
   record("suite ran to the end", false, e.stack || String(e));
 } finally {

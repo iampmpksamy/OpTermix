@@ -1,6 +1,6 @@
 # M14-S5 (#120): the machine registry
 
-**State 2026-12-26: part 1 of the slice.** Built in parts, because it touches every app.
+**State 2026-12-27: built, except part 3b, which the owner moved to M15.** In parts, because it touches every app.
 
 | Part | State |
 |---|---|
@@ -9,7 +9,7 @@
 | 2b. The list with filters on the web (board `V2-Web-Machine-Registry`) | built, below |
 | 2c. Giving access to a whole group | built, below |
 | 3a. Adding a machine with an `op_id` | built, below |
-| 3b. Adding a machine from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | waits for the owner: it gives phones and desktops a right they do not have today |
+| 3b. Adding a machine from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | moved to M15 (#128) by the owner on 2026-12-27: it needs the vault, and gives phones and desktops a right they do not have today |
 | 4. SSH fixtures for M15 | built, below |
 
 ## Part 1: what two screens show
@@ -78,3 +78,17 @@ until it has an answer. Test: `m08-machines`, against an SSH server.
 jump host, and one behind it without a port or a way out. Host keys, the account's key and the password are made for the run. `down` removes
 all of it by name. `selftest` (12 checks, in CI) shows each promise, that nothing of one run opens another, that a changed host key is
 refused, and that no key or password is in the settings or logs of a container (TM-26).
+
+## MACHINE-REGISTRY section 11
+
+| Item | Result |
+|---|---|
+| 1 created on Android, seen everywhere within 2 s | moved to M15 (#128) with part 3b |
+| 2 two edits from the same `rev` | `m08-sync`: one succeeds, the other gets 409 with the current record; `m14-groups` for groups and tags |
+| 3 a repeated create | `m08-machines`, part 3a |
+| 4 the move of today's data keeps ids, history and sightings | `import-test.sh`, `cutover-test.sh`; on a copy of the owner's database 19 of 19 (`owner-copy-test.sh`, M13) |
+| 5 one machine seen from two places gives one record | `m08-machines`: the same server through a desktop and through the Hub is known by its core and can only be linked, not added again. Not with two desktops: the rule is the same, one record for a core, and the database holds it (`machines_core`) |
+| 6 forgetting ends access | `m08-machines` (410); its grants end with it, and open terminals ask every 4 s (M14-S6, M14-S8) |
+| 7 no key material in answers, events, logs | `m08-machines`: the key of the Hub's ssh is in no answer about machines, no file of the Hub's data and no log line |
+
+Loading, empty and refused states follow the shared boards (`V2-State-Loading-Empty-Offline`, `V2-State-Errors-Denied`) and `V2-Web-Access-Cases`.
