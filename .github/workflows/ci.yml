@@ -593,7 +593,7 @@ jobs:
           # Terminals and agents start in bash (history, Up arrow), not dash.
           docker exec rea-ci-gateway-1 sh -c 'test "$SHELL" = /bin/bash && "$SHELL" -ic "set -o" 2>/dev/null | grep -Eq "^history[[:space:]]+on"'
           curl -fsS http://127.0.0.1:8787/api/v1/ready
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v1/terminals)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/v2/terminals)" = 401
           REA_VERSION=ci REA_UID=10001 docker compose -p rea-ci down -v
 
   # ---- from ci-connector --------------------------------------------------------------------------

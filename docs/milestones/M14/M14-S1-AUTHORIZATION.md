@@ -35,7 +35,7 @@ read from `authz.rs`. CI runs it in `hub-suites`.
 
 - **Taking control inside an open terminal** needs `control`; today the socket asks only for `view` when it opens. #123 (S8).
 - Lists and the live connection hold every machine of the organization; #118 (S3). Open sockets after a grant ended; #121 (S6).
-- The machine routes of `/api/v1` are for Owner and Administrator only, without a look at grants. The web app still uses three of them. #122 (S7).
+- The machine routes of `/api/v1` are removed since #122 (S7).
 
 None of these matters before a second person exists; M17 adds the first one.
 

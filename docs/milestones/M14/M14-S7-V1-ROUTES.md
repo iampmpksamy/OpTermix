@@ -3,7 +3,7 @@
 | Step | What | State |
 |---|---|---|
 | 1 | the web app needs none of them any more | built 2026-12-26 |
-| 2 | the test suites move to `/api/v2`, then the routes are removed | open |
+| 2 | the test suites move to `/api/v2`; the routes are removed | built 2026-12-26 |
 
 ## Step 1
 
@@ -18,8 +18,14 @@ Tests: `m08-sync` (the Hub's own core), `m08-files` (a desktop: refused by its p
 
 ## Step 2
 
-Users of the old routes that are left: `gateway/tests/{e2e,agents-e2e,lifetime-e2e,m08-sync,m08-connector,m08-security,m10-mobile}.mjs` and
-the Android device test `PairingFlowTest`. A web page of 0.16.0 or older that is still open when the Hub is upgraded loses its fallback; reloading helps.
+- 18 routes and the socket `rea-terminal.v1` are gone from the Hub. `/api/v1` is what is left: health, setup, sign-in, sessions, password and the summary.
+- `authz.rs` has no line for them, so its test shows that none is left.
+- The Hub still removes a control lease that an older Hub left for a v1 socket when it crashed.
+- `e2e`, `lifetime-e2e`, `m08-sync`, `m08-connector`, `m08-security`, `m08-pairing`, `m10-mobile` and the Android device test use `/api/v2`. Files and Git of
+  the Hub's own core were tested twice; `m08-files` keeps them. `agents-e2e` (real, signed-in agents, by hand) and the Android device
+  test are changed but **not run**.
+- **For clients:** the web app comes with the Hub, so it fits. The Android app and the connector never used these routes. A page of 0.16.0 or older that is still
+  open must be reloaded once. Own scripts that call them must move to `/api/v2`.
 
 ## Threat review
 

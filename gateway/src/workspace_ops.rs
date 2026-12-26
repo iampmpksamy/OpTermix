@@ -176,7 +176,7 @@ pub async fn get_workspace(State(st): State<AppState>, headers: HeaderMap, Path(
     };
     let resp = match endpoint::resolve_route(&st, &id).await {
         Ok(Route::Connector(link)) => {
-            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
+            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers));
             let got = link.request("workspace.get", None, db::now_ms(), &client, json!({})).await.and_then(|v| {
                 serde_json::from_value::<optermix_protocol::wire_connector::WorkspaceDoc>(v).map_err(|e| LinkError::Remote(optermix_protocol::wire_connector::ErrorBody::new(optermix_protocol::wire_connector::ErrorCode::Internal, e.to_string())))
             });
@@ -359,7 +359,7 @@ pub async fn workspace_ops(State(st): State<AppState>, ConnectInfo(peer): Connec
     let ep = match endpoint::resolve_route(&st, &id).await {
         Ok(Route::Local(ep)) => ep,
         Ok(Route::Connector(link)) => {
-            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
+            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers));
             return connector_edit(&st, &link, &client, &req, &ip).await;
         }
         Err(e) => {
@@ -430,7 +430,7 @@ pub async fn end_terminal(State(st): State<AppState>, ConnectInfo(peer): Connect
     let machine = match endpoint::connector_for_core(&st, &core_id) {
         Some(Err(e)) => return finish(&st, &op_id, e.status(), error(e.code(), &e.message())),
         Some(Ok(link)) => {
-            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers, false));
+            let client = crate::link::owner_client(&s.id, &crate::ws::client_label(&headers));
             match link.request("terminal.end", Some(&op_id), issued_at, &client, json!({"address": address, "confirm": "end"})).await {
                 Ok(_) => link.machine_id.clone(),
                 // It may have run: the client looks before it acts again.
@@ -505,7 +505,7 @@ pub async fn start_terminal(State(st): State<AppState>, ConnectInfo(peer): Conne
                 Ok(OpState::Done(code, v)) => return stored(code, v),
                 Err(r) => return r,
             }
-            let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers, false));
+            let client = crate::link::client_ref(&req.client_id, &s.id, &crate::ws::client_label(&headers));
             return connector_start(&st, &link, &client, &req, &ip).await;
         }
         Ok(Route::Local(ep)) => ep,
@@ -623,8 +623,7 @@ fn hub_core_argv(req: &TerminalStartRequest) -> Result<Option<Vec<String>>, (&'s
     }
 }
 
-/// The argv of a registry agent on a Hub-owned machine (TM-25), shared by `/api/v2` and the M07
-/// `POST /api/v1/terminals` (S11-S14 integration review): that agent of the Hub's registry inside
+/// The argv of a registry agent on a Hub-owned machine (TM-25): that agent of the Hub's registry inside
 /// the machine's login shell ([`registry::launch`]). Refused (message, audit reason): an unknown
 /// agent, and a one-word task for an agent that takes its task as a bare argument (it could name
 /// one of the CLI's own commands, as the connector refuses too; review S11). The task itself must

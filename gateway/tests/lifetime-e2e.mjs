@@ -1,6 +1,7 @@
 // HERDR REA M07 Phase J: what survives a gateway restart and a core restart, measured with
 // real process ids. Run by scripts against a gateway from scripts/m07-gateway-run.sh.
 //   node gateway/tests/lifetime-e2e.mjs <base> <token-file> <sandbox-dir> <core-session> <core-binary> [out]
+import { hubCore } from "./hub-v2.mjs";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 
@@ -13,22 +14,11 @@ let cookie = "", csrf = "";
 async function api(method, path, body) {
   const headers = { "content-type": "application/json", origin, ...(cookie ? { cookie } : {}), ...(csrf ? { "x-csrf-token": csrf } : {}) };
   try {
-    const r = await fetch(base + "/api/v1" + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(base + (path.startsWith("/api/") ? "" : "/api/v1") + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: r.status, json: await r.json().catch(() => null), headers: r.headers };
   } catch { return { status: 0, json: null }; }
 }
-function attach(address, mode = "") {
-  const sock = new WebSocket(base.replace(/^http/, "ws") + `/api/v1/attach/${address}?cols=100&rows=30${mode ? `&mode=${mode}` : ""}`, { protocols: ["rea-terminal.v1"], headers: { origin, cookie } });
-  sock.binaryType = "arraybuffer";
-  const t = { text: "", control: [], closed: null, sock };
-  const dec = new TextDecoder();
-  sock.onmessage = (e) => (typeof e.data === "string" ? t.control.push(JSON.parse(e.data)) : (t.text += dec.decode(e.data, { stream: true })));
-  sock.onclose = (e) => (t.closed = e.code);
-  sock.onerror = () => {};
-  t.until = async (p, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (p(t)) return true; await sleep(100); } return false; };
-  t.type = (s) => sock.send(new TextEncoder().encode(s));
-  return t;
-}
+const hub = hubCore({ base, origin, api, cookie: () => cookie }), { attach } = hub;
 const alive = (pid) => spawnSync("kill", ["-0", String(pid)]).status === 0;
 const ws = `${sandbox}/ws`;
 
@@ -39,8 +29,8 @@ cookie = (login.headers.get("set-cookie") || "").split(";")[0];
 csrf = login.json.csrf;
 
 // A program that records each start, then waits.
-let r = await api("POST", "/terminals", { kind: "shell", cwd: ws, name: "life" });
-const addr = r.json.address;
+let r = await hub.start({ cwd: ws, name: "life" });
+const addr = r.address;
 const a = attach(addr);
 await a.until((t) => t.control.some((c) => c.type === "hello"));
 a.type("echo started >> runs.txt; exec sleep 1000\r");
@@ -57,11 +47,11 @@ record("gateway stopped: program still running", alive(sleepPid), `pid ${sleepPi
 execFileSync("bash", ["-c", `cd ${process.cwd()} && REA_KEEP=1 bash scripts/m07-gateway-run.sh restart-gateway ${sandbox.split("/").pop()}`]);
 let up = false;
 for (let i = 0; i < 50 && !up; i++) { up = (await api("GET", "/health")).status === 200; await sleep(200); }
-r = await api("GET", "/terminals");
+for (let i = 0; i < 50; i++) { r = await hub.list(); if (r.status !== 200 || r.terminals.some((t) => t.address === addr)) break; await sleep(200); }
 record("gateway restarted: same session cookie still valid", r.status === 200, r.status);
 const b = attach(addr);
 await b.until((t) => t.control.some((c) => c.type === "hello"));
-record("gateway restarted: reattached to the same program", alive(sleepPid) && r.json.terminals.some((t) => t.address === addr), `pid ${sleepPid} alive=${alive(sleepPid)}`);
+record("gateway restarted: reattached to the same program", alive(sleepPid) && r.terminals.some((t) => t.address === addr), `pid ${sleepPid} alive=${alive(sleepPid)}`);
 
 // 2. Core restart: the program ends; it is not re-run; the browser is told and reattaches.
 execFileSync(core, ["server", "stop"], { env: { ...process.env, HC_SESSION: session, XDG_STATE_HOME: `${sandbox}/state` } });
@@ -70,13 +60,13 @@ record("core stopped: browser told the stream was lost", lost, JSON.stringify(b.
 await sleep(1000);
 record("core stopped: the program ended (pid gone)", !alive(sleepPid), `pid ${sleepPid}`);
 let back = null;
-for (let i = 0; i < 40 && !back; i++) { const l = await api("GET", "/terminals"); back = l.json?.terminals?.find((t) => t.address === addr); await sleep(500); }
-record("core back: the terminal is there again (kept, with a fresh shell)", !!back && back.foreground !== "sleep", JSON.stringify(back && { address: back.address, foreground: back.foreground, pid: back.pid }));
+for (let i = 0; i < 40 && !back; i++) { const l = await hub.list(); back = l.terminals.find((t) => t.address === addr && t.pid !== sleepPid && t.state === "live"); await sleep(500); }
+record("core back: the terminal is there again (kept, with a fresh shell)", !!back && !JSON.stringify(back.foreground ?? "").includes("sleep"), JSON.stringify(back && { address: back.address, foreground: back.foreground, pid: back.pid }));
 // M12-S8 (#103): the stream from before the restart may still hold the control lease, and then a
 // new viewer only observes and its keys are dropped (seen on a hosted CI runner): close it and take.
 b.sock.close();
 await b.until((t) => t.closed !== null, 5000);
-const c = attach(addr, "take");
+const c = attach(addr, { mode: "take" });
 await c.until((t) => t.control.some((x) => x.type === "hello"));
 record("after the restart this browser controls the terminal", c.control.some((x) => x.type === "hello" && x.mode === "control"), JSON.stringify(c.control.find((x) => x.type === "hello")?.mode));
 await sleep(1500);

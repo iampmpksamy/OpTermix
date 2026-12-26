@@ -321,7 +321,7 @@ try {
     await A.device("GET", "/api/v2/devices", undefined, { headers: { authorization: `Bearer ${sr.sig}` } }),
     await A.device("GET", "/api/v2/devices", undefined, { headers: { "x-rea-device-id": ap1.device_id, "x-rea-device-sig": sr.sig } }),
     await A.call("GET", "/api/v2/devices", undefined, { headers: { "x-rea-device-id": ap1.device_id } }),
-    await A.device("GET", "/api/v1/terminals", undefined, { headers: { authorization: `Rea-Device ${ap1.device_id} ${sr.sig}` } }),
+    await A.device("GET", "/api/v1/sessions", undefined, { headers: { authorization: `Rea-Device ${ap1.device_id} ${sr.sig}` } }),
     await A.device("POST", `/api/v2/devices/${apA.device_id}/revoke`, sr, { headers: { "x-rea-device-id": ap1.device_id } }),
     await A.call("PUT", "/api/v2/settings/ecosystem", { connectors_enabled: false }, { headers: { authorization: `Bearer ${sr.sig}` } }),
     await A.device("GET", "/api/v2/pairing/requests", undefined, { headers: { "x-rea-device-sig": sr.sig } }),

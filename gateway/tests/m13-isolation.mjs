@@ -64,7 +64,7 @@ try {
   const leaks = (text, sent = []) => secret.filter((r) => r.test(sent.reduce((t, s) => t.replaceAll(s, "<sent>"), text))).map(String);
   record("setup", "three other organizations with a machine, desktop, phone, session, settings and an open pairing each have rows in the database",
     before.includes("infrastructure.machines") && sql("SELECT count(*) FROM infrastructure.machines") === "13" && leaks(sql("SELECT string_agg(d::text, ' ') FROM identity.devices d")).length > 0, before);
-  record("setup", `the route list was read: ${routes.length} routes`, routes.length > 90 && routes.filter(([, p]) => p.includes("{id}")).length > 35, String(routes.length));
+  record("setup", `the route list was read: ${routes.length} routes`, routes.length > 80 && routes.filter(([, p]) => p.includes("{id}")).length > 35, String(routes.length));
 
   // ======== the callers
   const text = async (r) => `${r.status} ${await r.text()}${["location", "content-disposition"].map((k) => r.headers.get(k) ?? "").join("")}`;
@@ -89,7 +89,7 @@ try {
     const a = await ask(m, p); if (a.startsWith("200")) answered++;
     const l = leaks(a); if (l.length) bad.push(`${who} ${p}: ${l}`);
   }
-  record("1", `${plain.length} lists and pages, as the owner and as the phone: ${answered} answers, nothing of the others`, !bad.length && answered >= 23, bad.join("; ") || String(answered));
+  record("1", `${plain.length} lists and pages, as the owner and as the phone: ${answered} answers, nothing of the others`, !bad.length && answered >= 20, bad.join("; ") || String(answered));
   const own = await asOwner("GET", "/api/v2/machines"), ownDevices = await asOwner("GET", "/api/v2/devices");
   record("1", "the owner's own machine, desktop and phone are there", own.includes(mine.machine) && ownDevices.includes(mine.id) && ownDevices.includes(phone.id), own);
   // The same through the parameters of a list.
@@ -132,10 +132,9 @@ try {
   });
   const [ta, tn] = [await attach(theirs.core), await attach("f".repeat(32))];
   record("2", "a terminal of the others is refused like one that does not exist", ta === tn && !ta.endsWith("open"), `${ta} <> ${tn}`);
-  // v1 names things by alias, session and address.
-  const v1 = [["DELETE", `/api/v1/sessions/${sha256("xenosession").toString("hex")}`], ["DELETE", `/api/v1/sessions/${sha256("xenosession").toString("hex").slice(0, 16)}`], ["DELETE", "/api/v1/machines/xenoalias"], ["POST", "/api/v1/machines/xenoalias/connect"]];
+  const v1 = [["DELETE", `/api/v1/sessions/${sha256("xenosession").toString("hex")}`], ["DELETE", `/api/v1/sessions/${sha256("xenosession").toString("hex").slice(0, 16)}`]];
   const v1bad = []; for (const [m, p] of v1) { const a = await asOwner(m, p, m === "POST" ? {} : undefined); if (leaks(a, ["xenoalias"]).length || a.includes("xenohost")) v1bad.push(`${m} ${p}: ${a}`); }
-  record("2", "the older routes neither end the session of the others nor know their SSH machine", !v1bad.length, v1bad.join("; "));
+  record("2", "the session of the others cannot be ended", !v1bad.length, v1bad.join("; "));
   // Merging the owner's own machine into one of theirs, and the other way round.
   await stepUp();
   const merges = [await asOwner("POST", `/api/v2/machines/${mine.machine}/merge`, { into: theirs.mc_ }), await asOwner("POST", `/api/v2/machines/${theirs.mc_}/merge`, { into: mine.machine }), await asOwner("GET", `/api/v2/machines/${mine.machine}/merge-preview?into=${theirs.mc_}`)];

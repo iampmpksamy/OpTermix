@@ -19,7 +19,7 @@
 //          database holds the token's SHA-256 only; every step-up route without a step-up is 403
 //          reauth_required and changes nothing; a revoked session's cookie is 401.
 //   TM-13  Origin https://evil.example, "null", another port of the Hub's address and no Origin, each
-//          on /api/v2/events, /api/v2/attach and /api/v1/attach: exactly 403, the upgrade never
+//          on /api/v2/events and /api/v2/attach: exactly 403, the upgrade never
 //          happens; /api/v2/connector with Origin https://evil.example or "null": 403.
 //   TM-15  a hostile program on desktop A sets a 10 KB title with markup and U+202E: the Hub's view
 //          keeps the markup as text, strips the override and caps the length.
@@ -464,11 +464,10 @@ try {
 
   // ======================= TM-13: origins on the browser and device sockets =======================
   const v2 = `/api/v2/attach/${CA}/${T}?cols=80&rows=24&mode=observe&client_id=${clientId()}`;
-  const v1 = `/api/v1/attach/${CA}/${T}?cols=80&rows=24`;
   const ck = { Cookie: A.cookie };
   // S19 review: every refused Origin form on every browser socket, each exactly 403 (a connection error
   // or a timeout is not a refusal).
-  const routes = { events: ["/api/v2/events", "rea-sync.v1"], v2: [v2, "rea-terminal.v2"], v1: [v1, "rea-terminal.v1"] };
+  const routes = { events: ["/api/v2/events", "rea-sync.v1"], v2: [v2, "rea-terminal.v2"] };
   const bad = { Evil: { Origin: EVIL }, Null: { Origin: "null" }, None: {}, Port: { Origin: `http://127.0.0.1:${Number(port) + 1}` } };
   const o = {};
   for (const [rn, [path, proto]] of Object.entries(routes)) {
@@ -477,8 +476,8 @@ try {
   const refused = Object.keys(o);
   o.eventsOk = await upgradeStatus(info.hub, "/api/v2/events", "rea-sync.v1", { ...ck, Origin: A.origin });
   o.v2Ok = await upgradeStatus(info.hub, v2, "rea-terminal.v2", { ...ck, Origin: A.origin });
-  record("TM-13", "Origin https://evil.example, Origin null, another port of the Hub's address and no Origin on /api/v2/events, /api/v2/attach and /api/v1/attach: each exactly 403, never an upgrade (the Hub's own Origin upgrades events and v2 attach: control)",
-    refused.length === 12 && refused.every((k) => o[k] === 403) && o.eventsOk === 101 && o.v2Ok === 101, JSON.stringify(o));
+  record("TM-13", "Origin https://evil.example, Origin null, another port of the Hub's address and no Origin on /api/v2/events and /api/v2/attach: each exactly 403, never an upgrade (the Hub's own Origin upgrades events and v2 attach: control)",
+    refused.length === 8 && refused.every((k) => o[k] === 403) && o.eventsOk === 101 && o.v2Ok === 101, JSON.stringify(o));
   const c1 = await upgradeStatus(info.hub, "/api/v2/connector", "rea-connector.v1", { Origin: EVIL });
   const c2 = await upgradeStatus(info.hub, "/api/v2/connector", "rea-connector.v1", { Origin: "null" });
   const c3 = await upgradeStatus(info.hub, "/api/v2/connector", "rea-connector.v1", {});

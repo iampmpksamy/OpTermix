@@ -358,6 +358,16 @@ class PairingFlowTest {
         waitFor("home")
     }
 
+    /** Starts a shell on the Hub's own core; its address. */
+    private fun startShell(workspace: String, name: String): String {
+        val machine = JSONArray(owner.call("GET", "/api/v2/machines").second).objects().first { it.getString("role") == "hub-container" }.getString("machine_id")
+        val client = com.optermix.app.core.newClientId()
+        val body = JSONObject().put("op_id", "op_" + com.optermix.app.core.newClientId().removePrefix("cl_")).put("client_id", client)
+            .put("issued_at", JSONObject(owner.call("GET", "/api/v2/hub").second).getLong("server_time_ms"))
+            .put("kind", "shell").put("cwd", workspace).put("name", name).put("cols", 80).put("rows", 24).put("place", JSONObject().put("none", JSONObject()))
+        return owner.json("POST", "/api/v2/machines/$machine/terminals", body).getString("ref").substringAfter('/')
+    }
+
     /**
      * Gates 7, 8 and 9 on the device: the lists are the Hub's, a terminal the owner types into
      * shows its live output here (observe), and this device types only after Take control. Needs the argument `workspace` (a folder under the
@@ -369,8 +379,7 @@ class PairingFlowTest {
         shot("App-Home")
         val workspace = args.getString("workspace") ?: return
         val name = "tabterm${System.currentTimeMillis() % 100000}"
-        val started = owner.json("POST", "/api/v1/terminals", JSONObject().put("kind", "shell").put("cwd", workspace).put("name", name))
-        val address = started.getString("address")
+        val address = startShell(workspace, name)
         val core = JSONArray(owner.call("GET", "/api/v2/machines").second).objects().first { it.getString("role") == "hub-container" }.getString("core_id")
         // It appears in the list without a refresh (the event stream).
         rule.waitUntil(15_000) { screen().contains(name) }
@@ -498,7 +507,7 @@ class PairingFlowTest {
         // (On the Spaces tab, which lists every terminal and says in one line who waits.)
         rule.onNodeWithTag("tab_spaces").performClick()
         waitFor("home")
-        val other = owner.json("POST", "/api/v1/terminals", JSONObject().put("kind", "shell").put("cwd", workspace).put("name", "side${name.removePrefix("tabterm")}")).getString("address")
+        val other = startShell(workspace, "side${name.removePrefix("tabterm")}")
         rule.waitUntil(15_000) { screen().contains("side${name.removePrefix("tabterm")}") }
         scenario!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         val asked = owner.socket("/api/v2/attach/$core/$other?cols=80&rows=24&mode=take&fit=keep&client_id=${com.optermix.app.core.newClientId()}", "rea-terminal.v2") { ws ->
