@@ -6,12 +6,13 @@ import { ApiError } from '../core/api';
 import { DisplayTextPipe, displayText } from '../core/display';
 import { HubApi } from '../core/hub';
 import { Notices, errorText } from '../core/notices';
+import { MachineGroup } from '../core/labels';
 import { SyncService } from '../core/sync';
 import { machineDot, roleLabel, routeName } from '../core/terms';
 import { Icon } from '../ui/icon';
 
 type Until = 'none' | 'evening' | 'day';
-type GiveDialog = { kind: 'give'; who: string; old: Grant | null; caps: string[]; until: Until; day: string; reason: string; error: string; busy: boolean };
+type GiveDialog = { kind: 'give'; who: string; where: string | null; old: Grant | null; caps: string[]; until: Until; day: string; reason: string; error: string; busy: boolean };
 type ADialog = GiveDialog | { kind: 'remove'; g: Grant; error: string; busy: boolean } | { kind: 'client'; who: string };
 
 const ROLES: Record<string, string> = { owner: 'Owner', admin: 'Administrator', operator: 'Operator', viewer: 'Viewer', auditor: 'Auditor' };
@@ -92,7 +93,7 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
           <section class="card" aria-label="Who may use this machine">
             <div class="head">
               <div class="grow"><h2>Who may use {{ name() | displayText: 40 }}</h2><span class="hint">Nobody gets in without a line here, the Owner included.</span></div>
-              @if (free().length) { <button type="button" class="btn primary" (click)="openGive()"><rea-icon name="plus" [size]="14" />Give access</button> }
+              @if (canGive()) { <button type="button" class="btn primary" (click)="openGive()"><rea-icon name="plus" [size]="14" />Give access</button> }
             </div>
             @if (access()!.grants.length) {
               <div class="line th" aria-hidden="true"><span>Who</span><span>May do here</span><span>Until</span><span>Given by</span><span></span></div>
@@ -104,17 +105,15 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
                 <div class="chips">@for (c of chips(g.capabilities); track c) { <span class="chip" [class.accent]="c === 'Everything'">{{ c | displayText: 40 }}</span> }</div>
                 <div>@if (g.expires_at) { <span class="chip attn">{{ when(g.expires_at) }}</span> } @else { no end }</div>
                 <div class="muted by" [title]="g.reason ?? ''"><span class="small">given by </span>{{ g.granted_by ?? '—' | displayText: 40 }}</div>
-                @if (!g.group) {
-                  <div class="acts">
+                <div class="acts">
                     @if (!isNas(g) && person(g)?.active) { <button type="button" class="btn sm" (click)="openChange(g)">Change</button> }
                     <button type="button" class="btn sm danger" (click)="dialog.set({ kind: 'remove', g, error: '', busy: false })">Remove</button>
-                  </div>
-                }
+                </div>
               </div>
             }
             @if (onlyYou()) {
               <div class="nobody"><span class="sq"><rea-icon name="people" [size]="24" /></span><h2>Only you can use {{ name() | displayText: 40 }}</h2>
-                <p class="muted">{{ free().length ? 'Give somebody access and choose what they may do. You can take it back at any time.' : 'There is nobody else on this Hub yet.' }}</p></div>
+                <p class="muted">{{ canGive() ? 'Give somebody access and choose what they may do. You can take it back at any time.' : 'There is nobody else on this Hub yet.' }}</p></div>
             }
           </section>
           <div class="notes">
@@ -133,11 +132,17 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
           @switch (d.kind) {
             @case ('give') {
               @if (!d.old) {
-                <label class="field"><span>Who</span>
+                <div class="two"><label class="field"><span>Who</span>
                   <select [value]="d.who" (change)="pickPerson($any($event.target).value)" aria-label="Who">
-                    @for (p of free(); track p.member_id) { <option [value]="p.member_id" [selected]="p.member_id === d.who">{{ p.name | displayText: 40 }}{{ p.you ? ' (you)' : '' }} · {{ role(p) }}@if (p.clients?.length) { · {{ p.clients!.join(', ') | displayText: 60 }} }</option> }
+                    @for (p of freeFor(d.where); track p.member_id) { <option [value]="p.member_id" [selected]="p.member_id === d.who">{{ p.name | displayText: 40 }}{{ p.you ? ' (you)' : '' }} · {{ role(p) }}@if (p.clients?.length) { · {{ p.clients!.join(', ') | displayText: 60 }} }</option> }
                   </select></label>
+                @if (groups().length) {
+                  <label class="field"><span>Where</span>
+                    <select [value]="d.where ?? ''" (change)="pickWhere($any($event.target).value)" aria-label="Where"><option value="" [selected]="!d.where" [disabled]="!freeFor(null).length">Only this machine</option>
+                      @for (g of groups(); track g.group_id) { <option [value]="g.group_id" [selected]="g.group_id === d.where" [disabled]="!freeFor(g.group_id).length">The group {{ g.name | displayText: 40 }}</option> }</select></label>
+                }</div>
               }
+              @if (d.where) { <div class="notice-box attn">{{ groupText(d.where) }}</div> }
               <div><div class="lab">Start from</div>
                 <div class="pick">@for (p of presets; track p.label) { <button type="button" class="btn sm" [class.on]="same(d.caps, p.caps)" [attr.aria-pressed]="same(d.caps, p.caps)" [disabled]="onlyLooks(d) && p.caps.length > 1" (click)="edit({ caps: p.caps, error: '' })">{{ p.label }}</button> }</div></div>
               <div class="cols">
@@ -161,13 +166,14 @@ const COLORS = ['#157a74', '#7c4dbd', '#b3541e', '#2d6cb5', '#8a6a12', '#a83a6a'
                 </div></div>
               <label class="field"><span>Why (kept in the audit log)</span><input [value]="d.reason" (input)="edit({ reason: $any($event.target).value })" maxlength="200" autocomplete="off" aria-label="Why" /></label></div>
               @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
-              <div class="sum"><rea-icon name="shield" [size]="17" /><span>{{ nameOf(d.who) | displayText: 40 }} can <b>{{ sentence(d.caps) }}</b> here{{ untilText(d) }}. Your password is asked next.</span></div>
+              <div class="sum"><rea-icon name="shield" [size]="17" /><span>{{ nameOf(d.who) | displayText: 40 }} can <b>{{ sentence(d.caps) }}</b> {{ d.where ? 'on these machines' : 'here' }}{{ untilText(d) }}. Your password is asked next.</span></div>
               <div class="actions"><button type="button" class="btn" (click)="dialog.set(null)">Cancel</button>
-                <button type="button" class="btn primary" [disabled]="!d.caps.length || d.busy || (d.until === 'day' && !d.day)" (click)="give()">{{ d.old ? 'Save' : 'Give access' }}</button></div>
+                <button type="button" class="btn primary" [disabled]="!d.caps.length || !d.who || d.busy || (d.until === 'day' && !d.day)" (click)="give()">{{ d.old ? 'Save' : 'Give access' }}</button></div>
             }
             @case ('remove') {
               @if (person(d.g)?.you) { <p>You can no longer use {{ name() | displayText: 40 }} until you give yourself access again. Your open terminals close within 5 seconds.</p> }
               @else { <p>{{ personName(d.g) | displayText: 40 }} can no longer use {{ name() | displayText: 40 }}. Their open terminals close within 5 seconds.</p> }
+              @if (d.g.group_id) { <div class="notice-box attn">This access was given on the group {{ d.g.group | displayText: 40 }}. It ends on every machine of the group.</div> }
               <div class="notice-box">The programs keep running. End them yourself if they should stop.</div>
               <p class="hint">What was done here stays in the audit log.</p>
               @if (d.error) { <div class="notice-box attn" role="alert">{{ d.error }}</div> }
@@ -199,6 +205,9 @@ export class AccessPage {
   protected error = signal('');
   protected dialog = signal<ADialog | null>(null);
   protected free = computed(() => (this.access() ? candidates(this.access()!) : []));
+  /** The groups this machine is in. */
+  protected groups = signal<MachineGroup[]>([]);
+  protected canGive = computed(() => this.free().length > 0 || this.groups().some((g) => this.freeFor(g.group_id).length > 0));
   protected onlyYou = computed(() => this.access()?.grants.every((g) => this.person(g)?.you) ?? false);
   /** The people here who are limited to a client. */
   protected limited = computed(() => this.access()?.people.filter((p) => p.clients?.length && this.access()!.grants.some((g) => g.member_id === p.member_id)) ?? []);
@@ -229,6 +238,9 @@ export class AccessPage {
     try {
       const a = await this.hub.access(id);
       if (id === this.id()) this.access.set(a);
+      // Without them the page still works for this machine alone.
+      const l = a.managed ? await this.hub.labels().catch(() => null) : null;
+      if (id === this.id()) this.groups.set(l?.groups.filter((g) => g.machines.includes(id)) ?? []);
     } catch (e) {
       if (id !== this.id()) return;
       const err = e as ApiError;
@@ -289,13 +301,32 @@ export class AccessPage {
     return this.access()?.people.find((p) => p.member_id === d.who)?.role === 'viewer';
   }
 
+  protected freeFor(group: string | null) {
+    return this.access() ? candidates(this.access()!, group) : [];
+  }
+
+  protected groupText(id: string) {
+    const n = this.groups().find((g) => g.group_id === id)?.machines.length ?? 0;
+    return `This opens ${n === 1 ? 'the one machine' : `all ${n} machines`} of the group, and every machine that is added to it later.`;
+  }
+
+  protected pickWhere(value: string) {
+    const where = value || null;
+    this.edit((d) => {
+      const free = this.freeFor(where);
+      const who = free.some((p) => p.member_id === d.who) ? d.who : (free[0]?.member_id ?? '');
+      return { where, who, error: '', caps: this.onlyLooks({ ...d, who }) ? ['view'] : d.caps };
+    });
+  }
+
   protected openGive() {
-    const p = this.free()[0];
-    if (p) this.dialog.set({ kind: 'give', who: p.member_id, old: null, caps: ['view'], until: 'none', day: '', reason: '', error: '', busy: false });
+    const where = this.free().length ? null : (this.groups().find((g) => this.freeFor(g.group_id).length)?.group_id ?? null);
+    const p = this.freeFor(where)[0];
+    if (p) this.dialog.set({ kind: 'give', who: p.member_id, where, old: null, caps: ['view'], until: 'none', day: '', reason: '', error: '', busy: false });
   }
 
   protected openChange(g: Grant) {
-    this.dialog.set({ kind: 'give', who: g.member_id, old: g, caps: g.capabilities, until: g.expires_at ? 'day' : 'none', day: g.expires_at ? localInput(g.expires_at) : '', reason: g.reason ?? '', error: '', busy: false });
+    this.dialog.set({ kind: 'give', who: g.member_id, where: g.group_id, old: g, caps: g.capabilities, until: g.expires_at ? 'day' : 'none', day: g.expires_at ? localInput(g.expires_at) : '', reason: g.reason ?? '', error: '', busy: false });
   }
 
   /** Changes the open dialog as it is now. Never from what the template drew: a second click can come before the next drawing, and
@@ -328,7 +359,7 @@ export class AccessPage {
     if (expires_at !== null && expires_at <= Date.now()) return this.dialog.set({ ...d, error: 'This time is over already. Choose a later one.' });
     this.dialog.set({ ...d, busy: true, error: '' });
     try {
-      await this.hub.giveAccess(this.id(), { member_id: d.who, capabilities: d.caps, expires_at, reason: d.reason.trim(), replaces: d.old ? [d.old.grant_id] : [] });
+      await this.hub.giveAccess(this.id(), { member_id: d.who, capabilities: d.caps, expires_at, reason: d.reason.trim(), replaces: d.old ? [d.old.grant_id] : [], group_id: d.where });
       this.dialog.set(null);
       this.notices.show(`${displayText(this.nameOf(d.who), 40)} can ${sentence(d.caps)} on ${displayText(this.name(), 40)}.`, 'ok');
       await this.load();

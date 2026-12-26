@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### New
-- **Web, on PostgreSQL: who may use a machine.** Machines › Access lists every person's access to a machine. An Owner or Administrator gives it, changes it or takes it away: what the person may do, until when and why. Each change asks for the password and is in the audit log. Taking access away closes open terminals within 5 seconds; programs keep running. A Hub has one person until invitations arrive, so today it holds your own access. On SQLite nothing changes.
+- **Web, on PostgreSQL: who may use a machine.** Machines › Access lists every person's access to a machine. An Owner or Administrator gives it, changes it or takes it away: what the person may do, until when and why. It can be given for one machine or for a whole group. Each change asks for the password and is in the audit log. Taking access away closes open terminals within 5 seconds; programs keep running. A Hub has one person until invitations arrive, so today it holds your own access. On SQLite nothing changes.
 - **Web: machines as a list.** Filter by name, system and state, and mark favourites, which stay on top. Each machine has a page of its own with rename, merge and forget. On PostgreSQL also groups and tags.
 - **Pairing: a longer fingerprint.** Both screens show 8 groups instead of 4 when you pair a computer, phone or tablet, on the web, the desktop and Android. An older app shows the first four of them and still pairs.
 

@@ -6,18 +6,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { Access } from '../core/access';
 import { ApiError } from '../core/api';
 import { HubApi } from '../core/hub';
+import { MachineGroup } from '../core/labels';
 import { SyncService } from '../core/sync';
 import { AccessPage } from './access';
 
 const settle = () => new Promise((r) => setTimeout(r));
 const person = (name: string, role: string, more = {}) => ({ member_id: `mb_${name}`, name, role, you: false, active: true, clients: null, ...more });
-const grant = (name: string, capabilities: string[], more = {}) => ({ grant_id: `gr_${name}`, member_id: `mb_${name}`, capabilities, issued_at: 1, expires_at: null, reason: null, granted_by: 'owner', group: null, ...more });
+const grant = (name: string, capabilities: string[], more = {}) => ({ grant_id: `gr_${name}`, member_id: `mb_${name}`, capabilities, issued_at: 1, expires_at: null, reason: null, granted_by: 'owner', group: null, group_id: null, ...more });
 const ME = person('owner', 'owner', { you: true });
 const ALL = ['view', 'layout_edit', 'control', 'start', 'end', 'files', 'files_write', 'git', 'git_write', 'agent_answer'];
 
-async function open(access: Access, hub: Partial<Record<'giveAccess' | 'removeAccess', unknown>> = {}) {
+async function open(access: Access, hub: Partial<Record<'giveAccess' | 'removeAccess', unknown>> = {}, groups: MachineGroup[] = []) {
   const machine = { machine_id: 'mc_1', display_name: 'build-01', role: 'ssh-server', route: 'hub-ssh', state: 'online' };
-  const api = { access: vi.fn(async () => access), giveAccess: vi.fn(async () => {}), removeAccess: vi.fn(async () => {}), ...hub };
+  const api = { labels: vi.fn(async () => ({ managed: true, groups, tags: {} })), access: vi.fn(async () => access), giveAccess: vi.fn(async () => {}), removeAccess: vi.fn(async () => {}), ...hub };
   await TestBed.configureTestingModule({
     imports: [AccessPage],
     providers: [{ provide: HubApi, useValue: api }, { provide: SyncService, useValue: { machineById: signal(new Map([['mc_1', machine]])) } }, { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ machineId: 'mc_1' })) } }],
@@ -43,7 +44,7 @@ describe('access page', () => {
     expect(p.dialog()!.querySelectorAll('input:checked').length).toBe(0);
     await p.click('Look only');
     await p.click('Give access', p.dialog()!);
-    expect(p.api.giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view'], expires_at: null, reason: '', replaces: [] });
+    expect(p.api.giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view'], expires_at: null, reason: '', replaces: [], group_id: null });
     expect(p.dialog()).toBeNull();
   });
 
@@ -59,7 +60,7 @@ describe('access page', () => {
     (p.dialog()!.querySelectorAll('input[type=checkbox]')[1] as HTMLInputElement).click(); // was not ticked when drawn: stays ticked
     await p.next();
     await p.click('Give access', p.dialog()!);
-    expect(p.api.giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view', 'control', 'start', 'layout_edit', 'files', 'git'], expires_at: expect.any(Number), reason: 'the build', replaces: [] });
+    expect(p.api.giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view', 'control', 'start', 'layout_edit', 'files', 'git'], expires_at: expect.any(Number), reason: 'the build', replaces: [], group_id: null });
   });
 
   it('offers a viewer only looking', async () => {
@@ -74,9 +75,24 @@ describe('access page', () => {
     const p = await open({ managed: true, people: [ME, person('ravi', 'operator')], grants: [grant('ravi', ['view', 'files'])] }, { giveAccess });
     await p.click('Change');
     await p.click('Save');
-    expect(giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view', 'files'], expires_at: null, reason: '', replaces: ['gr_ravi'] });
+    expect(giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view', 'files'], expires_at: null, reason: '', replaces: ['gr_ravi'], group_id: null });
     expect(p.dialog()).toBeNull();
     expect(p.api.access).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives access to a whole group and says what that opens', async () => {
+    const group = { group_id: 'mg_1', name: 'build', rev: 1, machines: ['mc_1', 'mc_2', 'mc_3'], people: 0 }, elsewhere = { ...group, group_id: 'mg_2', name: 'lab', machines: ['mc_9'] };
+    const p = await open({ managed: true, people: [ME, person('ravi', 'operator')], grants: [grant('owner', ALL), grant('ravi', ['view'])] }, {}, [group, elsewhere]);
+    await p.click('Give access');
+    const where = p.dialog()!.querySelector('select[aria-label=Where]') as HTMLSelectElement;
+    expect(Array.from(where.options).map((o) => o.textContent!.trim())).toEqual(['Only this machine', 'The group build']);
+    // Everybody has a line for the machine alone already: only the group is left to choose.
+    expect([where.options[0].disabled, where.value]).toEqual([true, 'mg_1']);
+    expect(p.dialog()!.textContent).toContain('This opens all 3 machines of the group');
+    const who = p.dialog()!.querySelector('select[aria-label=Who]') as HTMLSelectElement;
+    who.value = 'mb_ravi'; who.dispatchEvent(new Event('change')); await p.next();
+    await p.click('Give access', p.dialog()!);
+    expect(p.api.giveAccess).toHaveBeenCalledWith('mc_1', { member_id: 'mb_ravi', capabilities: ['view'], expires_at: null, reason: '', replaces: [], group_id: 'mg_1' });
   });
 
   it('says why a person of another client is refused', async () => {

@@ -260,7 +260,7 @@ export class HubApi {
   }
 
   /** The person may do exactly this from now on; `replaces` is what they had, as shown (409 `grants_changed` when it is not). */
-  async giveAccess(id: string, g: { member_id: string; capabilities: string[]; expires_at: number | null; reason: string; replaces: string[] }): Promise<void> {
+  async giveAccess(id: string, g: { member_id: string; capabilities: string[]; expires_at: number | null; reason: string; replaces: string[]; group_id: string | null }): Promise<void> {
     await this.api.v2('POST', `/machines/${enc(id)}/grants`, g, { reason: 'Changing who may use a machine needs your password' });
   }
 

@@ -17,7 +17,7 @@ are under the machine, like everything else of a machine, and `openapi.yaml` say
 
 - **`vault_use`, `tasks` and `approve` are refused** until something needs them (M15, M22). Given today, they would start to work later without anybody deciding it.
 - **`nas_admin` (Q13)** can be given over the API, alone, to an Owner or Administrator, on a NAS, with an end. The API and the database (migration 0018) both hold this. The web does not offer it before M20: until then it opens nothing, and a button for it would do nothing.
-- **Groups of machines** have no page yet. A grant through a group is shown, not changed here. The board's "Where" field comes with groups.
+- **Groups of machines** came with M14-S5 (`M14-S5-REGISTRY.md`, part 2c).
 - **A role limits the choice**: a Viewer gets only looking, an Auditor nothing. More would look given and be refused.
 - **The owner can take their own access away** (OD-9) and give it back; the page says so first.
 - The page is on its own until the machine page with its tabs is built.

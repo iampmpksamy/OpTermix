@@ -22,6 +22,7 @@ export interface Grant {
   granted_by: string | null;
   /** The machine group it was given on; `null` for the machine itself. */
   group: string | null;
+  group_id: string | null;
 }
 
 export interface Access {
@@ -109,9 +110,9 @@ export function sentence(caps: string[]): string {
 
 export const isNas = (g: Grant) => g.capabilities.includes('nas_admin');
 
-/** Who can still be given access: active, with a role that can use a machine, and without a line of their own. */
-export function candidates(a: Access): Person[] {
-  return a.people.filter((p) => p.active && p.role !== 'auditor' && !a.grants.some((g) => g.member_id === p.member_id && !g.group && !isNas(g)));
+/** Who can still be given access, to the machine or to a group: active, with a role that can use a machine, and without a line there. */
+export function candidates(a: Access, group: string | null = null): Person[] {
+  return a.people.filter((p) => p.active && p.role !== 'auditor' && !a.grants.some((g) => g.member_id === p.member_id && (g.group_id ?? null) === group && !isNas(g)));
 }
 
 /** The next 18:00, at least half an hour away. */
