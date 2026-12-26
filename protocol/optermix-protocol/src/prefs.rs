@@ -13,7 +13,7 @@
 //! - `favorites` lives on the Hub only (a JSON array of `<machine_id>:<space_id>`); connectors never
 //!   write it into `settings.json` and never publish it.
 
-pub use crate::wire_sync::{PREF_FAVORITES, PREFS_DEVICE_LOCAL, PREFS_DEVICE_LOCAL_FILES, PREFS_FROM_SETTINGS, check_favorites, is_synced_pref};
+pub use crate::wire_sync::{PREF_FAVORITE_MACHINES, PREF_FAVORITES, PREFS_DEVICE_LOCAL, PREFS_DEVICE_LOCAL_FILES, PREFS_FROM_SETTINGS, check_favorites, is_synced_pref};
 use crate::wire_connector::PrefChange;
 use crate::{limits, sanitize};
 use serde_json::{Value, json};
@@ -148,6 +148,10 @@ pub fn check_value(key: &str, v: &Value) -> Result<(), String> {
     if key == PREF_FAVORITES {
         return if check_favorites(v) && no_duplicates(v) { Ok(()) } else { Err("favorites: a list of at most 500 different '<machine_id>:<space_id>'".into()) };
     }
+    if key == PREF_FAVORITE_MACHINES {
+        let good = v.as_array().is_some_and(|a| a.len() <= 500 && a.iter().all(|x| x.as_str().is_some_and(|m| crate::ids::is_id(crate::ids::IdKind::Machine, m)))) && no_duplicates(v);
+        return if good { Ok(()) } else { Err("favorite_machines: a list of at most 500 different machine ids".into()) };
+    }
     if v.is_null() {
         return Ok(());
     }
@@ -192,6 +196,7 @@ pub fn expected(key: &str) -> &'static str {
         "terminal_line_height" | "terminal_cell_width" => "a number from 0.8 to 2",
         "minimum_contrast" => "a number from 1 to 21",
         "favorites" => "a list of '<machine_id>:<space_id>'",
+        "favorite_machines" => "a list of machine ids",
         _ => "not shared",
     }
 }
@@ -390,6 +395,11 @@ mod tests {
         assert_eq!(check_changes(&[ch("theme", json!("ink")), ch("theme", json!("moss"))], false).unwrap_err().0, "theme");
         assert_eq!(check_changes(&[ch("theme", json!("ink")), ch("zoom", json!(2))], false).unwrap_err().0, "zoom");
         assert!(check_changes(&[ch("favorites", json!([]))], false).is_ok());
+        let m = "mc_0123456789abcdefghjkmnpqrs";
+        assert!(check_changes(&[ch("favorite_machines", json!([m]))], false).is_ok() && check_changes(&[ch("favorite_machines", json!([]))], true).is_err());
+        for bad in [json!([m, m]), json!(["dv_0123456789abcdefghjkmnpqrs"]), json!(m), Value::Null] {
+            assert!(check_changes(&[ch("favorite_machines", bad)], false).is_err());
+        }
         assert_eq!(check_changes(&[ch("favorites", json!([]))], true).unwrap_err().0, "favorites");
         let many: Vec<PrefChange> = PREFS_FROM_SETTINGS.iter().chain([PREF_FAVORITES, "theme"].iter()).map(|k| ch(k, Value::Null)).collect();
         assert!(check_changes(&many, false).is_err(), "over the maximum");

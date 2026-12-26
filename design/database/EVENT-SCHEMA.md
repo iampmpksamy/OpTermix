@@ -360,6 +360,8 @@ text leaves the event with `message_ref: null` and `redaction.fields: ["message_
 | Type | Payload |
 |---|---|
 | `policy.changed` | `policy_kind`, `policy_id`, `from_version`, `to_version` |
+| `machine.group.created`, `machine.group.changed`, `machine.group.deleted` | `machine_group_id`; created: `name`, `machines` (how many); changed: `name`, `added`, `removed`; deleted: `grants_ended` |
+| `machine.tagged` | `tags` |
 | `grant.issued`, `grant.revoked` | `grant_id`, `grantee_kind`, `grantee_id`, `machine_id` or `machine_group_id`, `capabilities`; issued: `expires_at`, `reason`; revoked: `replaced` (a new one took its place) |
 | `recording.viewed`, `recording.exported` | `recording_id`, `range_ms` |
 | `export.created` | `export_id`, `scope`, `format`, `destination_kind` |

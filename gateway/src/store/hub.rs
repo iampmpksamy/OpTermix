@@ -66,6 +66,42 @@ impl Store {
         }
     }
 
+    /// Groups and tags; `None` on SQLite.
+    pub fn labels(&self) -> Result<Option<crate::store::groups::Labels>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::groups::pg::labels(p, &p.scope).map(Some),
+        }
+    }
+
+    pub fn group_create(&self, name: &str, machines: &[String], ip: &str) -> Result<Option<crate::store::groups::Done>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::groups::pg::create(p, &p.scope, name, machines, ip).map(Some),
+        }
+    }
+
+    pub fn group_change(&self, group: &str, to: crate::store::groups::Change, base_rev: u64, stepped_up: bool, ip: &str) -> Result<Option<crate::store::groups::Done>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::groups::pg::change(p, &p.scope, group, to, base_rev, stepped_up, ip).map(Some),
+        }
+    }
+
+    pub fn group_delete(&self, group: &str, ip: &str) -> Result<Option<crate::store::groups::Done>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::groups::pg::delete(p, &p.scope, group, ip).map(Some),
+        }
+    }
+
+    pub fn tag(&self, machine: &str, tags: Vec<String>, was: Vec<String>, ip: &str) -> Result<Option<crate::store::groups::Done>> {
+        match self {
+            Store::Lite(_) => Ok(None),
+            Store::Pg(p) => crate::store::groups::pg::tag(p, &p.scope, machine, tags, was, ip).map(Some),
+        }
+    }
+
     /// Runs `f` as one transaction. A refusal or an error changes nothing. `f` owns what it needs: on PostgreSQL it runs on the
     /// session's thread.
     pub fn rules<T, E>(&self, f: impl FnOnce(&mut dyn Registry) -> Result<T, E> + Send + 'static) -> Result<T, E>

@@ -12,6 +12,7 @@ pub mod audit;
 pub mod auth;
 pub mod devices;
 pub mod grants;
+pub mod groups;
 pub mod hub;
 pub mod machines;
 pub mod ops;

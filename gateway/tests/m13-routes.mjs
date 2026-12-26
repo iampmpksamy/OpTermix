@@ -27,6 +27,9 @@ export const body = (m, p, id) => {
   if (p.endsWith("/devices/{id}")) return { name: "taken over", base_rev: 1 };
   if (p.endsWith("/machines/{id}")) return { display_name: "taken over", base_rev: 1 };
   if (p.endsWith("/review")) return { accept: true };
+  if (p.endsWith("/machine-groups")) return { name: "taken over" };
+  if (p.endsWith("/machine-groups/{id}")) return { name: "taken over", base_rev: 1 };
+  if (p.endsWith("/tags")) return { tags: ["taken"], was: [] };
   if (p.endsWith("/grants")) return { member_id: wire("mb_"), capabilities: ["view"] };
   if (p.endsWith("/rebind")) return { core_id: "0".repeat(32) };
   if (p.endsWith("/merge")) return { into: id, base_rev: 1 };

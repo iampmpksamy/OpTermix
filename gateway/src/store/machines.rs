@@ -896,6 +896,8 @@ pub mod pg {
                 .await?;
             if gone {
                 sqlx::query("UPDATE infrastructure.machine_grants SET revoked_at = clock_timestamp() WHERE machine_id = $1::uuid AND revoked_at IS NULL").bind(u).execute(&mut *c).await?;
+                // One that comes back must not be open again to the people of its old groups.
+                sqlx::query("DELETE FROM infrastructure.machine_group_members WHERE machine_id = $1::uuid").bind(u).execute(&mut *c).await?;
                 return Ok(());
             }
             if route != "none" {
@@ -1006,6 +1008,7 @@ pub mod pg {
                     "DELETE FROM infrastructure.ssh_connections WHERE machine_id = $1::uuid",
                     "DELETE FROM infrastructure.machine_links WHERE machine_id = $1::uuid",
                     "DELETE FROM infrastructure.machine_grants WHERE machine_id = $1::uuid",
+                    "DELETE FROM infrastructure.machine_group_members WHERE machine_id = $1::uuid",
                     "DELETE FROM infrastructure.machines WHERE id = $1::uuid",
                 ] {
                     sqlx::query(sql).bind(&u).execute(&mut *c).await?;
