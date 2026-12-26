@@ -36,8 +36,9 @@ call() { local o=$1 m=$2 p=$3 d=${4:-}; shift 3; [[ $# -gt 0 ]] && shift; curl -
 via=https://hub.test:$tls; direct=http://127.0.0.1:$port
 bad='{"username":"owner","password":"not the one"}'
 last() { docker compose exec -T gateway /opt/optermix/optermix-hub backup "/data/t$1.db" >/dev/null 2>&1; docker compose cp "gateway:/data/t$1.db" "$tmp/t$1.db" >/dev/null 2>&1; python3 -I -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT ip FROM audit WHERE event = \"login_failed\" ORDER BY rowid DESC LIMIT 1").fetchone()[0])' "$tmp/t$1.db"; }
-# The socket as another user sees it: "answered", "hung up" or "no socket"
-probe() { docker run --rm --network none --user "$1" -v "${project}_proxy:/run/proxy:ro" --entrypoint sh caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 -c '[ -S /run/proxy/hub.sock ] || { echo no socket; exit; }; printf "GET /api/v1/health HTTP/1.1\r\nHost: hub\r\nConnection: close\r\n\r\n" | nc -w 5 local:/run/proxy/hub.sock 2>/dev/null | grep -q "200 OK" && echo answered || echo hung up'; }
+# The socket as another user sees it: "answered", "hung up" or "no socket". It waits before it stops sending: a Hub that sees the end
+# of the request's connection first does not answer.
+probe() { docker run --rm --network none --user "$1" -v "${project}_proxy:/run/proxy:ro" --entrypoint sh caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 -c '[ -S /run/proxy/hub.sock ] || { echo no socket; exit; }; { printf "GET /api/v1/health HTTP/1.1\r\nHost: hub\r\nConnection: close\r\n\r\n"; sleep 1; } | nc -w 5 local:/run/proxy/hub.sock 2>/dev/null | grep -q "200 OK" && echo answered || echo hung up'; }
 
 docker compose up -d --no-build > "$tmp/log" 2>&1; healthy; ok $? "the Hub and Caddy start"
 for _ in $(seq 30); do [[ $(call $via GET /api/v1/health 2>/dev/null) == 200 ]] && break; sleep 1; done

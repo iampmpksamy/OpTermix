@@ -8,6 +8,7 @@
 - **Pairing: a longer fingerprint.** Both screens show 8 groups instead of 4 when you pair a computer, phone or tablet, on the web, the desktop and Android. An older app shows the first four of them and still pairs.
 
 ### Fixed
+- **Hub: when it stops or restarts, open pages are told so.** The Hub could end before the message was out, and the page saw a broken connection.
 - **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.
 - **Web: "End terminal" works for terminals of your desktops.** Until now it only worked for terminals of the Hub itself. The desktop must allow it (Settings › Ecosystem: starting and ending terminals).
 

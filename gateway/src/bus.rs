@@ -71,6 +71,11 @@ impl Sockets {
         Some(SocketSlot { map: self.0.clone(), session: session.to_owned() })
     }
 
+    /// Open sockets of everybody.
+    pub fn in_all(&self) -> usize {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).values().sum()
+    }
+
     /// Open sockets of `session` (tests, diagnostics).
     pub fn count(&self, session: &str) -> usize {
         self.0.lock().unwrap_or_else(|p| p.into_inner()).get(session).copied().unwrap_or(0)
