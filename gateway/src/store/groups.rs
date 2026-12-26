@@ -26,7 +26,8 @@ pub struct Change {
 
 #[derive(Debug, PartialEq)]
 pub enum Done {
-    Yes(String),
+    /// The id, and the machines whose labels are other now. Each has a new `rev`.
+    Yes(String, Vec<String>),
     NoGroup,
     NoMachine,
     /// Another group has the name.
@@ -95,6 +96,15 @@ pub mod pg {
         Ok(())
     }
 
+    /// The labels of a machine are part of its record: whoever edits it from an older one is told.
+    async fn touched(c: &mut PgConnection, ids: &[String]) -> Result<Vec<String>> {
+        sqlx::query("UPDATE infrastructure.machines SET rev = rev + 1 WHERE id = ANY ($1::text[]::uuid[]) AND deleted_at IS NULL RETURNING optermix.uuid_to_wire(id, 'mc_', legacy_id)").bind(ids).fetch_all(c).await?.iter().map(|r| Ok(r.try_get(0)?)).collect()
+    }
+
+    async fn members(c: &mut PgConnection, group: &str) -> Result<Vec<String>> {
+        sqlx::query("SELECT machine_id::text FROM infrastructure.machine_group_members WHERE group_id = $1::uuid").bind(group).fetch_all(c).await?.iter().map(|r| Ok(r.try_get(0)?)).collect()
+    }
+
     fn uuids(ids: &[String]) -> Option<Vec<String>> {
         let mut v = ids.iter().map(|m| uuid_of(IdKind::Machine, m)).collect::<Option<Vec<_>>>()?;
         v.sort();
@@ -117,7 +127,8 @@ pub mod pg {
                 let (id, wire): (String, String) = (r.try_get(0)?, r.try_get(1)?);
                 enter(c, &id, &ids).await?;
                 note(c, "machine_group_created", &wire, &ip, json!({"name": name, "machines": ids.len()})).await?;
-                Ok(Done::Yes(wire))
+                let other = touched(c, &ids).await?;
+                Ok(Done::Yes(wire, other))
             })
         })
     }
@@ -142,6 +153,7 @@ pub mod pg {
                     return Ok(Done::Taken);
                 }
                 let (mut added, mut removed) = (0, 0);
+                let before = members(c, &id).await?;
                 if let Some(ids) = &ids {
                     if !known(c, ids).await? {
                         return Ok(Done::NoMachine);
@@ -157,7 +169,11 @@ pub mod pg {
                 }
                 sqlx::query("UPDATE infrastructure.machine_groups SET name = coalesce($2, name), rev = rev + 1 WHERE id = $1::uuid").bind(&id).bind(&name).execute(&mut *c).await?;
                 note(c, "machine_group_changed", &group, &ip, json!({"name": name, "added": added, "removed": removed})).await?;
-                Ok(Done::Yes(group))
+                let after = members(c, &id).await?;
+                // A new name concerns every machine, a new list those that came or went.
+                let other: Vec<String> = before.iter().chain(&after).filter(|m| name.is_some() || !(before.contains(m) && after.contains(m))).cloned().collect();
+                let other = touched(c, &other).await?;
+                Ok(Done::Yes(group, other))
             })
         });
         match r {
@@ -176,9 +192,11 @@ pub mod pg {
                     return Ok(Done::NoGroup);
                 }
                 let ended = sqlx::query("UPDATE infrastructure.machine_grants SET revoked_at = clock_timestamp(), rev = rev + 1 WHERE machine_group_id = $1::uuid AND revoked_at IS NULL").bind(&id).execute(&mut *c).await?.rows_affected();
+                let before = members(c, &id).await?;
                 sqlx::query("DELETE FROM infrastructure.machine_group_members WHERE group_id = $1::uuid").bind(&id).execute(&mut *c).await?;
                 note(c, "machine_group_deleted", &group, &ip, json!({"grants_ended": ended})).await?;
-                Ok(Done::Yes(group))
+                let other = touched(c, &before).await?;
+                Ok(Done::Yes(group, other))
             })
         })
     }
@@ -193,9 +211,9 @@ pub mod pg {
                 if r.try_get::<Vec<String>, _>(0)? != was {
                     return Ok(Done::Changed);
                 }
-                sqlx::query("UPDATE infrastructure.machines SET tags = $2 WHERE id = $1::uuid").bind(&id).bind(&tags).execute(&mut *c).await?;
+                sqlx::query("UPDATE infrastructure.machines SET tags = $2, rev = rev + 1 WHERE id = $1::uuid").bind(&id).bind(&tags).execute(&mut *c).await?;
                 write(c, Event { event: "machine_tagged", actor: "owner", machine_id: Some(&machine), ip: &ip, detail: json!({"tags": tags}) }).await?;
-                Ok(Done::Yes(machine))
+                Ok(Done::Yes(machine.clone(), vec![machine]))
             })
         })
     }

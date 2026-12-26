@@ -42,8 +42,8 @@ Threat review: nothing is accepted that was refused before. TM-26: a fingerprint
 - `favorite_machines` is not sent to desktops: one up to 0.16 would report an unknown name.
 - On SQLite there are no groups and tags; the answer says `managed: false`.
 
-Tests: `m14-groups` (13 checks), and `m13-isolation` asks for a group of another organization. **Open:** another browser that is open hears of
-a change to groups or tags only when it reads them again; nothing pushes them yet.
+Tests: `m14-groups` (13 checks), and `m13-isolation` asks for a group of another organization. A change to a machine's tags or groups gives the machine a new
+`rev`, which every client that sees it hears at once; the web then reads the labels again (found by E2E-03). A group without machines tells nobody.
 
 Threat review: who may not manage machines cannot change any of this, and learns of a group only through a machine they see. The audit holds names of groups and tags; no secret.
 

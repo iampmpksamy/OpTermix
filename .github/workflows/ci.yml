@@ -744,7 +744,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools/old-hubs
-          key: rea-old-hubs-v0.7.0-v0.9.1-v0.15.0-${{ env.RUST_TOOLCHAIN }}
+          key: rea-old-hubs-v0.7.0-v0.9.1-v0.15.0-v0.16.0-${{ env.RUST_TOOLCHAIN }}
       - name: Fetch and verify Linux herdr-core 0.1.22
         run: |
           dir=.tools/vendor-core-linux; mkdir -p "$dir/0.1.22"
@@ -770,6 +770,9 @@ jobs:
           git worktree add -f "$RUNNER_TEMP/v0150" v0.15.0
           cargo build --locked --release --manifest-path "$RUNNER_TEMP/v0150/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t0150"
           cp "$RUNNER_TEMP/t0150/release/optermix-hub" .tools/old-hubs/optermix-hub-0.15.0
+          git worktree add -f "$RUNNER_TEMP/v0160" v0.16.0
+          cargo build --locked --release --manifest-path "$RUNNER_TEMP/v0160/gateway/Cargo.toml" --target-dir "$RUNNER_TEMP/t0160"
+          cp "$RUNNER_TEMP/t0160/release/optermix-hub" .tools/old-hubs/optermix-hub-0.16.0
       - name: Hub suites (each in its own sandbox; all run even if one fails)
         env:
           OLD_GATEWAY_070: .tools/old-hubs/herdr-rea-gateway-0.7.0  # name-check: keep (the 0.7.0 binary name)
@@ -789,6 +792,9 @@ jobs:
           scripts/m13/journal-test.sh
           scripts/m13/factor-test.sh
           scripts/m13/rollback-test.sh .tools/old-hubs/optermix-hub-0.15.0
+      # M14: the same gate for the migrations after the last release on PostgreSQL.
+      - name: Upgrade from 0.16.0 gives and takes nothing
+        run: scripts/m14-upgrade-test.sh .tools/old-hubs/optermix-hub-0.16.0
       # M13-S2 (#107): every route of a real Hub, with other organizations in the same database.
       - name: No route shows or changes another organization
         run: scripts/m13/isolation-test.sh
@@ -801,6 +807,9 @@ jobs:
       # M14-S5 (#120): groups, tags and favourites of machines.
       - name: Groups open machines only as given
         run: scripts/m13/isolation-test.sh m14-groups
+      # M14 (#212, #228): an edit reaches every client; a revoked device loses every connection.
+      - name: End to end, edits and revocation
+        run: scripts/m13/isolation-test.sh m14-e2e
       # M14-S5 (#120): the SSH servers that the vault (M15) is tested with.
       - name: SSH test servers are made and removed without a real credential
         run: scripts/m14-ssh-fixtures.sh selftest
