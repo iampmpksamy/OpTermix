@@ -5,8 +5,8 @@
 #   scripts/m13/tile-drill.sh <image version>       images optermix-hub and optermix-postgres of <version>-uid1000; runs as uid 1000
 # Environment: M13_PORT; M13_SUBNETS="<hub> <internal>". Takes about five minutes: a way back waits two.
 set -uo pipefail
-# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `has` reads everything.
-has() { local t; t=$(cat); grep "$@" <<< "$t"; }
+# With pipefail a pipe into `grep -q` can fail although it matched: grep stops reading and the writer dies of it. `matches` reads everything.
+matches() { local t; t=$(cat); grep "$@" <<< "$t"; }
 version=${1:?usage: tile-drill.sh <image version>}; root=$(cd "$(dirname "$0")/../.." && pwd -P)
 [[ $(id -u) == 1000 ]] || { echo "run it as uid 1000" >&2; exit 2; }
 port=${M13_PORT:-18917}; read -r front internal <<<"${M13_SUBNETS:-172.31.201.0/28 172.31.201.16/28}"
@@ -46,7 +46,7 @@ login() { [[ $(call POST /api/v1/auth/login "{\"username\":\"owner\",\"password\
 hub() { call GET /api/v2/hub >/dev/null; field "$1"; }
 signed_in() { [[ $(call GET /api/v1/sessions) == 200 ]]; }
 phones_on() { call POST /api/v2/auth/reauth "{\"password\":\"$pw\"}" >/dev/null; [[ $(hub mobile_enabled) == False && $(call PUT /api/v2/settings/ecosystem '{"mobile_enabled":true}') == 200 && $(hub mobile_enabled) == True ]]; }
-on_pg() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$TILE-gateway" | has -q '^OPTERMIX_HUB_DATABASE_URL_FILE=/'; }
+on_pg() { docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$TILE-gateway" | matches -q '^OPTERMIX_HUB_DATABASE_URL_FILE=/'; }
 pw="the owner of the tile"
 
 docker compose -p "$TILE" -f "$tmp/installed.yml" up -d --no-build > "$tmp/log" 2>&1; healthy gateway; ok $? "the tile as it is today"
@@ -79,7 +79,7 @@ touch "$tmp/broken"; ! move to-postgres --yes && grep -q 'runs on SQLite with al
 s=$(date +%s); move to-postgres --yes && on_pg; ok $? "the move to PostgreSQL ($(( $(date +%s) - s )) s)"
 [[ $(hub hub_id) == "$id" && $(sha256sum < "$data/hub.key") == "$key" ]] && signed_in; ok $? "the same Hub, the same key, the browser is still signed in"
 app=$(sed -E 's,.*optermix_app:([^@]*)@.*,\1,' "$data/database-url")
-[[ ${#app} -ge 32 && $(stat -c %a "$data/database-url") == 600 ]] && ! docker inspect "$TILE-gateway" "$TILE-postgres" | has -qF "$app" && ! grep -rqF "$app" "$folder/move"; ok $? "the database password is only in a 0600 file of the data folder"
+[[ ${#app} -ge 32 && $(stat -c %a "$data/database-url") == 600 ]] && ! docker inspect "$TILE-gateway" "$TILE-postgres" | matches -qF "$app" && ! grep -rqF "$app" "$folder/move"; ok $? "the database password is only in a 0600 file of the data folder"
 [[ $(sql -c "SELECT count(*) FROM pg_authid WHERE rolname LIKE 'optermix%' AND rolpassword IS NOT NULL") == 1 ]]; ok $? "the migration role has no password left"
 docker exec "$TILE-backup" optermix-backup health > "$tmp/log" 2>&1 && [[ -n $(ls "$folder"/backups/base/*/base.tar.zst.age 2>/dev/null) ]] && ! grep -rqaF 'SQLite format 3' "$folder/backups"; ok $? "an encrypted backup is in the tile's folder"
 ! move apply-ready --yes && grep -q 'on PostgreSQL' "$tmp/log" && on_pg; ok $? "ready.yml is not applied to a Hub on PostgreSQL"
@@ -89,7 +89,7 @@ phones_on; ok $? "a change on PostgreSQL: the owner turns phones on"
 for i in optermix-hub optermix-postgres; do docker tag "$i:$version-uid1000" "$i:$other-uid1000"; done
 sed -i -E 's/(OPTERMIX_HUB_IDLE_MINUTES: ).*/\1"90"/' "$tmp/installed.yml"
 move prepare "$tmp/installed.yml" "$other" && move migrate --yes && on_pg && [[ $(docker inspect -f '{{.Config.Image}}' "$TILE-gateway") == *"$other"* ]] && signed_in; ok $? "a new version starts on the same database"
-docker inspect -f '{{.Config.Env}}' "$TILE-gateway" | has -q 'IDLE_MINUTES=90'; ok $? "and keeps a setting that was changed in CasaOS"
+docker inspect -f '{{.Config.Env}}' "$TILE-gateway" | matches -q 'IDLE_MINUTES=90'; ok $? "and keeps a setting that was changed in CasaOS"
 
 s=$(date +%s); move to-sqlite --yes && ! on_pg; ok $? "the way back to SQLite ($(( $(date +%s) - s )) s, 120 of them a pause)"
 [[ $(hub hub_id)/$(hub mobile_enabled) == "$id/True" ]] && [[ ! -e $data/database-url ]] && login; ok $? "the same Hub with the change, and its owner signs in"
