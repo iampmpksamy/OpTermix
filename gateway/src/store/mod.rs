@@ -17,6 +17,7 @@ pub mod ops;
 pub mod pairing;
 pub mod phones;
 pub mod prefs;
+pub mod rights;
 pub mod sightings;
 
 #[cfg(test)]

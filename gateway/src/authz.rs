@@ -5,11 +5,16 @@
 //! - [`authorize`] is the chain of the design, steps 1 to 5: identity, membership, role, machine grant, device class. Steps 6 (the machine's
 //!   own policy) and 7 (the control lease) are decided by the machine.
 //!
-//! **What holds today.** A Hub has one person, its owner, with every right to every machine. The gate and the device class are enforced;
-//! the handlers still ask `session` and `change_guard`, and get the chain with the grants in the next part of this slice.
+//! `gate` runs the chain before the handler, so a handler cannot forget it. The handlers still check the session, the Origin, the CSRF
+//! token and the step-up, and give those answers. A Hub on SQLite has no grants: its one owner may do everything.
+//!
+//! Not here: which rows a list or the live connection holds (`Filtered`, M14-S3), and open sockets after a grant ended (M14-S6). The machine
+//! routes of `/api/v1` name machines in several ways; until they are removed (M14-S7) only Owner and Administrator may use them.
 
+use crate::AppState;
+use crate::store::rights::{Of, Rights};
 use axum::Json;
-use axum::extract::{MatchedPath, Request};
+use axum::extract::{FromRequestParts, MatchedPath, RawPathParams, Request, State};
 use axum::http::{Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -19,7 +24,17 @@ use serde_json::json;
 /// same meaning are called `layout_edit` (arrange) and `git_write` (commit) on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[rustfmt::skip]
-pub enum Cap { View, Arrange, Control, Start, End, Files, FilesWrite, Git, Commit, AgentAnswer, VaultUse, Approve }
+pub enum Cap { View, Arrange, Control, Start, End, Files, FilesWrite, Git, Commit, AgentAnswer }
+
+impl Cap {
+    #[rustfmt::skip]
+    fn name(self) -> &'static str {
+        match self {
+            View => "view", Arrange => "arrange", Control => "control", Start => "start", End => "end", Files => "files", FilesWrite => "files_write",
+            Git => "git", Commit => "commit", AgentAnswer => "agent_answer",
+        }
+    }
+}
 
 /// What a route needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +56,7 @@ pub enum Need {
     /// Every one of these on the machine that the route names.
     Machine(&'static [Cap]),
 }
-use Cap::{AgentAnswer, Approve, Arrange, Commit, Control, End, Files, FilesWrite, Git, Start, VaultUse, View};
+use Cap::{AgentAnswer, Arrange, Commit, Control, End, Files, FilesWrite, Git, Start, View};
 use Need::{Device, Filtered, Instance, Link, Machine, Manage, Own, Public};
 
 /// Every route of the Hub: method, path as the router has it, need. Adding a line is a security decision.
@@ -61,7 +76,7 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     // The machine routes of the first web app; M14-S7 (#122) removes them.
     ("GET", "/api/v1/machines", Filtered),
     ("POST", "/api/v1/machines", Manage),
-    ("POST", "/api/v1/machines/{name}/connect", Machine(&[VaultUse])),
+    ("POST", "/api/v1/machines/{name}/connect", Manage),
     ("DELETE", "/api/v1/machines/{name}", Manage),
     ("GET", "/api/v1/terminals", Filtered),
     ("POST", "/api/v1/terminals", Machine(&[Start])),
@@ -119,7 +134,8 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     ("GET", "/api/v2/machines/sightings", Manage),
     ("GET", "/api/v2/machines/import/preview", Manage),
     ("POST", "/api/v2/machines/import/commit", Manage),
-    ("POST", "/api/v2/machines/{id}/connect", Machine(&[VaultUse])),
+    // `vault_use` from M15 on, when the vault holds the credentials; no grant has it before.
+    ("POST", "/api/v2/machines/{id}/connect", Manage),
     ("GET", "/api/v2/machines/{id}/review-preview", Manage),
     ("GET", "/api/v2/machines/{id}/merge-preview", Manage),
     ("POST", "/api/v2/machines/{id}/merge", Manage),
@@ -134,7 +150,8 @@ pub const ROUTES: &[(&str, &str, Need)] = &[
     ("GET", "/api/v2/agents", Filtered),
     ("GET", "/api/v2/inbox", Filtered),
     ("POST", "/api/v2/inbox/{id}/seen", Machine(&[View])),
-    ("POST", "/api/v2/inbox/{id}/answer", Machine(&[AgentAnswer, Approve])),
+    // And `approve` from M22 on, with the record of the approval.
+    ("POST", "/api/v2/inbox/{id}/answer", Machine(&[AgentAnswer])),
     ("GET", "/api/v2/prefs", Own),
     ("PATCH", "/api/v2/prefs", Own),
     ("GET", "/api/v2/machines/{id}/files/roots", Machine(&[Files])),
@@ -160,10 +177,13 @@ pub fn need(method: &Method, path: &str) -> Option<Need> {
     ROUTES.iter().find(|(rm, rp, _)| *rm == m && *rp == path).map(|r| r.2)
 }
 
-/// On both routers, inside the check of a phone's signature: deny by default, then the device class.
-pub async fn gate(req: Request, next: Next) -> Response {
+fn refuse(status: StatusCode, code: &str, message: &str) -> Response {
+    (status, Json(json!({"error": {"code": code, "message": message}}))).into_response()
+}
+
+/// On both routers, inside the check of a phone's signature: deny by default, the device class, then the person's rights.
+pub async fn gate(State(st): State<AppState>, req: Request, next: Next) -> Response {
     let path = req.extensions().get::<MatchedPath>().map(|m| m.as_str().to_owned()).unwrap_or_default();
-    let refuse = |status: StatusCode, code: &str, message: &str| (status, Json(json!({"error": {"code": code, "message": message}}))).into_response();
     let Some(need) = need(req.method(), &path) else {
         if ROUTES.iter().any(|(_, p, _)| *p == path) {
             return refuse(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed", "This route does not take this method");
@@ -171,17 +191,81 @@ pub async fn gate(req: Request, next: Next) -> Response {
         tracing::error!("{} {path} has no line in authz.rs ROUTES", req.method());
         return refuse(StatusCode::FORBIDDEN, "not_declared", "This route is closed");
     };
-    if crate::mobile::current().is_some() && !Class::Handheld.may(need) {
+    let class = if crate::mobile::current().is_some() { Class::Handheld } else { Class::Full };
+    if !class.may(need) {
         return refuse(StatusCode::FORBIDDEN, "mobile_not_allowed", "This route is not open to phones and tablets");
     }
-    next.run(req).await
+    if !matches!(need, Manage | Instance | Machine(_)) {
+        return next.run(req).await;
+    }
+    // Nobody is signed in: the handler says so, as it always did.
+    if crate::api::session_peek(&st, req.headers()).is_err() {
+        return next.run(req).await;
+    }
+    let (mut parts, body) = req.into_parts();
+    let id = match RawPathParams::from_request_parts(&mut parts, &()).await {
+        Ok(p) => p.iter().find(|(k, _)| *k == "id").map(|(_, v)| v.to_owned()),
+        Err(_) => None,
+    };
+    let said = decide(&st, need, &path, id.as_deref(), class);
+    match said {
+        Ok(Decision::Allow) => next.run(Request::from_parts(parts, body)).await,
+        Ok(Decision::SignIn) => refuse(StatusCode::UNAUTHORIZED, "unauthenticated", "Sign in first"),
+        Ok(Decision::Hidden) if path.contains("/terminals/") || path.contains("/attach/") => refuse(StatusCode::NOT_FOUND, "not_found", "No such terminal"),
+        Ok(Decision::Hidden) if path.contains("/inbox/") => refuse(StatusCode::NOT_FOUND, "not_found", "No such item: it was seen or changed already"),
+        Ok(Decision::Hidden) => refuse(StatusCode::NOT_FOUND, "not_found", "No such machine"),
+        Ok(Decision::Forbidden) => refuse(StatusCode::FORBIDDEN, "not_permitted", "You do not have the permission for this"),
+        Err(e) => {
+            tracing::error!("rights of {path}: {e:#}");
+            refuse(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The Hub cannot check your permission now")
+        }
+    }
+}
+
+/// For a handler whose body asks for more than its route: the same chain for one more capability on the same machine.
+#[allow(clippy::result_large_err)] // an early answer, as everywhere
+pub fn also(st: &AppState, machine: &str, caps: &'static [Cap]) -> Result<(), Response> {
+    let class = if crate::mobile::current().is_some() { Class::Handheld } else { Class::Full };
+    let said = st.db.lock().rights(Some(Of::Machine(machine))).map(|r| r.map_or(Decision::Allow, |r| judge(&r, Machine(caps), class)));
+    match said {
+        Ok(Decision::Allow) => Ok(()),
+        Ok(_) => Err(refuse(StatusCode::FORBIDDEN, "not_permitted", "You do not have the permission for this")),
+        Err(e) => {
+            tracing::error!("rights on a machine: {e:#}");
+            Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "The Hub cannot check your permission now"))
+        }
+    }
+}
+
+/// The rights of the Hub's person for this request, and the chain over them.
+fn decide(st: &AppState, need: Need, path: &str, id: Option<&str>, class: Class) -> anyhow::Result<Decision> {
+    let v1 = path.starts_with("/api/v1/");
+    let item = path.contains("/inbox/").then(|| id.and_then(|i| st.watch.inbox_ref(i).map(|(core, _)| core).or_else(|| st.watch.offline_item(i)))).flatten();
+    let of = match (need, id) {
+        (Machine(_), Some(_)) if path.contains("/inbox/") => item.as_deref().map(Of::Core),
+        (Machine(_), Some(id)) if path.contains("/machines/") => Some(Of::Machine(id)),
+        (Machine(_), Some(id)) => Some(Of::Core(id)),
+        _ => None,
+    };
+    let Some(r) = st.db.lock().rights(of)? else { return Ok(Decision::Allow) };
+    Ok(judge(&r, if v1 && matches!(need, Machine(_)) { Manage } else { need }, class))
+}
+
+/// The chain over what the database said.
+fn judge(r: &Rights, need: Need, class: Class) -> Decision {
+    let who = Principal { role: r.role.as_deref().and_then(Role::of), instance_admin: r.instance_admin, class };
+    // A machine that is not there, was forgotten or is another organization's: Owner and Administrator get the handler's own answer
+    // (404 or 410), which row security keeps the same for all three; nobody else learns anything.
+    if matches!(need, Machine(_)) && !r.found {
+        return if who.role.is_some_and(Role::leads) { Decision::Allow } else { Decision::Hidden };
+    }
+    authorize(Some(&who), need, r.grant.as_deref())
 }
 
 // ---- the chain ------------------------------------------------------------------------------------
 
 /// Roles of an organization (`identity.roles`). They allow a kind of action; a machine needs a grant as well, the owner's too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the handlers ask the chain in the next part of M14-S1"))]
 pub enum Role {
     Owner,
     Admin,
@@ -190,14 +274,31 @@ pub enum Role {
     Auditor,
 }
 
+impl Role {
+    fn of(code: &str) -> Option<Role> {
+        Some(match code {
+            "owner" => Role::Owner,
+            "admin" => Role::Admin,
+            "operator" => Role::Operator,
+            "viewer" => Role::Viewer,
+            "auditor" => Role::Auditor,
+            _ => return None,
+        })
+    }
+
+    fn leads(self) -> bool {
+        matches!(self, Role::Owner | Role::Admin)
+    }
+}
+
 /// `identity.devices.capability_class`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the handlers ask the chain in the next part of M14-S1"))]
 pub enum Class {
     /// A browser or a desktop.
     Full,
     Handheld,
     /// A watch: looks, and nothing else.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no watch pairs before M27"))]
     Glance,
 }
 
@@ -213,63 +314,63 @@ impl Class {
     }
 }
 
-#[cfg(test)]
-mod chain {
-    use super::*;
+/// Who asks: known after step 1.
+#[derive(Clone, Copy, Debug)]
+pub struct Principal {
+    /// The role in the organization, and for its client, that the object belongs to. `None`: no active membership there.
+    pub role: Option<Role>,
+    pub instance_admin: bool,
+    pub class: Class,
+}
 
-    /// Who asks: known after step 1.
-    #[derive(Clone, Copy, Debug)]
-    pub struct Principal {
-        /// The role in the organization, and for its client, that the object belongs to. `None`: no active membership there.
-        pub role: Option<Role>,
-        pub instance_admin: bool,
-        pub class: Class,
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decision {
+    Allow,
+    /// 401
+    SignIn,
+    /// 404, the same as for something that does not exist.
+    Hidden,
+    /// 403
+    Forbidden,
+}
 
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum Decision {
-        Allow,
-        /// 401
-        SignIn,
-        /// 404, the same as for something that does not exist.
-        Hidden,
-        /// 403
-        Forbidden,
+/// Steps 1 to 5. `grant`: the capabilities of the person's live grants on the machine, `None` without any.
+pub fn authorize(who: Option<&Principal>, need: Need, grant: Option<&[String]>) -> Decision {
+    if matches!(need, Public | Device | Link) {
+        return Decision::Allow; // the handler checks the token, signature or handshake
     }
-
-    /// Steps 1 to 5. `grant`: the capabilities of the person's live grants on the machine, `None` without any.
-    pub fn authorize(who: Option<&Principal>, need: Need, grant: Option<&[Cap]>) -> Decision {
-        if matches!(need, Public | Device | Link) {
-            return Decision::Allow; // the handler checks the token, signature or handshake
-        }
-        let Some(p) = who else { return Decision::SignIn };
-        let class = if p.class.may(need) { Decision::Allow } else { Decision::Forbidden };
-        if matches!(need, Own | Filtered) {
-            return class;
-        }
-        if need == Instance {
-            return if p.instance_admin { class } else { Decision::Forbidden };
-        }
-        let Some(role) = p.role else { return Decision::Hidden };
-        let leads = matches!(role, Role::Owner | Role::Admin);
-        let Machine(caps) = need else { return if leads { class } else { Decision::Forbidden } };
-        let role_allows = match role {
-            Role::Owner | Role::Admin | Role::Operator => true,
-            Role::Viewer => caps == [View],
-            Role::Auditor => false,
-        };
-        // Owner and Administrator see that the machine exists; the others learn it only from a grant.
-        let refused = if leads || grant.is_some() { Decision::Forbidden } else { Decision::Hidden };
-        if !role_allows || !caps.iter().all(|c| grant.is_some_and(|g| g.contains(c))) { refused } else { class }
+    let Some(p) = who else { return Decision::SignIn };
+    let class = if p.class.may(need) { Decision::Allow } else { Decision::Forbidden };
+    if matches!(need, Own | Filtered) {
+        return class;
     }
+    if need == Instance {
+        return if p.instance_admin { class } else { Decision::Forbidden };
+    }
+    let Some(role) = p.role else { return Decision::Hidden };
+    let leads = role.leads();
+    let Machine(caps) = need else { return if leads { class } else { Decision::Forbidden } };
+    let role_allows = match role {
+        Role::Owner | Role::Admin | Role::Operator => true,
+        Role::Viewer => caps == [View],
+        Role::Auditor => false,
+    };
+    // Owner and Administrator see that the machine exists; the others learn it only from a grant.
+    let refused = if leads || grant.is_some() { Decision::Forbidden } else { Decision::Hidden };
+    if !role_allows || !caps.iter().all(|c| grant.is_some_and(|g| g.iter().any(|x| x == c.name()))) { refused } else { class }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::chain::*;
     use super::*;
 
-    const ALL: &[Cap] = &[View, Arrange, Control, Start, End, Files, FilesWrite, Git, Commit, AgentAnswer, VaultUse, Approve];
+    fn names(caps: &[Cap]) -> Vec<String> {
+        caps.iter().map(|c| c.name().to_owned()).collect()
+    }
+
+    fn all() -> Vec<String> {
+        names(&[View, Arrange, Control, Start, End, Files, FilesWrite, Git, Commit, AgentAnswer])
+    }
 
     fn declared() -> Vec<(String, String)> {
         let mut out: Vec<_> = crate::api_v2::tests::declared_routes().into_iter().map(|(m, p)| (m.to_string(), format!("/api/v2{p}"))).collect();
@@ -304,59 +405,83 @@ mod tests {
     #[test]
     fn each_missing_step_is_a_refusal() {
         let owner = Principal { role: Some(Role::Owner), instance_admin: true, class: Class::Full };
+        let all = all();
+        let view = names(&[View]);
         for (m, p, n) in ROUTES {
             let at = format!("{m} {p}");
-            assert_eq!(authorize(Some(&owner), *n, Some(ALL)), Decision::Allow, "{at}");
+            assert_eq!(authorize(Some(&owner), *n, Some(&all)), Decision::Allow, "{at}");
             if matches!(n, Public | Device | Link) {
                 continue;
             }
-            assert_eq!(authorize(None, *n, Some(ALL)), Decision::SignIn, "{at}: not signed in");
+            assert_eq!(authorize(None, *n, Some(&all)), Decision::SignIn, "{at}: not signed in");
             let stranger = Principal { role: None, ..owner };
             let auditor = Principal { role: Some(Role::Auditor), instance_admin: false, ..owner };
             let glance = Principal { class: Class::Glance, ..owner };
             match n {
                 Machine(caps) => {
                     // Another organization's machine, and one that does not exist, whatever the grant says.
-                    assert_eq!((authorize(Some(&stranger), *n, Some(ALL)), authorize(Some(&stranger), *n, None)), (Decision::Hidden, Decision::Hidden), "{at}");
-                    assert_eq!(authorize(Some(&auditor), *n, Some(ALL)), Decision::Forbidden, "{at}: role");
+                    assert_eq!((authorize(Some(&stranger), *n, Some(&all)), authorize(Some(&stranger), *n, None)), (Decision::Hidden, Decision::Hidden), "{at}");
+                    assert_eq!(authorize(Some(&auditor), *n, Some(&all)), Decision::Forbidden, "{at}: role");
                     // Item 10: the owner without a grant.
                     assert_eq!(authorize(Some(&owner), *n, None), Decision::Forbidden, "{at}: owner without a grant");
                     for missing in *caps {
-                        let rest: Vec<Cap> = ALL.iter().copied().filter(|c| c != missing).collect();
+                        let rest: Vec<String> = all.iter().filter(|c| *c != missing.name()).cloned().collect();
                         assert_eq!(authorize(Some(&owner), *n, Some(&rest)), Decision::Forbidden, "{at} without {missing:?}");
                     }
                     if *caps != [View] {
-                        assert_eq!(authorize(Some(&glance), *n, Some(ALL)), Decision::Forbidden, "{at}: device class");
+                        assert_eq!(authorize(Some(&glance), *n, Some(&all)), Decision::Forbidden, "{at}: device class");
                     }
                 }
                 Manage => {
-                    assert_eq!(authorize(Some(&stranger), *n, Some(ALL)), Decision::Hidden, "{at}");
+                    assert_eq!(authorize(Some(&stranger), *n, Some(&all)), Decision::Hidden, "{at}");
                     for role in [Role::Operator, Role::Viewer, Role::Auditor] {
-                        assert_eq!(authorize(Some(&Principal { role: Some(role), ..owner }), *n, Some(ALL)), Decision::Forbidden, "{at}: {role:?}");
+                        assert_eq!(authorize(Some(&Principal { role: Some(role), ..owner }), *n, Some(&all)), Decision::Forbidden, "{at}: {role:?}");
                     }
                     assert_eq!(authorize(Some(&Principal { role: Some(Role::Admin), instance_admin: false, ..owner }), *n, None), Decision::Allow, "{at}: administrator");
                     assert_eq!(authorize(Some(&glance), *n, None), Decision::Forbidden, "{at}: device class");
                 }
-                Instance => assert_eq!(authorize(Some(&Principal { instance_admin: false, ..owner }), *n, Some(ALL)), Decision::Forbidden, "{at}"),
+                Instance => assert_eq!(authorize(Some(&Principal { instance_admin: false, ..owner }), *n, Some(&all)), Decision::Forbidden, "{at}"),
                 _ => {}
             }
         }
         // The Instance Administrator gets nobody's content by that flag; an operator does not learn of a machine without a grant.
         assert_eq!(authorize(Some(&Principal { role: None, ..owner }), Machine(&[View]), None), Decision::Hidden);
         let operator = Principal { role: Some(Role::Operator), instance_admin: false, ..owner };
-        assert_eq!((authorize(Some(&operator), Machine(&[Control]), None), authorize(Some(&operator), Machine(&[Control]), Some(&[View]))), (Decision::Hidden, Decision::Forbidden));
+        assert_eq!((authorize(Some(&operator), Machine(&[Control]), None), authorize(Some(&operator), Machine(&[Control]), Some(&view))), (Decision::Hidden, Decision::Forbidden));
         let viewer = Principal { role: Some(Role::Viewer), ..operator };
-        assert_eq!((authorize(Some(&viewer), Machine(&[View]), Some(ALL)), authorize(Some(&viewer), Machine(&[Control]), Some(ALL))), (Decision::Allow, Decision::Forbidden));
+        assert_eq!((authorize(Some(&viewer), Machine(&[View]), Some(&all)), authorize(Some(&viewer), Machine(&[Control]), Some(&all))), (Decision::Allow, Decision::Forbidden));
+    }
+
+    /// What the gate makes of the database's answer.
+    #[test]
+    fn a_machine_that_is_not_there_is_the_leaders_only() {
+        let r = |role: &str, found: bool, grant: Option<Vec<String>>| Rights { role: Some(role.into()), instance_admin: false, found, grant };
+        let look = Machine(&[View]);
+        for (rights, want) in [
+            (r("owner", false, None), Decision::Allow), // the handler answers 404 or 410
+            (r("operator", false, None), Decision::Hidden),
+            (r("operator", true, None), Decision::Hidden),
+            (r("operator", true, Some(vec![])), Decision::Forbidden),
+            (r("operator", true, Some(all())), Decision::Allow),
+            (r("owner", true, None), Decision::Forbidden),
+            (r("something new", true, Some(all())), Decision::Hidden),
+            (Rights::default(), Decision::Hidden),
+        ] {
+            assert_eq!(judge(&rights, look, Class::Full), want, "{rights:?}");
+        }
     }
 
     #[tokio::test]
     async fn a_route_without_a_line_is_closed() {
         use axum::{Router, body::Body, middleware, routing::get};
         use tower::ServiceExt;
-        let app = Router::new().nest("/api/v2", Router::new().route("/forgotten", get(|| async { "open" })).route("/hub", get(|| async { "hub" }).put(|| async { "open" })).route_layer(middleware::from_fn(gate)));
+        let dir = crate::db::tests::temp("authz-gate");
+        let st = crate::State::for_tests_with(&dir, true, |_| ());
+        let app = Router::new().nest("/api/v2", Router::new().route("/forgotten", get(|| async { "open" })).route("/hub", get(|| async { "hub" }).put(|| async { "open" })).route_layer(middleware::from_fn_with_state(st.clone(), gate)));
         for (m, uri, want) in [("GET", "/api/v2/forgotten", 403), ("PUT", "/api/v2/hub", 405), ("GET", "/api/v2/hub", 200), ("HEAD", "/api/v2/hub", 200)] {
             let res = app.clone().oneshot(Request::builder().method(m).uri(uri).body(Body::empty()).unwrap()).await.unwrap();
             assert_eq!(res.status().as_u16(), want, "{m} {uri}");
         }
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
