@@ -144,12 +144,13 @@ async fn pair_wait_for_approval_then_forget() {
     let out = pairing::pair(PairArgs { home: &home, url: &url, code: "k7qp2-m9xrd", name: "Work PC\u{202E}", ca_file: None, file_store: true, allow_insecure_loopback: true, connector: FakeConnector(core.clone()) }).await.unwrap();
     assert_eq!(out["request_id"], hub.request_id.as_str());
     let pending = Keys::new(KeyStore::File, &hub.hub_id, &home).key(Slot::Pending).await.unwrap().unwrap();
-    assert_eq!(out["fingerprint"], pending.fingerprint());
+    let shown = ids::fingerprint_long(&pending.public_bytes());
+    assert_eq!(out["fingerprint"], shown);
     let p = PairingFile::load(&home).unwrap().unwrap();
     assert_eq!((p.hub_id.as_str(), p.device_name.as_deref()), (hub.hub_id.as_str(), Some("Work PC")));
     let st: Value = paths::read_json(&home.status_json(), 1 << 20).unwrap().unwrap();
     assert_eq!(st["state"], "pairing_pending");
-    assert_eq!(st["fingerprint"], pending.fingerprint());
+    assert_eq!(st["fingerprint"], shown);
     assert_eq!(st["hub"]["name"], "Test[2J Hub");
     // The request carried the core identity and nothing secret.
     let req = hub.bodies.lock().unwrap()[1].clone();

@@ -96,18 +96,18 @@ try {
   // ---- the connector: probe, then pair ----
   let c = connector(["probe", "--hub", info.hub, "--allow-insecure-loopback"]);
   record("probe: the Hub's id, key fingerprint and protocols, compatible, pairing open",
-    c.code === 0 && c.json?.ok && c.json.hub.hub_id === hub.hub_id && c.json.hub.hub_fpr === hub.hub_fpr && c.json.compatible === true && c.json.hub.pairing_open === true,
+    c.code === 0 && c.json?.ok && c.json.hub.hub_id === hub.hub_id && c.json.hub.hub_fpr === hub.hub_fpr_long && hub.hub_fpr_long.startsWith(hub.hub_fpr + "-") && c.json.compatible === true && c.json.hub.pairing_open === true,
     JSON.stringify(c.json));
   c = connector(["pair", "--hub", info.hub, "--code", code.toLowerCase(), "--name", "S6 Sandbox PC", "--key-store", "file", "--allow-insecure-loopback"]);
   const pair = c.json;
   record("pair: the signed request is accepted (201): request id, key fingerprint, the daemon started",
-    c.code === 0 && pair?.ok && /^pr_[0-9a-z]{26}$/.test(pair.request_id) && /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/.test(pair.fingerprint) && pair.daemon_running === true && pair.key_store === "file",
+    c.code === 0 && pair?.ok && /^pr_[0-9a-z]{26}$/.test(pair.request_id) && /^[0-9A-F]{4}(-[0-9A-F]{4}){7}$/.test(pair.fingerprint) && pair.daemon_running === true && pair.key_store === "file",
     JSON.stringify(pair));
   const pend = (await A.call("GET", "/api/v2/pairing/requests")).json?.requests?.find((x) => x.request_id === pair?.request_id);
   record("the owner's page lists it: same fingerprint, name, key store, the device core's id",
-    !!pend && pend.fingerprint === pair.fingerprint && pend.name === "S6 Sandbox PC" && pend.key_store === "file" && /^[0-9a-f]{32}$/.test(pend.core_id ?? ""), JSON.stringify(pend));
+    !!pend && pend.fingerprint_long === pair.fingerprint && pend.name === "S6 Sandbox PC" && pend.key_store === "file" && /^[0-9a-f]{32}$/.test(pend.core_id ?? ""), JSON.stringify(pend));
   c = connector(["status"]);
-  record("status while pending: pairing_pending with the fingerprint and the Hub's fpr", c.json?.state === "pairing_pending" && c.json.fingerprint === pair.fingerprint && c.json.hub?.fpr === hub.hub_fpr,
+  record("status while pending: pairing_pending with the fingerprint and the Hub's fpr", c.json?.state === "pairing_pending" && c.json.fingerprint === pair.fingerprint && c.json.hub?.fpr === hub.hub_fpr_long,
     `${c.json?.state} ${c.json?.fingerprint}`);
   const pairingFile = readJson(join(CONN, "pairing.json"));
   record("pairing.json pins the Hub key from GET /api/v2/hub", pairingFile?.hub_pubkey === hub.hub_pubkey && pairingFile.request_id === pair.request_id);
@@ -133,7 +133,7 @@ try {
   record("the device key is in the 0600 file store, slot current only", existsSync(keyFile) && (statSync(keyFile).mode & 0o777) === 0o600 && (() => { const k = readJson(keyFile); return Object.keys(k?.slots ?? {}).join() === "current"; })());
   const devs = (await A.call("GET", "/api/v2/devices")).json;
   const d = Array.isArray(devs) ? devs.find((x) => x.device_id === ap.device_id) : null;
-  record("GET /api/v2/devices lists it with the connector's key fingerprint", !!d && d.pubkey_fpr === pair.fingerprint && d.revoked === null && d.key_store === "file", JSON.stringify(d));
+  record("GET /api/v2/devices lists it with the connector's key fingerprint", !!d && pair.fingerprint.startsWith(d.pubkey_fpr + "-") && d.revoked === null && d.key_store === "file", JSON.stringify(d));
   // S7: the daemon dials the link and goes online.
   let st = null;
   const t1 = Date.now();

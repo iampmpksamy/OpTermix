@@ -28,6 +28,7 @@ class DeviceKey private constructor(private val privateKey: PrivateKey, publicKe
 
     /** What this screen and the Hub's web app both show at pairing. */
     val fingerprint: String = Fingerprint.of(publicPoint)
+    val fingerprintLong: String = Fingerprint.long(publicPoint)
 
     /** `android-strongbox` or `android-tee`; throws when the key is not in secure hardware. */
     val keyStore: String by lazy {

@@ -144,7 +144,7 @@ switch (cmd) {
   case "approve": {
     const call = owner();
     const reqs = (await call("GET", "/api/v2/pairing/requests")).json?.requests ?? [];
-    const req = reqs.find((x) => x.fingerprint === rest[0]);
+    const req = reqs.find((x) => [x.fingerprint, x.fingerprint_long].includes(rest[0]));
     if (!req) { console.log(JSON.stringify({ ok: false, error: "no pending request with that fingerprint", seen: reqs.map((x) => x.fingerprint) })); process.exit(1); }
     await call("POST", "/api/v2/auth/reauth", { password: PW });
     const r = await call("POST", `/api/v2/pairing/requests/${req.request_id}/approve`, { fingerprint_confirmed: true });
@@ -154,7 +154,7 @@ switch (cmd) {
   case "deny": {
     const call = owner();
     const reqs = (await call("GET", "/api/v2/pairing/requests")).json?.requests ?? [];
-    const req = reqs.find((x) => x.fingerprint === rest[0]);
+    const req = reqs.find((x) => [x.fingerprint, x.fingerprint_long].includes(rest[0]));
     if (!req) { console.log(JSON.stringify({ ok: false, error: "no pending request with that fingerprint" })); process.exit(1); }
     const r = await call("POST", `/api/v2/pairing/requests/${req.request_id}/deny`);
     console.log(JSON.stringify({ status: r.status, ...r.json }));

@@ -252,11 +252,19 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex_encode(&sha256(data))
 }
 
-/// fpr(k): the first 8 bytes of SHA-256(k) as 4 uppercase hex groups, e.g. `7F3A-91C2-0BD4-55E1`.
+/// fpr(k): the first 8 bytes of SHA-256(k) as 4 uppercase hex groups, e.g. `7F3A-91C2-0BD4-55E1`. On the wire and in the database,
+/// where apps up to 0.16 expect it. People compare [`fingerprint_long`]; neither replaces the check of the whole key.
 pub fn fingerprint(key: &[u8]) -> String {
-    let d = sha256(key);
-    let h: Vec<String> = d[..8].chunks(2).map(|c| format!("{:02X}{:02X}", c[0], c[1])).collect();
-    h.join("-")
+    groups(&sha256(key)[..8])
+}
+
+/// What two screens show for comparison (Q11, Q14): 128 bits of SHA-256(k) as 8 groups. The first 4 are [`fingerprint`].
+pub fn fingerprint_long(key: &[u8]) -> String {
+    groups(&sha256(key)[..16])
+}
+
+fn groups(d: &[u8]) -> String {
+    d.chunks(2).map(|c| format!("{:02X}{:02X}", c[0], c[1])).collect::<Vec<_>>().join("-")
 }
 
 /// `^[0-9A-F]{4}(-[0-9A-F]{4}){3}$`
@@ -475,6 +483,7 @@ mod tests {
         // SHA-256("abc") = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
         assert_eq!(sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(fingerprint(b"abc"), "BA78-16BF-8F01-CFEA");
+        assert_eq!(fingerprint_long(b"abc"), "BA78-16BF-8F01-CFEA-4141-40DE-5DAE-2223");
         assert!(is_fingerprint("BA78-16BF-8F01-CFEA"));
         assert!(!is_fingerprint("ba78-16bf-8f01-cfea"));
         assert_eq!(session_tag("abc"), "ba7816bf");

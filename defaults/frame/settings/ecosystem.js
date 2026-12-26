@@ -983,7 +983,7 @@ export class Ecosystem {
     const h = r.json.hub ?? {};
     const tls = r.json.tls ?? {};
     const fpr = String(h.hub_fpr ?? "");
-    const short4 = fpr ? `${fpr.slice(0, 4)}…${fpr.slice(-4)}` : "unknown";
+    const short4 = fpr ? `${fpr.slice(0, 9)}…` : "unknown";
     const head = tls.plain_http_loopback ? `Plain http to this computer · Hub identity ${short4}` : tls.verified ? `HTTPS certificate valid · Hub identity ${short4}` : `Certificate not verified · Hub identity ${short4}`;
     const ok = r.json.compatible && h.connectors_enabled && h.pairing_open;
     return v_flex().id("eco-probe").w_full().gap(6).py(8)

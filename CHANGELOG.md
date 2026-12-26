@@ -4,6 +4,7 @@
 
 ### New
 - **Web, on PostgreSQL: who may use a machine.** Machines › Access lists every person's access to a machine. An Owner or Administrator gives it, changes it or takes it away: what the person may do, until when and why. Each change asks for the password and is in the audit log. Taking access away closes open terminals within 5 seconds; programs keep running. A Hub has one person until invitations arrive, so today it holds your own access. On SQLite nothing changes.
+- **Pairing: a longer fingerprint.** Both screens show 8 groups instead of 4 when you pair a computer, phone or tablet, on the web, the desktop and Android. An older app shows the first four of them and still pairs.
 
 ### Fixed
 - **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.

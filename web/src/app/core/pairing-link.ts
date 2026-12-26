@@ -8,6 +8,7 @@
  * It holds the same secret as the code on the page (one device, ten minutes), and nothing more:
  * no session, no password, no key.
  */
-export function pairingLink(origin: string, code: string, hubFpr: string): string {
-  return `optermix://pair?v=1&h=${encodeURIComponent(origin)}&c=${encodeURIComponent(code)}&k=${encodeURIComponent(hubFpr)}`;
+/** `long`: the same key with 128 bits (`f`). An app up to 0.16 does not know it and checks the first half (`k`). */
+export function pairingLink(origin: string, code: string, hubFpr: string, long?: string): string {
+  return `optermix://pair?v=1&h=${encodeURIComponent(origin)}&c=${encodeURIComponent(code)}&k=${encodeURIComponent(hubFpr)}${long ? `&f=${encodeURIComponent(long)}` : ''}`;
 }

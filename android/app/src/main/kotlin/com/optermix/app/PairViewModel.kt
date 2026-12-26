@@ -78,7 +78,7 @@ class PairViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun pairedState(hub: HubStore.Hub, status: Status, busy: Boolean = false) =
-        PairState.Paired(hub.hubName.ifEmpty { "OpTermix Hub" }, hub.url, com.optermix.app.core.Fingerprint.of(com.optermix.app.core.B64u.decode(hub.hubPubkey) ?: ByteArray(0)), hub.deviceName, status, busy)
+        PairState.Paired(hub.hubName.ifEmpty { "OpTermix Hub" }, hub.url, com.optermix.app.core.Fingerprint.long(com.optermix.app.core.B64u.decode(hub.hubPubkey) ?: ByteArray(0)), hub.deviceName, status, busy)
 
     /** What a scanned QR code (or a pairing link another app handed over) said, until the form took it. */
     private val _scanned = MutableStateFlow<com.optermix.app.core.PairLink?>(null)
@@ -122,7 +122,8 @@ class PairViewModel(app: Application) : AndroidViewModel(app) {
                     val client = HubClient(url!!)
                     val hub = client.identity()
                     // The QR code named the Hub's key: an address that answers with another key gets nothing.
-                    if (hubFpr != null && com.optermix.app.core.Fingerprint.of(com.optermix.app.core.B64u.decode(hub.hubPubkey) ?: ByteArray(0)) != hubFpr) throw HubError(200, "other_hub", "", null)
+                    val hubKey = com.optermix.app.core.B64u.decode(hub.hubPubkey) ?: ByteArray(0)
+                    if (hubFpr != null && hubFpr != com.optermix.app.core.Fingerprint.long(hubKey) && hubFpr != com.optermix.app.core.Fingerprint.of(hubKey)) throw HubError(200, "other_hub", "", null)
                     if (!hub.mobileEnabled) throw HubError(403, "mobile_disabled", "", null)
                     if (!hub.pairingOpen) throw HubError(404, "not_found", "", null)
                     val key = DeviceKey.create()
@@ -161,7 +162,7 @@ class PairViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows the fingerprint and polls every 3 s until the owner decides or the request runs out. */
     private fun wait(pending: HubStore.Pending, client: HubClient) {
         val key = DeviceKey.load() ?: return forgetLocally("The key of this request is gone. Pair again.")
-        _state.value = PairState.Waiting(pending.hub.hubName.ifEmpty { "OpTermix Hub" }, key.fingerprint, pending.expiresAt)
+        _state.value = PairState.Waiting(pending.hub.hubName.ifEmpty { "OpTermix Hub" }, key.fingerprintLong, pending.expiresAt)
         polling?.cancel()
         polling = viewModelScope.launch {
             while (true) {

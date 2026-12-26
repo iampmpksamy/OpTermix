@@ -30,6 +30,9 @@ pub struct HubIdentity {
     pub hub_pubkey: String,
     /// fpr(hub_pubkey).
     pub hub_fpr: String,
+    /// The same key with 128 bits, for a screen that cannot compute it (M14). A Hub up to 0.16 does not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hub_fpr_long: Option<String>,
     pub protocols: Vec<String>,
     pub connectors_enabled: bool,
     /// M10: phones and tablets may pair and sign requests (a 0.9.x Hub does not send it).
@@ -54,6 +57,8 @@ impl HubIdentity {
         if ids::fingerprint(&key) != self.hub_fpr {
             return Err("hub_fpr is not the fingerprint of hub_pubkey".into());
         }
+        // Always from the key itself: what the Hub sent is not needed here.
+        self.hub_fpr_long = Some(ids::fingerprint_long(&key));
         self.name = sanitize::name(&self.name);
         self.version = sanitize::display(&self.version, limits::SHORT_TEXT_MAX_CHARS);
         self.protocols.truncate(16);

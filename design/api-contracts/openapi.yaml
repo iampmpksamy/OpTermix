@@ -449,7 +449,7 @@ paths:
     post:
       operationId: approvePairing
       tags: [devices-and-pairing]
-      summary: Approve after the fingerprint check (target at least 128 bits with full key pinning, OD-10; 64 bits today)
+      summary: Approve after the fingerprint check (128 bits, `fingerprint_long`; the full key is pinned, OD-10)
       x-status: existing
       x-auth: step
       description: As change, plus a step-up of 10 minutes or less (403 reauth_required otherwise).

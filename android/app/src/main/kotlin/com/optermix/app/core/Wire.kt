@@ -28,12 +28,18 @@ fun newNonce(): String = B64u.encode(ByteArray(32).also { SecureRandom().nextByt
 
 /** fpr(key): the first 8 bytes of SHA-256(key) as `XXXX-XXXX-XXXX-XXXX`, what both screens show. */
 object Fingerprint {
-    fun of(key: ByteArray): String = sha256(key).take(8).joinToString("") { "%02X".format(it) }.chunked(4).joinToString("-")
+    /** 64 bits: on the wire, where the Hub's answers name a key. */
+    fun of(key: ByteArray): String = groups(key, 8)
 
-    /** The 16 characters of a fingerprint for the 4x4 grid; empty when it is not one. */
-    fun cells(fingerprint: String): List<Char> = fingerprint.filter { it != '-' }.uppercase().let { c ->
-        if (c.length == 16 && c.all { it in "0123456789ABCDEF" }) c.toList() else emptyList()
-    }
+    /** 128 bits: what this screen and the Hub's show for comparison. The first half is [of]. */
+    fun long(key: ByteArray): String = groups(key, 16)
+
+    private fun groups(key: ByteArray, bytes: Int) = sha256(key).take(bytes).joinToString("") { "%02X".format(it) }.chunked(4).joinToString("-")
+
+    /** The 4 or 8 groups of a fingerprint; empty when it is not one. */
+    fun words(fingerprint: String): List<String> = if (SHAPE.matches(fingerprint)) fingerprint.split('-') else emptyList()
+
+    private val SHAPE = Regex("[0-9A-F]{4}(-[0-9A-F]{4}){3}((-[0-9A-F]{4}){4})?")
 }
 
 /** The owner's 10-character pairing code. */

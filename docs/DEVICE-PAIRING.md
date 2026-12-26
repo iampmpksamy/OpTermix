@@ -17,6 +17,12 @@ listed parts joined with `\n`; signatures are Ed25519, encoded b64u.
 Only desktops and servers that run `optermix-connector` pair. Browsers never pair: they keep the
 M07 cookie sessions, listed under My devices > Browser sessions through `/api/v1/sessions`.
 
+**What people compare (from 0.17 on, Q11 and Q14).** Both screens show 128 bits: 8 groups. The first 4 are `fpr(k)`, so an older app or
+Hub, which shows only those, still matches as far as it goes. On the wire `fingerprint`, `hub_fpr` and `pubkey_fpr` stay as they were,
+because older apps check them; `fingerprint_long` (a pairing request) and `hub_fpr_long` (the Hub) are new. The pairing link has
+`f=<Hub key, 8 groups>` beside `k`; an older app ignores it. None of these is the check itself: every signature is verified with the whole
+key that was approved, and a device pins the whole key of the Hub.
+
 ## Preconditions
 
 | Condition | Set by |
@@ -203,7 +209,7 @@ optionally with `--ca-file` and `--key-store file`. The CLI:
    (no secrets) and `status.json {state:'pairing_pending', fingerprint, expires_at}`, runs
    `ensure-running`, prints `{request_id, fingerprint, expires_at}` and exits 0.
 
-The mod shows "Approve this computer on the Hub. Fingerprint 7F3A-91C2-0BD4-55E1" with a
+The mod shows "Approve this computer on the Hub", the fingerprint (8 groups from 0.17 on) with a
 countdown, then watches `status.json`.
 
 ## 4. Approve (Hub, owner)

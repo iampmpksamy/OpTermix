@@ -356,7 +356,7 @@ impl Pairing {
                 let mut v = json!({"request_id": r.id, "name": r.name, "kind": r.kind, "os": r.os, "arch": r.arch, "app_version": r.app_version,
                        "connector_version": r.connector_version, "key_store": r.key_store, "core_id": r.core_id, "core_id_short": &r.core_id[..8.min(r.core_id.len())],
                        "core_name": r.core_name, "core_version": r.core_version, "source_ip": r.source_ip, "created": r.created,
-                       "age_ms": now.saturating_sub(r.created), "expires_at": r.expires, "fingerprint": r.pubkey_fpr, "state": r.state});
+                       "age_ms": now.saturating_sub(r.created), "expires_at": r.expires, "fingerprint": r.pubkey_fpr, "fingerprint_long": ids::fingerprint_long(&r.pubkey), "state": r.state});
                 // M10: a phone, tablet or watch says what it is instead of naming a core.
                 if let Some(Value::Object(m)) = r.mobile.as_deref().and_then(|m| serde_json::from_str(m).ok()) {
                     for key in ["form", "os_version", "model"] {

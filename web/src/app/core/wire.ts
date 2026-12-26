@@ -195,6 +195,8 @@ export interface PairingRequest {
   age_ms?: number;
   expires_at: number;
   fingerprint: string;
+  /** The same key with 128 bits: what both screens show (a Hub from 0.17 on). */
+  fingerprint_long?: string;
   state: string;
   /** A phone's, tablet's or watch's request (M10, kind `mobile`). */
   form?: string;

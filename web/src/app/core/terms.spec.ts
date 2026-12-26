@@ -6,7 +6,7 @@ import { errorText } from './notices';
 import { agentState, connectorCommand, answerOutcomeText, answerPrompt, deviceIconName, deviceNoun, deviceType, inboxButtons, isMobile, keyStoreText, roleLabel, routeText, seenTurn, worstState } from './terms';
 import { CHIP } from '../ui/status-chip';
 import { leaseLook } from '../ui/lease-banner';
-import { codeText, fprCells } from '../pages/pair';
+import { codeText, fprGroups } from '../pages/pair';
 import { InboxItem, Machine, TerminalView } from './wire';
 
 const item = (actions: string[]): InboxItem => ({ ...(structuredClone(snapshotFx.inbox[0]) as unknown as InboxItem), actions });
@@ -138,8 +138,9 @@ describe('status chip, lease banner, pairing display', () => {
   });
 
   it('fingerprint grid and code', () => {
-    expect(fprCells('3F2A-91C0-7B4E-D815').join('')).toBe('3F2A91C07B4ED815');
-    expect(fprCells('nope')).toEqual([]);
+    expect(fprGroups('3F2A-91C0-7B4E-D815')).toEqual(['3F2A', '91C0', '7B4E', 'D815']);
+    expect(fprGroups('3F2A-91C0-7B4E-D815-0000-1111-2222-ABCD').length).toBe(8);
+    for (const x of ['nope', '3F2A-91C0-7B4E-D815-0000', '3f2a-91c0-7b4e-d815', '']) expect(fprGroups(x)).toEqual([]);
     expect(codeText('K7Q2M9XA4T')).toBe('K7Q2-M9XA-4T');
     expect(codeText('K7Q2-M9XA-4T')).toBe('K7Q2-M9XA-4T');
   });

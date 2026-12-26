@@ -270,6 +270,7 @@ pub fn identity(st: &AppState) -> R<HubIdentity> {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         hub_pubkey: st.hub.key.public_b64u.clone(),
         hub_fpr: st.hub.key.fingerprint.clone(),
+        hub_fpr_long: Some(st.hub.key.fingerprint_long.clone()),
         protocols: PROTOCOLS.iter().map(|p| p.to_string()).collect(),
         connectors_enabled: connectors_active(st),
         mobile_enabled: crate::mobile::active(st),
@@ -435,6 +436,7 @@ fn settings_view(st: &AppState) -> Value {
         "hub_name_env": st.cfg.hub_name.as_ref().and(config::source("REA_HUB_NAME")),
         "hub_id": st.hub.id,
         "hub_fpr": st.hub.key.fingerprint,
+        "hub_fpr_long": st.hub.key.fingerprint_long,
         "version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -567,7 +569,7 @@ async fn open_window(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<
     }
     let ip = client_ip(&st, peer, &headers).to_string();
     match st.pairing.open_window(&s.id, &ip, db::now_ms()) {
-        Ok(w) => (StatusCode::CREATED, Json(json!({"window_id": w.window_id, "code": w.code, "expires_at": w.expires_at, "hub_fpr": st.hub.key.fingerprint}))).into_response(),
+        Ok(w) => (StatusCode::CREATED, Json(json!({"window_id": w.window_id, "code": w.code, "expires_at": w.expires_at, "hub_fpr": st.hub.key.fingerprint, "hub_fpr_long": st.hub.key.fingerprint_long}))).into_response(),
         Err(e) => internal(e),
     }
 }
