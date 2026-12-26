@@ -801,6 +801,9 @@ jobs:
       # M14-S5 (#120): groups, tags and favourites of machines.
       - name: Groups open machines only as given
         run: scripts/m13/isolation-test.sh m14-groups
+      # M14-S5 (#120): the SSH servers that the vault (M15) is tested with.
+      - name: SSH test servers are made and removed without a real credential
+        run: scripts/m14-ssh-fixtures.sh selftest
       # M13-S4c (#109): the same suites with the Hub on PostgreSQL, each Hub in a new empty database.
       - name: Hub suites on PostgreSQL
         run: scripts/m13/pg-suites.sh "$RUNNER_TEMP/hub-suites-postgres" gateway-pairing pairing sync connector mobile files security machines

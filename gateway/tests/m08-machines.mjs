@@ -35,9 +35,10 @@
 // known_hosts unchanged; finding 9).
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as hubDb from "./hub-db.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SBX = `${ROOT}/scripts/m08-sandbox.sh`;
@@ -219,13 +220,20 @@ try {
   record("another fingerprint than the machine shows is 409 fingerprint_mismatch; known_hosts untouched",
     r.status === 409 && r.json?.error?.code === "fingerprint_mismatch" && r.json?.fingerprint === keyFpr && sha(hubKnown) === knownBefore, `${r.status} ${r.json?.error?.code}`);
   let t0 = Date.now();
-  r = await A.call("POST", "/api/v2/machines", { target: TARGET, name: "fx", host_key_fpr_confirmed: keyFpr });
+  const addOnce = { op_id: "op_0" + "a".repeat(25), target: TARGET, name: "fx", host_key_fpr_confirmed: keyFpr };
+  const wrongFirst = await A.call("POST", "/api/v2/machines", { ...addOnce, target: "nobody@127.0.0.1:1" });
+  const sent = [A.call("POST", "/api/v2/machines", addOnce), A.call("POST", "/api/v2/machines", addOnce)];
+  const both = await Promise.all(sent); r = both.find((x) => x.status === 200) ?? both[0];
   const FX = r.json?.machine_id, CX = r.json?.core_id;
   metrics.add_ms = Date.now() - t0;
   const known = readFileSync(hubKnown, "utf8");
   record("adding with the confirmed fingerprint: a hub-ssh row, and exactly that key written to the Hub's known_hosts",
     r.status === 200 && r.json?.route === "hub-ssh" && /^[0-9a-f]{32}$/.test(CX ?? "") && known.trim().split("\n").length === 1 && known.startsWith(`[127.0.0.1]:${FPORT} ssh-ed25519 `),
     `${r.status} ${r.json?.route} ${r.json?.state} ${metrics.add_ms} ms`);
+  const again = await A.call("POST", "/api/v2/machines", addOnce), other = await A.call("POST", "/api/v2/machines", { ...addOnce, name: "fy" });
+  record("the same op_id again gives the same machine and one record, also when both are sent at once; another request with it is refused; one that failed can be sent again (M14-S5)",
+    wrongFirst.status >= 400 && both.filter((x) => x.status === 200).length >= 1 && both.every((x) => (x.status === 200 && x.json.machine_id === FX) || (x.status === 409 && x.json.error.code === "busy")) && again.status === 200 && again.json.machine_id === FX && other.status === 422 && (await hubM()).filter((m) => m.route === "hub-ssh" && !m.deleted).length === 1,
+    `${wrongFirst.status} ${both.map((x) => `${x.status} ${x.json?.error?.code ?? ""}`)} ${again.status} ${other.status}`);
   record("the add is bound at once (online within 10 s)", await until(async () => (await A.call("GET", `/api/v2/machines/${FX}`)).json?.state === "online", 10000), "");
   r = await A.call("POST", "/api/v2/machines/host-key", { target: TARGET });
   record("host-key preview now says trusted", r.json?.trust === "trusted" && r.json?.known?.[0]?.fingerprint === keyFpr, `${r.json?.trust}`);
@@ -558,6 +566,20 @@ try {
       JSON.stringify(failedAliases) === JSON.stringify(["fx2"]) && !(await hubM()).some((m) => m.display_name === "fxn"),
     `${nouserKey?.trust} ${nouserKey?.known_as} ${r.status} ${r.json?.error?.code} "${String(r.json?.error?.message ?? "").slice(0, 160)}" aliases=${JSON.stringify(failedAliases)}`);
   metrics.failed_add_outcome = r.json?.error?.code;
+
+  // ======================= no key material anywhere (MACHINE-REGISTRY section 11 item 7) =============
+  // The key with which the Hub's ssh signs in, looked for in every answer about machines, the live connection, the Hub's log and data.
+  const secret = readFileSync(resolve(ROOT, ".tools/ssh-test/id_ed25519"), "utf8").split("\n").filter((l) => l && !l.startsWith("-----"));
+  const answers = await Promise.all(["machines", "machines/sightings", "machines/import/preview", "machine-groups", "sync/status", "runtime"].map(async (p) => JSON.stringify((await A.call("GET", `/api/v2/${p}`)).json)));
+  const kept = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (e.isFile()) kept.push(readFileSync(p, "latin1")); } };
+  const folder = dirname(info.setup_token_file), log = join(dirname(folder), "gateway.log");
+  walk(folder);
+  const database = hubDb.dump(folder);
+  const texts = [...answers, ...kept, database, readFileSync(log, "latin1")];
+  const found = texts.map((t, i) => (t.includes("PRIVATE KEY") || secret.some((l) => t.includes(l)) ? i : -1)).filter((i) => i >= 0);
+  record("no answer about machines, no file of the Hub's data and no log line holds the private key that its ssh uses",
+    secret.length >= 3 && answers.every((x) => x.length > 2 || x === "[]") && kept.length >= 1 && database.includes("fx2") && !found.length, `${secret.length} ${answers.map((x) => x?.length)} ${kept.length} ${database.length} found in ${found}`);
 } catch (e) {
   record("suite ran to the end", false, e.stack || String(e));
 } finally {

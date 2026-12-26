@@ -138,3 +138,7 @@ apply to every future database migration, not only to M13
 **Durable sync (owner, 2026-12-26).** The event log in PostgreSQL and the edit queues of the apps ([architecture/SYNC-ENGINE.md](architecture/SYNC-ENGINE.md) sections 4,
 5 and 7) are not built in M14. Until then every client recovers with a fresh snapshot, as today, and edits need a connection. The log comes
 with the first feature that needs it (tasks and approvals, M22), the queues with the apps (M25). What section 8 forbids to queue or replay stays forbidden now.
+
+**Adding a machine from Android and the desktop (owner, 2026-12-27).** Moved from M14 (#120) to M15 (#128), where the vault gives it its credential.
+Until then phones and desktops keep the rights they have: they add and change no machine; the web app does, also in a phone's browser. Before M15 opens this
+to them, the owner decides about the risk: who has an unlocked phone and the password could then add machines.

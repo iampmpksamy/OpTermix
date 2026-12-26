@@ -801,10 +801,13 @@ pub struct ImportCommitResult {
     pub results: Vec<ImportOutcome>,
 }
 
-/// `POST /api/v2/machines {name?, target, host_key_fpr_confirmed}` (step-up).
+/// `POST /api/v2/machines {op_id?, name?, target, host_key_fpr_confirmed}` (step-up).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AddMachineRequest {
+    /// The same id again gives the machine of the first request and adds nothing (M14). A web app up to 0.16 does not send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub op_id: Option<String>,
     pub target: String,
     #[serde(default)]
     pub name: Option<String>,
