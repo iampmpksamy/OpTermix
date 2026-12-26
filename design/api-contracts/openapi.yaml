@@ -6791,13 +6791,18 @@ components:
           description: the name of the person
         group:
           type: [string, 'null']
-          description: the machine group it was given on; null for the machine itself
+          description: the name of the machine group it was given on; null for the machine itself
+        group_id:
+          type: [string, 'null']
       description: 'Capability names: the wire vocabulary of design/architecture/CONTROL-PLANE.md section 6 (SC-3,
         confirmed by OD-9; names arrange and commit become layout_edit and git_write); nas_admin from design/architecture/NAS-MANAGER.md.
         Every role, the Organization Owner included, needs a grant for machine work (OD-9)'
     GrantCreate:
       type: object
       properties:
+        group_id:
+          type: [string, 'null']
+          description: 'for every machine of this group, now and later; the machine of the path has to be in it (404 no_such_group)'
         member_id: *id001
         capabilities:
           type: array

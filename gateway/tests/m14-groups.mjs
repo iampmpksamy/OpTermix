@@ -36,6 +36,21 @@ try {
   l = await list();
   record("groups", "renamed and given another machine, still without the password: nobody has access through it", said(e1, 200) && l.groups[0].name === "Build" && l.groups[0].machines.length === 2 && l.groups[0].rev === 2, JSON.stringify([e1, l]));
 
+  // ======== access given to the group itself
+  const people = (await B.call("GET", `/api/v2/machines/${m1.machine}/grants`)).json, me = people.people[0].member_id, at = (m) => `/api/v2/machines/${m.machine}/grants`;
+  await A.call("DELETE", `${at(m1)}/${people.grants[0].grant_id}`);
+  const shut = (await B.call("GET", `/api/v2/machines/${m1.machine}`)).status;
+  const [outside, unknown, nas, coldG] = [await A.call("POST", at(m3), { group_id: g1, member_id: me, capabilities: ["view"] }), await A.call("POST", at(m1), { group_id: wire("mg_"), member_id: me, capabilities: ["view"] }),
+    await A.call("POST", at(m1), { group_id: g1, member_id: me, capabilities: ["nas_admin"], expires_at: Date.now() + 3600_000 }), await B.call("POST", at(m1), { group_id: g1, member_id: me, capabilities: ["view"] })];
+  const gg = await A.call("POST", at(m1), { group_id: g1, member_id: me, capabilities: ["view"], reason: "all of it" }), twice = await A.call("POST", at(m2), { group_id: g1, member_id: me, capabilities: ["view"] });
+  const rows = (await B.call("GET", at(m2))).json.grants;
+  record("group access", "given once, it opens every machine of the group and is shown on each", shut === 403 && said(gg, 201) && (await B.call("GET", `/api/v2/machines/${m1.machine}`)).status === 200 && rows.length === 2 && rows.some((g) => g.group_id === g1 && g.group === "Build" && g.grant_id === gg.json.grant_id), JSON.stringify([shut, gg.json, rows]));
+  record("group access", "not through a machine outside it, not for a NAS, not twice, not without the password", said(outside, 404, "no_such_group") && said(unknown, 404, "no_such_group") && said(nas, 422, "not_a_nas") && said(twice, 409, "grants_changed") && said(coldG, 403, "reauth_required"), JSON.stringify([outside, unknown, nas, twice, coldG].map((r) => r.json)));
+  const other = await A.call("DELETE", `${at(m3)}/${gg.json.grant_id}`), ended = await A.call("DELETE", `${at(m2)}/${gg.json.grant_id}`);
+  record("group access", "taken away through any machine of the group and no other", said(other, 404, "not_found") && ended.status === 200 && (await B.call("GET", `/api/v2/machines/${m1.machine}`)).status === 403, `${other.status} ${ended.status}`);
+  const noted = sql("SELECT string_agg(event_type || ':' || coalesce(detail->>'machine_group_id', '-') || ':' || coalesce(detail->>'machine_id', '-'), ' ' ORDER BY chain_seq DESC) FROM (SELECT * FROM activity.security_audit_events WHERE event_type LIKE 'grant.%' ORDER BY chain_seq DESC LIMIT 2) e");
+  record("group access", "the audit names the group", noted === `grant.revoked:${g1}:- grant.issued:${g1}:-`, noted);
+
   // ======== a group that opens machines
   sql(`INSERT INTO infrastructure.machine_grants (id, organization_id, machine_group_id, grantee_user_id, capabilities, issued_by, issued_at) SELECT uuidv7(), ${ORG}, ${uuid(g1, "mg_")}, u.id, '{view}', u.id, now() FROM identity.users u WHERE username = 'owner';
     UPDATE infrastructure.machine_grants SET revoked_at = now() WHERE machine_id IS NOT NULL`);

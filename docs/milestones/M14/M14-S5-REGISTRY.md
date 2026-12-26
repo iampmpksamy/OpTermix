@@ -7,7 +7,7 @@
 | 1. Pairing with 128-bit fingerprints (Q11, Q14) | built, below |
 | 2a. Groups, tags and favourites on the Hub | built, below |
 | 2b. The list with filters on the web (board `V2-Web-Machine-Registry`) | built, below |
-| 2c. Giving access to a whole group | open |
+| 2c. Giving access to a whole group | built, below |
 | 3. Adding a machine with an `op_id`, and from Android and the desktop (boards `V2-Android-Add-Machine`, `V2-Win-Add-Machine-Import-Key`) | open; the credential steps on these boards are M15 |
 | 4. SSH fixtures for M15 | open |
 
@@ -56,3 +56,11 @@ see (they are under "Import from desktops"). They come with the milestone that h
 
 Tests: `labels.spec.ts`; the browser tests `m08-machines` against an SSH server and `m08-mobile` (44 px for a finger); by hand in Chrome on
 PostgreSQL: groups, tags, favourites, filters, the password when a machine enters a group with access, a phone's width.
+
+## Part 2c: access to a whole group
+
+"Where" in the dialog of the Access page (board `V2-Web-Grant-Access`): this machine only, or one of the groups it is in. The dialog says how many
+machines that opens, and that machines added later are included. The line then shows on every machine of the group, and can be changed or
+ended from each. The same three routes take it, with `group_id`; the machine has to be in the group. `nas_admin` is never given to a group.
+
+Tests: `m14-groups` (17 checks), `access.spec.ts`, and by hand in Chrome.

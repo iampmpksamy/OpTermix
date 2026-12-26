@@ -67,7 +67,7 @@ pub fn role_allows(role: &str, caps: &[String]) -> bool {
 
 fn shown(g: &GrantRow) -> Value {
     let caps: Vec<&str> = g.capabilities.iter().map(|c| CAPS.iter().find(|k| k.0 == c).map_or(c.as_str(), |k| k.1)).collect();
-    json!({"grant_id": g.id, "member_id": g.member_id, "capabilities": caps, "issued_at": g.issued, "expires_at": g.expires, "reason": g.reason, "granted_by": g.issued_by, "group": g.group})
+    json!({"grant_id": g.id, "member_id": g.member_id, "capabilities": caps, "issued_at": g.issued, "expires_at": g.expires, "reason": g.reason, "granted_by": g.issued_by, "group_id": g.group.as_ref().map(|x| &x.0), "group": g.group.as_ref().map(|x| &x.1)})
 }
 
 /// `GET /api/v2/machines/{id}/grants`: the people of the organization and the live grants on the machine. `managed: false` on SQLite.
@@ -88,6 +88,9 @@ pub async fn list(State(st): State<AppState>, headers: HeaderMap, Path(id): Path
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Give {
+    /// For every machine of this group, now and later.
+    #[serde(default)]
+    group_id: Option<String>,
     member_id: String,
     capabilities: Vec<String>,
     #[serde(default)]
@@ -125,15 +128,16 @@ pub async fn give(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<Soc
         return fail(StatusCode::UNPROCESSABLE_ENTITY, "invalid", "The reason is one line of at most 200 characters", Value::Null);
     }
     let ip = client_ip(&st, peer, &headers).to_string();
-    let n = NewGrant { machine_id: id, member_id: b.member_id, capabilities, expires: b.expires_at, reason: (!reason.is_empty()).then(|| reason.to_owned()), replaces: b.replaces };
+    let n = NewGrant { machine_id: id, group_id: b.group_id, member_id: b.member_id, capabilities, expires: b.expires_at, reason: (!reason.is_empty()).then(|| reason.to_owned()), replaces: b.replaces };
     let given = st.db.lock().give(n, &ip);
     match given {
         Ok(None) => no_lists(),
         Ok(Some(Given::Yes(grant))) => (StatusCode::CREATED, Json(json!({"grant_id": grant}))).into_response(),
         Ok(Some(Given::NoMachine)) => fail(StatusCode::NOT_FOUND, "not_found", "No such machine", Value::Null),
+        Ok(Some(Given::NoGroup)) => fail(StatusCode::NOT_FOUND, "no_such_group", "This machine is not in that group", Value::Null),
         Ok(Some(Given::NoPerson)) => fail(StatusCode::NOT_FOUND, "no_such_person", "This person is not an active member", Value::Null),
         Ok(Some(Given::Role)) => fail(StatusCode::UNPROCESSABLE_ENTITY, "role_too_small", "The role of this person does not allow that much", Value::Null),
-        Ok(Some(Given::NotNas)) => fail(StatusCode::UNPROCESSABLE_ENTITY, "not_a_nas", "This machine is not a NAS", Value::Null),
+        Ok(Some(Given::NotNas)) => fail(StatusCode::UNPROCESSABLE_ENTITY, "not_a_nas", "This is given on a single machine that is a NAS", Value::Null),
         Ok(Some(Given::Changed)) => fail(StatusCode::CONFLICT, "grants_changed", "The access of this person was changed meanwhile", Value::Null),
         Ok(Some(Given::OtherClient)) => fail(StatusCode::CONFLICT, "other_client", "Programs on this machine share one account, and people of another client use it", Value::Null),
         Err(e) => internal(e),
