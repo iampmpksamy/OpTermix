@@ -38,6 +38,9 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki"] }
 
+# M15-S1: wipes key material; already in the build through argon2 and rustls.
+zeroize = { version = "1.9.2", features = ["serde"] }
+
 [dev-dependencies]
 # Router tests drive the real app with `ServiceExt::oneshot` (already in the build through axum).
 tower = { version = "0.5.3", default-features = false, features = ["util"] }

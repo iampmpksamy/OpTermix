@@ -40,6 +40,8 @@ mod store;
 mod sync_ws;
 mod to_postgres;
 mod to_sqlite;
+#[cfg(unix)]
+mod vault;
 mod workspace;
 mod workspace_ops;
 mod ws;
@@ -219,6 +221,17 @@ async fn main() -> Result<()> {
         println!("optermix-hub {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    // M15-S1 (#124): the SSH vault, a process and a user of its own; it reads none of the Hub's settings.
+    #[cfg(unix)]
+    match args.first().map(String::as_str) {
+        Some("vault") => return vault::run(&args[1..]).await,
+        Some("vault-check") => {
+            let socket = args.get(1).context("usage: optermix-hub vault-check <socket>")?;
+            println!("{}", vault::ask(std::path::Path::new(socket), &serde_json::json!({"op": "status"})).await?);
+            return Ok(());
+        }
+        _ => {}
+    }
     let cfg = config::Config::from_env()?;
     if !names.is_empty() {
         tracing::info!("settings read from: {}", names.join(", "));
@@ -280,7 +293,7 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&to_sqlite::run(copy, hub_key, &to, &cfg.data_dir, &url).await?)?);
             return Ok(());
         }
-        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, migrate-postgres, to-postgres <gateway.db> <hub.key>, close-sqlite, recovery-file, to-sqlite <copy> <hub.key> <new file>)"),
+        Some(other) => anyhow::bail!("unknown command {other} (commands: --version, healthcheck, backup <file>, migrate-postgres, to-postgres <gateway.db> <hub.key>, close-sqlite, recovery-file, to-sqlite <copy> <hub.key> <new file>, vault <folder> <socket> <uid>, vault-check <socket>)"),
         None => {}
     }
     #[cfg(unix)]
