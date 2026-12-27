@@ -3,6 +3,8 @@
 One section per upgrade, newest first. Read the whole section, including its rollback, before
 you start.
 
+- [0.16.0 to 0.17.0: machine access, the old API routes](#0160-to-0170-machine-access-the-old-api-routes): on SQLite the Hub image
+  only, and the way back is the 0.16.0 image; on PostgreSQL the schema changes, and the way back goes over `move-database.sh to-sqlite`.
 - [0.15.1 to 0.16.0: PostgreSQL, if you want it](#0151-to-0160-postgresql-if-you-want-it): the Hub image only; the
   way back is the 0.15.1 image, for a Hub on PostgreSQL after `move-database.sh to-sqlite`.
 - [0.15.0 to 0.15.1: the sign-in limit](#0150-to-0151-the-sign-in-limit): the Hub image only; the
@@ -25,6 +27,21 @@ you start.
   Windows), Hub (self-hosted Compose, CasaOS tile), rollback.
 - [0.7.0 to 0.8.0: the gateway becomes the Hub](#070-to-080-the-gateway-becomes-the-hub): the
   database migration of M08 (written when the product was still called by its 0.8.0 name).
+
+## 0.16.0 to 0.17.0: machine access, the old API routes
+
+Self-hosted Compose: set `OPTERMIX_VERSION=0.17.0` in `.env` (or keep the default of the new `compose.yaml`) and run
+`./install.sh`. CasaOS tile: apply the 0.17.0 `deployment/casaos/docker-compose.yml`. Then reload the browser pages that were open.
+
+- **A script of your own that calls `/api/v1/machines/…`** (machines, terminals, attach, agents, files, Git) stops working: those
+  routes are removed. Use the same ones under `/api/v2`. OpTermix's own apps do that already.
+- **Desktops and phones:** apps of 0.16.0 keep working with a 0.17.0 Hub. Until an app is updated it shows the first four of
+  the eight groups of a fingerprint when you pair it.
+- **A Hub on SQLite:** schema 3, the same data and settings. Going back: the 0.16.0 image (the 0.16.0 file on CasaOS).
+- **A Hub on PostgreSQL:** `./install.sh` also brings the schema up to date (migrations 0018 and 0019) before the new Hub starts; on
+  CasaOS run `move-tile.sh prepare` and `move-tile.sh migrate` instead of applying the file. A 0.16.0 Hub does not start on the
+  new schema. To go back: `to-sqlite` with 0.17.0 (`move-database.sh` or `move-tile.sh`), then the 0.16.0 image, then
+  `to-postgres` again if you want. Groups and tags exist on PostgreSQL only and do not come along.
 
 ## 0.15.1 to 0.16.0: PostgreSQL, if you want it
 

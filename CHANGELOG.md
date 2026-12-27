@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-27
+
+**Who may use which machine, on PostgreSQL. An upgraded Hub stays on its database. Before you upgrade: the old `/api/v1` machine routes are gone, see Changed.**
+
 ### New
 - **Web, on PostgreSQL: who may use a machine.** Machines › Access lists every person's access to a machine. An Owner or Administrator gives it, changes it or takes it away: what the person may do, until when and why. It can be given for one machine or for a whole group. Each change asks for the password and is in the audit log. Taking access away closes open terminals within 5 seconds; programs keep running. A Hub has one person until invitations arrive, so today it holds your own access. On SQLite nothing changes.
 - **Web: machines as a list.** Filter by name, system and state, and mark favourites, which stay on top. Each machine has a page of its own with rename, merge and forget. On PostgreSQL also groups and tags.
