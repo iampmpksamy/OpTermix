@@ -581,6 +581,8 @@ pub fn publish_workspace(bus: &Bus, watch: &Watch, core_id: &str) {
 }
 
 pub fn publish_machine(st: &AppState, machine_id: &str) {
+    // The linked desktops keep a list of the machines too (at most one push a second).
+    st.links.registry_changed();
     let row = machines::get(&st.db.lock(), machine_id);
     match row {
         Ok(Some(m)) if m.deleted.is_none() => {

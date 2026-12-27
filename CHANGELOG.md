@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Hub: a machine you rename, merge or forget on the web changes on your linked desktops within a second or two.** A desktop kept the old name until any computer or phone connected, disconnected or was paired.
+
 ## [0.17.0] - 2026-12-27
 
 **Who may use which machine, on PostgreSQL. An upgraded Hub stays on its database. Before you upgrade: the old `/api/v1` machine routes are gone, see Changed.**
