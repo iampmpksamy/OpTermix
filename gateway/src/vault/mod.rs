@@ -39,6 +39,8 @@ enum Request {
     Restore { id: String, kit: Zeroizing<String>, passphrase: Zeroizing<String> },
     NewOrgKey { id: String, org: String },
     Rewrap { from: String, to: String, keys: Vec<Wrapped> },
+    /// A key whose kit was never opened goes: nothing can have used it.
+    Discard { id: String },
     /// The database uses `id` now: the others go.
     KeepOnly { id: String },
 }
@@ -125,6 +127,10 @@ impl Vault {
                     })
                     .collect::<Result<Vec<_>>>()?;
                 Answer::Keys { keys }
+            }
+            Request::Discard { id } => {
+                self.folder.discard(&id)?;
+                Answer::Id { id }
             }
             Request::KeepOnly { id } => Answer::Removed { removed: self.folder.keep_only(&id)? },
         })
@@ -234,8 +240,22 @@ async fn talk(io: UnixStream, vault: Arc<Vault>) -> Result<()> {
     }
 }
 
-/// One request to the vault at `socket`.
+/// The answer of the vault: what was asked for, or its reason in words for a person.
+pub enum Said {
+    Yes(serde_json::Value),
+    No(String),
+}
+
+/// [`say`], with a refusal as an error.
 pub async fn ask(socket: &Path, request: &serde_json::Value) -> Result<serde_json::Value> {
+    match say(socket, request).await? {
+        Said::Yes(v) => Ok(v),
+        Said::No(why) => Err(anyhow!(why)),
+    }
+}
+
+/// One request to the vault at `socket`. An error: it does not answer.
+pub async fn say(socket: &Path, request: &serde_json::Value) -> Result<Said> {
     let talk = async {
         let mut io = UnixStream::connect(socket).await.context("the vault does not answer")?;
         let mut line = Zeroizing::new(serde_json::to_vec(request)?);
@@ -247,10 +267,10 @@ pub async fn ask(socket: &Path, request: &serde_json::Value) -> Result<serde_jso
         Ok::<serde_json::Value, anyhow::Error>(serde_json::from_slice(&out)?)
     };
     let v = tokio::time::timeout(Duration::from_secs(60), talk).await.context("the vault does not answer")??;
-    match v.get("error").and_then(|e| e.as_str()) {
-        Some(e) => Err(anyhow!("{e}")),
-        None => Ok(v),
-    }
+    Ok(match v.get("error").and_then(|e| e.as_str()) {
+        Some(e) => Said::No(e.to_owned()),
+        None => Said::Yes(v),
+    })
 }
 
 #[cfg(test)]

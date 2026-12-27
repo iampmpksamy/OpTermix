@@ -42,6 +42,10 @@ mod to_postgres;
 mod to_sqlite;
 #[cfg(unix)]
 mod vault;
+#[cfg(not(unix))]
+#[path = "vault/none.rs"]
+mod vault;
+mod vault_api;
 mod workspace;
 mod workspace_ops;
 mod ws;
@@ -130,6 +134,7 @@ impl State {
             client_ip_header: proxy::ClientIpHeader::default(),
             proxy_socket: None,
             database_url_file: None,
+            vault_socket: None,
         };
         f(&mut cfg);
         let opened = db::open(data_dir, None).unwrap();

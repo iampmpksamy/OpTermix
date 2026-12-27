@@ -160,6 +160,11 @@ impl Folder {
         Ok(())
     }
 
+    pub fn discard(&self, id: &str) -> Result<()> {
+        ensure!(!self.checked(id), "This vault key may be in use");
+        std::fs::remove_file(self.file(id, "key")?).map_err(|_| anyhow!("no such vault key"))
+    }
+
     /// Deletes every key but `keep`, which has to be here and checked. Returns how many went.
     pub fn keep_only(&self, keep: &str) -> Result<usize> {
         self.load(keep)?;
@@ -219,6 +224,7 @@ pub mod tests {
         assert!(f.keep_only(&b.id()).is_err(), "not checked");
         assert_eq!(f.ids().unwrap().len(), 2);
         f.mark_checked(&b.id()).unwrap();
+        assert!(f.discard(&b.id()).is_err(), "a checked key is not thrown away");
         assert_eq!(f.keep_only(&b.id()).unwrap(), 1);
         assert_eq!(f.ids().unwrap(), vec![b.id()]);
         assert!(f.load("../../etc/passwd").is_err() && f.mark_checked(&a.id()).is_err());

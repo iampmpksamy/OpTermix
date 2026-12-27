@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 
 /// Today's name and the stored one. A name that is not here is stored as `hub.event.<name>`; the storage areas add theirs
 /// as they move.
-const NAMES: [(&str, &str); 61] = [
+const NAMES: [(&str, &str); 66] = [
     ("setup", "hub.setup"),
     ("hub_renamed", "hub.renamed"),
     ("connectors_enabled", "hub.connectors.changed"),
@@ -69,6 +69,11 @@ const NAMES: [(&str, &str); 61] = [
     ("machine_group_created", "machine.group.created"),
     ("machine_group_changed", "machine.group.changed"),
     ("machine_group_deleted", "machine.group.deleted"),
+    ("vault_kit_made", "vault.kit.made"),
+    ("vault_kit_checked", "vault.kit.checked"),
+    ("vault_key_changed", "vault.key.changed"),
+    ("vault_opened", "vault.opened"),
+    ("vault_emptied", "vault.emptied"),
 ];
 const OTHER: &str = "hub.event.";
 

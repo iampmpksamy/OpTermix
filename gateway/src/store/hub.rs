@@ -23,6 +23,14 @@ impl Store {
         }
     }
 
+    /// For what only a Hub on PostgreSQL has.
+    pub fn postgres(&self) -> Option<&Pg> {
+        match self {
+            Store::Lite(_) => None,
+            Store::Pg(p) => Some(p),
+        }
+    }
+
     /// A second factor needs PostgreSQL (M13-S8).
     pub fn has_second_factors(&self) -> bool {
         matches!(self, Store::Pg(_))
