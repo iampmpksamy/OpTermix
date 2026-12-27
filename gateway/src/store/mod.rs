@@ -21,6 +21,7 @@ pub mod phones;
 pub mod prefs;
 pub mod rights;
 pub mod sightings;
+pub mod vault;
 
 #[cfg(test)]
 pub mod tests {

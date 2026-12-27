@@ -62,6 +62,8 @@ pub struct Config {
     /// M13 `OPTERMIX_HUB_DATABASE_URL_FILE`: a file with the PostgreSQL address (role `optermix_app`). Unset: SQLite in the data
     /// folder. A file, not the address itself: terminals on the Hub inherit its environment.
     pub database_url_file: Option<PathBuf>,
+    /// M15 `OPTERMIX_HUB_VAULT_SOCKET`: where the vault process answers. Unset: this Hub has no SSH vault.
+    pub vault_socket: Option<PathBuf>,
 }
 
 /// HERDR REA M12-S5 (#100, BRAND-MIGRATION-PLAN G4 step 1): every Hub setting also has an
@@ -277,6 +279,7 @@ impl Config {
             client_ip_header: crate::proxy::parse_header(env("REA_GW_CLIENT_IP_HEADER").as_deref())?,
             proxy_socket: parse_proxy_socket(raw("OPTERMIX_HUB_PROXY_SOCKET").as_deref(), raw("OPTERMIX_HUB_PROXY_UID").as_deref(), env("REA_GW_TRUSTED_PROXIES").is_some())?,
             database_url_file: raw("OPTERMIX_HUB_DATABASE_URL_FILE").map(PathBuf::from),
+            vault_socket: raw("OPTERMIX_HUB_VAULT_SOCKET").map(PathBuf::from),
         })
     }
 

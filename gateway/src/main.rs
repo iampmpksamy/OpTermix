@@ -40,8 +40,8 @@ mod store;
 mod sync_ws;
 mod to_postgres;
 mod to_sqlite;
-#[cfg(unix)]
 mod vault;
+mod vault_api;
 mod workspace;
 mod workspace_ops;
 mod ws;
@@ -130,6 +130,7 @@ impl State {
             client_ip_header: proxy::ClientIpHeader::default(),
             proxy_socket: None,
             database_url_file: None,
+            vault_socket: None,
         };
         f(&mut cfg);
         let opened = db::open(data_dir, None).unwrap();
@@ -222,7 +223,6 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     // M15-S1 (#124): the SSH vault, a process and a user of its own; it reads none of the Hub's settings.
-    #[cfg(unix)]
     match args.first().map(String::as_str) {
         Some("vault") => return vault::run(&args[1..]).await,
         Some("vault-check") => {
