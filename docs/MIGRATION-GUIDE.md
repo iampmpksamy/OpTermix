@@ -33,7 +33,7 @@ you start.
 Self-hosted Compose: set `OPTERMIX_VERSION=0.17.0` in `.env` (or keep the default of the new `compose.yaml`) and run
 `./install.sh`. CasaOS tile: apply the 0.17.0 `deployment/casaos/docker-compose.yml`. Then reload the browser pages that were open.
 
-- **A script of your own that calls `/api/v1/machines/…`** (machines, terminals, attach, agents, files, Git) stops working: those
+- **A script of your own that calls `/api/v1/machines/…`** (machines, terminals, attach, agents, files, Git) gets a 404: those
   routes are removed. Use the same ones under `/api/v2`. OpTermix's own apps do that already.
 - **Desktops and phones:** apps of 0.16.0 keep working with a 0.17.0 Hub. Until an app is updated it shows the first four of
   the eight groups of a fingerprint when you pair it.

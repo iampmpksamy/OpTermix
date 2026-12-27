@@ -1,7 +1,7 @@
 // M14-S1 (#116): CONTROL-PLANE.md section 11 items 2 and 10, over the wire. A real Hub on PostgreSQL with a paired desktop and phone; the
 // test takes the person's role and grants away in the database, one at a time, and calls every route that needs them. What a route needs
 // is read from authz.rs, so that the table and the behaviour are compared. Started by scripts/m13/isolation-test.sh m14-rights.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { GRANT, allRoutes, body, needs, now, query, wire } from "./m13-routes.mjs";
 import { NEW_HUB, PG_APP_FILE, base, browser, data, finish, nonce, pairDesktop, pairPhone, record, sha256, sql, start, stop } from "./m13-kit.mjs";
@@ -9,7 +9,8 @@ import { NEW_HUB, PG_APP_FILE, base, browser, data, finish, nonce, pairDesktop, 
 const PW = "a passphrase for the rights";
 const CAPS = ["view", "arrange", "control", "start", "end", "files", "files_write", "git", "commit", "agent_answer"];
 try {
-  await start(NEW_HUB, { OPTERMIX_HUB_DATABASE_URL_FILE: PG_APP_FILE });
+  mkdirSync(`${data}/web`, { recursive: true }); writeFileSync(`${data}/web/index.html`, "<!doctype html><title>app</title>");
+  await start(NEW_HUB, { OPTERMIX_HUB_DATABASE_URL_FILE: PG_APP_FILE, OPTERMIX_HUB_WEB: `${data}/web` });
   const A = browser();
   await A.call("POST", "/api/v1/setup", { token: readFileSync(`${data}/setup-token`, "utf8").trim(), username: "owner", password: PW });
   await A.login(PW);
@@ -104,6 +105,11 @@ try {
   const b2 = []; for (const r of manage) { const a = await ask(r, ids); if (a.s < 400) b2.push(`${r[0]} ${r[1]}: ${a.t}`); }
   record("member", "who manages nothing either", !b2.length, b2.join("; "));
   role("owner", ", status = 'active'");
+
+  // ======== a path without a route
+  const astray = []; for (const [m, p] of [["GET", "/api/v1/machines"], ["GET", "/api/v1/terminals/t1"], ["POST", "/api/v1/machines"], ["GET", "/api/v2/nonsense"], ["GET", "/api/v3/hub"]]) { const a = await asOwner(m, p); if (a.s !== 404 || a.code !== "not_found") astray.push(`${m} ${p}: ${a.t}`); }
+  const page = await asOwner("GET", "/machines/all");
+  record("route", "a removed or unknown path of the API is 404 not_found, never the page of the web app; other paths are the page", !astray.length && page.s === 200 && page.t.includes("<title>app"), astray.join("; ") || page.t);
 
   // ======== the Hub itself, and step 1
   sql("UPDATE identity.users SET is_instance_admin = false");

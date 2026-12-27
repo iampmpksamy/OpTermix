@@ -15,6 +15,7 @@
 - **Hub: when it stops or restarts, open pages are told so.** The Hub could end before the message was out, and the page saw a broken connection.
 - **Hub: a browser or phone that is cut off for sending too much is told why.** The Hub closed the live-updates connection while messages were still coming in, which often reset it, so the reason (4429) was lost and the client saw only a broken connection. The limit itself always held.
 - **Web: "End terminal" works for terminals of your desktops.** Until now it only worked for terminals of the Hub itself. The desktop must allow it (Settings › Ecosystem: starting and ending terminals).
+- **Hub: an API path that does not exist answers 404.** A `GET` got the web app's page with a 200, which a script could take for success.
 
 ### Security
 - **Hub: a session you end in Settings is cut off within 5 seconds**, also in pages and terminals that are open. It took up to 30 seconds.
@@ -22,7 +23,7 @@
 ### Changed
 - The Hub image is built on the current Debian 12 base image.
 - Hub: every route of the API now declares what a caller needs, and one that does not is closed. On PostgreSQL the role and the machine grants are checked before every machine route, and every 4 seconds in an open terminal; lists and live updates hold only what the person may see. Nothing changes for a Hub with one owner.
-- **Hub: the old machine routes under `/api/v1` are removed** (machines, terminals, attach, agents, files, Git). The apps use `/api/v2`. Reload a browser page that was open during the upgrade. A script of your own that calls the old routes must move to `/api/v2`.
+- **Hub: the old machine routes under `/api/v1` are removed** (machines, terminals, attach, agents, files, Git). The apps use `/api/v2`. Reload a browser page that was open during the upgrade. A script of your own that calls the old routes must move to `/api/v2`; until then it gets a 404.
 
 ## [0.16.0] - 2026-12-24
 
