@@ -26,6 +26,7 @@ Tests: `m08-sync` (the Hub's own core), `m08-files` (a desktop: refused by its p
   test are changed but **not run**.
 - **For clients:** the web app comes with the Hub, so it fits. The Android app and the connector never used these routes. A page of 0.16.0 or older that is still
   open must be reloaded once. Own scripts that call them must move to `/api/v2`.
+- An API path without a route is a 404 with an error in JSON (found by the 0.17.0 upgrade drill: a `GET` got the page of the web app with a 200). `m14-rights`.
 
 ## Threat review
 

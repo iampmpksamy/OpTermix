@@ -47,9 +47,9 @@ mod ws;
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request};
-use axum::http::{HeaderName, HeaderValue, header};
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::services::{ServeDir, ServeFile};
@@ -165,6 +165,10 @@ async fn request_id(req: Request, next: Next) -> Response {
     res
 }
 
+async fn no_route() -> Response {
+    (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({"error": {"code": "not_found", "message": "No such route"}}))).into_response()
+}
+
 fn app(state: AppState) -> Router {
     let hsts = state.cfg.origins.iter().all(|o| o.starts_with("https://"));
     // Request bodies: 256 KiB on every API route (extractors honour DefaultBodyLimit), except the
@@ -177,7 +181,8 @@ fn app(state: AppState) -> Router {
     // and only for the routes on mobile.rs's list; every other request passes through untouched.
     // M14-S1: `gate` refuses every route that has no line in authz.rs; it runs inside the check of a phone's signature.
     let v2 = api_v2::routes().route_layer(middleware::from_fn_with_state(state.clone(), authz::gate)).layer(middleware::from_fn_with_state(state.clone(), mobile::guard));
-    let mut router = Router::new().nest("/api/v1", v1).nest("/api/v2", v2).with_state(state.clone());
+    // An API path that does not exist (a removed route of `/api/v1` too) is a 404, never the page of the web app with a 200.
+    let mut router = Router::new().nest("/api/v1", v1).nest("/api/v2", v2).route("/api/{*rest}", axum::routing::any(no_route)).with_state(state.clone());
     if let Some(web) = &state.cfg.web_dir {
         // The single-page app: unknown paths fall back to index.html (client-side routes).
         router = router.fallback_service(ServeDir::new(web).fallback(ServeFile::new(web.join("index.html"))));
