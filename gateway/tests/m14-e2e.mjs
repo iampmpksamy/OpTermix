@@ -36,6 +36,9 @@ try {
   for (const c of Object.values(all)) await c.ready();
   const get = async () => (await A.call("GET", "/api/v2/machines")).json.find((m) => m.machine_id === server.machine);
   const first = await get(), G = "/api/v2/machine-groups";
+  // The desktop gets its list when it links and once more for the pairings before; only when that is over can a new list come from an edit.
+  const lists = () => heard.filter((m) => m.t === "registry").length;
+  for (let n = -1; n !== lists();) { n = lists(); await new Promise((r) => setTimeout(r, 2500)); }
   let group = null, late = 0;
   const edits = [
     ["name", () => A.call("PATCH", `/api/v2/machines/${server.machine}`, { display_name: "Server room", base_rev: first.rev })],

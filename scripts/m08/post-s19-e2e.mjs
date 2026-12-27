@@ -588,14 +588,17 @@ try {
   core.close(); core = null;
   const tStop = Date.now();
   const cs = sandboxRc(["core-stop", RUN, DEV]);
+  // At once: the window may start its core again within a second, and then an edit is rightly taken.
+  const opDown = await ops([{ op: "space.rename", space_id: S.id, name: "ps while core down" }]);
   const downSeen = await until(() => connector(["status"]).json?.status?.core === "down" || connector(["status"]).json?.core === "down", 15000, 300);
   const statusDown = connector(["status"]).json;
   // The window may start its core again within a second, quicker than a status poll: the daemon's own log line counts too.
   const logDown = (() => { try { return readFileSync(`${APP_HOME}/connector/connector.log`, "utf8").split("\n").some((l) => Number(l.split(" ")[0]) >= tStop - 1000 && l.includes("core link down")); } catch { return false; } })();
   const lostK = await until(() => Wk.frames.some((f) => f.type === "lost") || Wk.closed !== null, 15000, 50);
   const lostFrame = Wk.frames.find((f) => f.type === "lost") ?? null;
-  const goneOnHub = await until(async () => { const v = (await A.call("GET", `/api/v2/terminals?machine=${MD}`)).json; return Array.isArray(v) && !v.some((x) => x.address === X && x.state === "live"); }, 15000, 300);
-  const opDown = await ops([{ op: "space.rename", space_id: S.id, name: "ps while core down" }]);
+  // The list, or the event that said so: a core that is back within a second has the terminal in the list again.
+  const goneEvent = () => sync.msgs.slice(syncFrom).some((m) => m.type === "event" && m.topic === "terminals" && m.key?.endsWith(`/${X}`) && (m.op === "delete" || m.value === null));
+  const goneOnHub = await until(async () => { if (goneEvent()) return true; const v = (await A.call("GET", `/api/v2/terminals?machine=${MD}`)).json; return Array.isArray(v) && !v.some((x) => x.address === X && x.state === "live"); }, 15000, 300);
   const wsDown = await ws();
   const windowAlive = await app.status().then((x) => !!x).catch(() => false);
   // Did anything start the core again by itself (the window)? If not, start it as a person would.
@@ -615,8 +618,8 @@ try {
   const evKinds = sync.msgs.slice(syncFrom).filter((m) => m.type === "event").reduce((m, e) => { const k = `${e.topic}:${e.op ?? e.value?.state ?? (e.value === null ? "delete" : "upsert")}`; m[k] = (m[k] ?? 0) + 1; return m; }, {});
   const lsAfter = await app.ls().catch(() => null);
   record("21b-1. core stopped (lost): the connector reports core down, the attached web stream is told `lost` (core_lost, 1011: it re-attaches; never 4000 ended), the Hub drops the core's live terminals, a web edit is refused (not queued); the desktop window stays up",
-    cs.status === 0 && (downSeen || logDown) && lostK && (lostFrame?.reason === "core_lost" || Wk.closed?.code === 1011) && Wk.closed?.code !== 4000 && goneOnHub && opDown.status >= 400 && windowAlive,
-    JSON.stringify({ core_stop_rc: cs.status, connector_core: statusDown?.status?.core ?? statusDown?.core ?? null, connector_status_poll_saw_down: downSeen, connector_log_core_link_down: logDown, lost_frame: lostFrame ? { reason: lostFrame.reason } : null, stream_closed: Wk.closed, hub_terminal_gone: goneOnHub, op_while_down: `${opDown.status} ${opDown.json?.error?.code}`, workspace_while_down: { source: wsDown?.source, editable: wsDown?.editable, reason: wsDown?.read_only_reason ?? null }, window_alive: windowAlive }));
+    cs.status === 0 && (downSeen || logDown) && lostK && (lostFrame?.reason === "core_lost" || Wk.closed?.code === 1011) && Wk.closed?.code !== 4000 && goneOnHub && opDown.status >= 400 && !JSON.stringify(docAfter.value).includes("ps while core down") && windowAlive,
+    JSON.stringify({ core_stop_rc: cs.status, connector_core: statusDown?.status?.core ?? statusDown?.core ?? null, connector_status_poll_saw_down: downSeen, connector_log_core_link_down: logDown, lost_frame: lostFrame ? { reason: lostFrame.reason } : null, stream_closed: Wk.closed, hub_terminal_gone: goneOnHub, hub_said_gone: goneEvent(), op_while_down: `${opDown.status} ${opDown.json?.error?.code}`, workspace_while_down: { source: wsDown?.source, editable: wsDown?.editable, reason: wsDown?.read_only_reason ?? null }, window_alive: windowAlive }));
   record("21b-2. core started again (restarted): same core id (no identity conflict), the machine online and its workspace live and editable with the same document, the kept terminal back with a new pid",
     (cst.status === 0) && sameCore && upAgain && machineState?.state === "online" && recX1?.state === "live" && recX1?.pid !== recX0?.pid && viewX && docAfter.version >= docBefore.version && !!docSpace(docAfter.value, S.id) && !!lsSpace(lsAfter, S.id),
     JSON.stringify({ started_by: selfStarted ? "the desktop (already running)" : "m08-sandbox core-start", same_core_id: sameCore, back_live_ms: restartMs, machine: machineState?.state, pid_before: recX0?.pid, pid_after: recX1?.pid, hub_lists_it_live: viewX, doc_version: `${docBefore.version}->${docAfter.version}`, desktop_shows_space: !!lsSpace(lsAfter, S.id), sync_events: evKinds }));
