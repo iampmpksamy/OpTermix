@@ -40,6 +40,10 @@ mod store;
 mod sync_ws;
 mod to_postgres;
 mod to_sqlite;
+#[cfg(unix)]
+mod vault;
+#[cfg(not(unix))]
+#[path = "vault/none.rs"]
 mod vault;
 mod vault_api;
 mod workspace;
@@ -223,6 +227,7 @@ async fn main() -> Result<()> {
         return Ok(());
     }
     // M15-S1 (#124): the SSH vault, a process and a user of its own; it reads none of the Hub's settings.
+    #[cfg(unix)]
     match args.first().map(String::as_str) {
         Some("vault") => return vault::run(&args[1..]).await,
         Some("vault-check") => {
