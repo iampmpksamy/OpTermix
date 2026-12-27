@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
-- **Hub: a machine you rename, merge or forget on the web changes on your linked desktops within a second or two.** A desktop kept the old name until any computer or phone connected, disconnected or was paired.
+- **Hub: a machine you rename on the web gets its new name on your linked desktops within a second or two.** A desktop kept the old name until any computer or phone connected, disconnected or was paired.
 
 ## [0.17.0] - 2026-12-27
 
