@@ -22,6 +22,10 @@ DO $$ DECLARE t text; BEGIN
 -- Everybody signed in may know that there is a vault, and a member's Hub finds the key of the organization.
 CREATE POLICY signed_in ON platform.vault_root_keys FOR SELECT TO optermix_app USING ((SELECT optermix.member_org()) IS NOT NULL);
 CREATE POLICY own_organization ON identity.organization_keys FOR SELECT TO optermix_app USING (organization_id = (SELECT optermix.member_org()));
+-- A person limited to some clients (0017) does not need the key of the whole organization.
+CREATE POLICY client_limit_read ON identity.organization_keys AS RESTRICTIVE FOR SELECT TO optermix_app USING ((SELECT optermix.visible_clients()) IS NULL);
+CREATE POLICY client_limit_update ON identity.organization_keys AS RESTRICTIVE FOR UPDATE TO optermix_app USING ((SELECT optermix.visible_clients()) IS NULL);
+CREATE POLICY client_limit_delete ON identity.organization_keys AS RESTRICTIVE FOR DELETE TO optermix_app USING ((SELECT optermix.visible_clients()) IS NULL);
 -- A change of the root key is a security change: after a rollback the retired one must not come back unseen.
 CREATE FUNCTION platform.journal_vault_key_trg() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE r platform.vault_root_keys; k text;

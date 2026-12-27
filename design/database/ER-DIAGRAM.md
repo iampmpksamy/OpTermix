@@ -110,6 +110,8 @@ erDiagram
   users ||--o{ user_preferences : "sets"
   users ||--o{ second_factors : "proves with"
   users ||--o{ recovery_codes : "may use once"
+  organizations ||--o| organization_keys : "is encrypted with"
+  platform_vault_root_keys ||--o{ organization_keys : "wraps"
   users |o--o{ service_identities : "made"
   infrastructure_machines |o--o{ pairing_requests : "created by approval"
   activity_security_audit_events ||--o{ emergency_access : "records"
