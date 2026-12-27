@@ -184,6 +184,28 @@ class PairingFlowTest {
         rule.onNodeWithTag("take_button").performClick()
     }
 
+    /** What is in the line field, or null when there is none. */
+    private fun lineField(): String? = rule.onAllNodesWithTag("input_line").fetchSemanticsNodes().firstOrNull()?.config?.getOrNull(SemanticsProperties.EditableText)?.text
+
+    /**
+     * Types a line and taps Send once. The on-screen keyboard slides in when the field gets the
+     * focus and moves the button up: the tap waits until the button stands still, and the line
+     * has to leave the field.
+     */
+    private fun sendLine(text: String) {
+        rule.onNodeWithTag("input_line").performTextInput(text)
+        fun place() = rule.onAllNodesWithTag("send_button").fetchSemanticsNodes().firstOrNull()?.boundsInWindow
+        var last = place()
+        var since = System.currentTimeMillis()
+        rule.waitUntil(10_000) {
+            val now = place()
+            if (now != last) { last = now; since = System.currentTimeMillis() }
+            System.currentTimeMillis() - since > 700
+        }
+        rule.onNodeWithTag("send_button").performClick()
+        runCatching { rule.waitUntil(5_000) { lineField().isNullOrEmpty() } }.onFailure { throw AssertionError("the tap on Send did not send the line; still in the field: ${lineField()}") }
+    }
+
     private fun waitForStatus(text: String, ms: Long = 20_000) = rule.waitUntil(ms) {
         rule.onAllNodesWithTag("status").fetchSemanticsNodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(text) } == true }
     }
@@ -413,18 +435,15 @@ class PairingFlowTest {
         take()
         rule.waitUntil(15_000) { screen().contains("You control it") }
         waitFor("input_line")
-        rule.onNodeWithTag("input_line").performTextInput("printf '\\033[1;32mGREEN\\033[0m TAB-%s-typed\\n' \$((8*8))")
-        rule.onNodeWithTag("send_button").performClick()
+        sendLine("printf '\\033[1;32mGREEN\\033[0m TAB-%s-typed\\n' \$((8*8))")
         runCatching { rule.waitUntil(20_000) { screen().contains("GREEN TAB-64-typed") } }.onFailure { throw AssertionError("the typed line's output did not appear; the screen shows: ${screen()}") }
         shot("App-Terminal-Control")
         val holder = owner.json("GET", "/api/v2/terminals/$core/$address").getJSONObject("lease").optJSONObject("holder")
         assertTrue("the lease names this device: $holder", holder?.optString("label").orEmpty().contains(deviceName))
         // A key from the keys row: Ctrl+C ends a running command.
-        rule.onNodeWithTag("input_line").performTextInput("sleep 300")
-        rule.onNodeWithTag("send_button").performClick()
+        sendLine("sleep 300")
         rule.onNodeWithTag("key_ctrl_c").performClick()
-        rule.onNodeWithTag("input_line").performTextInput("echo TAB-\$((9*9))-after-ctrl-c")
-        rule.onNodeWithTag("send_button").performClick()
+        sendLine("echo TAB-\$((9*9))-after-ctrl-c")
         rule.waitUntil(20_000) { screen().contains("TAB-81-after-ctrl-c") }
         // S10: Direct typing. Every key goes to the terminal as it is pressed: the shell echoes
         // the text before Enter; Enter, an arrow and Ctrl+C come as a hardware keyboard sends them.
@@ -461,10 +480,9 @@ class PairingFlowTest {
         // is base64 in the report, as the real agents send it) becomes a notification and a Needs
         // You card with the agent's own words; its finished turn offers Mark seen. The fake agent
         // asks for permission after 3 s, finishes 20 s later, and stays running.
-        rule.onNodeWithTag("input_line").performTextInput(
+        sendLine(
             "sh -c 'printf \"\\033]7501;state=working:app=claude-code\\033\\\\\\\\\"; sleep 3; printf \"\\033]7501;state=blocked:app=claude-code:kind=permission:msg=UnVuIHRlc3RzPw==\\033\\\\\\\\\"; sleep 20; printf \"\\033]7501;state=done:app=claude-code\\033\\\\\\\\\"; sleep 120'",
         )
-        rule.onNodeWithTag("send_button").performClick()
         // Away from the list (the Hub panel): the prompt is announced by a notification that
         // carries the agent's own words, shows nothing of them on a locked screen, and has no
         // buttons.
@@ -569,8 +587,7 @@ class PairingFlowTest {
         assertTrue("never controlled again by itself", rule.onAllNodesWithTag("release_button").fetchSemanticsNodes().isEmpty())
         take()
         waitFor("input_line", 15_000)
-        rule.onNodeWithTag("input_line").performTextInput("echo TAB-\$((4*4))-resumed")
-        rule.onNodeWithTag("send_button").performClick()
+        sendLine("echo TAB-\$((4*4))-resumed")
         rule.waitUntil(20_000) { screen().contains("TAB-16-resumed") }
         rule.onNodeWithTag("release_button").performClick()
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("take_button").fetchSemanticsNodes().isNotEmpty() }
@@ -591,10 +608,6 @@ class PairingFlowTest {
         assumeTrue("no proxy to cut given (arguments cut, cutToken, workspace)", cut != null && workspace != null)
         val http = OkHttpClient()
         fun proxy(order: String) = http.newCall(Request.Builder().url("$cut/$order").header("x-cutproxy-token", args.getString("cutToken").orEmpty()).post(ByteArray(0).toRequestBody()).build()).execute().use { assertEquals(order, 200, it.code) }
-        fun line(text: String) {
-            rule.onNodeWithTag("input_line").performTextInput(text)
-            rule.onNodeWithTag("send_button").performClick()
-        }
         val name = "cut${System.currentTimeMillis() % 100000}"
         enter(owner.openWindow(), name)
         val request = shownFingerprint().let { f -> owner.pending().objects().single { it.getString("fingerprint_long") == f } }
@@ -606,19 +619,19 @@ class PairingFlowTest {
         waitFor("take_button")
         take()
         waitFor("input_line", 15_000)
-        line("echo A\$((6*7)) >> e2e21.txt; echo ran-\$((6*7))")
+        sendLine("echo A\$((6*7)) >> e2e21.txt; echo ran-\$((6*7))")
         rule.waitUntil(20_000) { screen().contains("ran-42") }
 
         // Silent: the phone does not know yet, and what it sends stays in the network. Then the connection breaks.
         proxy("pause")
-        line("echo SILENT >> e2e21.txt")
+        sendLine("echo SILENT >> e2e21.txt")
         Thread.sleep(1_500)
         proxy("down?cut=1")
         proxy("resume")
         // Gone: the screen says so. Whatever it still lets a person type goes nowhere.
         rule.waitUntil(20_000) { screen().contains("connection was lost") || rule.onAllNodesWithTag("input_line").fetchSemanticsNodes().isEmpty() }
         val offered = rule.onAllNodesWithTag("input_line").fetchSemanticsNodes().isNotEmpty()
-        if (offered) line("echo GONE >> e2e21.txt")
+        if (offered) sendLine("echo GONE >> e2e21.txt")
         shot("App-Cut-Off")
         Thread.sleep(3_000)
         proxy("up")
@@ -631,7 +644,7 @@ class PairingFlowTest {
         if (rule.onAllNodesWithTag("take_button").fetchSemanticsNodes().isEmpty()) rule.onNodeWithText(name, substring = true).performClick()
         take()
         waitFor("input_line", 20_000)
-        line("clear; echo B\$((7*7)) >> e2e21.txt; echo \"[\$(tr '\\n' ' ' < e2e21.txt)]\"")
+        sendLine("clear; echo B\$((7*7)) >> e2e21.txt; echo \"[\$(tr '\\n' ' ' < e2e21.txt)]\"")
         runCatching { rule.waitUntil(20_000) { screen().contains("[A42 B49 ]") } }.onFailure { throw AssertionError("not exactly the two lines; typing was offered while cut: $offered; the screen shows: ${screen()}") }
         shot("App-Connected-Again")
     }

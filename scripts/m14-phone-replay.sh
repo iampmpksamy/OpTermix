@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# M14, E2E-21 (#230) on a real phone or tablet: what is typed while the connection is silent or gone never runs. The debug build of the app
+# M14 on a real phone or tablet. E2E-21 (#230): what is typed while the connection is silent or gone never runs. E2E-19 (#228): a device the owner
+# revokes is told so, stops and forgets its key. The debug build of the app
 # (com.optermix.app.debug, beside an installed release and removed at the end) talks through adb and a proxy that is cut to a sandbox Hub here.
 #   scripts/m14-phone-replay.sh            one unlocked device on adb; ANDROID_HOME, JAVA_HOME; gateway/target/debug/optermix-hub
 # A phone whose USB drops while an app is installed: `adb tcpip 5555`, `adb connect <address>:5555`, ANDROID_SERIAL=<address>:5555, and `adb usb` at the end.
@@ -29,9 +30,20 @@ node scripts/m08/cutproxy.mjs --target "127.0.0.1:$port" --listen "127.0.0.1:$((
 for _ in $(seq 50); do [[ -s $tmp/proxy ]] && break; sleep 0.1; done
 token=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$tmp/proxy")
 for p in "$port" "$((port + 1))" "$((port + 2))"; do "$adb" reverse "tcp:$p" "tcp:$p" >/dev/null; done
-a=-Pandroid.testInstrumentationRunnerArguments; rc=0
-(cd android && ./gradlew --no-daemon -q :app:connectedDebugAndroidTest "$a.class=com.optermix.app.PairingFlowTest#whatIsTypedWhileCutOffNeverRuns" "$a.hub=http://127.0.0.1:$((port + 1))" "$a.direct=http://127.0.0.1:$port" \
+a=-Pandroid.testInstrumentationRunnerArguments; t=com.optermix.app.PairingFlowTest; results=android/app/build/outputs/androidTest-results/connected; rc=0
+rm -rf "$results"
+(cd android && ./gradlew --no-daemon -q :app:connectedDebugAndroidTest "$a.class=$t#whatIsTypedWhileCutOffNeverRuns,$t#pairsOnlyAfterTheOwnerApprovesThenProvesTheHubAndCanBeRevokedAndForgotten" "$a.hub=http://127.0.0.1:$((port + 1))" "$a.direct=http://127.0.0.1:$port" \
   "$a.cut=http://127.0.0.1:$((port + 2))" "$a.cutToken=$token" "$a.ownerPassword=$pw" "$a.workspace=$S/ws") > "$tmp/gradle" 2>&1 || rc=$?
 sed -E -e "s/${device//./\\.}/<device>/g" -e 's/SM-[A-Z0-9]+[^>]*/<device>/g' "$tmp/gradle" | grep -vE '^\s*$|warning:' | tail -n 25 || true
 ran=$(tr '\n' ' ' < "$S/ws/e2e21.txt" 2>/dev/null || true)
-if [[ $rc == 0 && $ran == "A42 B49 " ]]; then echo "PASS  E2E-21 on the phone: what ran is exactly: $ran"; else echo "FAIL  E2E-21 on the phone: test $rc, what ran: $ran"; exit 1; fi
+# What the device reported, not only what Gradle returned: it can return 0 although the runner failed.
+passed() { python3 -I - "$results" "$1" <<'PY'
+import pathlib, sys, xml.etree.ElementTree as E
+found = [c for f in pathlib.Path(sys.argv[1]).rglob("TEST-*.xml") for c in E.parse(f).iter("testcase") if c.get("name", "").startswith(sys.argv[2])]
+sys.exit(not found or any(c.find(k) is not None for c in found for k in ("failure", "error", "skipped")))
+PY
+}
+bad=0
+if passed whatIsTyped && [[ $ran == "A42 B49 " ]]; then echo "PASS  E2E-21 on the phone: what ran is exactly: $ran"; else echo "FAIL  E2E-21 on the phone: test $rc, what ran: $ran"; bad=1; fi
+if passed pairsOnlyAfter; then echo "PASS  E2E-19 on the phone: revoked by the owner, it is told so, its notification service ends, its key is gone"; else echo "FAIL  E2E-19 on the phone: test $rc"; bad=1; fi
+exit $bad
