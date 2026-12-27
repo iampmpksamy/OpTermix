@@ -124,7 +124,8 @@ class PairingFlowTest {
     @Before
     fun start() {
         assumeTrue("no sandbox Hub given (argument hub)", hub.isNotEmpty())
-        owner = Owner(hub, args.getString("ownerPassword").orEmpty())
+        // `direct`: the owner's own way to the Hub when `hub` is a proxy that the test cuts.
+        owner = Owner(args.getString("direct") ?: hub, args.getString("ownerPassword").orEmpty())
         assertEquals(200, owner.call("PUT", "/api/v2/settings/ecosystem", JSONObject().put("mobile_enabled", true)).first)
         // A clean device: no key and nothing stored from an earlier run.
         DeviceKey.delete()
@@ -576,6 +577,63 @@ class PairingFlowTest {
         socket.close(1000, null)
         rule.onNodeWithTag("back_button").performClick()
         waitFor("home")
+    }
+
+    /**
+     * E2E-21 (#230): what is typed while the connection is silent or gone never runs, not then and not after the app is connected again.
+     * `cut` is the control address of scripts/m08/cutproxy.mjs in front of `hub`, `cutToken` its token, `workspace` a folder of the Hub's.
+     * What really ran is in the file `e2e21.txt` there; scripts/m14-phone-replay.sh reads it afterwards as well.
+     */
+    @Test
+    fun whatIsTypedWhileCutOffNeverRuns() {
+        val cut = args.getString("cut")
+        val workspace = args.getString("workspace")
+        assumeTrue("no proxy to cut given (arguments cut, cutToken, workspace)", cut != null && workspace != null)
+        val http = OkHttpClient()
+        fun proxy(order: String) = http.newCall(Request.Builder().url("$cut/$order").header("x-cutproxy-token", args.getString("cutToken").orEmpty()).post(ByteArray(0).toRequestBody()).build()).execute().use { assertEquals(order, 200, it.code) }
+        fun line(text: String) {
+            rule.onNodeWithTag("input_line").performTextInput(text)
+            rule.onNodeWithTag("send_button").performClick()
+        }
+        val name = "cut${System.currentTimeMillis() % 100000}"
+        enter(owner.openWindow(), name)
+        val request = shownFingerprint().let { f -> owner.pending().objects().single { it.getString("fingerprint_long") == f } }
+        assertEquals(200, owner.call("POST", "/api/v2/pairing/requests/${request.getString("request_id")}/approve", JSONObject().put("fingerprint_confirmed", true)).first)
+        waitFor("home", 25_000)
+        startShell(workspace!!, name)
+        rule.waitUntil(20_000) { screen().contains(name) }
+        rule.onNodeWithText(name, substring = true).performClick()
+        waitFor("take_button")
+        take()
+        waitFor("input_line", 15_000)
+        line("echo A\$((6*7)) >> e2e21.txt; echo ran-\$((6*7))")
+        rule.waitUntil(20_000) { screen().contains("ran-42") }
+
+        // Silent: the phone does not know yet, and what it sends stays in the network. Then the connection breaks.
+        proxy("pause")
+        line("echo SILENT >> e2e21.txt")
+        Thread.sleep(1_500)
+        proxy("down?cut=1")
+        proxy("resume")
+        // Gone: the screen says so. Whatever it still lets a person type goes nowhere.
+        rule.waitUntil(20_000) { screen().contains("connection was lost") || rule.onAllNodesWithTag("input_line").fetchSemanticsNodes().isEmpty() }
+        val offered = rule.onAllNodesWithTag("input_line").fetchSemanticsNodes().isNotEmpty()
+        if (offered) line("echo GONE >> e2e21.txt")
+        shot("App-Cut-Off")
+        Thread.sleep(3_000)
+        proxy("up")
+
+        // Connected again, watching: control never comes back by itself.
+        if (rule.onAllNodesWithTag("back_button").fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithTag("take_button").fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("back_button").performClick()
+        rule.waitUntil(60_000) { rule.onAllNodes(hasTestTag("take_button") and isEnabled()).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodes(androidx.compose.ui.test.hasText(name, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("never in control again by itself", rule.onAllNodesWithTag("release_button").fetchSemanticsNodes().isEmpty())
+        Thread.sleep(5_000)
+        if (rule.onAllNodesWithTag("take_button").fetchSemanticsNodes().isEmpty()) rule.onNodeWithText(name, substring = true).performClick()
+        take()
+        waitFor("input_line", 20_000)
+        line("clear; echo B\$((7*7)) >> e2e21.txt; echo \"[\$(tr '\\n' ' ' < e2e21.txt)]\"")
+        runCatching { rule.waitUntil(20_000) { screen().contains("[A42 B49 ]") } }.onFailure { throw AssertionError("not exactly the two lines; typing was offered while cut: $offered; the screen shows: ${screen()}") }
+        shot("App-Connected-Again")
     }
 
     /**
