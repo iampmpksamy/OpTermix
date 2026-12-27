@@ -89,7 +89,7 @@ targets and text sizes), the GUI on Windows and macOS.
 Collected from the design groups' reports: Spaces on phone and tablet; loading and empty states on
 most admin, phone and tablet screens (the shared state boards cover them); a phone workflow
 builder, provider registry and prompt history (web only); phone and tablet administration;
-dialogs for grants, emergency access requests, service identities and vault recovery kits; the
+dialogs for emergency access requests and service identities (grants: M14, vault recovery kit: M15, below); the
 Mode B allow-list editor; Windows and macOS headless agent screens; iOS add-machine and task
 detail; a tablet held upright. The macOS, iOS and Wear OS boards are marked "design only": those
 apps do not exist.
@@ -199,3 +199,10 @@ apps do not exist.
 Three boards for the grant dialogs (#117): the Access tab of a machine, giving access, and the special cases (another client, taking access
 away, NAS management, nobody yet). `V2-Web-Add-Machine` now shows the SSH host key as Q14 asks: the `SHA256:` text first, with a grid of the same
 text. The FigCraft file and the PDF are not built again yet.
+
+## M15 additions (accepted by the owner, 2026-12-27)
+
+`V2-Web-Vault-Recovery-Kit`, `V2-Web-Vault-Kit-Steps` and `V2-Web-Vault-Kit-Cases`: the recovery kit dialog (#124), with its loading, error and empty
+states. Accepted with them: the vault takes no key until the saved kit was opened once, and a new kit comes with a new vault key, so older backups
+still need the older kit. `V2-Android-Line-Unsure` and `V2-Android-Line-Again`: the app says when a line may not have run because the connection
+broke right after it (#230); it never sends the line again by itself.

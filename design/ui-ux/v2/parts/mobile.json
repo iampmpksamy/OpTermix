@@ -177,6 +177,22 @@
       "h": 384,
       "title": "Wear OS · Connection lost",
       "page": "wear"
+    },
+    "V2-Android-Line-Unsure.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · A line that may not have run",
+      "page": "android"
+    },
+    "V2-Android-Line-Again.dc.html": {
+      "x": 3760,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Android · Connected again after it",
+      "page": "android"
     }
   },
   "notes": {
