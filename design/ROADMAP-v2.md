@@ -1036,7 +1036,7 @@ with it.
 | Screen not yet drawn | Milestone that implements it | Note |
 |---|---|---|
 | Grant dialogs (machine grants, `nas_admin`) | M14 | with the one-client rule of OC-16 |
-| Vault recovery kit dialog | M15 | vault process, KEK and recovery kit |
+| Vault recovery kit dialog | M15 | vault process, KEK and recovery kit; drawn and accepted 2026-12-27 |
 | Mode B allow-list editor | M16 | Q7b |
 | Emergency access request and approval dialogs | M17 | Q12; the approval state is in the M13 schema |
 | Service identity dialogs | M17 | service identity administration (M26 depends on it) |

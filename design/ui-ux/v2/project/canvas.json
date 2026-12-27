@@ -819,6 +819,46 @@
    "h": 900,
    "title": "Web · Access: special cases",
    "page": "web"
+  },
+  "V2-Web-Vault-Recovery-Kit.dc.html": {
+   "x": 0,
+   "y": 5150,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Vault recovery kit",
+   "page": "web"
+  },
+  "V2-Web-Vault-Kit-Steps.dc.html": {
+   "x": 1520,
+   "y": 5150,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Recovery kit: saving and checking",
+   "page": "web"
+  },
+  "V2-Web-Vault-Kit-Cases.dc.html": {
+   "x": 3040,
+   "y": 5150,
+   "w": 1440,
+   "h": 900,
+   "title": "Web · Recovery kit: later on",
+   "page": "web"
+  },
+  "V2-Android-Line-Unsure.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Android · A line that may not have run",
+   "page": "android"
+  },
+  "V2-Android-Line-Again.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Android · Connected again after it",
+   "page": "android"
   }
  },
  "order": [
@@ -916,7 +956,12 @@
   "V2-Wear-Approval.dc.html",
   "V2-Wear-Agent-Tile.dc.html",
   "V2-Wear-Usage.dc.html",
-  "V2-Wear-Offline.dc.html"
+  "V2-Wear-Offline.dc.html",
+  "V2-Web-Vault-Recovery-Kit.dc.html",
+  "V2-Web-Vault-Kit-Steps.dc.html",
+  "V2-Web-Vault-Kit-Cases.dc.html",
+  "V2-Android-Line-Unsure.dc.html",
+  "V2-Android-Line-Again.dc.html"
  ],
  "notes": {
   "n_admin_1": {

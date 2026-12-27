@@ -117,6 +117,11 @@ passphrase. If both the KEK file and the recovery kit are lost, every vault cred
 the recovery is to generate new keys and install them by password provisioning. The design says
 so on the screen, not only here.
 
+Accepted by the owner on 2026-12-27 with the boards `V2-Web-Vault-*`: (1) the vault stores no
+credential until the saved kit was opened once with its passphrase; (2) a new kit is made together
+with a new root KEK, which re-wraps the organization keys. The old kit no longer opens the vault,
+and stays needed for database backups made before the change.
+
 **Backups.** A database backup holds ciphertext and wrapped keys only. The root KEK is backed up
 only as the recovery kit, kept apart from database backups. A restore needs both. Today's
 `backup.sh` puts `hub.key` with the database (`deployment/self-host/backup.sh:3-9`); the backup
